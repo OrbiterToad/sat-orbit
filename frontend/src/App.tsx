@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArcType, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Entity, Ion, ScreenSpaceEventHandler, ScreenSpaceEventType, Viewer, OpenStreetMapImageryProvider } from 'cesium'
+import { ArcGisMapServerImageryProvider, ArcType, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Entity, ImageryLayer, Ion, Moon, OpenStreetMapImageryProvider, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, Viewer } from 'cesium'
 import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 
@@ -15,6 +15,8 @@ export default function App() {
   const satelliteRef = useRef<Entity | null>(null)
   const stationMarkerRef = useRef<Entity | null>(null)
   const mapPickingRef = useRef(false)
+  const osmLayerRef = useRef<ImageryLayer | null>(null)
+  const satelliteLayerRef = useRef<ImageryLayer | null>(null)
   const [position, setPosition] = useState<Position | null>(null)
   const [satellites, setSatellites] = useState<Satellite[]>([])
   const [selectedId, setSelectedId] = useState(25544)
@@ -37,6 +39,13 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false)
   const [rightTab, setRightTab] = useState<'object' | 'observation' | 'about'>('object')
   const [pickingStationLocation, setPickingStationLocation] = useState(false)
+  const [showStars, setShowStars] = useState(true)
+  const [showSun, setShowSun] = useState(false)
+  const [showMoon, setShowMoon] = useState(false)
+  const [showSatelliteImagery, setShowSatelliteImagery] = useState(false)
+  const [use2D, setUse2D] = useState(false)
+  const [imageryError, setImageryError] = useState('')
+  const [imageryReady, setImageryReady] = useState(false)
   const [simulationTime, setSimulationTime] = useState(() => new Date())
   const [wallClock, setWallClock] = useState(() => Date.now())
   const [isPlaying, setIsPlaying] = useState(true)
@@ -72,11 +81,20 @@ export default function App() {
     if (!globeEl.current) return
     Ion.defaultAccessToken = ''
     const viewer = new Viewer(globeEl.current, { animation: false, timeline: false, baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false, skyBox: false, skyAtmosphere: false, baseLayer: false, terrainProvider: undefined })
-    viewer.imageryLayers.addImageryProvider(new OpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' }))
+    osmLayerRef.current = viewer.imageryLayers.addImageryProvider(new OpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' }))
     viewer.scene.backgroundColor = Color.fromCssColorString('#070b12')
     viewer.scene.globe.baseColor = Color.fromCssColorString('#111b29')
     viewer.scene.globe.showGroundAtmosphere = false
     viewer.scene.globe.enableLighting = true
+    viewer.scene.skyBox = new SkyBox({ sources: {
+      positiveX: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_px.jpg', negativeX: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_mx.jpg',
+      positiveY: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_py.jpg', negativeY: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_my.jpg',
+      positiveZ: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_pz.jpg', negativeZ: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_mz.jpg',
+    }, show: showStars })
+    const sun = new Sun()
+    sun.show = showSun
+    viewer.scene.sun = sun
+    viewer.scene.moon = new Moon({ show: showMoon })
     viewer.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })
     const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
     clickHandler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
@@ -92,8 +110,33 @@ export default function App() {
       setPickingStationLocation(false)
     }, ScreenSpaceEventType.LEFT_CLICK)
     viewerRef.current = viewer
-    return () => { clickHandler.destroy(); viewer.destroy(); viewerRef.current = null }
+    let cancelled = false
+    ArcGisMapServerImageryProvider.fromUrl('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer').then((provider) => {
+      if (cancelled) return
+      satelliteLayerRef.current = viewer.imageryLayers.addImageryProvider(provider)
+      setImageryReady(true)
+    }).catch(() => { if (!cancelled) setImageryError('Satellite imagery is currently unavailable.') })
+    return () => { cancelled = true; clickHandler.destroy(); viewer.destroy(); viewerRef.current = null; osmLayerRef.current = null; satelliteLayerRef.current = null }
   }, [])
+
+  useEffect(() => {
+    const scene = viewerRef.current?.scene
+    if (!scene) return
+    if (scene.skyBox) scene.skyBox.show = showStars
+    if (scene.sun) scene.sun.show = showSun
+    if (scene.moon) scene.moon.show = showMoon
+    scene.requestRender()
+  }, [showStars, showSun, showMoon])
+
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const layer = satelliteLayerRef.current
+    if (layer) layer.show = showSatelliteImagery
+    if (osmLayerRef.current && layer) osmLayerRef.current.show = !showSatelliteImagery
+    if (use2D && viewer.scene.mode === SceneMode.SCENE3D) viewer.scene.morphTo2D(1.2)
+    if (!use2D && viewer.scene.mode === SceneMode.SCENE2D) viewer.scene.morphTo3D(1.2)
+  }, [showSatelliteImagery, use2D, imageryReady])
 
   useEffect(() => {
     const viewer = viewerRef.current
@@ -285,7 +328,7 @@ export default function App() {
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe"/><div className="globe-vignette"/>
         {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK A POINT ON EARTH TO SET OBSERVER LOCATION</div>}
-        <div className="map-label"><Globe2 size={15}/><span>EARTH</span><b>·</b><span>3D VIEW</span></div>
+        <div className="map-label"><Globe2 size={15}/><span>EARTH</span><b>·</b><span>{use2D?'2D VIEW':'3D VIEW'}</span></div>
         <div className="map-controls"><button title="Zoom in" onClick={()=>viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button><button title="Zoom out" onClick={()=>viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button><span/><button title="Reset view" onClick={()=>viewer()?.camera.setView({destination: Cartesian3.fromDegrees(18,22,23_000_000)})}><LocateFixed size={16}/></button></div>
         <div className="map-legend"><span><i className="legend-dot"/> POSITION</span><span><i className="legend-line"/> ORBITAL PATH</span>{groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}<button className={`ground-track-toggle ${showGroundTrack?'active':''}`} onClick={()=>setShowGroundTrack(!showGroundTrack)}><i className="ground-line"/> GROUND TRACK</button></div>
         <button className={`follow-button ${follow?'following':''}`} onClick={()=>setFollow(!follow)}><Crosshair size={15}/>{follow?'FOLLOWING':'FOLLOW SATELLITE'}</button>
@@ -328,6 +371,12 @@ export default function App() {
       <div className="timeline-track"><span className="tick-label start">− 30 MIN</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div><input className="timeline-slider" aria-label="Simulation time from 30 minutes ago to 30 minutes ahead" type="range" min={-1800} max={1800} step={30} value={sliderOffset} onChange={(event)=>{setSimulationTime(new Date(Date.now()+Number(event.target.value)*1000));setIsPlaying(false)}}/><span className="tick-label end">+ 30 MIN</span></div>
       <button className="now-button" onClick={()=>{setSimulationTime(new Date());setSpeed(1);setIsPlaying(true)}}><span/> LIVE NOW</button>
     </footer>
-    {showSettings&&<div className="settings-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setShowSettings(false)}}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><header><div><span className="eyebrow">PREFERENCES</span><h2 id="settings-title">Settings</h2></div><button className="icon-button" aria-label="Close settings" onClick={()=>setShowSettings(false)}><X size={17}/></button></header><p>Settings will be available here as map and tracking options are added.</p></section></div>}
+    {showSettings&&<div className="settings-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setShowSettings(false)}}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><header><div><span className="eyebrow">PREFERENCES</span><h2 id="settings-title">Settings</h2></div><button className="icon-button" aria-label="Close settings" onClick={()=>setShowSettings(false)}><X size={17}/></button></header><div className="settings-options">
+      <label><span><strong>Satellite imagery</strong><small>Use the ArcGIS World Imagery basemap.</small></span><input type="checkbox" checked={showSatelliteImagery} onChange={(event)=>{setShowSatelliteImagery(event.target.checked);setImageryError('')}}/></label>
+      <label><span><strong>2D map</strong><small>Switch between flat and 3D globe views.</small></span><input type="checkbox" checked={use2D} onChange={(event)=>setUse2D(event.target.checked)}/></label>
+      <label><span><strong>Star background</strong><small>Available in 3D; fades out in 2D.</small></span><input type="checkbox" checked={showStars} onChange={(event)=>setShowStars(event.target.checked)}/></label>
+      <label><span><strong>Sun</strong><small>Show the Cesium Sun object in 3D.</small></span><input type="checkbox" checked={showSun} onChange={(event)=>setShowSun(event.target.checked)}/></label>
+      <label><span><strong>Moon</strong><small>Show the Cesium Moon object in 3D.</small></span><input type="checkbox" checked={showMoon} onChange={(event)=>setShowMoon(event.target.checked)}/></label>
+    </div>{imageryError&&<p className="settings-error">{imageryError}</p>}</section></div>}
   </main>
 }

@@ -18,12 +18,13 @@ Updated: 2026-11-24
 - [x] Default ground track to off.
 - [x] Keep catalogue ordering stable when selecting a satellite.
 - [x] Remove the unused “OT” profile badge.
-- [x] Make the settings button open a modal; settings content can be decided later.
+- [x] Make the settings button open a modal with Cesium display controls.
 - [x] Add icon-only right-panel tabs for selected object, observation point and about.
 - [x] Move station selection and next-pass details into the observation-point tab.
 - [x] Add initial calculation, data-source and PySatTracker information to the about tab.
 - [x] Allow choosing observer latitude and longitude by clicking the globe, then saving it as a ground station.
 - [x] Support selecting multiple catalogue satellites and show each selected satellite with its orbit on the globe.
+- [x] Add Cesium controls for satellite imagery, 2D/3D view, star background, Sun and Moon visibility.
 
 ## Requested roadmap
 
@@ -41,7 +42,7 @@ Updated: 2026-11-24
 - [ ] Adapt trajectory sampling to motion speed and curvature for smooth paths across orbit classes.
 - [ ] Preserve search, category filters and multi-selection across all orbit classes.
 - [ ] Smooth orbit paths and ground tracks; fade their ends and add a subtle direction arrow.
-- [ ] Add Cesium-supported map controls: country labels, satellite imagery, 2D/3D, star background, Sun and Moon visibility.
+- [ ] Add a country-name label overlay toggle.
 
 ### Selection, dashboard and settings
 
@@ -70,9 +71,10 @@ Updated: 2026-11-24
 
 1. Improve observation-point selection from the map and pass information.
 2. Adapt orbit path length and sampling across LEO, MEO, GEO and HEO.
-3. Add Cesium display toggles and visual polish (smooth/fading paths, direction arrows, text sizing, keyboard/motion support).
-4. Integrate DISCOSweb metadata and investigate which GIBS imagery can honestly be associated with selected objects.
-5. Add persistence and finish release documentation/deployment work.
+3. Add visual polish (smooth/fading paths, direction arrows, text sizing, keyboard/motion support).
+4. Add country-name labels and persist selected objects, observation locations, map settings and simulation speed.
+5. Integrate DISCOSweb metadata and investigate which GIBS imagery can honestly be associated with selected objects.
+6. Finish release documentation/deployment work.
 
 ## Notes
 
