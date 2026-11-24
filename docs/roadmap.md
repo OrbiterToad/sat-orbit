@@ -19,6 +19,10 @@ Updated: 2026-11-24
 - [x] Keep catalogue ordering stable when selecting a satellite.
 - [x] Remove the unused “OT” profile badge.
 - [x] Make the settings button open a modal; settings content can be decided later.
+- [x] Add icon-only right-panel tabs for selected object, observation point and about.
+- [x] Move station selection and next-pass details into the observation-point tab.
+- [x] Add initial calculation, data-source and PySatTracker information to the about tab.
+- [x] Allow choosing observer latitude and longitude by clicking the globe, then saving it as a ground station.
 
 ## Requested roadmap
 
@@ -41,7 +45,6 @@ Updated: 2026-11-24
 ### Selection, dashboard and settings
 
 - [ ] Support selecting multiple satellites at once and make each selected item visibly green without changing its catalogue position.
-- [ ] Split the right panel into icon-only tabs: selected object, observation point and about.
 - [ ] Selected-object tab: position, orbital parameters, mission/details, imagery when available and useful metadata.
 - [ ] Increase small text where needed while preserving a readable dashboard layout.
 - [ ] Add keyboard access for controls and tabs, and respect reduced-motion preferences.
@@ -49,13 +52,13 @@ Updated: 2026-11-24
 
 ### Observation and passes
 
-- [ ] Improve observation point management and allow choosing a location directly on the map.
+- [x] Allow choosing an observation location directly on the map.
 - [ ] Make upcoming passes easier to use with countdown, rise/set times, peak elevation and azimuth, plus sorting/filtering.
 
 ### About and product clarity
 
-- [ ] Add an about tab explaining the SGP4 prediction/calculation flow, data sources and coordinate conversion.
-- [ ] Credit PySatTracker as inspiration: https://github.com/EnguerranVidal/PySatTracker.
+- [x] Add an about tab explaining the SGP4 prediction/calculation flow, data sources and coordinate conversion.
+- [x] Credit PySatTracker as inspiration: https://github.com/EnguerranVidal/PySatTracker.
 - [ ] Explain satellite marker/model scale and clarify the prediction limits of TLE-based positions.
 
 ## Deferred
@@ -64,12 +67,11 @@ Updated: 2026-11-24
 
 ## Suggested implementation order
 
-1. Add the right-panel tab shell, then populate the selected-object and about tabs.
-3. Improve observation-point selection from the map and pass information.
-4. Implement multi-selection and orbit-length/sampling improvements across LEO, MEO, GEO and HEO.
-5. Add Cesium display toggles and visual polish (smooth/fading paths, direction arrows, text sizing, keyboard/motion support).
-6. Integrate DISCOSweb metadata and investigate which GIBS imagery can honestly be associated with selected objects.
-7. Add persistence and finish release documentation/deployment work.
+1. Improve observation-point selection from the map and pass information.
+2. Implement multi-selection and orbit-length/sampling improvements across LEO, MEO, GEO and HEO.
+3. Add Cesium display toggles and visual polish (smooth/fading paths, direction arrows, text sizing, keyboard/motion support).
+4. Integrate DISCOSweb metadata and investigate which GIBS imagery can honestly be associated with selected objects.
+5. Add persistence and finish release documentation/deployment work.
 
 ## Notes
 

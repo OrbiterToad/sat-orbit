@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArcType, Cartesian3, Color, ConstantPositionProperty, ConstantProperty, Entity, Ion, Viewer, OpenStreetMapImageryProvider } from 'cesium'
-import { Activity, ChevronDown, Crosshair, Database, Globe2, Layers3, LocateFixed, Orbit, Pause, Play, Radio, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArcType, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Entity, Ion, ScreenSpaceEventHandler, ScreenSpaceEventType, Viewer, OpenStreetMapImageryProvider } from 'cesium'
+import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 
 type Position = { satellite_id: number; name: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
@@ -14,6 +14,7 @@ export default function App() {
   const viewerRef = useRef<Viewer | null>(null)
   const satelliteRef = useRef<Entity | null>(null)
   const stationMarkerRef = useRef<Entity | null>(null)
+  const mapPickingRef = useRef(false)
   const [position, setPosition] = useState<Position | null>(null)
   const [satellites, setSatellites] = useState<Satellite[]>([])
   const [selectedId, setSelectedId] = useState(25544)
@@ -33,6 +34,8 @@ export default function App() {
   const [follow, setFollow] = useState(false)
   const [showGroundTrack, setShowGroundTrack] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [rightTab, setRightTab] = useState<'object' | 'observation' | 'about'>('object')
+  const [pickingStationLocation, setPickingStationLocation] = useState(false)
   const [simulationTime, setSimulationTime] = useState(() => new Date())
   const [wallClock, setWallClock] = useState(() => Date.now())
   const [isPlaying, setIsPlaying] = useState(true)
@@ -62,8 +65,21 @@ export default function App() {
     viewer.scene.globe.showGroundAtmosphere = false
     viewer.scene.globe.enableLighting = true
     viewer.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })
+    const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
+    clickHandler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
+      if (!mapPickingRef.current) return
+      const point = viewer.camera.pickEllipsoid(event.position, viewer.scene.globe.ellipsoid)
+      if (!point) return
+      const location = Cartographic.fromCartesian(point)
+      setStationLatitude((location.latitude * 180 / Math.PI).toFixed(5))
+      setStationLongitude((location.longitude * 180 / Math.PI).toFixed(5))
+      setStationName((name) => name || 'Map observation point')
+      setShowStationForm(true)
+      mapPickingRef.current = false
+      setPickingStationLocation(false)
+    }, ScreenSpaceEventType.LEFT_CLICK)
     viewerRef.current = viewer
-    return () => { viewer.destroy(); viewerRef.current = null }
+    return () => { clickHandler.destroy(); viewer.destroy(); viewerRef.current = null }
   }, [])
 
   useEffect(() => {
@@ -204,20 +220,43 @@ export default function App() {
         <div className="sidebar-bottom"><div className="data-status"><span className="status-icon"><Database size={15}/></span><div><b>ORBITAL DATA</b><small>{position ? `Updated ${Math.max(0, Math.round(position.tle_age_hours))}h ago` : 'Connecting to CelesTrak'}</small></div><span className="status-dot"/></div><div className="source-note">Positions are predictions based on orbital elements, not live satellite telemetry.</div></div>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe"/><div className="globe-vignette"/>
+        {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK A POINT ON EARTH TO SET OBSERVER LOCATION</div>}
         <div className="map-label"><Globe2 size={15}/><span>EARTH</span><b>·</b><span>3D VIEW</span></div>
         <div className="map-controls"><button title="Zoom in" onClick={()=>viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button><button title="Zoom out" onClick={()=>viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button><span/><button title="Reset view" onClick={()=>viewer()?.camera.setView({destination: Cartesian3.fromDegrees(18,22,23_000_000)})}><LocateFixed size={16}/></button></div>
         <div className="map-legend"><span><i className="legend-dot"/> POSITION</span><span><i className="legend-line"/> ORBITAL PATH</span>{groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}<button className={`ground-track-toggle ${showGroundTrack?'active':''}`} onClick={()=>setShowGroundTrack(!showGroundTrack)}><i className="ground-line"/> GROUND TRACK</button></div>
         <button className={`follow-button ${follow?'following':''}`} onClick={()=>setFollow(!follow)}><Crosshair size={15}/>{follow?'FOLLOWING':'FOLLOW SATELLITE'}</button>
         <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : 'ACQUIRING COORDINATES'}</div>
       </div>
-      <aside className="sidebar right-panel"><div className="detail-top"><span className="eyebrow">SELECTED OBJECT</span><button className="more">···</button></div><div className="object-title"><div className="large-orbit"><Orbit size={24}/></div><div><h1>{position?.name??selectedSatellite?.name??'Satellite'} <span>({position?.satellite_id??selectedId})</span></h1><div className="object-sub"><span className="live-dot"/> ORBITAL TRACKING <i>·</i> {selectedSatellite?.category??'SATELLITE'}</div></div></div>
-        <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> CALCULATED POSITION</span><span className="live-text">● SGP4</span></div><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>
-        <div className="section-label details-label">ORBITAL PARAMETERS <ChevronDown size={14}/></div><div className="metric-grid"><div className="metric"><small>INCLINATION</small><strong>{position?.orbital_parameters.inclination_deg.toFixed(2)??'—'}<span>°</span></strong></div><div className="metric"><small>ORBITAL PERIOD</small><strong>{position?.orbital_parameters.orbital_period_minutes.toFixed(1)??'—'} <span>min</span></strong></div><div className="metric"><small>APOGEE</small><strong>{position?.orbital_parameters.apogee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div><div className="metric"><small>PERIGEE</small><strong>{position?.orbital_parameters.perigee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div></div>
-        <div className="next-pass pass-panel"><div className="pass-icon"><Radio size={16}/></div><div className="pass-content"><div className="pass-heading"><small>NEXT VISIBLE PASS</small><button title="Refresh predictions" onClick={()=>setPassRefresh((value)=>value+1)}><Activity size={13}/></button></div><select className="station-select" aria-label="Ground station" value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">Choose an observer location</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name}</option>)}</select>{passLoading?<span className="pass-result">Calculating upcoming passes…</span>:predictedPasses[0]?<><strong>{predictedPasses[0].ongoing?'In progress · ':''}{new Date(predictedPasses[0].rise_time).toLocaleString('en-GB',{timeZone:'UTC',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'})} UTC</strong><span className="pass-result">Peak {predictedPasses[0].max_elevation_deg.toFixed(1)}° · Az {predictedPasses[0].azimuth_at_peak_deg.toFixed(0)}° · {predictedPasses[0].set_time?`sets ${new Date(predictedPasses[0].set_time).toLocaleTimeString('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'})} UTC`:'currently visible'}</span></>:<span className="pass-result">{groundStationId===''?'Add an observer to predict passes.':'No pass above the elevation mask in 24h.'}</span>}<button className="station-add" onClick={()=>setShowStationForm(!showStationForm)}><LocateFixed size={13}/>{showStationForm?'CANCEL':'ADD GROUND STATION'}</button></div></div>
-        {showStationForm&&<form className="station-form" onSubmit={saveGroundStation}><label>Station name<input required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label><div className="station-coordinates"><label>Latitude<input required type="number" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/></label><label>Longitude<input required type="number" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/></label></div><button type="submit">SAVE STATION</button>{passError&&<small>{passError}</small>}</form>}
-        {passError&&!showStationForm&&<div className="pass-error">{passError}</div>}
-        <div className="tle-card"><div className="tle-heading"><span><Layers3 size={14}/> ORBITAL ELEMENTS</span><span className="tle-age">AGE {position?`${position.tle_age_hours.toFixed(1)}H`:'—'}</span></div><p>Two-Line Element data from CelesTrak. SGP4 propagation transformed from TEME to Earth-fixed coordinates.</p><div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span> CELESTRAK <i/> SGP4</div></div>
-        {error&&<div className="error-message">{error}. Ensure the API is running and CelesTrak is reachable.</div>}
+      <aside className="sidebar right-panel">
+        <nav className="detail-tabs" role="tablist" aria-label="Information panels">
+          <button role="tab" aria-selected={rightTab==='object'} aria-label="Selected object" title="Selected object" className={rightTab==='object'?'active':''} onClick={()=>setRightTab('object')}><Satellite size={17}/></button>
+          <button role="tab" aria-selected={rightTab==='observation'} aria-label="Observation point" title="Observation point" className={rightTab==='observation'?'active':''} onClick={()=>setRightTab('observation')}><MapPin size={17}/></button>
+          <button role="tab" aria-selected={rightTab==='about'} aria-label="About" title="About" className={rightTab==='about'?'active':''} onClick={()=>setRightTab('about')}><Info size={17}/></button>
+        </nav>
+        {rightTab==='object'&&<>
+          <div className="detail-top"><span className="eyebrow">SELECTED OBJECT</span></div><div className="object-title"><div className="large-orbit"><Orbit size={24}/></div><div><h1>{position?.name??selectedSatellite?.name??'Satellite'} <span>({position?.satellite_id??selectedId})</span></h1><div className="object-sub"><span className="live-dot"/> ORBITAL TRACKING <i>·</i> {selectedSatellite?.category??'SATELLITE'}</div></div></div>
+          <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> CALCULATED POSITION</span><span className="live-text">● SGP4</span></div><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>
+          <div className="section-label details-label">ORBITAL PARAMETERS</div><div className="metric-grid"><div className="metric"><small>INCLINATION</small><strong>{position?.orbital_parameters.inclination_deg.toFixed(2)??'—'}<span>°</span></strong></div><div className="metric"><small>ORBITAL PERIOD</small><strong>{position?.orbital_parameters.orbital_period_minutes.toFixed(1)??'—'} <span>min</span></strong></div><div className="metric"><small>APOGEE</small><strong>{position?.orbital_parameters.apogee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div><div className="metric"><small>PERIGEE</small><strong>{position?.orbital_parameters.perigee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div></div>
+          <div className="tle-card"><div className="tle-heading"><span><Layers3 size={14}/> ORBITAL ELEMENTS</span><span className="tle-age">AGE {position?`${position.tle_age_hours.toFixed(1)}H`:'—'}</span></div><p>Two-Line Element data from CelesTrak. SGP4 propagation transformed from TEME to Earth-fixed coordinates.</p><div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span> CELESTRAK <i/> SGP4</div></div>
+          {error&&<div className="error-message">{error}. Ensure the API is running and CelesTrak is reachable.</div>}
+        </>}
+        {rightTab==='observation'&&<>
+          <div className="detail-top"><span className="eyebrow">OBSERVATION POINT</span></div><h2 className="tab-heading">Ground stations</h2><p className="tab-description">Choose an observer location to calculate when {selectedSatellite?.name??'the selected satellite'} rises above the horizon.</p>
+          <button className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;mapPickingRef.current=next;setPickingStationLocation(next)}}><MapPin size={15}/>{pickingStationLocation?'CLICK THE GLOBE TO SET LOCATION':'PICK LOCATION ON MAP'}</button>
+          <div className="position-card observer-card"><label className="station-label">ACTIVE STATION<select className="station-select" aria-label="Ground station" value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">Choose an observer location</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {station.latitude.toFixed(2)}°, {station.longitude.toFixed(2)}°</option>)}</select></label>
+            {groundStationId!==''&&(()=>{const station=groundStations.find((item)=>item.id===groundStationId);return station?<div className="station-summary"><MapPin size={15}/><span><strong>{station.name}</strong><small>{station.latitude.toFixed(4)}°, {station.longitude.toFixed(4)}° · min elevation {station.min_elevation_deg}°</small></span></div>:null})()}
+            <button className="station-add" onClick={()=>setShowStationForm(!showStationForm)}><LocateFixed size={13}/>{showStationForm?'CANCEL':'ADD GROUND STATION'}</button>
+          </div>
+          {showStationForm&&<form className="station-form" onSubmit={saveGroundStation}><label>Station name<input required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label><div className="station-coordinates"><label>Latitude<input required type="number" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/></label><label>Longitude<input required type="number" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/></label></div><button type="submit">SAVE STATION</button>{passError&&<small>{passError}</small>}</form>}
+          <div className="next-pass pass-panel"><div className="pass-icon"><Radio size={16}/></div><div className="pass-content"><div className="pass-heading"><small>NEXT VISIBLE PASS</small><button title="Refresh predictions" onClick={()=>setPassRefresh((value)=>value+1)}><Activity size={13}/></button></div>{passLoading?<span className="pass-result">Calculating upcoming passes…</span>:predictedPasses[0]?<><strong>{predictedPasses[0].ongoing?'In progress · ':''}{new Date(predictedPasses[0].rise_time).toLocaleString('en-GB',{timeZone:'UTC',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'})} UTC</strong><span className="pass-result">Peak {predictedPasses[0].max_elevation_deg.toFixed(1)}° · Az {predictedPasses[0].azimuth_at_peak_deg.toFixed(0)}° · {predictedPasses[0].set_time?`sets ${new Date(predictedPasses[0].set_time).toLocaleTimeString('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'})} UTC`:'currently visible'}</span></>:<span className="pass-result">{groundStationId===''?'Add an observer to predict passes.':'No pass above the elevation mask in 24h.'}</span>}</div></div>
+          {passError&&!showStationForm&&<div className="pass-error">{passError}</div>}
+        </>}
+        {rightTab==='about'&&<>
+          <div className="detail-top"><span className="eyebrow">ABOUT SAT-ORBIT</span></div><h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">Satellite locations shown here are orbital predictions, not live GPS telemetry.</p>
+          <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
+          <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies the orbital elements. SGP4 provides the propagation model. Coordinates and pass times are calculated by sat-orbit.</p></section>
+          <section className="about-card"><h3>Inspiration</h3><p>Inspired by <a href="https://github.com/EnguerranVidal/PySatTracker" target="_blank" rel="noreferrer">PySatTracker</a>. sat-orbit is an independent project.</p></section>
+        </>}
       </aside>
     </section>
     <footer className="timeline">
