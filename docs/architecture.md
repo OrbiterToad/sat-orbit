@@ -1,8 +1,8 @@
 # Architecture
 
-The frontend owns presentation, camera controls and user interaction. It calls the FastAPI backend over REST. The backend retrieves a configured CelesTrak TLE group, caches it in memory for one hour, propagates selected objects with SGP4 and uses Astropy to convert TEME positions to ITRS/ECEF coordinates. The API returns coordinates in kilometres; Cesium consumes ECEF coordinates in metres.
+The frontend owns presentation, camera controls and user interaction. It calls the FastAPI backend over REST. The backend retrieves a configured CelesTrak TLE group, caches it in memory and on the mounted data volume, propagates selected objects with SGP4 and uses Astropy to convert TEME positions to ITRS/ECEF coordinates. Provider requests use a two-hour refresh interval, request spacing and an error retry cooldown by default. Five synthetic LEO examples are included for UI exploration when live catalogue data is unavailable. The API returns coordinates in kilometres; Cesium consumes ECEF coordinates in metres.
 
-Docker Compose runs the API on port 8000 and the production-built frontend behind Nginx on port 5173. Nginx forwards `/api/` requests to the backend service. Ground stations are stored in a small SQLite database on a mounted data volume. TLE catalogue data remains an hourly in-memory cache; persistent TLE history can be added later.
+Docker Compose runs the API on port 8000 and the production-built frontend behind Nginx on port 5173. Nginx forwards `/api/` requests to the backend service. Ground stations and the latest TLE catalogue cache are stored on the mounted data volume. Historical TLE archives can be added later.
 
 ## Data flow
 

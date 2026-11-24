@@ -22,18 +22,18 @@ def health():
 async def satellites():
     try:
         catalog = await get_catalog()
-        return [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours} for tle in catalog]
-    except (httpx.HTTPError, ValueError) as exc:
+        return [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "is_demo": tle.is_demo} for tle in catalog]
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(503, "Satellite catalogue is temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}")
 async def satellite_detail(satellite_id: int):
     try:
         tle = await get_tle(satellite_id)
-        return {"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "line1": tle.line1, "line2": tle.line2, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "orbital_parameters": orbital_parameters(tle)}
+        return {"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "line1": tle.line1, "line2": tle.line2, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "is_demo": tle.is_demo, "orbital_parameters": orbital_parameters(tle)}
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, RuntimeError) as exc:
         raise HTTPException(503, "Orbital elements are temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}/position")
@@ -44,7 +44,7 @@ async def satellite_position(satellite_id: int, at: datetime | None = None):
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, RuntimeError) as exc:
         raise HTTPException(503, "Orbital elements are temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}/orbit")
@@ -57,7 +57,7 @@ async def satellite_orbit(satellite_id: int, at: datetime | None = None, minutes
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, RuntimeError) as exc:
         raise HTTPException(503, "Orbital elements are temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}/passes")
@@ -78,5 +78,5 @@ async def satellite_passes(satellite_id: int, groundstation_id: int, at: datetim
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, RuntimeError) as exc:
         raise HTTPException(503, "Orbital elements are temporarily unavailable.") from exc
