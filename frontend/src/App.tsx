@@ -18,6 +18,7 @@ export default function App() {
   const [position, setPosition] = useState<Position | null>(null)
   const [satellites, setSatellites] = useState<Satellite[]>([])
   const [selectedId, setSelectedId] = useState(25544)
+  const [selectedIds, setSelectedIds] = useState<number[]>([25544])
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('ALL')
   const [groundStations, setGroundStations] = useState<GroundStation[]>([])
@@ -47,6 +48,18 @@ export default function App() {
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
   const availableCategories = Array.from(new Set(satellites.map((satellite) => satellite.category))).sort()
   const visibleSatellites = satellites.filter((satellite) => (category === 'ALL' || satellite.category === category) && `${satellite.name} ${satellite.norad_id}`.toLowerCase().includes(query.toLowerCase()))
+
+  const toggleSatelliteSelection = (id: number) => {
+    if (selectedIds.includes(id)) {
+      if (selectedIds.length === 1) return
+      const remaining = selectedIds.filter((selected) => selected !== id)
+      setSelectedIds(remaining)
+      if (selectedId === id) setSelectedId(remaining[0])
+    } else {
+      setSelectedIds((current) => [...current, id])
+      setSelectedId(id)
+    }
+  }
 
   useEffect(() => {
     if (!showSettings) return
@@ -154,7 +167,10 @@ export default function App() {
         const data: Satellite[] = await response.json()
         if (alive) {
           setSatellites(data)
-          if (data.length && !data.some((item) => item.id === selectedId)) setSelectedId(data[0].id)
+          if (data.length && !data.some((item) => item.id === selectedId)) {
+            setSelectedId(data[0].id)
+            setSelectedIds([data[0].id])
+          }
         }
       } catch (e) { if (alive) setError(e instanceof Error ? e.message : 'Unable to load satellite catalogue.') }
     }
@@ -203,6 +219,54 @@ export default function App() {
     return () => { alive = false }
   }, [follow, showGroundTrack, selectedId, timeBucket])
 
+  useEffect(() => {
+    let alive = true
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const otherIds = selectedIds.filter((id) => id !== selectedId)
+    const refresh = async () => {
+      await Promise.all(otherIds.map(async (id) => {
+        try {
+          const at = encodeURIComponent(simulationTime.toISOString())
+          const [positionResponse, orbitResponse] = await Promise.all([
+            fetch(`${API}/satellites/${id}/position?at=${at}`),
+            fetch(`${API}/satellites/${id}/orbit?at=${at}&minutes=100&step_seconds=120`),
+          ])
+          if (!positionResponse.ok || !orbitResponse.ok) return
+          const data = await positionResponse.json() as Position
+          const orbitData = await orbitResponse.json() as {positions: Position[]}
+          if (!alive) return
+          const markerId = `satellite-${id}`
+          const positionCartesian = Cartesian3.fromElements(data.ecef_km[0] * 1000, data.ecef_km[1] * 1000, data.ecef_km[2] * 1000)
+          const marker = viewer.entities.getById(markerId)
+          if (marker) {
+            marker.position = new ConstantPositionProperty(positionCartesian)
+            marker.show = true
+          } else {
+            viewer.entities.add({ id: markerId, name: data.name, position: positionCartesian, point: { pixelSize: 9, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 2 }, label: { text: data.name, font: '500 10px Inter, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -17, 0) } })
+          }
+          const coords = orbitData.positions.map((item) => Cartesian3.fromElements(item.ecef_km[0] * 1000, item.ecef_km[1] * 1000, item.ecef_km[2] * 1000))
+          const groundCoords = orbitData.positions.map((item) => Cartesian3.fromElements(item.ground_ecef_km[0] * 1000, item.ground_ecef_km[1] * 1000, item.ground_ecef_km[2] * 1000))
+          const orbitEntityId = `orbit-${id}`
+          const orbitEntity = viewer.entities.getById(orbitEntityId)
+          if (orbitEntity?.polyline) orbitEntity.polyline.positions = new ConstantProperty(coords)
+          else viewer.entities.add({ id: orbitEntityId, polyline: { positions: coords, width: 2, material: Color.fromCssColorString('#a2b5ce').withAlpha(.48), arcType: ArcType.NONE } })
+          const groundEntityId = `ground-track-${id}`
+          const groundEntity = viewer.entities.getById(groundEntityId)
+          if (groundEntity?.polyline) groundEntity.polyline.positions = new ConstantProperty(groundCoords)
+          else viewer.entities.add({ id: groundEntityId, show: showGroundTrack, polyline: { positions: groundCoords, width: 2, material: Color.fromCssColorString('#d4ef75').withAlpha(.8), arcType: ArcType.GEODESIC } })
+          if (groundEntity) groundEntity.show = showGroundTrack
+        } catch { /* Keep other selected objects visible when one request fails. */ }
+      }))
+    }
+    refresh()
+    for (const entity of [...viewer.entities.values]) {
+      const match = entity.id.match(/^(satellite|orbit|ground-track)-(\d+)$/)
+      if (match && !selectedIds.includes(Number(match[2]))) viewer.entities.remove(entity)
+    }
+    return () => { alive = false }
+  }, [selectedIds, selectedId, timeBucket, showGroundTrack])
+
   const viewer = () => viewerRef.current
   return <main className="app-shell">
     <header className="topbar">
@@ -215,8 +279,8 @@ export default function App() {
         <div className="panel-heading"><div><span className="eyebrow">SPACE OBJECTS</span><h2>Satellites <span className="count">{satellites.length.toString().padStart(2,'0')}</span></h2></div><button className="icon-button small"><SlidersHorizontal size={16}/></button></div>
         <label className="search"><Search size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search name or NORAD ID..."/><kbd>{satellites.length}</kbd></label>
         <div className="filter-row">{['ALL',...availableCategories].map((item)=><button key={item} className={`filter ${category===item?'active':''}`} onClick={()=>setCategory(item)}>{item==='ALL'?'All':item} {item==='ALL'&&<span>{satellites.length}</span>}</button>)}</div>
-        <div className="section-label">CATALOGUE <span>{visibleSatellites.length} / {satellites.length}</span></div>
-        <div className="satellite-list">{visibleSatellites.map((satellite)=><button key={satellite.id} className={`sat-card ${selectedId===satellite.id?'selected':''}`} onClick={()=>setSelectedId(satellite.id)}><span className="sat-icon"><Orbit size={17}/></span><span className="sat-copy"><strong>{satellite.name}</strong><small>NORAD {satellite.norad_id} <i>·</i> {satellite.category}</small></span>{selectedId===satellite.id&&<span className="signal"><Signal size={15}/></span>}</button>)}{!visibleSatellites.length&&<div className="empty-list">No satellites match this filter.</div>}</div>
+        <div className="section-label">CATALOGUE <span>{selectedIds.length} SELECTED · {visibleSatellites.length} / {satellites.length}</span></div>
+        <div className="satellite-list">{visibleSatellites.map((satellite)=><button key={satellite.id} className={`sat-card ${selectedIds.includes(satellite.id)?'selected':''}`} aria-pressed={selectedIds.includes(satellite.id)} onClick={()=>toggleSatelliteSelection(satellite.id)}><span className="sat-icon"><Orbit size={17}/></span><span className="sat-copy"><strong>{satellite.name}</strong><small>NORAD {satellite.norad_id} <i>·</i> {satellite.category}</small></span>{selectedIds.includes(satellite.id)&&<span className="signal"><Signal size={15}/></span>}</button>)}{!visibleSatellites.length&&<div className="empty-list">No satellites match this filter.</div>}</div>
         <div className="sidebar-bottom"><div className="data-status"><span className="status-icon"><Database size={15}/></span><div><b>ORBITAL DATA</b><small>{position ? `Updated ${Math.max(0, Math.round(position.tle_age_hours))}h ago` : 'Connecting to CelesTrak'}</small></div><span className="status-dot"/></div><div className="source-note">Positions are predictions based on orbital elements, not live satellite telemetry.</div></div>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe"/><div className="globe-vignette"/>

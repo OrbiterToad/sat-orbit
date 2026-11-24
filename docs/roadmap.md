@@ -23,6 +23,7 @@ Updated: 2026-11-24
 - [x] Move station selection and next-pass details into the observation-point tab.
 - [x] Add initial calculation, data-source and PySatTracker information to the about tab.
 - [x] Allow choosing observer latitude and longitude by clicking the globe, then saving it as a ground station.
+- [x] Support selecting multiple catalogue satellites and show each selected satellite with its orbit on the globe.
 
 ## Requested roadmap
 
@@ -44,7 +45,7 @@ Updated: 2026-11-24
 
 ### Selection, dashboard and settings
 
-- [ ] Support selecting multiple satellites at once and make each selected item visibly green without changing its catalogue position.
+- [x] Support selecting multiple satellites at once and make each selected item visibly green without changing its catalogue position.
 - [ ] Selected-object tab: position, orbital parameters, mission/details, imagery when available and useful metadata.
 - [ ] Increase small text where needed while preserving a readable dashboard layout.
 - [ ] Add keyboard access for controls and tabs, and respect reduced-motion preferences.
@@ -68,11 +69,11 @@ Updated: 2026-11-24
 ## Suggested implementation order
 
 1. Improve observation-point selection from the map and pass information.
-2. Implement multi-selection and orbit-length/sampling improvements across LEO, MEO, GEO and HEO.
+2. Adapt orbit path length and sampling across LEO, MEO, GEO and HEO.
 3. Add Cesium display toggles and visual polish (smooth/fading paths, direction arrows, text sizing, keyboard/motion support).
 4. Integrate DISCOSweb metadata and investigate which GIBS imagery can honestly be associated with selected objects.
 5. Add persistence and finish release documentation/deployment work.
 
 ## Notes
 
-Satellite positions are propagated predictions from TLE data, not live GPS telemetry. ESA DISCOSweb is planned for satellite metadata; CelesTrak remains the current orbital-element source. NASA GIBS supplies geospatial imagery layers, so satellite-specific captured imagery must be verified before presenting it as such.
+Satellite positions are propagated predictions from TLE data, not live GPS telemetry. ESA DISCOSweb is planned for satellite metadata; CelesTrak remains the current orbital-element source. NASA GIBS supplies geospatial imagery layers, so satellite-specific captured imagery must be verified before presenting it as such. During the latest browser check CelesTrak returned HTTP 403 after the backend restart, leaving the catalogue empty; multi-selection needs a live-data recheck when the provider responds again.
