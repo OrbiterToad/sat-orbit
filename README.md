@@ -4,7 +4,7 @@ Web-based satellite tracking and orbital visualisation. The application predicts
 
 ## Current scope
 
-The app loads the CelesTrak visual satellite group for search and filtering, with five synthetic LEO demo satellites kept available for UI exploration if the live provider is unavailable. FastAPI propagates selected TLEs with SGP4 and transforms TEME coordinates to Earth-fixed coordinates with Astropy. The React and CesiumJS frontend displays selected satellites, their predicted orbits and optional ground tracks. The timeline supports pausing, playback speeds, stepping and scrubbing across a one-hour window.
+The app loads the CelesTrak visual satellite group for search and filtering, with five real LEO spacecraft with fixed SatNOGS sample TLEs kept available for UI exploration if the live provider is unavailable. FastAPI propagates selected TLEs with SGP4 and transforms TEME coordinates to Earth-fixed coordinates with Astropy. The React and CesiumJS frontend displays selected satellites, their predicted orbits and optional ground tracks. The timeline supports pausing, playback speeds, stepping and scrubbing across a one-hour window.
 
 ## Run with Docker
 
@@ -14,7 +14,7 @@ docker compose up --build
 
 Open [http://localhost:5173](http://localhost:5173). The API is available at [http://localhost:8000/docs](http://localhost:8000/docs); health check: `/api/health`.
 
-The frontend container proxies `/api` to the backend. CelesTrak is refreshed no more than once every two hours by default. The catalogue cache is stored on the mounted `./data` volume and reused after a container restart. `TLE_ERROR_COOLDOWN_SECONDS` limits retries after provider errors, while `TLE_MIN_REQUEST_INTERVAL_SECONDS` spaces upstream requests. Five synthetic LEO demo satellites remain available when the provider is unavailable; they are labeled as demo data in the app. Copy `.env.example` to `.env` to change these settings.
+The frontend container proxies `/api` to the backend. CelesTrak is refreshed no more than once every two hours by default. The catalogue cache is stored on the mounted `./data` volume and reused after a container restart. `TLE_ERROR_COOLDOWN_SECONDS` limits retries after provider errors, while `TLE_MIN_REQUEST_INTERVAL_SECONDS` spaces upstream requests. Five real LEO identities remain available with fixed SatNOGS sample TLEs when the provider is unavailable; the UI marks them as samples and shows the TLE epoch age. Copy `.env.example` to `.env` to change these settings.
 
 ## Run locally
 

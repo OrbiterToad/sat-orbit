@@ -52,34 +52,18 @@ def _parse_epoch(line1: str) -> datetime:
     return datetime(year, 1, 1, tzinfo=timezone.utc) + timedelta(days=day - 1)
 
 
-def _checksum(line: str) -> str:
-    total = sum(int(character) for character in line if character.isdigit()) + line.count("-")
-    return str(total % 10)
-
-
 def _make_demo_tles() -> list[TLE]:
-    """Make clearly synthetic, valid LEO TLEs so the UI remains explorable offline."""
-    now = datetime.now(timezone.utc)
-    day_of_year = now.timetuple().tm_yday + (
-        now.hour * 3600 + now.minute * 60 + now.second + now.microsecond / 1_000_000
-    ) / 86400
-    epoch = f"{now.year % 100:02d}{day_of_year:012.8f}"
-    launch_date = f"{now.year % 100:02d}{now.timetuple().tm_yday:03d}"
-    examples = [
-        (99001, "DEMO LEO 01", 51.6, 120.0, 500, 45.0, 10.0, 15.567),
-        (99002, "DEMO LEO 02", 97.5, 30.0, 1000, 90.0, 250.0, 15.240),
-        (99003, "DEMO LEO 03", 97.8, 220.0, 1500, 75.0, 285.0, 15.020),
-        (99004, "DEMO LEO 04", 53.0, 88.0, 2000, 180.0, 45.0, 14.570),
-        (99005, "DEMO LEO 05", 98.2, 310.0, 3000, 270.0, 5.0, 14.200),
+    """Use recognizable real LEO identities with fixed sample TLEs for offline UI use."""
+    # Sample records retrieved from SatNOGS DB on 2026-11-24. These are fixtures,
+    # not refreshed telemetry; their epoch age is deliberately shown in the UI.
+    records = [
+        ("ISS (ZARYA)", "1 25544U 98067A   26327.91294508  .00005691  00000-0  10921-3 0  9995", "2 25544  51.6322 229.6520 0007379  58.6021 301.5689 15.49568558596519"),
+        ("NOAA 19", "1 33591U 09005A   26328.45232229  .00000018  00000-0  33676-4 0  9993", "2 33591  98.9365  39.3042 0012830 298.6323  61.3559 14.13495353917128"),
+        ("LANDSAT 9", "1 49260U 21088A   26327.64768256  .00000196  00000-0  53548-4 0  9999", "2 49260  98.2119  35.7432 0000989  95.0366 265.0945 14.57118819274225"),
+        ("TERRA", "1 25994U 99068A   26328.04816719  .00000215  00000-0  52646-4 0  9993", "2 25994  97.9251  11.0857 0003623  88.9561 294.7094 14.61203971432959"),
+        ("CARTOSAT 2A", "1 32783U 08021A   26328.55605240  .00000833  00000-0  11837-3 0  9999", "2 32783  97.7438  11.6215 0010829 315.7101  44.3244 14.79394645  2529"),
     ]
-    result: list[TLE] = []
-    for index, (norad_id, name, inclination, raan, eccentricity, arg_perigee, mean_anomaly, mean_motion) in enumerate(examples, 1):
-        designator = f"{launch_date}{chr(64 + index)}"
-        line1_body = f"1 {norad_id:05d}U {designator:<8} {epoch}  .00000000  00000-0  00000-0 0  999"
-        line2_body = f"2 {norad_id:05d} {inclination:8.4f} {raan:8.4f} {eccentricity:07d} {arg_perigee:8.4f} {mean_anomaly:8.4f} {mean_motion:11.8f}{1:5d}"
-        line1, line2 = line1_body + _checksum(line1_body), line2_body + _checksum(line2_body)
-        result.append(TLE(name, line1, line2, _parse_epoch(line1), is_demo=True))
-    return result
+    return [TLE(name, line1, line2, _parse_epoch(line1), is_demo=True) for name, line1, line2 in records]
 
 
 DEMO_TLES = _make_demo_tles()
@@ -133,7 +117,7 @@ def _load_disk_cache() -> None:
                 cached[item.norad_id] = item
         persisted_real = {norad_id: item for norad_id, item in cached.items() if not item.is_demo}
         _cache_by_id.update(persisted_real)
-        _cache_by_id.update({item.norad_id: item for item in DEMO_TLES})
+        _cache_by_id.update({item.norad_id: item for item in DEMO_TLES if item.norad_id not in _cache_by_id})
         catalog_ids = set(payload.get("catalog_ids", persisted_real.keys()))
         cached_catalog = [item for norad_id, item in persisted_real.items() if norad_id in catalog_ids]
         known_ids = {item.norad_id for item in cached_catalog}
@@ -209,7 +193,7 @@ async def get_catalog() -> list[TLE]:
             raise
         _catalog = fresh + [item for item in DEMO_TLES if item.norad_id not in {tle.norad_id for tle in fresh}]
         _cache_by_id.update({item.norad_id: item for item in fresh})
-        _cache_by_id.update({item.norad_id: item for item in DEMO_TLES})
+        _cache_by_id.update({item.norad_id: item for item in DEMO_TLES if item.norad_id not in _cache_by_id})
         _catalog_loaded_at = now
         _last_fetch_error_at = None
         _last_fetch_error = None

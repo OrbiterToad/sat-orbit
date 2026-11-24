@@ -25,7 +25,7 @@ Updated: 2026-11-24
 - [x] Allow choosing observer latitude and longitude by clicking the globe, then saving it as a ground station.
 - [x] Support selecting multiple catalogue satellites and show each selected satellite with its orbit on the globe.
 - [x] Add Cesium controls for satellite imagery, 2D/3D view, star background, Sun and Moon visibility.
-- [x] Add five clearly labeled synthetic LEO satellites for UI exploration when live data is unavailable.
+- [x] Add five recognizable LEO spacecraft (ISS, NOAA 19, Landsat 9, Terra and Cartosat 2A) using fixed SatNOGS sample TLEs when live data is unavailable.
 - [x] Reduce upstream traffic with a persistent disk cache, two-hour default refresh, request spacing and a retry cooldown.
 - [x] Use the Lucide satellite icon for catalogue and selected-object markers.
 
@@ -41,8 +41,8 @@ Updated: 2026-11-24
 ### Orbit coverage and visualisation
 
 - [ ] Add representative MEO navigation satellites, GEO satellites and HEO/Molniya satellites to the live catalogue experience.
-- [ ] Adapt visible trajectory duration to each satellite’s orbital period, so GEO/HEO paths show useful arcs as well as LEO paths.
-- [ ] Adapt trajectory sampling to motion speed and curvature for smooth paths across orbit classes.
+- [x] Adapt visible trajectory duration to each satellite’s orbital period, capped at 24 hours by the orbit API.
+- [x] Adapt trajectory sampling to orbital duration, targeting roughly 360 samples while retaining finer steps for fast LEO motion.
 - [ ] Preserve search, category filters and multi-selection across all orbit classes.
 - [ ] Smooth orbit paths and ground tracks; fade their ends and add a subtle direction arrow.
 - [ ] Add a country-name label overlay toggle.
@@ -81,4 +81,4 @@ Updated: 2026-11-24
 
 ## Notes
 
-Satellite positions are propagated predictions from TLE data, not live GPS telemetry. The five synthetic LEO entries are for UI exploration only and are not real spacecraft. ESA DISCOSweb is planned for satellite metadata; CelesTrak remains the current orbital-element source. NASA GIBS supplies geospatial imagery layers, so satellite-specific captured imagery must be verified before presenting it as such. During the latest browser check CelesTrak returned HTTP 403; the demo catalogue keeps the interface usable while live data is unavailable.
+Satellite positions are propagated predictions from TLE data, not live GPS telemetry. The five offline sample entries use real spacecraft identities but fixed SatNOGS TLE snapshots, clearly labeled with their age; they are not refreshed unless live CelesTrak records are available. ESA DISCOSweb is planned for satellite metadata; CelesTrak remains the current orbital-element source. NASA GIBS supplies geospatial imagery layers, so satellite-specific captured imagery must be verified before presenting it as such. During the latest browser check CelesTrak returned HTTP 403; the demo catalogue keeps the interface usable while live data is unavailable.

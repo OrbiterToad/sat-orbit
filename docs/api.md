@@ -8,13 +8,13 @@ All routes are under `/api`. The interactive OpenAPI page is available at `/docs
 
 ## Satellite catalogue and propagation
 
-`GET /satellites` returns the configured CelesTrak group, cached on disk and in memory for `TLE_REFRESH_SECONDS` (default two hours). The catalogue also includes five clearly marked synthetic LEO demo objects (`is_demo: true`). If the provider is unavailable, the last cached catalogue is served; a fresh installation still has the demo objects. Provider errors trigger a `TLE_ERROR_COOLDOWN_SECONDS` retry cooldown, and upstream requests are spaced by `TLE_MIN_REQUEST_INTERVAL_SECONDS`.
+`GET /satellites` returns the configured CelesTrak group, cached on disk and in memory for `TLE_REFRESH_SECONDS` (default two hours). The catalogue also includes five real LEO identities with fixed SatNOGS sample TLEs (`is_demo: true`) for offline UI exploration. The sample TLE epoch and age remain visible so they are not mistaken for fresh data. If the provider is unavailable, the last cached catalogue is served; a fresh installation still has the sample objects. Provider errors trigger a `TLE_ERROR_COOLDOWN_SECONDS` retry cooldown, and upstream requests are spaced by `TLE_MIN_REQUEST_INTERVAL_SECONDS`.
 
 `GET /satellites/{norad_id}` returns the latest available TLE lines and derived orbital parameters.
 
 `GET /satellites/{norad_id}/position?at=2026-11-24T21:00:00Z` propagates one position. The optional `at` parameter is an ISO-8601 timestamp; naive timestamps are interpreted as UTC. The response includes geodetic coordinates, speed, ECEF and ground-projection positions, TLE age and orbital parameters.
 
-`GET /satellites/{norad_id}/orbit?at=...&minutes=100&step_seconds=60` returns sampled future positions. `minutes` is limited to 1–1440 and `step_seconds` to 10–3600.
+`GET /satellites/{norad_id}/orbit?at=...&minutes=100&step_seconds=60` returns sampled future positions. The frontend sizes these requests from the satellite period (about 1.05 orbits, up to 24 hours) and targets roughly 360 trajectory vertices, with a finer 10-second minimum step for LEO objects. `minutes` is limited to 1–1440 and `step_seconds` to 10–3600.
 
 `GET /satellites/{norad_id}/passes?groundstation_id=1&at=...&hours=24&step_seconds=60` predicts visibility windows for a saved ground station. `hours` is limited to 1–48 and `step_seconds` to 10–300. Rise and set times are interpolated between propagation samples; peak elevation and azimuth are reported from the highest sampled point in each pass.
 
