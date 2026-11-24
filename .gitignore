@@ -9,4 +9,5 @@ node_modules/
 dist/
 frontend/.env.local
 backend/.data/
+data/
 .DS_Store

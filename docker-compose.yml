@@ -5,13 +5,29 @@ services:
       CELESTRAK_URL: ${CELESTRAK_URL:-https://celestrak.org/NORAD/elements/gp.php}
       CELESTRAK_GROUP: ${CELESTRAK_GROUP:-visual}
       TLE_REFRESH_SECONDS: ${TLE_REFRESH_SECONDS:-3600}
+      DATA_DIR: /data
     ports:
       - "8000:8000"
+    volumes:
+      - ./data:/data
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   frontend:
     build: ./frontend
     ports:
       - "5173:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

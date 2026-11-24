@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
+from math import cos, pi, radians, sin
 
 import astropy.units as u
+import numpy as np
 from astropy.coordinates import TEME, ITRS, CartesianRepresentation, EarthLocation
 from astropy.time import Time
 from astropy.utils import iers
@@ -13,7 +15,7 @@ def orbital_parameters(tle) -> dict:
     inclination = float(tle.line2[8:16])
     eccentricity = float(f"0.{tle.line2[26:33].strip()}")
     mean_motion_rev_day = float(tle.line2[52:63])
-    mean_motion_rad_s = mean_motion_rev_day * 2 * 3.141592653589793 / 86400
+    mean_motion_rad_s = mean_motion_rev_day * 2 * pi / 86400
     semi_major_axis_km = (398600.4418 / mean_motion_rad_s**2) ** (1 / 3)
     earth_radius_km = 6378.137
     return {
@@ -23,11 +25,11 @@ def orbital_parameters(tle) -> dict:
         "perigee_altitude_km": round(semi_major_axis_km * (1 - eccentricity) - earth_radius_km, 1),
     }
 
-def position_at(tle, at: datetime) -> dict:
+def position_at(tle, at: datetime, satellite=None) -> dict:
     if at.tzinfo is None:
         at = at.replace(tzinfo=timezone.utc)
     at = at.astimezone(timezone.utc)
-    satellite = Satrec.twoline2rv(tle.line1, tle.line2)
+    satellite = satellite or Satrec.twoline2rv(tle.line1, tle.line2)
     jd, fr = jday(at.year, at.month, at.day, at.hour, at.minute, at.second + at.microsecond / 1e6)
     error, r, v = satellite.sgp4(jd, fr)
     if error:
@@ -41,3 +43,58 @@ def position_at(tle, at: datetime) -> dict:
 
 def orbit_at(tle, start: datetime, minutes: int, step_seconds: int) -> list[dict]:
     return [position_at(tle, start + timedelta(seconds=offset)) for offset in range(0, minutes * 60 + 1, step_seconds)]
+
+def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, step_seconds: int = 60) -> list[dict]:
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    start = start.astimezone(timezone.utc)
+    threshold = station["min_elevation_deg"]
+    propagator = Satrec.twoline2rv(tle.line1, tle.line2)
+    observer = EarthLocation.from_geodetic(station["longitude"] * u.deg, station["latitude"] * u.deg, station["altitude_m"] * u.m)
+    total_seconds = hours * 3600
+    offsets = list(range(0, total_seconds, step_seconds))
+    if not offsets or offsets[-1] != total_seconds:
+        offsets.append(total_seconds)
+    times = [start + timedelta(seconds=offset) for offset in offsets]
+    julian_dates = [jday(at.year, at.month, at.day, at.hour, at.minute, at.second + at.microsecond / 1e6) for at in times]
+    errors, positions, _ = propagator.sgp4_array(np.asarray([item[0] for item in julian_dates]), np.asarray([item[1] for item in julian_dates]))
+    if np.any(errors):
+        first_error = int(errors[np.flatnonzero(errors)[0]])
+        raise ValueError(f"SGP4 propagation failed with error code {first_error}.")
+    obstimes = Time(times)
+    teme = TEME(CartesianRepresentation(positions[:, 0] * u.km, positions[:, 1] * u.km, positions[:, 2] * u.km), obstime=obstimes)
+    ecef = teme.transform_to(ITRS(obstime=obstimes)).cartesian.xyz.to_value(u.km).T
+    ox, oy, oz = (component.to_value(u.km) for component in observer.geocentric)
+    dx, dy, dz = ecef[:, 0] - ox, ecef[:, 1] - oy, ecef[:, 2] - oz
+    lat, lon = radians(station["latitude"]), radians(station["longitude"])
+    east = -sin(lon) * dx + cos(lon) * dy
+    north = -sin(lat) * cos(lon) * dx - sin(lat) * sin(lon) * dy + cos(lat) * dz
+    up = cos(lat) * cos(lon) * dx + cos(lat) * sin(lon) * dy + sin(lat) * dz
+    azimuths = (np.degrees(np.arctan2(east, north)) + 360) % 360
+    elevations = np.degrees(np.arctan2(up, np.hypot(east, north)))
+    samples = list(zip(times, azimuths.tolist(), elevations.tolist()))
+
+    def crossing_time(first, second):
+        fraction = (threshold - first[2]) / (second[2] - first[2])
+        return first[0] + timedelta(seconds=(second[0] - first[0]).total_seconds() * fraction)
+
+    passes = []
+    in_pass = samples[0][2] >= threshold
+    rise = start if in_pass else None
+    peak = samples[0] if in_pass else None
+    for previous, current in zip(samples, samples[1:]):
+        if not in_pass and previous[2] < threshold <= current[2]:
+            in_pass = True
+            rise = crossing_time(previous, current)
+            peak = current
+        if in_pass and peak and current[2] > peak[2]:
+            peak = current
+        if in_pass and previous[2] >= threshold > current[2]:
+            setting = crossing_time(previous, current)
+            passes.append({"rise_time": rise.isoformat().replace("+00:00", "Z"), "peak_time": peak[0].isoformat().replace("+00:00", "Z"), "set_time": setting.isoformat().replace("+00:00", "Z"), "max_elevation_deg": round(peak[2], 1), "azimuth_at_peak_deg": round(peak[1], 1), "ongoing": False})
+            in_pass = False
+            rise = None
+            peak = None
+    if in_pass and rise and peak:
+        passes.append({"rise_time": rise.isoformat().replace("+00:00", "Z"), "peak_time": peak[0].isoformat().replace("+00:00", "Z"), "set_time": None, "max_elevation_deg": round(peak[2], 1), "azimuth_at_peak_deg": round(peak[1], 1), "ongoing": True})
+    return passes

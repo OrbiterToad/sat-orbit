@@ -1,0 +1,29 @@
+# API reference
+
+All routes are under `/api`. The interactive OpenAPI page is available at `/docs`.
+
+## Health
+
+`GET /health` returns `{ "status": "ok", "service": "sat-orbit-api" }` when the API process is ready to serve requests.
+
+## Satellite catalogue and propagation
+
+`GET /satellites` returns the configured CelesTrak group, cached for `TLE_REFRESH_SECONDS` (default one hour). Each entry includes the NORAD ID, object name, inferred orbital class, TLE epoch and element age.
+
+`GET /satellites/{norad_id}` returns the latest available TLE lines and derived orbital parameters.
+
+`GET /satellites/{norad_id}/position?at=2026-11-24T21:00:00Z` propagates one position. The optional `at` parameter is an ISO-8601 timestamp; naive timestamps are interpreted as UTC. The response includes geodetic coordinates, speed, ECEF and ground-projection positions, TLE age and orbital parameters.
+
+`GET /satellites/{norad_id}/orbit?at=...&minutes=100&step_seconds=60` returns sampled future positions. `minutes` is limited to 1–1440 and `step_seconds` to 10–3600.
+
+`GET /satellites/{norad_id}/passes?groundstation_id=1&at=...&hours=24&step_seconds=60` predicts visibility windows for a saved ground station. `hours` is limited to 1–48 and `step_seconds` to 10–300. Rise and set times are interpolated between propagation samples; peak elevation and azimuth are reported from the highest sampled point in each pass.
+
+## Ground stations
+
+`GET /groundstations` lists saved stations.
+
+`POST /groundstations` creates a station with JSON fields `name`, `latitude`, `longitude`, and optional `altitude_m` (default 0) and `min_elevation_deg` (default 10). Latitude and longitude are degrees; altitude is metres. SQLite stores stations in the mounted data directory.
+
+## Units and errors
+
+Satellite distance fields use kilometres, speed uses kilometres per second, angular fields use degrees, and response timestamps use UTC. Unknown NORAD IDs return 404, invalid ranges return 422, and unavailable CelesTrak data returns 503.

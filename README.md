@@ -45,8 +45,11 @@ Vite proxies `/api` to `localhost:8000`. To use another API URL, set `VITE_API_B
 | GET | `/api/satellites/{norad_id}` | Satellite metadata and latest TLE |
 | GET | `/api/satellites/{norad_id}/position?at=<ISO-8601>` | Position, ground projection and TLE-derived orbital parameters |
 | GET | `/api/satellites/{norad_id}/orbit?minutes=100&step_seconds=60` | Predicted trajectory samples |
+| GET | `/api/groundstations` | Saved observer locations |
+| POST | `/api/groundstations` | Save an observer location |
+| GET | `/api/satellites/{norad_id}/passes?groundstation_id=1&hours=24` | Upcoming visibility windows for a saved station |
 
-Distances use kilometres, velocity uses kilometres per second, and timestamps are UTC. Satellite positions are predictions whose accuracy depends on TLE age and quality. Orbit samples include both spacecraft coordinates and projected surface coordinates for drawing the ground track.
+Distances use kilometres, velocity uses kilometres per second, and timestamps are UTC. Satellite positions are predictions whose accuracy depends on TLE age and quality. Orbit samples include both spacecraft coordinates and projected surface coordinates for drawing the ground track. Ground stations are stored in SQLite under `./data` in Docker, so they survive a container restart. Pass predictions use a configurable minimum elevation angle and sample the requested period at one-minute intervals by default.
 
 ## Repository layout
 
@@ -54,5 +57,5 @@ Distances use kilometres, velocity uses kilometres per second, and timestamps ar
 backend/   FastAPI API, CelesTrak retrieval, SGP4 and coordinate conversion
 frontend/  React, TypeScript, Vite and CesiumJS dashboard
 docs/      Architecture and orbital mechanics notes
-           Roadmap checklist and current milestone status
+           API reference and roadmap checklist
 ```

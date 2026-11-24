@@ -4,11 +4,15 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.groundstations import router as groundstations_router
+from app.services.groundstation_service import get_groundstation
 from app.services.tle_service import get_catalog, get_tle
 from app.services.orbital_engine import position_at, orbit_at, orbital_parameters
+from app.services.orbital_engine import passes_for_station
 
 app = FastAPI(title="sat-orbit API", version="0.1.0", description="Satellite positions predicted from public orbital elements.")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://localhost"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(groundstations_router)
 
 @app.get("/api/health")
 def health():
@@ -49,6 +53,27 @@ async def satellite_orbit(satellite_id: int, at: datetime | None = None, minutes
         raise HTTPException(422, "minutes must be 1–1440 and step_seconds 10–3600.")
     try:
         return {"satellite_id": satellite_id, "positions": orbit_at(await get_tle(satellite_id), at or datetime.now(timezone.utc), minutes, step_seconds)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(503, "Orbital elements are temporarily unavailable.") from exc
+
+@app.get("/api/satellites/{satellite_id}/passes")
+async def satellite_passes(satellite_id: int, groundstation_id: int, at: datetime | None = None, hours: int = 24, step_seconds: int = 60):
+    if hours < 1 or hours > 48 or step_seconds < 10 or step_seconds > 300:
+        raise HTTPException(422, "hours must be 1–48 and step_seconds 10–300.")
+    station = get_groundstation(groundstation_id)
+    if not station:
+        raise HTTPException(404, "Ground station not found.")
+    start = at or datetime.now(timezone.utc)
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    start = start.astimezone(timezone.utc)
+    try:
+        passes = passes_for_station(await get_tle(satellite_id), station, start, hours, step_seconds)
+        return {"satellite_id": satellite_id, "groundstation": station, "start_time": start.isoformat().replace("+00:00", "Z"), "hours": hours, "minimum_elevation_deg": station["min_elevation_deg"], "passes": passes}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
