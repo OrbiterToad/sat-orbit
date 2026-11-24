@@ -45,7 +45,7 @@ Updated: 2026-11-24
 - [x] Adapt trajectory sampling to orbital duration, targeting roughly 360 samples while retaining finer steps for fast LEO motion.
 - [ ] Preserve search, category filters and multi-selection across all orbit classes.
 - [ ] Smooth orbit paths and ground tracks; fade their ends and add a subtle direction arrow.
-- [ ] Add a country-name label overlay toggle.
+- [x] Add a country-name label overlay toggle using an ArcGIS country/place reference layer over a no-label dark basemap.
 
 ### Selection, dashboard and settings
 
@@ -75,10 +75,10 @@ Updated: 2026-11-24
 1. Improve observation-point selection from the map and pass information.
 2. Adapt orbit path length and sampling across LEO, MEO, GEO and HEO.
 3. Add visual polish (smooth/fading paths, direction arrows, text sizing, keyboard/motion support).
-4. Add country-name labels and persist selected objects, observation locations, map settings and simulation speed.
+4. Persist selected objects, observation locations, map settings and simulation speed.
 5. Integrate DISCOSweb metadata and investigate which GIBS imagery can honestly be associated with selected objects.
 6. Finish release documentation/deployment work.
 
 ## Notes
 
-Satellite positions are propagated predictions from TLE data, not live GPS telemetry. The five offline sample entries use real spacecraft identities but fixed SatNOGS TLE snapshots, clearly labeled with their age; they are not refreshed unless live CelesTrak records are available. ESA DISCOSweb is planned for satellite metadata; CelesTrak remains the current orbital-element source. NASA GIBS supplies geospatial imagery layers, so satellite-specific captured imagery must be verified before presenting it as such. During the latest browser check CelesTrak returned HTTP 403; the demo catalogue keeps the interface usable while live data is unavailable.
+Satellite positions are propagated predictions from TLE data, not live GPS telemetry. The five offline sample entries use real spacecraft identities but fixed SatNOGS TLE snapshots, clearly labeled with their age; they are not refreshed unless live CelesTrak records are available. ESA DISCOSweb is planned for satellite metadata; CelesTrak remains the current orbital-element source. NASA GIBS supplies geospatial imagery layers, so satellite-specific captured imagery must be verified before presenting it as such. The country-label toggle overlays Esri's World Boundaries and Places reference map on a CARTO dark no-label basemap, making the labels removable. During the latest browser check CelesTrak returned HTTP 403; the demo catalogue keeps the interface usable while live data is unavailable.

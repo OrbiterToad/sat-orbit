@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArcGisMapServerImageryProvider, ArcType, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Entity, ImageryLayer, Ion, Moon, OpenStreetMapImageryProvider, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, Viewer } from 'cesium'
+import { ArcGisMapServerImageryProvider, ArcType, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 
@@ -21,8 +21,9 @@ export default function App() {
   const satelliteRef = useRef<Entity | null>(null)
   const stationMarkerRef = useRef<Entity | null>(null)
   const mapPickingRef = useRef(false)
-  const osmLayerRef = useRef<ImageryLayer | null>(null)
+  const baseLayerRef = useRef<ImageryLayer | null>(null)
   const satelliteLayerRef = useRef<ImageryLayer | null>(null)
+  const countryLabelsLayerRef = useRef<ImageryLayer | null>(null)
   const [position, setPosition] = useState<Position | null>(null)
   const [satellites, setSatellites] = useState<Satellite[]>([])
   const [selectedId, setSelectedId] = useState(25544)
@@ -48,6 +49,8 @@ export default function App() {
   const [showStars, setShowStars] = useState(true)
   const [showSun, setShowSun] = useState(false)
   const [showMoon, setShowMoon] = useState(false)
+  const [showCountryLabels, setShowCountryLabels] = useState(false)
+  const [countryLabelsError, setCountryLabelsError] = useState('')
   const [showSatelliteImagery, setShowSatelliteImagery] = useState(false)
   const [use2D, setUse2D] = useState(false)
   const [imageryError, setImageryError] = useState('')
@@ -87,7 +90,7 @@ export default function App() {
     if (!globeEl.current) return
     Ion.defaultAccessToken = ''
     const viewer = new Viewer(globeEl.current, { animation: false, timeline: false, baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false, skyBox: false, skyAtmosphere: false, baseLayer: false, terrainProvider: undefined })
-    osmLayerRef.current = viewer.imageryLayers.addImageryProvider(new OpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' }))
+    baseLayerRef.current = viewer.imageryLayers.addImageryProvider(new UrlTemplateImageryProvider({ url: 'https://basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png', credit: new Credit('© OpenStreetMap contributors © CARTO') }))
     viewer.scene.backgroundColor = Color.fromCssColorString('#070b12')
     viewer.scene.globe.baseColor = Color.fromCssColorString('#111b29')
     viewer.scene.globe.showGroundAtmosphere = false
@@ -122,7 +125,14 @@ export default function App() {
       satelliteLayerRef.current = viewer.imageryLayers.addImageryProvider(provider)
       setImageryReady(true)
     }).catch(() => { if (!cancelled) setImageryError('Satellite imagery is currently unavailable.') })
-    return () => { cancelled = true; clickHandler.destroy(); viewer.destroy(); viewerRef.current = null; osmLayerRef.current = null; satelliteLayerRef.current = null }
+    ArcGisMapServerImageryProvider.fromUrl('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer', { enablePickFeatures: false }).then((provider) => {
+      if (cancelled) return
+      countryLabelsLayerRef.current = viewer.imageryLayers.addImageryProvider(provider)
+      countryLabelsLayerRef.current.show = showCountryLabels
+      if (showCountryLabels) viewer.imageryLayers.raiseToTop(countryLabelsLayerRef.current)
+      viewer.scene.requestRender()
+    }).catch(() => { if (!cancelled) setCountryLabelsError('Country labels are currently unavailable.') })
+    return () => { cancelled = true; clickHandler.destroy(); viewer.destroy(); viewerRef.current = null; baseLayerRef.current = null; satelliteLayerRef.current = null; countryLabelsLayerRef.current = null }
   }, [])
 
   useEffect(() => {
@@ -139,10 +149,20 @@ export default function App() {
     if (!viewer) return
     const layer = satelliteLayerRef.current
     if (layer) layer.show = showSatelliteImagery
-    if (osmLayerRef.current && layer) osmLayerRef.current.show = !showSatelliteImagery
+    if (baseLayerRef.current && layer) baseLayerRef.current.show = !showSatelliteImagery
+    if (showCountryLabels && countryLabelsLayerRef.current) viewer.imageryLayers.raiseToTop(countryLabelsLayerRef.current)
     if (use2D && viewer.scene.mode === SceneMode.SCENE3D) viewer.scene.morphTo2D(1.2)
     if (!use2D && viewer.scene.mode === SceneMode.SCENE2D) viewer.scene.morphTo3D(1.2)
-  }, [showSatelliteImagery, use2D, imageryReady])
+  }, [showSatelliteImagery, showCountryLabels, use2D, imageryReady])
+
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const layer = countryLabelsLayerRef.current
+    if (!viewer || !layer) return
+    layer.show = showCountryLabels
+    if (showCountryLabels) viewer.imageryLayers.raiseToTop(layer)
+    viewer.scene.requestRender()
+  }, [showCountryLabels])
 
   useEffect(() => {
     const viewer = viewerRef.current
@@ -378,10 +398,11 @@ export default function App() {
     </footer>
     {showSettings&&<div className="settings-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setShowSettings(false)}}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><header><div><span className="eyebrow">PREFERENCES</span><h2 id="settings-title">Settings</h2></div><button className="icon-button" aria-label="Close settings" onClick={()=>setShowSettings(false)}><X size={17}/></button></header><div className="settings-options">
       <label><span><strong>Satellite imagery</strong><small>Use the ArcGIS World Imagery basemap.</small></span><input type="checkbox" checked={showSatelliteImagery} onChange={(event)=>{setShowSatelliteImagery(event.target.checked);setImageryError('')}}/></label>
+      <label><span><strong>Country labels</strong><small>Show country names and borders on the map.</small></span><input type="checkbox" checked={showCountryLabels} onChange={(event)=>{setShowCountryLabels(event.target.checked);setCountryLabelsError('')}}/></label>
       <label><span><strong>2D map</strong><small>Switch between flat and 3D globe views.</small></span><input type="checkbox" checked={use2D} onChange={(event)=>setUse2D(event.target.checked)}/></label>
       <label><span><strong>Star background</strong><small>Available in 3D; fades out in 2D.</small></span><input type="checkbox" checked={showStars} onChange={(event)=>setShowStars(event.target.checked)}/></label>
       <label><span><strong>Sun</strong><small>Show the Cesium Sun object in 3D.</small></span><input type="checkbox" checked={showSun} onChange={(event)=>setShowSun(event.target.checked)}/></label>
       <label><span><strong>Moon</strong><small>Show the Cesium Moon object in 3D.</small></span><input type="checkbox" checked={showMoon} onChange={(event)=>setShowMoon(event.target.checked)}/></label>
-    </div>{imageryError&&<p className="settings-error">{imageryError}</p>}</section></div>}
+    </div>{imageryError&&<p className="settings-error">{imageryError}</p>}{countryLabelsError&&<p className="settings-error">{countryLabelsError}</p>}</section></div>}
   </main>
 }
