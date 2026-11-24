@@ -3,8 +3,11 @@ import { ArcGisMapServerImageryProvider, ArcType, Cartesian3, Cartographic, Colo
 import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 
-type Position = { satellite_id: number; name: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; is_demo?: boolean; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
-type Satellite = { id: number; norad_id: number; name: string; category: string; tle_age_hours: number; is_demo?: boolean }
+type Position = { satellite_id: number; name: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
+type Satellite = { id: number; norad_id: number; name: string; category: string; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean }
+type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
+type MetadataResponse = { available: boolean; fetched_at: string; source: string; source_url: string; cache_stale?: boolean; metadata: DiscosMetadata | null }
+type GIBSImagery = { available: boolean; source?: string; source_url?: string; layer_id?: string; platform?: string; title?: string; imagery_date?: string; requested_date?: string; image_url?: string; message?: string; note: string }
 type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
 type PassPrediction = { rise_time: string; peak_time: string; set_time: string | null; max_elevation_deg: number; azimuth_at_peak_deg: number; ongoing: boolean }
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -13,6 +16,17 @@ const trajectoryRequest = (periodMinutes: number) => {
   // Aim for roughly 360 vertices, with a 10-second floor for fast LEO motion.
   const stepSeconds = Math.min(120, Math.max(10, Math.round(minutes * 60 / 360)))
   return `minutes=${minutes}&step_seconds=${stepSeconds}`
+}
+const formatUtc = (value: string) => `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))} UTC`
+const formatDimensions = (dimensions: DiscosMetadata['dimensions_m']) => {
+  const parts = [
+    dimensions.width != null ? `W ${dimensions.width} m` : null,
+    dimensions.height != null ? `H ${dimensions.height} m` : null,
+    dimensions.depth != null ? `D ${dimensions.depth} m` : null,
+    dimensions.diameter != null ? `Ø ${dimensions.diameter} m` : null,
+    dimensions.span != null ? `Span ${dimensions.span} m` : null,
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : 'Not supplied by ESA'
 }
 
 export default function App() {
@@ -25,9 +39,13 @@ export default function App() {
   const satelliteLayerRef = useRef<ImageryLayer | null>(null)
   const countryLabelsLayerRef = useRef<ImageryLayer | null>(null)
   const [position, setPosition] = useState<Position | null>(null)
+  const [discosMetadata, setDiscosMetadata] = useState<MetadataResponse | null>(null)
+  const [discosLoading, setDiscosLoading] = useState(false)
+  const [discosError, setDiscosError] = useState('')
+  const [gibsImagery, setGibsImagery] = useState<GIBSImagery | null>(null)
+  const [gibsLoading, setGibsLoading] = useState(false)
   const [satellites, setSatellites] = useState<Satellite[]>([])
   const [selectedId, setSelectedId] = useState(25544)
-  const [selectedIds, setSelectedIds] = useState<number[]>([25544])
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('ALL')
   const [groundStations, setGroundStations] = useState<GroundStation[]>([])
@@ -60,6 +78,7 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState(true)
   const [speed, setSpeed] = useState(1)
   const timeBucket = Math.floor(simulationTime.getTime() / 10_000)
+  const imageryDate = simulationTime.toISOString().slice(0, 10)
   const timeOffset = Math.round((simulationTime.getTime() - wallClock) / 1000)
   const sliderOffset = Math.max(-1800, Math.min(1800, timeOffset))
   const markerPercent = ((sliderOffset + 1800) / 3600) * 100
@@ -67,17 +86,6 @@ export default function App() {
   const availableCategories = Array.from(new Set(satellites.map((satellite) => satellite.category))).sort()
   const visibleSatellites = satellites.filter((satellite) => (category === 'ALL' || satellite.category === category) && `${satellite.name} ${satellite.norad_id}`.toLowerCase().includes(query.toLowerCase()))
 
-  const toggleSatelliteSelection = (id: number) => {
-    if (selectedIds.includes(id)) {
-      if (selectedIds.length === 1) return
-      const remaining = selectedIds.filter((selected) => selected !== id)
-      setSelectedIds(remaining)
-      if (selectedId === id) setSelectedId(remaining[0])
-    } else {
-      setSelectedIds((current) => [...current, id])
-      setSelectedId(id)
-    }
-  }
 
   useEffect(() => {
     if (!showSettings) return
@@ -189,6 +197,30 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    let alive = true
+    setDiscosLoading(true)
+    setDiscosError('')
+    setDiscosMetadata(null)
+    fetch(`${API}/satellites/${selectedId}/metadata`).then(async (response) => {
+      if (!response.ok) throw new Error(response.status === 503 ? 'DISCOSweb is not configured or is temporarily unavailable.' : 'ESA metadata is temporarily unavailable.')
+      return await response.json() as MetadataResponse
+    }).then((data) => { if (alive) setDiscosMetadata(data) }).catch((e) => { if (alive) setDiscosError(e instanceof Error ? e.message : 'Unable to load ESA metadata.') }).finally(() => { if (alive) setDiscosLoading(false) })
+    return () => { alive = false }
+  }, [selectedId])
+
+  useEffect(() => {
+    let alive = true
+    setGibsLoading(true)
+    setGibsImagery(null)
+    const at = encodeURIComponent(`${imageryDate}T23:59:59Z`)
+    fetch(`${API}/satellites/${selectedId}/imagery?at=${at}`).then(async (response) => {
+      if (!response.ok) throw new Error('NASA GIBS imagery is temporarily unavailable.')
+      return await response.json() as GIBSImagery
+    }).then((data) => { if (alive) setGibsImagery(data) }).catch((e) => { if (alive) setGibsImagery({ available: false, message: e instanceof Error ? e.message : 'Unable to load NASA imagery metadata.', note: 'NASA GIBS provides Earth-observation visualizations rather than spacecraft photographs.' }) }).finally(() => { if (alive) setGibsLoading(false) })
+    return () => { alive = false }
+  }, [selectedId, imageryDate])
+
+  useEffect(() => {
     if (groundStationId === '') { setPredictedPasses([]); return }
     let alive = true
     const loadPasses = async () => {
@@ -238,7 +270,6 @@ export default function App() {
           setSatellites(data)
           if (data.length && !data.some((item) => item.id === selectedId)) {
             setSelectedId(data[0].id)
-            setSelectedIds([data[0].id])
           }
         }
       } catch (e) { if (alive) setError(e instanceof Error ? e.message : 'Unable to load satellite catalogue.') }
@@ -288,53 +319,6 @@ export default function App() {
     return () => { alive = false }
   }, [follow, showGroundTrack, selectedId, timeBucket])
 
-  useEffect(() => {
-    let alive = true
-    const viewer = viewerRef.current
-    if (!viewer) return
-    const otherIds = selectedIds.filter((id) => id !== selectedId)
-    const refresh = async () => {
-      await Promise.all(otherIds.map(async (id) => {
-        try {
-          const at = encodeURIComponent(simulationTime.toISOString())
-          const positionResponse = await fetch(`${API}/satellites/${id}/position?at=${at}`)
-          if (!positionResponse.ok) return
-          const data = await positionResponse.json() as Position
-          const orbitResponse = await fetch(`${API}/satellites/${id}/orbit?at=${at}&${trajectoryRequest(data.orbital_parameters.orbital_period_minutes)}`)
-          if (!orbitResponse.ok) return
-          const orbitData = await orbitResponse.json() as {positions: Position[]}
-          if (!alive) return
-          const markerId = `satellite-${id}`
-          const positionCartesian = Cartesian3.fromElements(data.ecef_km[0] * 1000, data.ecef_km[1] * 1000, data.ecef_km[2] * 1000)
-          const marker = viewer.entities.getById(markerId)
-          if (marker) {
-            marker.position = new ConstantPositionProperty(positionCartesian)
-            marker.show = true
-          } else {
-            viewer.entities.add({ id: markerId, name: data.name, position: positionCartesian, point: { pixelSize: 9, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 2 }, label: { text: data.name, font: '500 10px Inter, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -17, 0) } })
-          }
-          const coords = orbitData.positions.map((item) => Cartesian3.fromElements(item.ecef_km[0] * 1000, item.ecef_km[1] * 1000, item.ecef_km[2] * 1000))
-          const groundCoords = orbitData.positions.map((item) => Cartesian3.fromElements(item.ground_ecef_km[0] * 1000, item.ground_ecef_km[1] * 1000, item.ground_ecef_km[2] * 1000))
-          const orbitEntityId = `orbit-${id}`
-          const orbitEntity = viewer.entities.getById(orbitEntityId)
-          if (orbitEntity?.polyline) orbitEntity.polyline.positions = new ConstantProperty(coords)
-          else viewer.entities.add({ id: orbitEntityId, polyline: { positions: coords, width: 2, material: Color.fromCssColorString('#a2b5ce').withAlpha(.48), arcType: ArcType.NONE } })
-          const groundEntityId = `ground-track-${id}`
-          const groundEntity = viewer.entities.getById(groundEntityId)
-          if (groundEntity?.polyline) groundEntity.polyline.positions = new ConstantProperty(groundCoords)
-          else viewer.entities.add({ id: groundEntityId, show: showGroundTrack, polyline: { positions: groundCoords, width: 2, material: Color.fromCssColorString('#d4ef75').withAlpha(.8), arcType: ArcType.GEODESIC } })
-          if (groundEntity) groundEntity.show = showGroundTrack
-        } catch { /* Keep other selected objects visible when one request fails. */ }
-      }))
-    }
-    refresh()
-    for (const entity of [...viewer.entities.values]) {
-      const match = entity.id.match(/^(satellite|orbit|ground-track)-(\d+)$/)
-      if (match && !selectedIds.includes(Number(match[2]))) viewer.entities.remove(entity)
-    }
-    return () => { alive = false }
-  }, [selectedIds, selectedId, timeBucket, showGroundTrack])
-
   const viewer = () => viewerRef.current
   return <main className="app-shell">
     <header className="topbar">
@@ -347,9 +331,9 @@ export default function App() {
         <div className="panel-heading"><div><span className="eyebrow">SPACE OBJECTS</span><h2>Satellites <span className="count">{satellites.length.toString().padStart(2,'0')}</span></h2></div><button className="icon-button small"><SlidersHorizontal size={16}/></button></div>
         <label className="search"><Search size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search name or NORAD ID..."/><kbd>{satellites.length}</kbd></label>
         <div className="filter-row">{['ALL',...availableCategories].map((item)=><button key={item} className={`filter ${category===item?'active':''}`} onClick={()=>setCategory(item)}>{item==='ALL'?'All':item} {item==='ALL'&&<span>{satellites.length}</span>}</button>)}</div>
-        <div className="section-label">CATALOGUE <span>{selectedIds.length} SELECTED · {visibleSatellites.length} / {satellites.length}</span></div>
-        <div className="satellite-list">{visibleSatellites.map((satellite)=><button key={satellite.id} className={`sat-card ${selectedIds.includes(satellite.id)?'selected':''}`} aria-pressed={selectedIds.includes(satellite.id)} onClick={()=>toggleSatelliteSelection(satellite.id)}><span className="sat-icon"><Satellite size={17}/></span><span className="sat-copy"><strong>{satellite.name}</strong><small>NORAD {satellite.norad_id} <i>·</i> {satellite.category}{satellite.is_demo&&<i>· SAMPLE</i>}</small></span>{selectedIds.includes(satellite.id)&&<span className="signal"><Signal size={15}/></span>}</button>)}{!visibleSatellites.length&&<div className="empty-list">No satellites match this filter.</div>}</div>
-        <div className="sidebar-bottom"><div className="data-status"><span className="status-icon"><Database size={15}/></span><div><b>ORBITAL DATA</b><small>{position ? `Updated ${Math.max(0, Math.round(position.tle_age_hours))}h ago` : 'Connecting to CelesTrak'}</small></div><span className="status-dot"/></div><div className="source-note">Positions are predictions based on orbital elements, not live satellite telemetry.</div></div>
+        <div className="section-label">CATALOGUE <span>{visibleSatellites.length} / {satellites.length}</span></div>
+        <div className="satellite-list">{visibleSatellites.map((satellite)=><button key={satellite.id} className={`sat-card ${selectedId===satellite.id?'selected':''}`} aria-pressed={selectedId===satellite.id} onClick={()=>setSelectedId(satellite.id)}><span className="sat-icon"><Satellite size={17}/></span><span className="sat-copy"><strong>{satellite.name}</strong><small>NORAD {satellite.norad_id} <i>·</i> {satellite.category}{satellite.is_demo&&<i>· SAMPLE</i>}{satellite.tle_stale&&<i className="stale-list-label">· STALE TLE</i>}</small></span>{selectedId===satellite.id&&<span className="signal"><Signal size={15}/></span>}</button>)}{!visibleSatellites.length&&<div className="empty-list">No satellites match this filter.</div>}</div>
+        <div className="sidebar-bottom"><div className="data-status"><span className="status-icon"><Database size={15}/></span><div><b>ORBITAL DATA</b><small>{position ? `${position.tle_stale?'STALE TLE':position.is_demo?'SAMPLE TLE':'TLE AGE'} · ${position.tle_age_hours.toFixed(1)}h` : 'Connecting to CelesTrak'}</small></div><span className="status-dot"/></div><div className="source-note">Positions are predictions based on orbital elements, not live satellite telemetry.</div></div>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe"/><div className="globe-vignette"/>
         {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK A POINT ON EARTH TO SET OBSERVER LOCATION</div>}
@@ -366,10 +350,12 @@ export default function App() {
           <button role="tab" aria-selected={rightTab==='about'} aria-label="About" title="About" className={rightTab==='about'?'active':''} onClick={()=>setRightTab('about')}><Info size={17}/></button>
         </nav>
         {rightTab==='object'&&<>
-          <div className="detail-top"><span className="eyebrow">SELECTED OBJECT</span></div><div className="object-title"><div className="large-orbit"><Satellite size={24}/></div><div><h1>{position?.name??selectedSatellite?.name??'Satellite'} <span>({position?.satellite_id??selectedId})</span></h1><div className="object-sub"><span className="live-dot"/> {position?.is_demo?'SAMPLE TLE':'ORBITAL TRACKING'} <i>·</i> {selectedSatellite?.category??'SATELLITE'}</div></div></div>
-          <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> CALCULATED POSITION</span><span className="live-text">● SGP4</span></div><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>
+          <div className="detail-top"><span className="eyebrow">SELECTED OBJECT</span></div><div className="object-title"><div className="large-orbit"><Satellite size={24}/></div><div><h1>{position?.name??selectedSatellite?.name??'Satellite'} <span>({position?.satellite_id??selectedId})</span></h1><div className="object-sub"><span className="live-dot"/> {position?.tle_stale?'STALE TLE':position?.is_demo?'SAMPLE TLE':position&&position.tle_age_hours>24?'AGING TLE':'ORBITAL TRACKING'} <i>·</i> {selectedSatellite?.category??'SATELLITE'}</div></div></div>
+          <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> PREDICTED POSITION</span><span className="live-text">● SGP4</span></div><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>
           <div className="section-label details-label">ORBITAL PARAMETERS</div><div className="metric-grid"><div className="metric"><small>INCLINATION</small><strong>{position?.orbital_parameters.inclination_deg.toFixed(2)??'—'}<span>°</span></strong></div><div className="metric"><small>ORBITAL PERIOD</small><strong>{position?.orbital_parameters.orbital_period_minutes.toFixed(1)??'—'} <span>min</span></strong></div><div className="metric"><small>APOGEE</small><strong>{position?.orbital_parameters.apogee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div><div className="metric"><small>PERIGEE</small><strong>{position?.orbital_parameters.perigee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div></div>
-          <div className="tle-card"><div className="tle-heading"><span><Layers3 size={14}/> ORBITAL ELEMENTS</span><span className="tle-age">AGE {position?`${position.tle_age_hours.toFixed(1)}H`:'—'}</span></div><p>{position?.is_demo?'Fixed SatNOGS sample TLE for UI exploration; its age reflects the element epoch.':'Two-Line Element data from CelesTrak.'} SGP4 propagation transformed from TEME to Earth-fixed coordinates.</p><div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span> {position?.is_demo?'SATNOGS SAMPLE':'CELESTRAK'} <i/> SGP4</div></div>
+          <div className="tle-card"><div className="tle-heading"><span><Layers3 size={14}/> ORBITAL ELEMENTS</span><span className={`tle-age ${position?.tle_stale?'stale':''}`}>{position?.tle_stale?'STALE · ':''}AGE {position?`${position.tle_age_hours.toFixed(1)}H`:'—'}</span></div><p className="tle-epoch">TLE EPOCH <b>{position?formatUtc(position.tle_epoch):'—'}</b></p><p>{position?.is_demo?'Fixed SatNOGS sample TLE for UI exploration.':'Two-Line Element data from CelesTrak.'} SGP4 propagation transformed from TEME to Earth-fixed coordinates; displayed positions are predictions.</p>{position?.tle_stale&&<p className="tle-warning">This TLE is more than 72 hours old. Predictions may be less accurate.</p>}<div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span> {position?.is_demo?'SATNOGS SAMPLE':'CELESTRAK'} <i/> SGP4</div></div>
+          <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> MISSION & SPACECRAFT</span><span className="data-source-tag">ESA DISCOS</span></div>{discosLoading?<p>Loading ESA metadata…</p>:discosError?<p className="data-empty">{discosError}</p>:!discosMetadata?.available||!discosMetadata.metadata?<p className="data-empty">No ESA metadata record is available for this NORAD ID.</p>:<><div className="metadata-grid"><div><small>MISSION</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>OBJECT TYPE</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>MASS</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>SHAPE</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>DIMENSIONS</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>LAUNCH</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>OPERATOR</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
+          <section className="tle-card imagery-card"><div className="tle-heading"><span><Globe2 size={13}/> NASA IMAGERY</span><span className="data-source-tag">GIBS</span></div>{gibsLoading?<p>Looking for matching imagery…</p>:gibsImagery?.available&&gibsImagery.image_url?<><img className="gibs-preview" src={gibsImagery.image_url} alt={`${gibsImagery.title} preview from ${gibsImagery.platform}, ${gibsImagery.imagery_date}`}/><div className="imagery-caption"><b>{gibsImagery.title}</b><span>{gibsImagery.platform} · {gibsImagery.imagery_date}</span><span><a href={gibsImagery.source_url} target="_blank" rel="noreferrer">NASA GIBS</a> · {gibsImagery.layer_id}</span><p>{gibsImagery.note}</p></div></>:<p className="data-empty">{gibsImagery?.message||'No relevant GIBS layer is available for this satellite.'} {gibsImagery?.note}</p>}</section>
           {error&&<div className="error-message">{error}. Ensure the API is running and CelesTrak is reachable.</div>}
         </>}
         {rightTab==='observation'&&<>
@@ -386,7 +372,7 @@ export default function App() {
         {rightTab==='about'&&<>
           <div className="detail-top"><span className="eyebrow">ABOUT SAT-ORBIT</span></div><h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">Satellite locations shown here are orbital predictions, not live GPS telemetry.</p>
           <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
-          <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live orbital elements when available. Five real LEO spacecraft identities with fixed SatNOGS sample TLEs are included for interface exploration when live data is unavailable. SGP4 provides the propagation model; coordinates and pass times are calculated by sat-orbit.</p></section>
+          <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA GIBS previews Earth-observation products for supported platforms, not photos of spacecraft. GIBS imagery uses its public WMTS/WMS services; TLE positions remain SGP4 predictions.</p></section>
           <section className="about-card"><h3>Inspiration</h3><p>Inspired by <a href="https://github.com/EnguerranVidal/PySatTracker" target="_blank" rel="noreferrer">PySatTracker</a>. sat-orbit is an independent project.</p></section>
         </>}
       </aside>

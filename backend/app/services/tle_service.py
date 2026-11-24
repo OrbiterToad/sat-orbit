@@ -13,6 +13,7 @@ CELESTRAK_GROUP = os.getenv("CELESTRAK_GROUP", "visual")
 REFRESH_SECONDS = int(os.getenv("TLE_REFRESH_SECONDS", "7200"))
 ERROR_COOLDOWN_SECONDS = int(os.getenv("TLE_ERROR_COOLDOWN_SECONDS", "3600"))
 MIN_REQUEST_INTERVAL_SECONDS = float(os.getenv("TLE_MIN_REQUEST_INTERVAL_SECONDS", "2"))
+STALE_AFTER_HOURS = float(os.getenv("TLE_STALE_AFTER_HOURS", "72"))
 CACHE_PATH = Path(os.getenv("TLE_CACHE_PATH", str(Path(os.getenv("DATA_DIR", "/data")) / "tle_catalog.json")))
 
 
@@ -31,6 +32,10 @@ class TLE:
     @property
     def age_hours(self) -> float:
         return round((datetime.now(timezone.utc) - self.epoch).total_seconds() / 3600, 1)
+
+    @property
+    def is_stale(self) -> bool:
+        return self.age_hours >= STALE_AFTER_HOURS
 
     @property
     def category(self) -> str:

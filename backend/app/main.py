@@ -9,6 +9,8 @@ from app.services.groundstation_service import get_groundstation
 from app.services.tle_service import get_catalog, get_tle
 from app.services.orbital_engine import position_at, orbit_at, orbital_parameters
 from app.services.orbital_engine import passes_for_station
+from app.services.discos_service import get_discos_metadata
+from app.services.gibs_service import get_gibs_imagery
 
 app = FastAPI(title="sat-orbit API", version="0.1.0", description="Satellite positions predicted from public orbital elements.")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://localhost"], allow_methods=["*"], allow_headers=["*"])
@@ -22,7 +24,7 @@ def health():
 async def satellites():
     try:
         catalog = await get_catalog()
-        return [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "is_demo": tle.is_demo} for tle in catalog]
+        return [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo} for tle in catalog]
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(503, "Satellite catalogue is temporarily unavailable.") from exc
 
@@ -30,11 +32,27 @@ async def satellites():
 async def satellite_detail(satellite_id: int):
     try:
         tle = await get_tle(satellite_id)
-        return {"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "line1": tle.line1, "line2": tle.line2, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "is_demo": tle.is_demo, "orbital_parameters": orbital_parameters(tle)}
+        return {"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "line1": tle.line1, "line2": tle.line2, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo, "orbital_parameters": orbital_parameters(tle)}
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except (httpx.HTTPError, RuntimeError) as exc:
         raise HTTPException(503, "Orbital elements are temporarily unavailable.") from exc
+
+@app.get("/api/satellites/{satellite_id}/metadata")
+async def satellite_metadata(satellite_id: int):
+    try:
+        return await get_discos_metadata(satellite_id)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "ESA DISCOSweb metadata is temporarily unavailable.") from exc
+
+@app.get("/api/satellites/{satellite_id}/imagery")
+async def satellite_imagery(satellite_id: int, at: datetime | None = None):
+    try:
+        return await get_gibs_imagery(satellite_id, at)
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, "NASA GIBS imagery metadata is temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}/position")
 async def satellite_position(satellite_id: int, at: datetime | None = None):
