@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArcType, Cartesian3, Color, ConstantPositionProperty, ConstantProperty, Entity, Ion, Viewer, OpenStreetMapImageryProvider } from 'cesium'
-import { Activity, ChevronDown, Crosshair, Database, Globe2, Layers3, LocateFixed, Orbit, Pause, Play, Radio, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, ZoomIn, ZoomOut } from 'lucide-react'
+import { Activity, ChevronDown, Crosshair, Database, Globe2, Layers3, LocateFixed, Orbit, Pause, Play, Radio, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 
 type Position = { satellite_id: number; name: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
@@ -31,7 +31,8 @@ export default function App() {
   const [passRefresh, setPassRefresh] = useState(0)
   const [error, setError] = useState('')
   const [follow, setFollow] = useState(false)
-  const [showGroundTrack, setShowGroundTrack] = useState(true)
+  const [showGroundTrack, setShowGroundTrack] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
   const [simulationTime, setSimulationTime] = useState(() => new Date())
   const [wallClock, setWallClock] = useState(() => Date.now())
   const [isPlaying, setIsPlaying] = useState(true)
@@ -42,7 +43,14 @@ export default function App() {
   const markerPercent = ((sliderOffset + 1800) / 3600) * 100
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
   const availableCategories = Array.from(new Set(satellites.map((satellite) => satellite.category))).sort()
-  const visibleSatellites = satellites.filter((satellite) => (category === 'ALL' || satellite.category === category) && `${satellite.name} ${satellite.norad_id}`.toLowerCase().includes(query.toLowerCase())).sort((a, b) => a.id === b.id ? 0 : a.id === selectedId ? -1 : b.id === selectedId ? 1 : 0)
+  const visibleSatellites = satellites.filter((satellite) => (category === 'ALL' || satellite.category === category) && `${satellite.name} ${satellite.norad_id}`.toLowerCase().includes(query.toLowerCase()))
+
+  useEffect(() => {
+    if (!showSettings) return
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setShowSettings(false) }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [showSettings])
 
   useEffect(() => {
     if (!globeEl.current) return
@@ -184,7 +192,7 @@ export default function App() {
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Orbit size={21}/></div><div><strong>sat<span>·</span>orbit</strong></div></div>
       <div className="top-center"><div className={`live-chip ${isPlaying?'':'paused'}`}><i/> {isPlaying?'SIMULATION RUNNING':'SIMULATION PAUSED'}</div><span className="divider"/><span className="clock">{simulationTime.toISOString().slice(0,19).replace('T',' ')} <em>UTC</em></span></div>
-      <div className="top-actions"><button className="icon-button"><Settings2 size={17}/></button><div className="avatar">OT</div></div>
+      <div className="top-actions"><button className="icon-button" aria-label="Settings" aria-haspopup="dialog" onClick={()=>setShowSettings(true)}><Settings2 size={17}/></button></div>
     </header>
     <section className="workspace">
       <aside className="sidebar left-panel">
@@ -217,5 +225,6 @@ export default function App() {
       <div className="timeline-track"><span className="tick-label start">− 30 MIN</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div><input className="timeline-slider" aria-label="Simulation time from 30 minutes ago to 30 minutes ahead" type="range" min={-1800} max={1800} step={30} value={sliderOffset} onChange={(event)=>{setSimulationTime(new Date(Date.now()+Number(event.target.value)*1000));setIsPlaying(false)}}/><span className="tick-label end">+ 30 MIN</span></div>
       <button className="now-button" onClick={()=>{setSimulationTime(new Date());setSpeed(1);setIsPlaying(true)}}><span/> LIVE NOW</button>
     </footer>
+    {showSettings&&<div className="settings-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setShowSettings(false)}}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><header><div><span className="eyebrow">PREFERENCES</span><h2 id="settings-title">Settings</h2></div><button className="icon-button" aria-label="Close settings" onClick={()=>setShowSettings(false)}><X size={17}/></button></header><p>Settings will be available here as map and tracking options are added.</p></section></div>}
   </main>
 }

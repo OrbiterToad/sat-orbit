@@ -2,23 +2,75 @@
 
 Updated: 2026-11-24
 
-## Milestones
+## Completed foundation
 
 - [x] **1. Project foundation (0.1)** — React/TypeScript/Vite, FastAPI, Docker Compose, API contract and project documentation.
 - [x] **2. 3D Earth (0.2)** — Cesium globe, camera controls and tracking dashboard.
 - [x] **3. First satellite (0.3)** — CelesTrak TLE retrieval, SGP4 propagation, TEME-to-ITRS conversion, position API and ISS rendering.
-- [x] **4. Orbit visualisation (0.4)** — Predicted orbit, surface ground track, altitude, speed and TLE-derived inclination, period, apogee and perigee.
-- [x] **5. Satellite catalogue and search (0.5)** — CelesTrak visual group catalogue, one-hour in-memory refresh cache, name/NORAD search, orbit category filters and selectable detail panels.
-- [x] **6. Time simulation (0.6)** — Pause/resume, 1×/10×/60×/300× playback speeds, one-minute step controls and a ±30-minute time scrubber. Position and orbit are recalculated for the selected UTC time.
-- [x] **7. Ground stations and passes (0.7)** — SQLite-backed observer locations, configurable elevation masks, pass windows, peak elevation and azimuth, plus station management and the next-pass panel.
-- [ ] **8. Production release (1.0, in progress)** — Health checks, failure handling, performance work, production deployment guidance and documentation. Automated test coverage remains outstanding.
+- [x] **4. Orbit visualisation (0.4)** — Predicted orbit, surface ground track, altitude, speed and TLE-derived orbital elements.
+- [x] **5. Satellite catalogue and search (0.5)** — CelesTrak catalogue, cached data, name/NORAD search, orbit category filters and details.
+- [x] **6. Time simulation (0.6)** — Playback, speed controls, time stepping and a UTC time scrubber.
+- [x] **7. Ground stations and passes (0.7)** — Persistent observer locations, elevation masks and pass windows with peak elevation and azimuth.
+- [x] **8. Runtime hardening** — Health checks, failure handling, performance work and deployment guidance.
 
-## Current state
+## Current implementation step
 
-The app tracks any satellite in the configured CelesTrak group. The default `visual` group currently returns 156 objects. Search, orbital-class filters and selection work against the cached catalogue. The browser shows a 100-minute predicted orbit plus its ground track and recalculates positions as the simulation clock moves.
+- [x] Default ground track to off.
+- [x] Keep catalogue ordering stable when selecting a satellite.
+- [x] Remove the unused “OT” profile badge.
+- [x] Make the settings button open a modal; settings content can be decided later.
 
-The catalogue cache is process memory and is lost when the backend restarts. Ground stations persist in a SQLite volume; TLE history remains follow-up work. Pass windows are vectorized and calculated using a 60-second sampling interval by default, with rise/set times interpolated between samples. Ground track altitude is raised slightly above the ellipsoid to keep it visible in Cesium.
+## Requested roadmap
 
-## Next implementation
+### Data and satellite details
 
-Milestone 8: harden container startup and runtime behavior, then finish release notes and deployment guidance. Automated tests have not been added or run yet.
+- [ ] Add ESA DISCOSweb metadata using the API key from `.env`; keep credentials server-side and show source/refresh information.
+- [ ] Expand object details with mission/purpose, dimensions and other available metadata; clearly distinguish unavailable facts.
+- [ ] Explore NASA imagery for selected objects using the GIBS token. First identify imagery layers that are actually relevant to each satellite; show source/date and an empty state when none applies.
+- [ ] Show TLE epoch and age, flag stale orbital data, and label positions as predictions.
+
+### Orbit coverage and visualisation
+
+- [ ] Add representative MEO navigation satellites, GEO satellites and HEO/Molniya satellites to the catalogue experience.
+- [ ] Adapt visible trajectory duration to each satellite’s orbital period, so GEO/HEO paths show useful arcs as well as LEO paths.
+- [ ] Adapt trajectory sampling to motion speed and curvature for smooth paths across orbit classes.
+- [ ] Preserve search, category filters and multi-selection across all orbit classes.
+- [ ] Smooth orbit paths and ground tracks; fade their ends and add a subtle direction arrow.
+- [ ] Add Cesium-supported map controls: country labels, satellite imagery, 2D/3D, star background, Sun and Moon visibility.
+
+### Selection, dashboard and settings
+
+- [ ] Support selecting multiple satellites at once and make each selected item visibly green without changing its catalogue position.
+- [ ] Split the right panel into icon-only tabs: selected object, observation point and about.
+- [ ] Selected-object tab: position, orbital parameters, mission/details, imagery when available and useful metadata.
+- [ ] Increase small text where needed while preserving a readable dashboard layout.
+- [ ] Add keyboard access for controls and tabs, and respect reduced-motion preferences.
+- [ ] Persist selected objects, observer locations, map settings and simulation speed between visits.
+
+### Observation and passes
+
+- [ ] Improve observation point management and allow choosing a location directly on the map.
+- [ ] Make upcoming passes easier to use with countdown, rise/set times, peak elevation and azimuth, plus sorting/filtering.
+
+### About and product clarity
+
+- [ ] Add an about tab explaining the SGP4 prediction/calculation flow, data sources and coordinate conversion.
+- [ ] Credit PySatTracker as inspiration: https://github.com/EnguerranVidal/PySatTracker.
+- [ ] Explain satellite marker/model scale and clarify the prediction limits of TLE-based positions.
+
+## Deferred
+
+- [ ] Automated test coverage — deferred at the user’s request; do not add or run tests until requested.
+
+## Suggested implementation order
+
+1. Add the right-panel tab shell, then populate the selected-object and about tabs.
+3. Improve observation-point selection from the map and pass information.
+4. Implement multi-selection and orbit-length/sampling improvements across LEO, MEO, GEO and HEO.
+5. Add Cesium display toggles and visual polish (smooth/fading paths, direction arrows, text sizing, keyboard/motion support).
+6. Integrate DISCOSweb metadata and investigate which GIBS imagery can honestly be associated with selected objects.
+7. Add persistence and finish release documentation/deployment work.
+
+## Notes
+
+Satellite positions are propagated predictions from TLE data, not live GPS telemetry. ESA DISCOSweb is planned for satellite metadata; CelesTrak remains the current orbital-element source. NASA GIBS supplies geospatial imagery layers, so satellite-specific captured imagery must be verified before presenting it as such.
