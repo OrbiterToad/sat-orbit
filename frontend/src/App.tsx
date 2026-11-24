@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Cartesian3, Color, ConstantPositionProperty, Entity, Ion, Viewer, OpenStreetMapImageryProvider } from 'cesium'
+import { ArcType, Cartesian3, Color, ConstantPositionProperty, Entity, Ion, Viewer, OpenStreetMapImageryProvider } from 'cesium'
 import { Activity, ChevronDown, Crosshair, Database, Globe2, Layers3, LocateFixed, Orbit, Radio, Search, Settings2, Signal, SlidersHorizontal, Sparkles, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 
-type Position = { satellite_id: number; name: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; tle_epoch: string; tle_age_hours: number; source: string }
+type Position = { satellite_id: number; name: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 
 export default function App() {
@@ -13,6 +13,7 @@ export default function App() {
   const [position, setPosition] = useState<Position | null>(null)
   const [error, setError] = useState('')
   const [follow, setFollow] = useState(false)
+  const [showGroundTrack, setShowGroundTrack] = useState(true)
   const [utc, setUtc] = useState(new Date())
 
   useEffect(() => {
@@ -45,11 +46,14 @@ export default function App() {
           satelliteRef.current = viewer.entities.add({ name: 'ISS (ZARYA)', position: p, point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 }, label: { text: 'ISS  ·  25544', font: '600 12px Inter, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -24, 0), distanceDisplayCondition: undefined } })
         } else satelliteRef.current.position = new ConstantPositionProperty(p)
         viewer.entities.removeById('iss-orbit')
+        viewer.entities.removeById('iss-ground-track')
         const orbitResponse = await fetch(`${API}/satellites/25544/orbit?minutes=100&step_seconds=120`)
         if (orbitResponse.ok && alive) {
           const orbitData = await orbitResponse.json() as {positions: Position[]}
           const coords = orbitData.positions.map((item) => Cartesian3.fromElements(item.ecef_km[0] * 1000, item.ecef_km[1] * 1000, item.ecef_km[2] * 1000))
-          viewer.entities.add({ id: 'iss-orbit', polyline: { positions: coords, width: 2, material: Color.fromCssColorString('#a2b5ce').withAlpha(.48), arcType: 1 } })
+          const groundCoords = orbitData.positions.map((item) => Cartesian3.fromElements(item.ground_ecef_km[0] * 1000, item.ground_ecef_km[1] * 1000, item.ground_ecef_km[2] * 1000))
+          viewer.entities.add({ id: 'iss-orbit', polyline: { positions: coords, width: 2, material: Color.fromCssColorString('#a2b5ce').withAlpha(.48), arcType: ArcType.NONE } })
+          viewer.entities.add({ id: 'iss-ground-track', show: showGroundTrack, polyline: { positions: groundCoords, width: 2, material: Color.fromCssColorString('#d4ef75').withAlpha(.8), arcType: ArcType.GEODESIC } })
         }
         if (follow) viewer.camera.flyTo({ destination: Cartesian3.fromElements(p.x * 2.4, p.y * 2.4, p.z * 2.4), duration: 1.3 })
       } catch (e) { if (alive) setError(e instanceof Error ? e.message : 'Unable to load satellite position.') }
@@ -57,7 +61,7 @@ export default function App() {
     update()
     const id = window.setInterval(() => { setUtc(new Date()); update() }, 30_000)
     return () => { alive = false; clearInterval(id) }
-  }, [follow])
+  }, [follow, showGroundTrack])
 
   const viewer = () => viewerRef.current
   return <main className="app-shell">
@@ -78,13 +82,13 @@ export default function App() {
       <div className="globe-wrap"><div ref={globeEl} className="globe"/><div className="globe-vignette"/>
         <div className="map-label"><Globe2 size={15}/><span>EARTH</span><b>·</b><span>3D VIEW</span></div>
         <div className="map-controls"><button title="Zoom in" onClick={()=>viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button><button title="Zoom out" onClick={()=>viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button><span/><button title="Reset view" onClick={()=>viewer()?.camera.setView({destination: Cartesian3.fromDegrees(18,22,23_000_000)})}><LocateFixed size={16}/></button></div>
-        <div className="map-legend"><span><i className="legend-dot"/> ISS POSITION</span><span><i className="legend-line"/> ORBITAL PATH</span></div>
+        <div className="map-legend"><span><i className="legend-dot"/> ISS POSITION</span><span><i className="legend-line"/> ORBITAL PATH</span><button className={`ground-track-toggle ${showGroundTrack?'active':''}`} onClick={()=>setShowGroundTrack(!showGroundTrack)}><i className="ground-line"/> GROUND TRACK</button></div>
         <button className={`follow-button ${follow?'following':''}`} onClick={()=>setFollow(!follow)}><Crosshair size={15}/>{follow?'FOLLOWING':'FOLLOW SATELLITE'}</button>
         <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : 'ACQUIRING COORDINATES'}</div>
       </div>
       <aside className="sidebar right-panel"><div className="detail-top"><span className="eyebrow">SELECTED OBJECT</span><button className="more">···</button></div><div className="object-title"><div className="large-orbit"><Orbit size={24}/></div><div><h1>ISS <span>(ZARYA)</span></h1><div className="object-sub"><span className="live-dot"/> OPERATIONAL <i>·</i> INTERNATIONAL SPACE STATION</div></div></div>
         <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> CURRENT POSITION</span><span className="live-text">● LIVE</span></div><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>
-        <div className="section-label details-label">ORBITAL PARAMETERS <ChevronDown size={14}/></div><div className="metric-grid"><div className="metric"><small>INCLINATION</small><strong>51.64<span>°</span></strong></div><div className="metric"><small>ORBITAL PERIOD</small><strong>92.7 <span>min</span></strong></div><div className="metric"><small>APOGEE</small><strong>420 <span>km</span></strong></div><div className="metric"><small>PERIGEE</small><strong>418 <span>km</span></strong></div></div>
+        <div className="section-label details-label">ORBITAL PARAMETERS <ChevronDown size={14}/></div><div className="metric-grid"><div className="metric"><small>INCLINATION</small><strong>{position?.orbital_parameters.inclination_deg.toFixed(2)??'—'}<span>°</span></strong></div><div className="metric"><small>ORBITAL PERIOD</small><strong>{position?.orbital_parameters.orbital_period_minutes.toFixed(1)??'—'} <span>min</span></strong></div><div className="metric"><small>APOGEE</small><strong>{position?.orbital_parameters.apogee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div><div className="metric"><small>PERIGEE</small><strong>{position?.orbital_parameters.perigee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div></div>
         <div className="next-pass"><div className="pass-icon"><Radio size={16}/></div><div><small>NEXT VISIBLE PASS</small><strong>Observer location not set</strong></div><button aria-label="Set observer"><LocateFixed size={15}/></button></div>
         <div className="tle-card"><div className="tle-heading"><span><Layers3 size={14}/> ORBITAL ELEMENTS</span><span className="tle-age">AGE {position?`${position.tle_age_hours.toFixed(1)}H`:'—'}</span></div><p>Two-Line Element data from CelesTrak. SGP4 propagation transformed from TEME to Earth-fixed coordinates.</p><div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span> CELESTRAK <i/> SGP4</div></div>
         {error&&<div className="error-message">{error}. Ensure the API is running and CelesTrak is reachable.</div>}

@@ -13,4 +13,4 @@ CelesTrak TLE -> FastAPI cache -> SGP4 (TEME) -> Astropy (ITRS/ECEF)
 
 ## Initial API contract
 
-Positions include geodetic latitude/longitude/altitude, speed, Earth-fixed Cartesian coordinates, TLE epoch and TLE age. Orbit samples use the same position schema, so they can be rendered as a polyline without a second coordinate conversion in the browser.
+Positions include geodetic latitude/longitude/altitude, speed, Earth-fixed Cartesian coordinates, a slightly raised surface projection for the ground track, TLE epoch and TLE age. Orbital inclination, period, apogee and perigee are derived from TLE mean motion and eccentricity. Orbit samples use the same position schema, so both paths can be rendered without another coordinate conversion in the browser.

@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.services.tle_service import get_iss_tle
-from app.services.orbital_engine import position_at, orbit_at
+from app.services.orbital_engine import position_at, orbit_at, orbital_parameters
 
 app = FastAPI(title="sat-orbit API", version="0.1.0", description="Satellite positions predicted from public orbital elements.")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://localhost"], allow_methods=["*"], allow_headers=["*"])
@@ -23,7 +23,7 @@ async def satellite_detail(satellite_id: int):
     if satellite_id != 25544:
         raise HTTPException(404, "Satellite not found. The MVP currently tracks the ISS (NORAD 25544).")
     tle = await get_iss_tle()
-    return {"id": 25544, "name": tle.name, "norad_id": 25544, "line1": tle.line1, "line2": tle.line2, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours}
+    return {"id": 25544, "name": tle.name, "norad_id": 25544, "line1": tle.line1, "line2": tle.line2, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "orbital_parameters": orbital_parameters(tle)}
 
 @app.get("/api/satellites/{satellite_id}/position")
 async def satellite_position(satellite_id: int, at: datetime | None = None):

@@ -4,7 +4,7 @@ Web-based satellite tracking and orbital visualisation. The application predicts
 
 ## Current scope
 
-Version 0.1 tracks the International Space Station (NORAD 25544). FastAPI fetches its latest TLE from CelesTrak, propagates it with SGP4 and transforms TEME coordinates to Earth-fixed coordinates with Astropy. The React and CesiumJS frontend displays the ISS and a predicted orbit on a 3D globe.
+Version 0.1 tracks the International Space Station (NORAD 25544). FastAPI fetches its latest TLE from CelesTrak, propagates it with SGP4 and transforms TEME coordinates to Earth-fixed coordinates with Astropy. The React and CesiumJS frontend displays the ISS, predicted orbit and ground track on a 3D globe. Inclination, period, apogee and perigee are derived from the current TLE.
 
 ## Run with Docker
 
@@ -43,10 +43,10 @@ Vite proxies `/api` to `localhost:8000`. To use another API URL, set `VITE_API_B
 | GET | `/api/health` | Service health |
 | GET | `/api/satellites` | ISS summary and TLE age |
 | GET | `/api/satellites/25544` | ISS metadata and latest TLE |
-| GET | `/api/satellites/25544/position?at=<ISO-8601>` | Position at a UTC timestamp |
+| GET | `/api/satellites/25544/position?at=<ISO-8601>` | Position, ground projection and TLE-derived orbital parameters |
 | GET | `/api/satellites/25544/orbit?minutes=100&step_seconds=60` | Predicted trajectory samples |
 
-Distances use kilometres, velocity uses kilometres per second, and timestamps are UTC. Satellite positions are predictions whose accuracy depends on TLE age and quality.
+Distances use kilometres, velocity uses kilometres per second, and timestamps are UTC. Satellite positions are predictions whose accuracy depends on TLE age and quality. Orbit samples include both spacecraft coordinates and projected surface coordinates for drawing the ground track.
 
 ## Repository layout
 
