@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException
@@ -11,6 +12,7 @@ from app.services.orbital_engine import position_at, orbit_at, orbital_parameter
 from app.services.orbital_engine import passes_for_station
 from app.services.discos_service import get_discos_metadata
 from app.services.gibs_service import get_gibs_imagery
+from app.services.nasa_image_service import get_spacecraft_image
 
 app = FastAPI(title="sat-orbit API", version="0.1.0", description="Satellite positions predicted from public orbital elements.")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://localhost"], allow_methods=["*"], allow_headers=["*"])
@@ -21,17 +23,17 @@ def health():
     return {"status": "ok", "service": "sat-orbit-api"}
 
 @app.get("/api/satellites")
-async def satellites():
+async def satellites(source: Literal["auto", "sample", "celestrak"] = "auto"):
     try:
-        catalog = await get_catalog()
+        catalog = await get_catalog(source)
         return [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo} for tle in catalog]
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(503, "Satellite catalogue is temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}")
-async def satellite_detail(satellite_id: int):
+async def satellite_detail(satellite_id: int, source: Literal["auto", "sample", "celestrak"] = "auto"):
     try:
-        tle = await get_tle(satellite_id)
+        tle = await get_tle(satellite_id, source)
         return {"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "line1": tle.line1, "line2": tle.line2, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo, "orbital_parameters": orbital_parameters(tle)}
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
@@ -55,9 +57,9 @@ async def satellite_imagery(satellite_id: int, at: datetime | None = None):
         raise HTTPException(502, "NASA GIBS imagery metadata is temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}/position")
-async def satellite_position(satellite_id: int, at: datetime | None = None):
+async def satellite_position(satellite_id: int, at: datetime | None = None, source: Literal["auto", "sample", "celestrak"] = "auto"):
     try:
-        return position_at(await get_tle(satellite_id), at or datetime.now(timezone.utc))
+        return position_at(await get_tle(satellite_id, source), at or datetime.now(timezone.utc))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
@@ -66,11 +68,11 @@ async def satellite_position(satellite_id: int, at: datetime | None = None):
         raise HTTPException(503, "Orbital elements are temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}/orbit")
-async def satellite_orbit(satellite_id: int, at: datetime | None = None, minutes: int = 100, step_seconds: int = 60):
+async def satellite_orbit(satellite_id: int, at: datetime | None = None, minutes: int = 100, step_seconds: int = 60, source: Literal["auto", "sample", "celestrak"] = "auto"):
     if minutes < 1 or minutes > 1440 or step_seconds < 10 or step_seconds > 3600:
         raise HTTPException(422, "minutes must be 1–1440 and step_seconds 10–3600.")
     try:
-        return {"satellite_id": satellite_id, "positions": orbit_at(await get_tle(satellite_id), at or datetime.now(timezone.utc), minutes, step_seconds)}
+        return {"satellite_id": satellite_id, "positions": orbit_at(await get_tle(satellite_id, source), at or datetime.now(timezone.utc), minutes, step_seconds)}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
@@ -79,7 +81,7 @@ async def satellite_orbit(satellite_id: int, at: datetime | None = None, minutes
         raise HTTPException(503, "Orbital elements are temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}/passes")
-async def satellite_passes(satellite_id: int, groundstation_id: int, at: datetime | None = None, hours: int = 24, step_seconds: int = 60):
+async def satellite_passes(satellite_id: int, groundstation_id: int, at: datetime | None = None, hours: int = 24, step_seconds: int = 60, source: Literal["auto", "sample", "celestrak"] = "auto"):
     if hours < 1 or hours > 48 or step_seconds < 10 or step_seconds > 300:
         raise HTTPException(422, "hours must be 1–48 and step_seconds 10–300.")
     station = get_groundstation(groundstation_id)
@@ -90,7 +92,7 @@ async def satellite_passes(satellite_id: int, groundstation_id: int, at: datetim
         start = start.replace(tzinfo=timezone.utc)
     start = start.astimezone(timezone.utc)
     try:
-        passes = passes_for_station(await get_tle(satellite_id), station, start, hours, step_seconds)
+        passes = passes_for_station(await get_tle(satellite_id, source), station, start, hours, step_seconds)
         return {"satellite_id": satellite_id, "groundstation": station, "start_time": start.isoformat().replace("+00:00", "Z"), "hours": hours, "minimum_elevation_deg": station["min_elevation_deg"], "passes": passes}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -98,3 +100,13 @@ async def satellite_passes(satellite_id: int, groundstation_id: int, at: datetim
         raise HTTPException(404, str(exc)) from exc
     except (httpx.HTTPError, RuntimeError) as exc:
         raise HTTPException(503, "Orbital elements are temporarily unavailable.") from exc
+
+@app.get("/api/satellites/{satellite_id}/spacecraft-image")
+async def satellite_spacecraft_image(satellite_id: int, source: Literal["auto", "sample", "celestrak"] = "auto"):
+    try:
+        tle = await get_tle(satellite_id, source)
+        return await get_spacecraft_image(satellite_id, tle.name)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except (httpx.HTTPError, RuntimeError) as exc:
+        raise HTTPException(502, "NASA Image Library is temporarily unavailable.") from exc

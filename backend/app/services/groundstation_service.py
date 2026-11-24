@@ -51,3 +51,8 @@ def get_groundstation(station_id: int) -> dict | None:
     with _database() as connection:
         row = connection.execute("SELECT id,name,latitude,longitude,altitude_m,min_elevation_deg FROM groundstations WHERE id=?", (station_id,)).fetchone()
         return dict(row) if row else None
+
+def delete_groundstation(station_id: int) -> bool:
+    with _database() as connection:
+        cursor = connection.execute("DELETE FROM groundstations WHERE id=?", (station_id,))
+        return cursor.rowcount > 0

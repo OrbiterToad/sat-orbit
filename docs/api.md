@@ -4,17 +4,19 @@ All routes are under `/api`. The interactive OpenAPI page is available at `/docs
 
 ## Health
 
-`GET /health` returns `{ "status": "ok", "service": "sat-orbit-api" }` when the API process is ready to serve requests.
+`GET /api/health` returns `{ "status": "ok", "service": "sat-orbit-api" }` when the API process is ready to serve requests.
 
 ## Satellite catalogue and propagation
 
-`GET /satellites` returns the configured CelesTrak group, cached on disk and in memory for `TLE_REFRESH_SECONDS` (default two hours). The catalogue also includes five real LEO identities with fixed SatNOGS sample TLEs (`is_demo: true`) for offline UI exploration. The sample TLE epoch and age remain visible so they are not mistaken for fresh data. If the provider is unavailable, the last cached catalogue is served; a fresh installation still has the sample objects. Provider errors trigger a `TLE_ERROR_COOLDOWN_SECONDS` retry cooldown, and upstream requests are spaced by `TLE_MIN_REQUEST_INTERVAL_SECONDS`.
+`GET /satellites?source=auto|sample|celestrak` returns the configured CelesTrak group and five real LEO identities with fixed SatNOGS sample TLEs by default. `sample` lists only the samples; `celestrak` lists live or cached CelesTrak records and returns 503 if none are available. The selected source is also accepted by detail, position, orbit, pass and spacecraft-image routes. The sample TLE epoch and age remain visible so they are not mistaken for fresh data. Provider errors trigger a `TLE_ERROR_COOLDOWN_SECONDS` retry cooldown, and upstream requests are spaced by `TLE_MIN_REQUEST_INTERVAL_SECONDS`.
 
 `GET /satellites/{norad_id}` returns the latest available TLE lines, epoch and age, stale status, and derived orbital parameters.
 
 `GET /satellites/{norad_id}/metadata` returns cached ESA DISCOSweb mission, class, mass, shape, dimensions, launch and operator data where available. Results are cached on disk for 24 hours; the DISCOSweb key is read only by the backend.
 
 `GET /satellites/{norad_id}/imagery?at=...` returns a matching NASA GIBS Earth-observation layer and its latest available date for that layer, or an explicit empty state. Current mappings are Terra/MODIS and Landsat 9/HLS L30. GIBS previews are processed Earth-observation products, not photos of the spacecraft or images from its current pass.
+
+`GET /satellites/{norad_id}/spacecraft-image?source=auto` searches NASA's Image and Video Library by satellite title and returns a directly matched photo when available, or an explicit empty state. NASA image search and GIBS lookup are started by the UI only when the user presses **Load images**; NASA Image Library preview URLs are used for the photo.
 
 `GET /satellites/{norad_id}/position?at=2026-11-24T21:00:00Z` propagates one position. The optional `at` parameter is an ISO-8601 timestamp; naive timestamps are interpreted as UTC. The response includes geodetic coordinates, speed, ECEF and ground-projection positions, TLE epoch and age, a stale flag (72-hour default), and orbital parameters. Positions are SGP4 predictions, not live telemetry.
 
@@ -27,6 +29,8 @@ All routes are under `/api`. The interactive OpenAPI page is available at `/docs
 `GET /groundstations` lists saved stations.
 
 `POST /groundstations` creates a station with JSON fields `name`, `latitude`, `longitude`, and optional `altitude_m` (default 0) and `min_elevation_deg` (default 10). Latitude and longitude are degrees; altitude is metres. SQLite stores stations in the mounted data directory.
+
+`DELETE /groundstations/{station_id}` deletes a saved station.
 
 ## Units and errors
 

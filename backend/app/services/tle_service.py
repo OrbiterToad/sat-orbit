@@ -175,14 +175,23 @@ async def _fetch(url: str, params: dict[str, str]) -> str:
             return response.text
 
 
-async def get_catalog() -> list[TLE]:
+async def get_catalog(source: str = "auto") -> list[TLE]:
     global _catalog, _catalog_loaded_at, _last_fetch_error_at, _last_fetch_error
+    if source == "sample":
+        return DEMO_TLES.copy()
     now = datetime.now(timezone.utc)
     async with _catalog_lock:
         _load_disk_cache()
         if _catalog_loaded_at and (now - _catalog_loaded_at).total_seconds() < REFRESH_SECONDS:
-            return _catalog
+            real_catalog = [item for item in _catalog if not item.is_demo]
+            if source != "celestrak" or real_catalog:
+                return real_catalog if source == "celestrak" else _catalog
         if _last_fetch_error_at and (now - _last_fetch_error_at).total_seconds() < ERROR_COOLDOWN_SECONDS:
+            real_catalog = [item for item in _catalog if not item.is_demo]
+            if source == "celestrak":
+                if real_catalog:
+                    return real_catalog
+                raise RuntimeError("CelesTrak data is unavailable; try Auto or Sample mode.") from _last_fetch_error
             return _catalog or DEMO_TLES
         try:
             body = await _fetch(CELESTRAK_BASE, {"GROUP": CELESTRAK_GROUP, "FORMAT": "TLE"})
@@ -193,6 +202,11 @@ async def get_catalog() -> list[TLE]:
             _last_fetch_error_at = now
             _last_fetch_error = exc
             _save_disk_cache()
+            if source == "celestrak":
+                real_catalog = [item for item in _catalog if not item.is_demo]
+                if real_catalog:
+                    return real_catalog
+                raise RuntimeError("CelesTrak data is unavailable; try Auto or Sample mode.") from exc
             if _catalog:
                 return _catalog
             raise
@@ -203,26 +217,32 @@ async def get_catalog() -> list[TLE]:
         _last_fetch_error_at = None
         _last_fetch_error = None
         _save_disk_cache()
-        return _catalog
+        return [item for item in fresh if not item.is_demo] if source == "celestrak" else _catalog
 
 
-async def get_tle(norad_id: int) -> TLE:
+async def get_tle(norad_id: int, source: str = "auto") -> TLE:
+    if source == "sample":
+        sample = next((item for item in DEMO_TLES if item.norad_id == norad_id), None)
+        if sample:
+            return sample
+        raise LookupError(f"No sample TLE found for NORAD {norad_id}.")
     lock = _tle_locks.setdefault(norad_id, asyncio.Lock())
     async with lock:
         cached = _cache_by_id.get(norad_id)
-        if cached and (cached.is_demo or cached.age_hours < REFRESH_SECONDS / 3600):
+        if cached and ((source != "celestrak" and cached.is_demo) or (not cached.is_demo and cached.age_hours < REFRESH_SECONDS / 3600)):
             return cached
         try:
-            catalogue = await get_catalog()
+            catalogue = await get_catalog(source)
             for item in catalogue:
                 if item.norad_id == norad_id:
                     return item
         except (httpx.HTTPError, ValueError, RuntimeError):
-            if cached:
+            if cached and (source != "celestrak" or not cached.is_demo):
                 return cached
             raise
         if cached:
-            return cached
+            if source != "celestrak" or not cached.is_demo:
+                return cached
         retry_after = _target_retry_after.get(norad_id)
         if retry_after and datetime.now(timezone.utc) < retry_after:
             raise RuntimeError("Orbital data provider is in its retry cooldown.")
@@ -233,7 +253,7 @@ async def get_tle(norad_id: int) -> TLE:
                 raise LookupError(f"No TLE found for NORAD {norad_id}.")
         except (httpx.HTTPError, LookupError) as exc:
             _target_retry_after[norad_id] = datetime.now(timezone.utc) + timedelta(seconds=ERROR_COOLDOWN_SECONDS)
-            if cached:
+            if cached and (source != "celestrak" or not cached.is_demo):
                 return cached
             raise
         _target_retry_after.pop(norad_id, None)

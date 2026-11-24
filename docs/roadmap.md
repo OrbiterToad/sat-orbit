@@ -28,6 +28,9 @@ Updated: 2026-11-24
 - [x] Add five recognizable LEO spacecraft (ISS, NOAA 19, Landsat 9, Terra and Cartosat 2A) using fixed SatNOGS sample TLEs when live data is unavailable.
 - [x] Reduce upstream traffic with a persistent disk cache, two-hour default refresh, request spacing and a retry cooldown.
 - [x] Use the Lucide satellite icon for catalogue and selected-object markers.
+- [x] Enable satellite following by default.
+- [x] Add an orbital-data selector for Auto, Sample and CelesTrak-only sources.
+- [x] Remove the Earth/view label from the globe overlay.
 
 ## Requested roadmap
 
@@ -37,6 +40,7 @@ Updated: 2026-11-24
 - [x] Add ESA mission, object class, mass, shape, dimensions, launch epoch and operator details when available; explicitly mark unavailable facts.
 - [x] Add NASA GIBS Earth-observation previews for supported platforms (Terra and Landsat 9), including source/date and a clear empty state for unsupported satellites; clarify that previews are not spacecraft photos.
 - [x] Show the TLE epoch and age, mark elements stale after 72 hours, and label calculated positions as SGP4 predictions.
+- [x] Load NASA Image Library spacecraft photos and NASA GIBS imagery only when the user requests images; show source/date and clear empty states.
 
 ### Orbit coverage and visualisation
 
@@ -51,13 +55,14 @@ Updated: 2026-11-24
 
 - [x] Use single satellite selection to avoid confusing multi-selection behavior.
 - [x] Selected-object tab: position, orbital parameters, mission/details, imagery when available and useful metadata.
-- [ ] Increase small text where needed while preserving a readable dashboard layout.
+- [x] Increase small supporting text in the dashboard panels for readability.
 - [ ] Add keyboard access for controls and tabs, and respect reduced-motion preferences.
 - [ ] Persist selected objects, observer locations, map settings and simulation speed between visits.
 
 ### Observation and passes
 
 - [x] Allow choosing an observation location directly on the map.
+- [x] Allow deleting saved ground stations.
 - [ ] Make upcoming passes easier to use with countdown, rise/set times, peak elevation and azimuth, plus sorting/filtering.
 
 ### About and product clarity
@@ -81,4 +86,4 @@ Updated: 2026-11-24
 
 ## Notes
 
-Satellite positions are propagated predictions from TLE data, not live GPS telemetry. The five offline sample entries use real spacecraft identities but fixed SatNOGS TLE snapshots, clearly labeled with their age; they are not refreshed unless live CelesTrak records are available. ESA DISCOSweb supplies spacecraft metadata; CelesTrak remains the current orbital-element source. NASA GIBS supplies public Earth-observation visualizations, not a spacecraft photo archive; previews are only mapped to associated platforms when the layer source is explicit. GIBS WMTS/WMS access does not require the NASA API key. The country-label toggle overlays Esri's World Boundaries and Places reference map on a CARTO dark no-label basemap, making the labels removable. Satellite selection is single-select; the list remains in catalogue order and highlights the selected row. During the latest browser check CelesTrak returned HTTP 403; the demo catalogue keeps the interface usable while live data is unavailable.
+Satellite positions are propagated predictions from TLE data, not live GPS telemetry. The five offline sample entries use real spacecraft identities but fixed SatNOGS TLE snapshots, clearly labeled with their age; they are not refreshed unless live CelesTrak records are available. ESA DISCOSweb supplies spacecraft metadata; CelesTrak remains the orbital-element source. NASA Image and Video Library provides spacecraft photos when directly matched by title; NASA GIBS supplies Earth-observation visualizations and is not a spacecraft photo archive. Both image searches run on demand. The public NASA image/GIBS services do not require the NASA API key. The country-label toggle overlays Esri's World Boundaries and Places reference map on a CARTO dark no-label basemap, making the labels removable. Satellite selection is single-select; the list remains in catalogue order and highlights the selected row. During the latest browser check CelesTrak returned HTTP 403; the Auto and Sample modes keep the interface usable while live data is unavailable.
