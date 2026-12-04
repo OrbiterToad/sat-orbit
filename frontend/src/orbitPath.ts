@@ -61,12 +61,14 @@ function createDirectionArrow(samples: OrbitSample[], times: number[], current: 
   return [left, tip, right]
 }
 
-export function trajectoryRequest(at: Date, periodMinutes: number) {
-  const predictionMinutes = Math.max(100, Math.ceil(periodMinutes * 1.05))
-  const historyMinutes = Math.min(30, Math.ceil(periodMinutes / 4))
-  const minutes = Math.min(1440, predictionMinutes + historyMinutes)
+export function trajectoryRequest(at: Date, periodMinutes: number, orbitClass: string) {
+  const extended = orbitClass !== 'LEO'
+  const predictionMinutes = Math.max(100, Math.ceil(periodMinutes * (extended ? 2 : 1.05)))
+  const historyMinutes = Math.min(extended ? 360 : 30, Math.ceil(periodMinutes / 4))
+  const minutes = Math.min(4320, predictionMinutes + historyMinutes)
   // Keep the current position on the same sampling grid as the path.
-  const stepSeconds = Math.min(120, Math.max(10, Math.round(minutes * 60 / 360)))
+  const maxStepSeconds = orbitClass === 'HEO' ? 150 : extended ? 720 : 120
+  const stepSeconds = Math.min(maxStepSeconds, Math.max(10, Math.round(minutes * 60 / 360)))
   const historySteps = Math.floor(historyMinutes * 60 / stepSeconds)
   const start = new Date(at.getTime() - historySteps * stepSeconds * 1000)
   return new URLSearchParams({ at: start.toISOString(), minutes: String(minutes), step_seconds: String(stepSeconds) })

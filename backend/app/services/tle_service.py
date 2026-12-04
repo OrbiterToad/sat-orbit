@@ -1,6 +1,8 @@
 import asyncio
 import json
+import logging
 import os
+import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -8,8 +10,16 @@ from pathlib import Path
 
 import httpx
 
+logger = logging.getLogger(__name__)
+MOLNIYA_SPACECRAFT = re.compile(r"MOLNIYA\s+\d[T]?[- ]\d+[A-Z]?", re.IGNORECASE)
+
 CELESTRAK_BASE = os.getenv("CELESTRAK_URL", "https://celestrak.org/NORAD/elements/gp.php")
 CELESTRAK_GROUP = os.getenv("CELESTRAK_GROUP", "visual")
+CELESTRAK_GROUPS = tuple(dict.fromkeys(
+    group.strip().lower()
+    for group in (CELESTRAK_GROUP + "," + os.getenv("CELESTRAK_EXTRA_GROUPS", "gps-ops,geo,gpz-plus")).split(",")
+    if group.strip()
+))
 REFRESH_SECONDS = int(os.getenv("TLE_REFRESH_SECONDS", "7200"))
 ERROR_COOLDOWN_SECONDS = int(os.getenv("TLE_ERROR_COOLDOWN_SECONDS", "3600"))
 MIN_REQUEST_INTERVAL_SECONDS = float(os.getenv("TLE_MIN_REQUEST_INTERVAL_SECONDS", "2"))
@@ -73,7 +83,8 @@ def _make_demo_tles() -> list[TLE]:
 
 DEMO_TLES = _make_demo_tles()
 _catalog: list[TLE] = DEMO_TLES.copy()
-_catalog_loaded_at: datetime | None = None
+_group_ids: dict[str, list[int]] = {}
+_group_fetched_at: dict[str, datetime] = {}
 _cache_by_id: dict[int, TLE] = {item.norad_id: item for item in DEMO_TLES}
 _catalog_lock = asyncio.Lock()
 _fetch_lock = asyncio.Lock()
@@ -89,30 +100,40 @@ def _parse_tle_blocks(body: str) -> list[TLE]:
     lines = [line.rstrip() for line in body.splitlines() if line.strip()]
     parsed: list[TLE] = []
     index = 0
-    while index + 2 < len(lines):
+    while index + 1 < len(lines):
         if lines[index].startswith("1 "):
             name, line1, line2 = f"NORAD {lines[index][2:7].strip()}", lines[index], lines[index + 1]
             index += 2
-        else:
-            name, line1, line2 = lines[index].strip(), lines[index + 1], lines[index + 2]
+        elif index + 2 < len(lines):
+            name, line1, line2 = lines[index].strip().removeprefix("0 "), lines[index + 1], lines[index + 2]
             index += 3
-        if line1.startswith("1 ") and line2.startswith("2 "):
+        else:
+            break
+        if line1.startswith("1 ") and line2.startswith("2 ") and line1[2:7] == line2[2:7]:
             try:
                 item = TLE(name, line1, line2, _parse_epoch(line1))
+                _ = item.norad_id, item.category
                 parsed.append(item)
-            except (ValueError, IndexError):
+            except (ValueError, IndexError, ZeroDivisionError):
                 continue
     return parsed
 
 
+def _merge_catalog() -> None:
+    global _catalog
+    ids = dict.fromkeys(norad_id for group in CELESTRAK_GROUPS for norad_id in _group_ids.get(group, []))
+    _catalog = [_cache_by_id[norad_id] for norad_id in ids if norad_id in _cache_by_id]
+    _catalog.extend(item for item in DEMO_TLES if item.norad_id not in ids)
+
+
 def _load_disk_cache() -> None:
-    global _catalog, _catalog_loaded_at, _last_fetch_error_at, _disk_cache_loaded
+    global _last_fetch_error_at, _disk_cache_loaded
     if _disk_cache_loaded:
         return
     _disk_cache_loaded = True
     try:
         payload = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
-        if payload.get("group") != CELESTRAK_GROUP:
+        if payload.get("group") != CELESTRAK_GROUP and payload.get("version") != 2:
             return
         cached: dict[int, TLE] = {}
         for record in payload.get("records", []):
@@ -123,15 +144,26 @@ def _load_disk_cache() -> None:
         persisted_real = {norad_id: item for norad_id, item in cached.items() if not item.is_demo}
         _cache_by_id.update(persisted_real)
         _cache_by_id.update({item.norad_id: item for item in DEMO_TLES if item.norad_id not in _cache_by_id})
-        catalog_ids = set(payload.get("catalog_ids", persisted_real.keys()))
-        cached_catalog = [item for norad_id, item in persisted_real.items() if norad_id in catalog_ids]
-        known_ids = {item.norad_id for item in cached_catalog}
-        _catalog = cached_catalog + [item for item in DEMO_TLES if item.norad_id not in known_ids]
-        fetched_at = payload.get("fetched_at")
-        _catalog_loaded_at = datetime.fromisoformat(fetched_at) if fetched_at else None
-        if _catalog_loaded_at and _catalog_loaded_at.tzinfo is None:
-            _catalog_loaded_at = _catalog_loaded_at.replace(tzinfo=timezone.utc)
-        retry_at = payload.get("last_fetch_error_at")
+        groups = payload.get("groups")
+        if groups is None:
+            groups = {CELESTRAK_GROUP.lower(): {
+                "ids": payload.get("catalog_ids", list(persisted_real)),
+                "fetched_at": payload.get("fetched_at"),
+            }}
+        for group in CELESTRAK_GROUPS:
+            entry = groups.get(group, {})
+            _group_ids[group] = [norad_id for norad_id in entry.get("ids", []) if norad_id in persisted_real]
+            if group == "gpz-plus":
+                _group_ids[group] = [
+                    norad_id for norad_id in _group_ids[group]
+                    if MOLNIYA_SPACECRAFT.fullmatch(persisted_real[norad_id].name)
+                ]
+            if entry.get("fetched_at"):
+                fetched_at = datetime.fromisoformat(entry["fetched_at"])
+                _group_fetched_at[group] = fetched_at if fetched_at.tzinfo else fetched_at.replace(tzinfo=timezone.utc)
+        _merge_catalog()
+        same_groups = payload.get("version") == 1 or payload.get("configured_groups") == list(CELESTRAK_GROUPS)
+        retry_at = payload.get("last_fetch_error_at") if same_groups else None
         _last_fetch_error_at = datetime.fromisoformat(retry_at) if retry_at else None
         if _last_fetch_error_at and _last_fetch_error_at.tzinfo is None:
             _last_fetch_error_at = _last_fetch_error_at.replace(tzinfo=timezone.utc)
@@ -145,11 +177,13 @@ def _save_disk_cache() -> None:
     try:
         CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
         payload = {
-            "version": 1,
-            "group": CELESTRAK_GROUP,
-            "fetched_at": _catalog_loaded_at.isoformat() if _catalog_loaded_at else None,
+            "version": 2,
+            "configured_groups": list(CELESTRAK_GROUPS),
+            "groups": {
+                group: {"ids": _group_ids[group], "fetched_at": fetched_at.isoformat()}
+                for group, fetched_at in _group_fetched_at.items()
+            },
             "last_fetch_error_at": _last_fetch_error_at.isoformat() if _last_fetch_error_at else None,
-            "catalog_ids": [item.norad_id for item in _catalog],
             "records": [
                 {"name": item.name, "line1": item.line1, "line2": item.line2, "is_demo": item.is_demo}
                 for item in _cache_by_id.values()
@@ -176,48 +210,53 @@ async def _fetch(url: str, params: dict[str, str]) -> str:
 
 
 async def get_catalog(source: str = "auto") -> list[TLE]:
-    global _catalog, _catalog_loaded_at, _last_fetch_error_at, _last_fetch_error
+    global _last_fetch_error_at, _last_fetch_error
     if source == "sample":
         return DEMO_TLES.copy()
-    now = datetime.now(timezone.utc)
     async with _catalog_lock:
         _load_disk_cache()
-        if _catalog_loaded_at and (now - _catalog_loaded_at).total_seconds() < REFRESH_SECONDS:
+        now = datetime.now(timezone.utc)
+        in_cooldown = _last_fetch_error_at and (now - _last_fetch_error_at).total_seconds() < ERROR_COOLDOWN_SECONDS
+        if not in_cooldown:
+            for group in CELESTRAK_GROUPS:
+                fetched_at = _group_fetched_at.get(group)
+                if fetched_at and (now - fetched_at).total_seconds() < REFRESH_SECONDS:
+                    continue
+                try:
+                    query = {"SPECIAL": group} if group == "gpz-plus" else {"GROUP": group}
+                    body = await _fetch(CELESTRAK_BASE, {**query, "FORMAT": "3LE"})
+                    fresh = _parse_tle_blocks(body)
+                    if group == "gpz-plus":
+                        # Keep Molniya spacecraft from this wider feed of payloads and debris.
+                        fresh = [
+                            item for item in fresh
+                            if item.category == "HEO" and MOLNIYA_SPACECRAFT.fullmatch(item.name)
+                        ]
+                    if not fresh:
+                        raise ValueError(f"CelesTrak returned an empty catalogue for {group}.")
+                except (httpx.HTTPError, ValueError) as exc:
+                    _last_fetch_error_at = datetime.now(timezone.utc)
+                    _last_fetch_error = exc
+                    logger.warning("CelesTrak group %s refresh failed: %s", group, exc)
+                    _save_disk_cache()
+                    break
+                _group_ids[group] = [item.norad_id for item in fresh]
+                _group_fetched_at[group] = datetime.now(timezone.utc)
+                for item in fresh:
+                    cached = _cache_by_id.get(item.norad_id)
+                    if cached is None or cached.is_demo or item.epoch >= cached.epoch:
+                        _cache_by_id[item.norad_id] = item
+                _last_fetch_error_at = None
+                _last_fetch_error = None
+                _merge_catalog()
+                _save_disk_cache()
+
+        if source == "celestrak":
             real_catalog = [item for item in _catalog if not item.is_demo]
-            if source != "celestrak" or real_catalog:
-                return real_catalog if source == "celestrak" else _catalog
-        if _last_fetch_error_at and (now - _last_fetch_error_at).total_seconds() < ERROR_COOLDOWN_SECONDS:
-            real_catalog = [item for item in _catalog if not item.is_demo]
-            if source == "celestrak":
-                if real_catalog:
-                    return real_catalog
+            if not real_catalog:
                 raise RuntimeError("CelesTrak data is unavailable; try Auto or Sample mode.") from _last_fetch_error
-            return _catalog or DEMO_TLES
-        try:
-            body = await _fetch(CELESTRAK_BASE, {"GROUP": CELESTRAK_GROUP, "FORMAT": "TLE"})
-            fresh = _parse_tle_blocks(body)
-            if not fresh:
-                raise ValueError("CelesTrak returned an empty satellite catalogue.")
-        except (httpx.HTTPError, ValueError) as exc:
-            _last_fetch_error_at = now
-            _last_fetch_error = exc
-            _save_disk_cache()
-            if source == "celestrak":
-                real_catalog = [item for item in _catalog if not item.is_demo]
-                if real_catalog:
-                    return real_catalog
-                raise RuntimeError("CelesTrak data is unavailable; try Auto or Sample mode.") from exc
-            if _catalog:
-                return _catalog
-            raise
-        _catalog = fresh + [item for item in DEMO_TLES if item.norad_id not in {tle.norad_id for tle in fresh}]
-        _cache_by_id.update({item.norad_id: item for item in fresh})
-        _cache_by_id.update({item.norad_id: item for item in DEMO_TLES if item.norad_id not in _cache_by_id})
-        _catalog_loaded_at = now
-        _last_fetch_error_at = None
-        _last_fetch_error = None
-        _save_disk_cache()
-        return [item for item in fresh if not item.is_demo] if source == "celestrak" else _catalog
+            return real_catalog
+        return _catalog
 
 
 async def get_tle(norad_id: int, source: str = "auto") -> TLE:
@@ -243,11 +282,13 @@ async def get_tle(norad_id: int, source: str = "auto") -> TLE:
         if cached:
             if source != "celestrak" or not cached.is_demo:
                 return cached
+        if _last_fetch_error_at and (datetime.now(timezone.utc) - _last_fetch_error_at).total_seconds() < ERROR_COOLDOWN_SECONDS:
+            raise RuntimeError("Orbital data provider is in its retry cooldown.") from _last_fetch_error
         retry_after = _target_retry_after.get(norad_id)
         if retry_after and datetime.now(timezone.utc) < retry_after:
             raise RuntimeError("Orbital data provider is in its retry cooldown.")
         try:
-            body = await _fetch(CELESTRAK_BASE, {"CATNR": str(norad_id), "FORMAT": "TLE"})
+            body = await _fetch(CELESTRAK_BASE, {"CATNR": str(norad_id), "FORMAT": "3LE"})
             matches = _parse_tle_blocks(body)
             if not matches:
                 raise LookupError(f"No TLE found for NORAD {norad_id}.")

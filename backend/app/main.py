@@ -70,8 +70,10 @@ async def satellite_position(satellite_id: int, at: datetime | None = None, sour
 
 @app.get("/api/satellites/{satellite_id}/orbit")
 async def satellite_orbit(satellite_id: int, at: datetime | None = None, minutes: int = 100, step_seconds: int = 60, source: Literal["auto", "sample", "celestrak"] = "auto"):
-    if minutes < 1 or minutes > 1440 or step_seconds < 10 or step_seconds > 3600:
-        raise HTTPException(422, "minutes must be 1–1440 and step_seconds 10–3600.")
+    if minutes < 1 or minutes > 4320 or step_seconds < 10 or step_seconds > 3600:
+        raise HTTPException(422, "minutes must be 1–4320 and step_seconds 10–3600.")
+    if minutes * 60 // step_seconds + 1 > 8641:
+        raise HTTPException(422, "An orbital path can contain at most 8641 samples. Increase step_seconds.")
     try:
         tle = await get_tle(satellite_id, source)
         positions = await run_in_threadpool(orbit_at, tle, at or datetime.now(timezone.utc), minutes, step_seconds)

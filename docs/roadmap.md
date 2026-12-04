@@ -41,14 +41,14 @@ Updated: 2026-11-24
 - [x] Add NASA GIBS Earth-observation previews for supported platforms (Terra and Landsat 9), including source/date and a clear empty state for unsupported satellites; clarify that previews are not spacecraft photos.
 - [x] Show the TLE epoch and age, mark elements stale after 72 hours, and label calculated positions as SGP4 predictions.
 - [x] Load NASA Image Library spacecraft photos and NASA GIBS imagery only when the user requests images; show source/date and clear empty states.
-- [ ] Prefer photos that clearly show the selected satellite. Skip images that only show its launch vehicle, and show an unavailable state when no suitable spacecraft photo is found.
+- [x] Prefer photos that clearly show the selected satellite. Skip images that only show its launch vehicle, and show an unavailable state when no suitable spacecraft photo is found.
 
 ### Orbit coverage and visualisation
 
-- [ ] Add representative MEO navigation satellites, GEO satellites and HEO/Molniya satellites to the live catalogue experience.
-- [x] Adapt visible trajectory duration to each satellite’s orbital period, capped at 24 hours by the orbit API.
+- [x] Add representative MEO navigation satellites, GEO satellites and HEO/Molniya satellites to the live catalogue experience.
+- [x] Show about two future orbits for MEO, GEO and HEO, with a 72-hour API cap and a map control to fit the visible path.
 - [x] Adapt trajectory sampling to orbital duration, targeting roughly 360 samples while retaining finer steps for fast LEO motion.
-- [ ] Preserve search, category filters and single-selection across all orbit classes.
+- [x] Preserve search, category filters and single-selection across all orbit classes.
 - [x] Animate the selected satellite smoothly between predicted positions at every playback speed. Keep the marker aligned with simulation time when pausing, stepping or scrubbing, and keep it still while playback is paused.
 - [x] Apply a time-based gradient to the orbit path and ground track. Distinguish past and upcoming segments, fade the ends, and update the transition as simulation time advances.
 - [x] Smooth the orbit path and ground track further and add a subtle arrow to show the direction of travel.
@@ -81,7 +81,7 @@ Updated: 2026-11-24
 
 - [x] Add an about tab explaining the SGP4 prediction/calculation flow, data sources and coordinate conversion.
 - [x] Credit PySatTracker as inspiration: https://github.com/EnguerranVidal/PySatTracker.
-- [ ] Explain satellite marker/model scale and clarify the prediction limits of TLE-based positions.
+- [x] Explain satellite marker/model scale and clarify the prediction limits of TLE-based positions.
 
 ## Deferred
 
@@ -98,4 +98,4 @@ Updated: 2026-11-24
 
 ## Notes
 
-Satellite positions are propagated predictions from TLE data, not live GPS telemetry. The five offline sample entries use real spacecraft identities but fixed SatNOGS TLE snapshots, clearly labeled with their age; they are not refreshed unless live CelesTrak records are available. ESA DISCOSweb supplies spacecraft metadata; CelesTrak remains the orbital-element source. NASA Image and Video Library provides spacecraft photos when directly matched by title; NASA GIBS supplies Earth-observation visualizations and is not a spacecraft photo archive. Both image searches run on demand. The public NASA image/GIBS services do not require the NASA API key. The country-label toggle overlays Esri's World Boundaries and Places reference map on a CARTO dark no-label basemap, making the labels removable. Satellite selection is single-select; the list remains in catalogue order and highlights the selected row. During the latest browser check CelesTrak returned HTTP 403; the Auto and Sample modes keep the interface usable while live data is unavailable.
+Satellite positions are propagated predictions from TLE data, not live GPS telemetry. The five offline sample entries use real spacecraft identities but fixed SatNOGS TLE snapshots, clearly labeled with their age; they are not refreshed unless live CelesTrak records are available. ESA DISCOSweb supplies spacecraft metadata; CelesTrak remains the orbital-element source. NASA Image and Video Library photos are screened for spacecraft identity and subject using titles and captions; NASA GIBS supplies Earth-observation visualizations and is not a spacecraft photo archive. Both image searches run on demand. The public NASA image/GIBS services do not require the NASA API key. The country-label toggle overlays Esri's World Boundaries and Places reference map on a CARTO dark no-label basemap, making the labels removable. Satellite selection is single-select; the list remains in catalogue order and highlights the selected row. Auto uses cached live elements and fills in missing sample spacecraft when available. Sample mode uses the fixed LEO elements.

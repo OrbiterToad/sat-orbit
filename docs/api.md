@@ -20,7 +20,7 @@ All routes are under `/api`. The interactive OpenAPI page is available at `/docs
 
 `GET /satellites/{norad_id}/position?at=2026-11-24T21:00:00Z` propagates one position. The optional `at` parameter is an ISO-8601 timestamp; naive timestamps are interpreted as UTC. The response includes geodetic coordinates, speed, ECEF and ground-projection positions, TLE epoch and age, a stale flag (72-hour default), and orbital parameters. Positions are SGP4 predictions, not live telemetry.
 
-`GET /satellites/{norad_id}/orbit?at=...&minutes=100&step_seconds=60` returns sampled future positions. The frontend sizes these requests from the satellite period (about 1.05 orbits, up to 24 hours) and targets roughly 360 trajectory vertices, with a finer 10-second minimum step for LEO objects. `minutes` is limited to 1–1440 and `step_seconds` to 10–3600.
+`GET /satellites/{norad_id}/orbit?at=...&minutes=100&step_seconds=60` returns sampled future positions. The frontend keeps the compact LEO view and requests about two orbits ahead for MEO, GEO and HEO, with up to a quarter orbit of history. HEO uses finer samples to capture motion around perigee. `minutes` is limited to 1–4320 and `step_seconds` to 10–3600. Each response is limited to 8,641 samples.
 
 `GET /satellites/{norad_id}/passes?groundstation_id=1&at=...&hours=24&step_seconds=60` predicts visibility windows for a saved ground station. `hours` is limited to 1–48 and `step_seconds` to 10–300. Rise and set times are interpolated between propagation samples; peak elevation and azimuth are reported from the highest sampled point in each pass.
 

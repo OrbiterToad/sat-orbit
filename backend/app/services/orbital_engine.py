@@ -29,6 +29,7 @@ def _position_metadata(tle) -> dict:
     return {
         "satellite_id": tle.norad_id,
         "name": tle.name.strip(),
+        "category": tle.category,
         "tle_epoch": tle.epoch.isoformat().replace("+00:00", "Z"),
         "tle_age_hours": tle.age_hours,
         "tle_stale": tle.is_stale,

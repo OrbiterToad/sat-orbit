@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArcGisMapServerImageryProvider, CallbackPositionProperty, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, UrlTemplateImageryProvider, Viewer } from 'cesium'
-import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArcGisMapServerImageryProvider, BoundingSphere, CallbackPositionProperty, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Maximize2, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
 import { loadPreferences, savePreferences } from './preferences'
 
-type Position = { satellite_id: number; name: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
+type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
 type Satellite = { id: number; norad_id: number; name: string; category: string; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean }
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
 type MetadataResponse = { available: boolean; fetched_at: string; source: string; source_url: string; cache_stale?: boolean; metadata: DiscosMetadata | null }
@@ -14,6 +14,7 @@ type SpacecraftImage = { available: boolean; source?: string; source_url?: strin
 type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
 type PassPrediction = { rise_time: string; peak_time: string; set_time: string | null; max_elevation_deg: number; azimuth_at_peak_deg: number; ongoing: boolean }
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
+const orbitCategories = ['LEO', 'MEO', 'GEO', 'HEO']
 const formatUtc = (value: string) => `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))} UTC`
 const formatDimensions = (dimensions: DiscosMetadata['dimensions_m']) => {
   const parts = [
@@ -140,8 +141,13 @@ export default function App() {
   const sliderOffset = Math.max(-1800, Math.min(1800, timeOffset))
   const markerPercent = ((sliderOffset + 1800) / 3600) * 100
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
-  const availableCategories = Array.from(new Set(satellites.map((satellite) => satellite.category))).sort()
-  const visibleSatellites = satellites.filter((satellite) => (category === 'ALL' || satellite.category === category) && `${satellite.name} ${satellite.norad_id}`.toLowerCase().includes(query.toLowerCase()))
+  const availableCategories = orbitCategories.filter((orbitClass) => satellites.some((satellite) => satellite.category === orbitClass))
+  const activeCategory = availableCategories.includes(category) ? category : 'ALL'
+  const search = query.trim().toLowerCase()
+  const visibleSatellites = satellites.filter((satellite) =>
+    (activeCategory === 'ALL' || satellite.category === activeCategory) &&
+    `${satellite.name} ${satellite.norad_id}`.toLowerCase().includes(search),
+  )
   const catalogMessage = catalogLoading ? 'Loading satellites…' : catalogError ||
     (satellites.length === 0 ? 'No satellites are available from this source.' : visibleSatellites.length === 0 ? 'No satellites match this filter.' : '')
   const positionMessage = positionError || (position ? '' : 'Calculating position…')
@@ -461,7 +467,7 @@ export default function App() {
     let orbitRequestedAt: Date | undefined
     let positionPending = false
     let orbitPending = false
-    let orbitalPeriod: number | undefined
+    let orbitDetails: { period: number; category: string } | undefined
 
     const refresh = (at: Date) => {
       if (signal.aborted) return
@@ -469,8 +475,8 @@ export default function App() {
       if (!positionPending && positionRequestedAt?.getTime() !== at.getTime()) {
         void updatePosition(at)
       }
-      if (orbitalPeriod !== undefined && !orbitPending && orbitRequestedAt?.getTime() !== at.getTime()) {
-        void updateOrbit(at, orbitalPeriod)
+      if (orbitDetails && !orbitPending && orbitRequestedAt?.getTime() !== at.getTime()) {
+        void updateOrbit(at, orbitDetails)
       }
     }
 
@@ -482,7 +488,7 @@ export default function App() {
         if (!response.ok) throw new Error(`Position API returned ${response.status}`)
         const data: Position = await response.json()
         if (signal.aborted) return
-        orbitalPeriod = data.orbital_parameters.orbital_period_minutes
+        orbitDetails = { period: data.orbital_parameters.orbital_period_minutes, category: data.category }
         setPosition(data)
         setPositionError('')
         const p = Cartesian3.fromArray(data.ecef_km.map((km) => km * 1000))
@@ -501,11 +507,11 @@ export default function App() {
       }
     }
 
-    const updateOrbit = async (at: Date, period: number) => {
+    const updateOrbit = async (at: Date, { period, category }: NonNullable<typeof orbitDetails>) => {
       orbitRequestedAt = at
       orbitPending = true
       try {
-        const query = trajectoryRequest(at, period)
+        const query = trajectoryRequest(at, period, category)
         query.set('source', dataSource)
         const response = await fetch(`${API}/satellites/${selectedId}/orbit?${query}`, { signal })
         if (!response.ok) throw new Error('Orbit request failed.')
@@ -538,6 +544,20 @@ export default function App() {
     return () => camera.cancelFlight()
   }, [follow, position, selectedId, speed])
 
+  const fitOrbit = () => {
+    const viewer = viewerRef.current
+    if (!viewer || orbitTrack?.key !== orbitKey) return
+    const positions = orbitTrack.samples.map(({ ecef_km: [x, y, z] }) =>
+      new Cartesian3(x * 1000, y * 1000, z * 1000),
+    )
+    const path = BoundingSphere.fromPoints(positions)
+    const earth = new BoundingSphere(Cartesian3.ZERO, viewer.scene.globe.ellipsoid.maximumRadius)
+    setFollow(false)
+    const bounds = BoundingSphere.union(earth, path)
+    bounds.radius *= 1.2
+    viewer.camera.flyToBoundingSphere(bounds, { duration: 0 })
+  }
+
   const viewer = () => viewerRef.current
   return <main className="app-shell">
     <header className="topbar">
@@ -549,14 +569,18 @@ export default function App() {
       <aside className="sidebar left-panel">
         <div className="panel-heading"><div><span className="eyebrow">SPACE OBJECTS</span><h2>Satellites <span className="count">{satellites.length.toString().padStart(2,'0')}</span></h2></div><button className="icon-button small"><SlidersHorizontal size={16}/></button></div>
         <label className="search"><Search size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search name or NORAD ID..."/><kbd>{satellites.length}</kbd></label>
-        <div className="filter-row">{['ALL',...availableCategories].map((item)=><button key={item} className={`filter ${category===item?'active':''}`} onClick={()=>setCategory(item)}>{item==='ALL'?'All':item} {item==='ALL'&&<span>{satellites.length}</span>}</button>)}</div>
+        <div className="filter-row" role="group" aria-label="Orbit class">{['ALL', ...availableCategories].map((item) =>
+          <button key={item} className={`filter ${activeCategory === item ? 'active' : ''}`} aria-pressed={activeCategory === item} onClick={() => setCategory(item)}>
+            {item === 'ALL' ? 'All' : item} {item === 'ALL' && <span>{satellites.length}</span>}
+          </button>,
+        )}</div>
         <div className="section-label">CATALOGUE <span>{visibleSatellites.length} / {satellites.length}</span></div>
         <div className="satellite-list"><StatusMessage className="empty-list" message={catalogMessage} error={Boolean(catalogError)}/>{!catalogLoading&&visibleSatellites.map((satellite)=><button key={satellite.id} className={`sat-card ${selectedId===satellite.id?'selected':''}`} aria-pressed={selectedId===satellite.id} onClick={()=>setSelectedId(satellite.id)}><span className="sat-icon"><Satellite size={17}/></span><span className="sat-copy"><strong>{satellite.name}</strong><small>NORAD {satellite.norad_id} <i>·</i> {satellite.category}{satellite.is_demo&&<i>· SAMPLE</i>}{satellite.tle_stale&&<i className="stale-list-label">· STALE TLE</i>}</small></span>{selectedId===satellite.id&&<span className="signal"><Signal size={15}/></span>}</button>)}</div>
         <div className="sidebar-bottom"><div className="data-status"><span className="status-icon"><Database size={15}/></span><div><b>ORBITAL DATA</b><small>{position ? `${position.tle_stale?'STALE TLE':position.is_demo?'SAMPLE TLE':'CELESTRAK TLE'} · ${position.tle_age_hours.toFixed(1)}h` : 'Connecting to orbital data'}</small></div><label className="source-select-wrap"><span className="sr-only">Orbital data source</span><select aria-label="Orbital data source" value={dataSource} onChange={(event)=>setDataSource(event.target.value as typeof dataSource)}><option value="auto">AUTO</option><option value="sample">SAMPLE</option><option value="celestrak">CELESTRAK</option></select></label><span className="status-dot"/></div><div className="source-note">Positions are predictions based on orbital elements, not live satellite telemetry.</div></div>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe"/><div className="globe-vignette"/>
         {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK A POINT ON EARTH TO SET OBSERVER LOCATION</div>}
-        <div className="map-controls"><button title="Zoom in" onClick={()=>viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button><button title="Zoom out" onClick={()=>viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button><span/><button title="Reset view" onClick={()=>viewer()?.camera.setView({destination: Cartesian3.fromDegrees(18,22,23_000_000)})}><LocateFixed size={16}/></button></div>
+        <div className="map-controls"><button title="Zoom in" onClick={()=>viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button><button title="Zoom out" onClick={()=>viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button><span/><button title="Reset view" onClick={()=>viewer()?.camera.setView({destination: Cartesian3.fromDegrees(18,22,23_000_000)})}><LocateFixed size={16}/></button><button title="Fit orbital path" aria-label="Fit orbital path" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}><Maximize2 size={16}/></button></div>
         <div className="map-legend">
           <span><i className="legend-dot"/> POSITION</span>
           <span><i className="legend-line" style={{ backgroundColor: orbitColors.past }}/> PAST</span>
@@ -592,7 +616,7 @@ export default function App() {
             {imagesRequested && <div className="image-results">
               <div className="image-result">
                 <strong>SPACECRAFT PHOTO</strong>
-                <StatusMessage message={spacecraftImageLoading ? 'Searching NASA Image Library…' : imageError || (!spacecraftImage?.available || !spacecraftImage.image_url ? spacecraftImage?.message || 'No directly matched spacecraft photo was found.' : '')} error={Boolean(imageError)}/>
+                <StatusMessage message={spacecraftImageLoading ? 'Searching NASA Image Library…' : imageError || (!spacecraftImage?.available || !spacecraftImage.image_url ? spacecraftImage?.message || 'No suitable spacecraft photo was found.' : '')} error={Boolean(imageError)}/>
                 {spacecraftImage?.available && spacecraftImage.image_url && <>
                   <ImagePreview src={spacecraftImage.image_url} alt={spacecraftImage.title || 'Spacecraft photo'} href={spacecraftImage.source_url}/>
                   <div className="imagery-caption">
@@ -633,6 +657,7 @@ export default function App() {
         {rightTab==='about'&&<>
           <div className="detail-top"><span className="eyebrow">ABOUT SAT-ORBIT</span></div><h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">Satellite locations shown here are orbital predictions, not live GPS telemetry.</p>
           <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
+          <section className="about-card"><h3>Marker scale and prediction limits</h3><p>The marker is sized for visibility on your screen. Its size and glow don’t represent the spacecraft’s dimensions or the uncertainty of its position. The ground track shows where the predicted path passes over Earth.</p><p>A TLE describes an orbit at a reference time called its epoch. Predictions tend to become less reliable farther from that time, and a maneuver after the epoch can shift the actual path. The app shows the TLE’s age and flags old elements. See <a href="https://ssd.jpl.nasa.gov/horizons/manual.html" target="_blank" rel="noreferrer">NASA JPL’s prediction guidance</a>.</p></section>
           <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> provides spacecraft photos where a direct title match is available. NASA GIBS previews Earth-observation products for supported platforms. Both image sources load only when requested; TLE positions remain SGP4 predictions.</p></section>
           <section className="about-card"><h3>Inspiration</h3><p>Inspired by <a href="https://github.com/EnguerranVidal/PySatTracker" target="_blank" rel="noreferrer">PySatTracker</a>. sat-orbit is an independent project.</p></section>
         </>}

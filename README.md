@@ -4,7 +4,7 @@ Web-based satellite tracking and orbital visualisation. The application predicts
 
 ## Current scope
 
-The app loads the CelesTrak visual satellite group for search and filtering, with five real LEO spacecraft with fixed SatNOGS sample TLEs kept available for UI exploration if the live provider is unavailable. FastAPI propagates selected TLEs with SGP4 and transforms TEME coordinates to Earth-fixed coordinates with Astropy. The React and CesiumJS frontend displays selected satellites, their predicted orbits and optional ground tracks. Map settings include a removable country-label overlay over the dark no-label CARTO basemap. The timeline supports pausing, playback speeds, stepping and scrubbing across a one-hour window.
+The catalogue combines CelesTrak’s Visual, GPS Operational and Active Geosynchronous groups with Molniya spacecraft from GEO Protected Zone Plus. Five LEO spacecraft with fixed SatNOGS sample TLEs are available when live data is unavailable. FastAPI propagates selected TLEs with SGP4 and transforms TEME coordinates to Earth-fixed coordinates with Astropy. The React and CesiumJS frontend displays selected satellites, their predicted orbits and optional ground tracks. Map settings include a removable country-label overlay over the dark no-label CARTO basemap. The timeline supports pausing, playback speeds, stepping and scrubbing across a one-hour window.
 
 ## Run with Docker
 
