@@ -3,6 +3,7 @@ import { ArcGisMapServerImageryProvider, CallbackPositionProperty, Cartesian3, C
 import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
+import { loadPreferences, savePreferences } from './preferences'
 
 type Position = { satellite_id: number; name: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
 type Satellite = { id: number; norad_id: number; name: string; category: string; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean }
@@ -46,6 +47,7 @@ async function fetchImageResult<T>(url: string, signal: AbortSignal): Promise<T>
 }
 
 export default function App() {
+  const [initialPreferences] = useState(loadPreferences)
   const globeEl = useRef<HTMLDivElement>(null)
   const imageRequestRef = useRef<AbortController | null>(null)
   const viewerRef = useRef<Viewer | null>(null)
@@ -75,8 +77,8 @@ export default function App() {
   const [satellites, setSatellites] = useState<Satellite[]>([])
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState('')
-  const [selectedId, setSelectedId] = useState(25544)
-  const [dataSource, setDataSource] = useState<'auto' | 'sample' | 'celestrak'>('auto')
+  const [selectedId, setSelectedId] = useState(initialPreferences.selectedId)
+  const [dataSource, setDataSource] = useState(initialPreferences.dataSource)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('ALL')
   const [groundStations, setGroundStations] = useState<GroundStation[]>([])
@@ -95,20 +97,20 @@ export default function App() {
   const [positionError, setPositionError] = useState('')
   const [orbitError, setOrbitError] = useState('')
   const [orbitTrack, setOrbitTrack] = useState<{ key: string; samples: OrbitSample[] } | null>(null)
-  const [follow, setFollow] = useState(true)
-  const [showGroundTrack, setShowGroundTrack] = useState(false)
+  const [follow, setFollow] = useState(initialPreferences.follow)
+  const [showGroundTrack, setShowGroundTrack] = useState(initialPreferences.showGroundTrack)
   const [showSettings, setShowSettings] = useState(false)
   const [rightTab, setRightTab] = useState<'object' | 'observation' | 'about'>('object')
   const [pickingStationLocation, setPickingStationLocation] = useState(false)
-  const [showStars, setShowStars] = useState(true)
-  const [showSun, setShowSun] = useState(false)
-  const [showMoon, setShowMoon] = useState(false)
-  const [showCountryLabels, setShowCountryLabels] = useState(false)
+  const [showStars, setShowStars] = useState(initialPreferences.showStars)
+  const [showSun, setShowSun] = useState(initialPreferences.showSun)
+  const [showMoon, setShowMoon] = useState(initialPreferences.showMoon)
+  const [showCountryLabels, setShowCountryLabels] = useState(initialPreferences.showCountryLabels)
   const showCountryLabelsRef = useRef(showCountryLabels)
   const [countryLabelsError, setCountryLabelsError] = useState('')
   const [countryLabelsReady, setCountryLabelsReady] = useState(false)
-  const [showSatelliteImagery, setShowSatelliteImagery] = useState(false)
-  const [use2D, setUse2D] = useState(false)
+  const [showSatelliteImagery, setShowSatelliteImagery] = useState(initialPreferences.showSatelliteImagery)
+  const [use2D, setUse2D] = useState(initialPreferences.use2D)
   const [imageryError, setImageryError] = useState('')
   const [imageryReady, setImageryReady] = useState(false)
   const [basemapError, setBasemapError] = useState('')
@@ -125,6 +127,13 @@ export default function App() {
   useEffect(() => {
     animationAnchorRef.current = { time: simulationTime.getTime(), wall: performance.now() }
   }, [simulationTime, isPlaying, speed])
+  useEffect(() => {
+    savePreferences({
+      selectedId, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
+      showCountryLabels, darkBasemap: initialPreferences.darkBasemap, showSatelliteImagery, use2D,
+    })
+  }, [selectedId, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
+    showCountryLabels, initialPreferences.darkBasemap, showSatelliteImagery, use2D])
   const timeBucket = Math.floor(simulationTime.getTime() / 10_000)
   const imageryDate = simulationTime.toISOString().slice(0, 10)
   const timeOffset = Math.round((simulationTime.getTime() - wallClock) / 1000)
@@ -184,6 +193,7 @@ export default function App() {
     viewer.scene.sun = sun
     viewer.scene.moon = new Moon({ show: showMoon })
     viewer.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })
+    if (initialPreferences.use2D) viewer.scene.morphTo2D(0)
     const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
     clickHandler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
       if (!mapPickingRef.current) return

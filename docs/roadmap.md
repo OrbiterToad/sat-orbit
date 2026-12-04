@@ -60,7 +60,8 @@ Updated: 2026-11-24
 - [x] Selected-object tab: position, orbital parameters, mission/details, imagery when available and useful metadata.
 - [x] Increase small supporting text in the dashboard panels for readability.
 - [ ] Add keyboard access for controls and tabs, and respect reduced-motion preferences.
-- [ ] Persist selected objects, observer locations, map settings and simulation speed between visits.
+- [x] Save the selected satellite and map settings in browser local storage. Restore them on reload and fall back to an available satellite if the saved one is missing from the catalogue.
+- [ ] Remember the active observer location and simulation speed between visits.
 
 ### Loading states
 
@@ -91,7 +92,7 @@ Updated: 2026-11-24
 1. Improve observation-point selection from the map and pass information.
 2. Adapt orbit path length and sampling across LEO, MEO, GEO and HEO.
 3. Improve text sizing, keyboard access and reduced-motion support.
-4. Persist selected objects, observation locations, map settings and simulation speed.
+4. Remember the active observer location and simulation speed.
 5. Continue object metadata and imagery work for new supported platforms; current ESA and NASA integrations are in place.
 6. Finish release documentation/deployment work.
 
