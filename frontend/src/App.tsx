@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArcGisMapServerImageryProvider, ArcType, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { ArcGisMapServerImageryProvider, CallbackPositionProperty, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
+import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
 
 type Position = { satellite_id: number; name: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
 type Satellite = { id: number; norad_id: number; name: string; category: string; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean }
@@ -12,12 +13,6 @@ type SpacecraftImage = { available: boolean; source?: string; source_url?: strin
 type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
 type PassPrediction = { rise_time: string; peak_time: string; set_time: string | null; max_elevation_deg: number; azimuth_at_peak_deg: number; ongoing: boolean }
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
-const trajectoryRequest = (periodMinutes: number) => {
-  const minutes = Math.min(1440, Math.max(100, Math.ceil(periodMinutes * 1.05)))
-  // Aim for roughly 360 vertices, with a 10-second floor for fast LEO motion.
-  const stepSeconds = Math.min(120, Math.max(10, Math.round(minutes * 60 / 360)))
-  return `minutes=${minutes}&step_seconds=${stepSeconds}`
-}
 const formatUtc = (value: string) => `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))} UTC`
 const formatDimensions = (dimensions: DiscosMetadata['dimensions_m']) => {
   const parts = [
@@ -56,6 +51,11 @@ export default function App() {
   const viewerRef = useRef<Viewer | null>(null)
   const satelliteRef = useRef<Entity | null>(null)
   const refreshTrackingRef = useRef<(at: Date) => void>(() => {})
+  const orbitTrackRef = useRef<{ key: string; samples: OrbitSample[] } | null>(null)
+  const animationAnchorRef = useRef({ time: Date.now(), wall: performance.now() })
+  const playingRef = useRef(true)
+  const speedRef = useRef(1)
+  const positionRef = useRef<Position | null>(null)
   const stationMarkerRef = useRef<Entity | null>(null)
   const mapPickingRef = useRef(false)
   const baseLayerRef = useRef<ImageryLayer | null>(null)
@@ -94,10 +94,9 @@ export default function App() {
   const [passRefresh, setPassRefresh] = useState(0)
   const [positionError, setPositionError] = useState('')
   const [orbitError, setOrbitError] = useState('')
-  const [orbitReady, setOrbitReady] = useState(false)
+  const [orbitTrack, setOrbitTrack] = useState<{ key: string; samples: OrbitSample[] } | null>(null)
   const [follow, setFollow] = useState(true)
   const [showGroundTrack, setShowGroundTrack] = useState(false)
-  const showGroundTrackRef = useRef(showGroundTrack)
   const [showSettings, setShowSettings] = useState(false)
   const [rightTab, setRightTab] = useState<'object' | 'observation' | 'about'>('object')
   const [pickingStationLocation, setPickingStationLocation] = useState(false)
@@ -118,6 +117,14 @@ export default function App() {
   const [wallClock, setWallClock] = useState(() => Date.now())
   const [isPlaying, setIsPlaying] = useState(true)
   const [speed, setSpeed] = useState(1)
+  orbitTrackRef.current = orbitTrack
+  playingRef.current = isPlaying
+  speedRef.current = speed
+  positionRef.current = position
+
+  useEffect(() => {
+    animationAnchorRef.current = { time: simulationTime.getTime(), wall: performance.now() }
+  }, [simulationTime, isPlaying, speed])
   const timeBucket = Math.floor(simulationTime.getTime() / 10_000)
   const imageryDate = simulationTime.toISOString().slice(0, 10)
   const timeOffset = Math.round((simulationTime.getTime() - wallClock) / 1000)
@@ -129,10 +136,26 @@ export default function App() {
   const catalogMessage = catalogLoading ? 'Loading satellites…' : catalogError ||
     (satellites.length === 0 ? 'No satellites are available from this source.' : visibleSatellites.length === 0 ? 'No satellites match this filter.' : '')
   const positionMessage = positionError || (position ? '' : 'Calculating position…')
-  const orbitMessage = orbitError || (!orbitReady && !positionError ? 'Calculating orbital path…' : '')
+  const orbitKey = `${selectedId}:${dataSource}`
+  const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
   const mapError = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
   const mapLoading = !mapError && (tilesLoading || (showSatelliteImagery && !imageryReady))
+  const currentAnimationTime = () => {
+    const anchor = animationAnchorRef.current
+    const elapsed = isPlaying ? performance.now() - anchor.wall : 0
+    return new Date(anchor.time + elapsed * speed)
+  }
+  const animatedPosition = (fallback: Cartesian3) => new CallbackPositionProperty((_time, result) => {
+    const anchor = animationAnchorRef.current
+    const elapsed = playingRef.current ? performance.now() - anchor.wall : 0
+    const at = new Date(anchor.time + elapsed * speedRef.current)
+    const track = orbitTrackRef.current
+    const interpolated = track?.key === orbitKey ? interpolateOrbitPosition(track.samples, at) : null
+    if (interpolated) return Cartesian3.clone(interpolated, result)
+    const latest = positionRef.current?.ecef_km
+    return latest ? Cartesian3.fromElements(latest[0] * 1000, latest[1] * 1000, latest[2] * 1000, result) : Cartesian3.clone(fallback, result)
+  }, false)
 
 
   useEffect(() => {
@@ -401,10 +424,15 @@ export default function App() {
   }, [dataSource])
 
   useEffect(() => {
-    showGroundTrackRef.current = showGroundTrack
-    const entity = viewerRef.current?.entities.getById('satellite-ground-track')
-    if (entity) entity.show = showGroundTrack
-  }, [showGroundTrack])
+    const viewer = viewerRef.current
+    if (!viewer || orbitTrack?.key !== orbitKey) return
+    const primitive = viewer.scene.primitives.add(createOrbitPath(orbitTrack.samples, simulationTime, showGroundTrack))
+    if (satelliteRef.current) satelliteRef.current.position = animatedPosition(Cartesian3.fromArray(orbitTrack.samples[0].ecef_km.map((km) => km * 1000)))
+    viewer.scene.requestRender()
+    return () => {
+      if (!viewer.isDestroyed()) viewer.scene.primitives.remove(primitive)
+    }
+  }, [orbitTrack, orbitKey, simulationTime, showGroundTrack])
 
   useEffect(() => {
     const viewer = viewerRef.current
@@ -414,11 +442,9 @@ export default function App() {
     setPosition(null)
     setPositionError('')
     setOrbitError('')
-    setOrbitReady(false)
+    setOrbitTrack(null)
     if (satelliteRef.current) viewer.entities.remove(satelliteRef.current)
     satelliteRef.current = null
-    viewer.entities.removeById('satellite-orbit')
-    viewer.entities.removeById('satellite-ground-track')
 
     let latestAt: Date
     let positionRequestedAt: Date | undefined
@@ -451,9 +477,9 @@ export default function App() {
         setPositionError('')
         const p = Cartesian3.fromArray(data.ecef_km.map((km) => km * 1000))
         if (!satelliteRef.current) {
-          satelliteRef.current = viewer.entities.add({ name: data.name, position: p, point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 }, label: { text: `${data.name}  ·  ${data.satellite_id}`, font: '600 12px Inter, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -24, 0), distanceDisplayCondition: undefined } })
+          satelliteRef.current = viewer.entities.add({ name: data.name, position: orbitTrackRef.current?.key === orbitKey ? animatedPosition(p) : p, point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 }, label: { text: `${data.name}  ·  ${data.satellite_id}`, font: '600 12px Inter, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -24, 0), distanceDisplayCondition: undefined } })
         } else {
-          satelliteRef.current.position = new ConstantPositionProperty(p)
+          if (!(satelliteRef.current.position instanceof CallbackPositionProperty)) satelliteRef.current.position = orbitTrackRef.current?.key === orbitKey ? animatedPosition(p) : new ConstantPositionProperty(p)
           satelliteRef.current.name = data.name
           if (satelliteRef.current.label) satelliteRef.current.label.text = new ConstantProperty(`${data.name}  ·  ${data.satellite_id}`)
         }
@@ -469,19 +495,14 @@ export default function App() {
       orbitRequestedAt = at
       orbitPending = true
       try {
-        const response = await fetch(`${API}/satellites/${selectedId}/orbit?at=${encodeURIComponent(at.toISOString())}&${trajectoryRequest(period)}&source=${dataSource}`, { signal })
+        const query = trajectoryRequest(at, period)
+        query.set('source', dataSource)
+        const response = await fetch(`${API}/satellites/${selectedId}/orbit?${query}`, { signal })
         if (!response.ok) throw new Error('Orbit request failed.')
-        const data = await response.json() as { positions: Pick<Position, 'ecef_km' | 'ground_ecef_km'>[] }
+        const data = await response.json() as { positions: OrbitSample[] }
         if (signal.aborted) return
-        const coords = data.positions.map((item) => Cartesian3.fromArray(item.ecef_km.map((km) => km * 1000)))
-        const groundCoords = data.positions.map((item) => Cartesian3.fromArray(item.ground_ecef_km.map((km) => km * 1000)))
-        const orbitEntity = viewer.entities.getById('satellite-orbit')
-        if (orbitEntity?.polyline) orbitEntity.polyline.positions = new ConstantProperty(coords)
-        else viewer.entities.add({ id: 'satellite-orbit', polyline: { positions: coords, width: 2, material: Color.fromCssColorString('#a2b5ce').withAlpha(.48), arcType: ArcType.NONE } })
-        const groundEntity = viewer.entities.getById('satellite-ground-track')
-        if (groundEntity?.polyline) groundEntity.polyline.positions = new ConstantProperty(groundCoords)
-        else viewer.entities.add({ id: 'satellite-ground-track', show: showGroundTrackRef.current, polyline: { positions: groundCoords, width: 2, material: Color.fromCssColorString('#d4ef75').withAlpha(.8), arcType: ArcType.GEODESIC } })
-        setOrbitReady(true)
+        if (data.positions.length < 2) throw new Error('Orbit response did not contain a path.')
+        setOrbitTrack({ key: orbitKey, samples: data.positions })
         setOrbitError('')
       } catch {
         if (!signal.aborted) setOrbitError('Orbital path is unavailable.')
@@ -493,7 +514,7 @@ export default function App() {
 
     refreshTrackingRef.current = refresh
     return () => controller.abort()
-  }, [selectedId, dataSource])
+  }, [selectedId, dataSource, orbitKey])
 
   useEffect(() => {
     refreshTrackingRef.current(simulationTime)
@@ -526,7 +547,15 @@ export default function App() {
       <div className="globe-wrap"><div ref={globeEl} className="globe"/><div className="globe-vignette"/>
         {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK A POINT ON EARTH TO SET OBSERVER LOCATION</div>}
         <div className="map-controls"><button title="Zoom in" onClick={()=>viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button><button title="Zoom out" onClick={()=>viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button><span/><button title="Reset view" onClick={()=>viewer()?.camera.setView({destination: Cartesian3.fromDegrees(18,22,23_000_000)})}><LocateFixed size={16}/></button></div>
-        <div className="map-legend"><span><i className="legend-dot"/> POSITION</span><span><i className="legend-line"/> ORBITAL PATH</span>{groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}<button className={`ground-track-toggle ${showGroundTrack?'active':''}`} onClick={()=>setShowGroundTrack(!showGroundTrack)}><i className="ground-line"/> GROUND TRACK</button></div>
+        <div className="map-legend">
+          <span><i className="legend-dot"/> POSITION</span>
+          <span><i className="legend-line" style={{ backgroundColor: orbitColors.past }}/> PAST</span>
+          <span><i className="legend-line" style={{ backgroundColor: orbitColors.upcoming }}/> UPCOMING</span>
+          {groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}
+          <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
+            <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> GROUND TRACK
+          </button>
+        </div>
         <button className={`follow-button ${follow?'following':''}`} onClick={()=>setFollow(!follow)}><Crosshair size={15}/>{follow?'FOLLOWING':'FOLLOW SATELLITE'}</button>
         <div className="map-status">
           <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
@@ -600,7 +629,7 @@ export default function App() {
       </aside>
     </section>
     <footer className="timeline">
-      <div className="time-info"><Activity size={16}/><span>SIM TIME</span><button className="time-step" title="Back one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-60_000));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} onClick={()=>setIsPlaying(!isPlaying)}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title="Forward one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+60_000));setIsPlaying(false)}}><SkipForward size={12}/></button><b>{simulationTime.toISOString().slice(11,19)} <em>UTC</em></b><select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event)=>setSpeed(Number(event.target.value))}><option value={1}>1×</option><option value={10}>10×</option><option value={60}>60×</option><option value={300}>300×</option></select></div>
+      <div className="time-info"><Activity size={16}/><span>SIM TIME</span><button className="time-step" title="Back one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-60_000));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} onClick={()=>{if(isPlaying)setSimulationTime(currentAnimationTime());setIsPlaying(!isPlaying)}}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title="Forward one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+60_000));setIsPlaying(false)}}><SkipForward size={12}/></button><b>{simulationTime.toISOString().slice(11,19)} <em>UTC</em></b><select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event)=>{setSimulationTime(currentAnimationTime());setSpeed(Number(event.target.value))}}><option value={1}>1×</option><option value={10}>10×</option><option value={60}>60×</option><option value={300}>300×</option></select></div>
       <div className="timeline-track"><span className="tick-label start">− 30 MIN</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div><input className="timeline-slider" aria-label="Simulation time from 30 minutes ago to 30 minutes ahead" type="range" min={-1800} max={1800} step={30} value={sliderOffset} onChange={(event)=>{setSimulationTime(new Date(Date.now()+Number(event.target.value)*1000));setIsPlaying(false)}}/><span className="tick-label end">+ 30 MIN</span></div>
       <button className="now-button" onClick={()=>{setSimulationTime(new Date());setSpeed(1);setIsPlaying(true)}}><span/> LIVE NOW</button>
     </footer>

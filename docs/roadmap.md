@@ -49,7 +49,9 @@ Updated: 2026-11-24
 - [x] Adapt visible trajectory duration to each satellite’s orbital period, capped at 24 hours by the orbit API.
 - [x] Adapt trajectory sampling to orbital duration, targeting roughly 360 samples while retaining finer steps for fast LEO motion.
 - [ ] Preserve search, category filters and single-selection across all orbit classes.
-- [ ] Smooth orbit paths and ground tracks; fade their ends and add a subtle direction arrow.
+- [x] Animate the selected satellite smoothly between predicted positions at every playback speed. Keep the marker aligned with simulation time when pausing, stepping or scrubbing, and keep it still while playback is paused.
+- [x] Apply a time-based gradient to the orbit path and ground track. Distinguish past and upcoming segments, fade the ends, and update the transition as simulation time advances.
+- [x] Smooth the orbit path and ground track further and add a subtle arrow to show the direction of travel.
 - [x] Add a country-name label overlay toggle using an ArcGIS country/place reference layer over a no-label dark basemap.
 
 ### Selection, dashboard and settings
@@ -88,7 +90,7 @@ Updated: 2026-11-24
 
 1. Improve observation-point selection from the map and pass information.
 2. Adapt orbit path length and sampling across LEO, MEO, GEO and HEO.
-3. Add visual polish (smooth/fading paths, direction arrows, text sizing, keyboard/motion support).
+3. Improve text sizing, keyboard access and reduced-motion support.
 4. Persist selected objects, observation locations, map settings and simulation speed.
 5. Continue object metadata and imagery work for new supported platforms; current ESA and NASA integrations are in place.
 6. Finish release documentation/deployment work.
