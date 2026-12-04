@@ -30,9 +30,29 @@ const formatDimensions = (dimensions: DiscosMetadata['dimensions_m']) => {
   return parts.length ? parts.join(' · ') : 'Not supplied by ESA'
 }
 
+function StatusMessage({ message, className, error = false }: { message?: string; className?: string; error?: boolean }) {
+  return <p className={['status-message', className, error && 'status-message-error'].filter(Boolean).join(' ')} role="status" aria-atomic="true">{message}</p>
+}
+
+function ImagePreview({ src, alt, href }: { src: string; alt: string; href?: string }) {
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const ready = status === 'ready'
+  const image = status !== 'error' && <img className="gibs-preview" hidden={!ready} src={src} alt={alt} onLoad={() => setStatus('ready')} onError={() => setStatus('error')}/>
+  return <>
+    <StatusMessage message={status === 'loading' ? 'Downloading image…' : status === 'error' ? 'Image could not be downloaded. Reload images to try again.' : undefined} error={status === 'error'}/>
+    {href ? <a className="spacecraft-image-link" hidden={!ready} href={href} target="_blank" rel="noreferrer">{image}</a> : image}
+  </>
+}
+
+async function fetchImageResult<T>(url: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw new Error(`Image lookup returned ${response.status}.`)
+  return response.json() as Promise<T>
+}
+
 export default function App() {
   const globeEl = useRef<HTMLDivElement>(null)
-  const imageRequestRef = useRef(0)
+  const imageRequestRef = useRef<AbortController | null>(null)
   const viewerRef = useRef<Viewer | null>(null)
   const satelliteRef = useRef<Entity | null>(null)
   const refreshTrackingRef = useRef<(at: Date) => void>(() => {})
@@ -43,7 +63,7 @@ export default function App() {
   const countryLabelsLayerRef = useRef<ImageryLayer | null>(null)
   const [position, setPosition] = useState<Position | null>(null)
   const [discosMetadata, setDiscosMetadata] = useState<MetadataResponse | null>(null)
-  const [discosLoading, setDiscosLoading] = useState(false)
+  const [discosLoading, setDiscosLoading] = useState(true)
   const [discosError, setDiscosError] = useState('')
   const [gibsImagery, setGibsImagery] = useState<GIBSImagery | null>(null)
   const [gibsLoading, setGibsLoading] = useState(false)
@@ -51,12 +71,18 @@ export default function App() {
   const [spacecraftImageLoading, setSpacecraftImageLoading] = useState(false)
   const [imagesRequested, setImagesRequested] = useState(false)
   const [imageError, setImageError] = useState('')
+  const [gibsError, setGibsError] = useState('')
   const [satellites, setSatellites] = useState<Satellite[]>([])
+  const [catalogLoading, setCatalogLoading] = useState(true)
+  const [catalogError, setCatalogError] = useState('')
   const [selectedId, setSelectedId] = useState(25544)
   const [dataSource, setDataSource] = useState<'auto' | 'sample' | 'celestrak'>('auto')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('ALL')
   const [groundStations, setGroundStations] = useState<GroundStation[]>([])
+  const [stationsLoading, setStationsLoading] = useState(true)
+  const [stationsError, setStationsError] = useState('')
+  const [stationActionError, setStationActionError] = useState('')
   const [groundStationId, setGroundStationId] = useState<number | ''>('')
   const [showStationForm, setShowStationForm] = useState(false)
   const [stationName, setStationName] = useState('')
@@ -66,7 +92,9 @@ export default function App() {
   const [passLoading, setPassLoading] = useState(false)
   const [passError, setPassError] = useState('')
   const [passRefresh, setPassRefresh] = useState(0)
-  const [error, setError] = useState('')
+  const [positionError, setPositionError] = useState('')
+  const [orbitError, setOrbitError] = useState('')
+  const [orbitReady, setOrbitReady] = useState(false)
   const [follow, setFollow] = useState(true)
   const [showGroundTrack, setShowGroundTrack] = useState(false)
   const showGroundTrackRef = useRef(showGroundTrack)
@@ -77,11 +105,15 @@ export default function App() {
   const [showSun, setShowSun] = useState(false)
   const [showMoon, setShowMoon] = useState(false)
   const [showCountryLabels, setShowCountryLabels] = useState(false)
+  const showCountryLabelsRef = useRef(showCountryLabels)
   const [countryLabelsError, setCountryLabelsError] = useState('')
+  const [countryLabelsReady, setCountryLabelsReady] = useState(false)
   const [showSatelliteImagery, setShowSatelliteImagery] = useState(false)
   const [use2D, setUse2D] = useState(false)
   const [imageryError, setImageryError] = useState('')
   const [imageryReady, setImageryReady] = useState(false)
+  const [basemapError, setBasemapError] = useState('')
+  const [tilesLoading, setTilesLoading] = useState(false)
   const [simulationTime, setSimulationTime] = useState(() => new Date())
   const [wallClock, setWallClock] = useState(() => Date.now())
   const [isPlaying, setIsPlaying] = useState(true)
@@ -94,6 +126,13 @@ export default function App() {
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
   const availableCategories = Array.from(new Set(satellites.map((satellite) => satellite.category))).sort()
   const visibleSatellites = satellites.filter((satellite) => (category === 'ALL' || satellite.category === category) && `${satellite.name} ${satellite.norad_id}`.toLowerCase().includes(query.toLowerCase()))
+  const catalogMessage = catalogLoading ? 'Loading satellites…' : catalogError ||
+    (satellites.length === 0 ? 'No satellites are available from this source.' : visibleSatellites.length === 0 ? 'No satellites match this filter.' : '')
+  const positionMessage = positionError || (position ? '' : 'Calculating position…')
+  const orbitMessage = orbitError || (!orbitReady && !positionError ? 'Calculating orbital path…' : '')
+  const usingSatelliteImagery = showSatelliteImagery && imageryReady
+  const mapError = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
+  const mapLoading = !mapError && (tilesLoading || (showSatelliteImagery && !imageryReady))
 
 
   useEffect(() => {
@@ -137,19 +176,46 @@ export default function App() {
     }, ScreenSpaceEventType.LEFT_CLICK)
     viewerRef.current = viewer
     let cancelled = false
+    let tileLoadingDelay: number | undefined
+    const stopWatchingTiles = viewer.scene.globe.tileLoadProgressEvent.addEventListener((pending: number) => {
+      if (pending === 0) {
+        window.clearTimeout(tileLoadingDelay)
+        tileLoadingDelay = undefined
+        setTilesLoading(false)
+      } else if (tileLoadingDelay === undefined) {
+        tileLoadingDelay = window.setTimeout(() => setTilesLoading(true), 300)
+      }
+    })
+    const removeErrorListeners: (() => void)[] = []
+    removeErrorListeners.push(baseLayerRef.current.imageryProvider.errorEvent.addEventListener(
+      () => setBasemapError('Some basemap tiles could not load.'),
+    ))
     ArcGisMapServerImageryProvider.fromUrl('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer').then((provider) => {
       if (cancelled) return
+      removeErrorListeners.push(provider.errorEvent.addEventListener(() => setImageryError('Some satellite imagery tiles could not load.')))
       satelliteLayerRef.current = viewer.imageryLayers.addImageryProvider(provider)
       setImageryReady(true)
     }).catch(() => { if (!cancelled) setImageryError('Satellite imagery is currently unavailable.') })
     ArcGisMapServerImageryProvider.fromUrl('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer', { enablePickFeatures: false }).then((provider) => {
       if (cancelled) return
+      removeErrorListeners.push(provider.errorEvent.addEventListener(() => setCountryLabelsError('Some country label tiles could not load.')))
       countryLabelsLayerRef.current = viewer.imageryLayers.addImageryProvider(provider)
-      countryLabelsLayerRef.current.show = showCountryLabels
-      if (showCountryLabels) viewer.imageryLayers.raiseToTop(countryLabelsLayerRef.current)
+      countryLabelsLayerRef.current.show = showCountryLabelsRef.current
+      setCountryLabelsReady(true)
       viewer.scene.requestRender()
     }).catch(() => { if (!cancelled) setCountryLabelsError('Country labels are currently unavailable.') })
-    return () => { cancelled = true; clickHandler.destroy(); viewer.destroy(); viewerRef.current = null; baseLayerRef.current = null; satelliteLayerRef.current = null; countryLabelsLayerRef.current = null }
+    return () => {
+      cancelled = true
+      window.clearTimeout(tileLoadingDelay)
+      stopWatchingTiles()
+      for (const remove of removeErrorListeners) remove()
+      clickHandler.destroy()
+      viewer.destroy()
+      viewerRef.current = null
+      baseLayerRef.current = null
+      satelliteLayerRef.current = null
+      countryLabelsLayerRef.current = null
+    }
   }, [])
 
   useEffect(() => {
@@ -173,6 +239,7 @@ export default function App() {
   }, [showSatelliteImagery, showCountryLabels, use2D, imageryReady])
 
   useEffect(() => {
+    showCountryLabelsRef.current = showCountryLabels
     const viewer = viewerRef.current
     const layer = countryLabelsLayerRef.current
     if (!viewer || !layer) return
@@ -201,7 +268,8 @@ export default function App() {
         setGroundStations(stations)
         if (stations.length) setGroundStationId(stations[0].id)
       }
-    }).catch((e) => { if (alive) setPassError(e instanceof Error ? e.message : 'Unable to load ground stations.') })
+    }).catch(() => { if (alive) setStationsError('Observer locations are unavailable.') })
+      .finally(() => { if (alive) setStationsLoading(false) })
     return () => { alive = false }
   }, [])
 
@@ -218,27 +286,33 @@ export default function App() {
   }, [selectedId])
 
   useEffect(() => {
-    imageRequestRef.current += 1
     setImagesRequested(false)
     setGibsImagery(null)
     setGibsLoading(false)
     setSpacecraftImage(null)
     setSpacecraftImageLoading(false)
     setImageError('')
+    setGibsError('')
+    return () => imageRequestRef.current?.abort()
   }, [selectedId, dataSource])
 
   useEffect(() => {
-    if (groundStationId === '') { setPredictedPasses([]); return }
+    setPredictedPasses([])
+    setPassError('')
+    if (groundStationId === '') {
+      setPassLoading(false)
+      return
+    }
     let alive = true
     const loadPasses = async () => {
-      setPassLoading(true); setPassError('')
+      setPassLoading(true)
       try {
         const at = encodeURIComponent(simulationTime.toISOString())
         const response = await fetch(`${API}/satellites/${selectedId}/passes?groundstation_id=${groundStationId}&at=${at}&hours=24&source=${dataSource}`)
         if (!response.ok) throw new Error(`Pass prediction returned ${response.status}`)
         const data = await response.json() as { passes: PassPrediction[] }
         if (alive) setPredictedPasses(data.passes)
-      } catch (e) { if (alive) setPassError(e instanceof Error ? e.message : 'Unable to calculate passes.') }
+      } catch { if (alive) setPassError('Pass predictions are unavailable. Refresh predictions to try again.') }
       finally { if (alive) setPassLoading(false) }
     }
     loadPasses()
@@ -247,53 +321,48 @@ export default function App() {
 
   const saveGroundStation = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setPassError('')
+    setStationActionError('')
     try {
       const response = await fetch(`${API}/groundstations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: stationName, latitude: Number(stationLatitude), longitude: Number(stationLongitude), altitude_m: 0, min_elevation_deg: 10 }) })
       if (!response.ok) throw new Error(`Could not save station (${response.status})`)
       const station: GroundStation = await response.json()
       setGroundStations((items) => [...items, station].sort((a,b)=>a.name.localeCompare(b.name)))
       setGroundStationId(station.id); setStationName(''); setStationLatitude(''); setStationLongitude(''); setShowStationForm(false)
-    } catch (e) { setPassError(e instanceof Error ? e.message : 'Unable to save ground station.') }
+    } catch (e) { setStationActionError(e instanceof Error ? e.message : 'Unable to save ground station.') }
   }
 
   const deleteGroundStation = async (stationId: number) => {
-    setPassError('')
+    setStationActionError('')
     try {
       const response = await fetch(`${API}/groundstations/${stationId}`, { method: 'DELETE' })
       if (!response.ok) throw new Error(`Could not delete ground station (${response.status})`)
       const remaining = groundStations.filter((station) => station.id !== stationId)
       setGroundStations(remaining)
       if (groundStationId === stationId) setGroundStationId(remaining[0]?.id ?? '')
-    } catch (e) { setPassError(e instanceof Error ? e.message : 'Unable to delete ground station.') }
+    } catch (e) { setStationActionError(e instanceof Error ? e.message : 'Unable to delete ground station.') }
   }
 
-  const loadImages = async () => {
-    const requestId = ++imageRequestRef.current
+  const loadImages = () => {
+    imageRequestRef.current?.abort()
+    const controller = new AbortController()
+    imageRequestRef.current = controller
+    const { signal } = controller
     setImagesRequested(true)
     setGibsLoading(true)
     setSpacecraftImageLoading(true)
     setImageError('')
+    setGibsError('')
     setGibsImagery(null)
     setSpacecraftImage(null)
     const at = encodeURIComponent(`${imageryDate}T23:59:59Z`)
-    const [gibsResult, photoResult] = await Promise.allSettled([
-      fetch(`${API}/satellites/${selectedId}/imagery?at=${at}`).then(async (response) => {
-        if (!response.ok) throw new Error('NASA GIBS is temporarily unavailable.')
-        return await response.json() as GIBSImagery
-      }),
-      fetch(`${API}/satellites/${selectedId}/spacecraft-image?source=${dataSource}`).then(async (response) => {
-        if (!response.ok) throw new Error('NASA Image Library is temporarily unavailable.')
-        return await response.json() as SpacecraftImage
-      }),
-    ])
-    if (requestId !== imageRequestRef.current) return
-    if (gibsResult.status === 'fulfilled') setGibsImagery(gibsResult.value)
-    else setGibsImagery({ available: false, message: 'NASA GIBS is temporarily unavailable.', note: 'GIBS Earth-observation imagery is different from spacecraft photographs.' })
-    if (photoResult.status === 'fulfilled') setSpacecraftImage(photoResult.value)
-    else setImageError('NASA Image Library is temporarily unavailable right now.')
-    setGibsLoading(false)
-    setSpacecraftImageLoading(false)
+    void fetchImageResult<GIBSImagery>(`${API}/satellites/${selectedId}/imagery?at=${at}`, signal)
+      .then((result) => { if (!signal.aborted) setGibsImagery(result) })
+      .catch(() => { if (!signal.aborted) setGibsError('NASA GIBS is unavailable. Reload images to try again.') })
+      .finally(() => { if (!signal.aborted) setGibsLoading(false) })
+    void fetchImageResult<SpacecraftImage>(`${API}/satellites/${selectedId}/spacecraft-image?source=${dataSource}`, signal)
+      .then((result) => { if (!signal.aborted) setSpacecraftImage(result) })
+      .catch(() => { if (!signal.aborted) setImageError('NASA Image Library is unavailable. Reload images to try again.') })
+      .finally(() => { if (!signal.aborted) setSpacecraftImageLoading(false) })
   }
 
   useEffect(() => {
@@ -307,6 +376,9 @@ export default function App() {
 
   useEffect(() => {
     let alive = true
+    setCatalogLoading(true)
+    setCatalogError('')
+    setSatellites([])
     const loadCatalog = async () => {
       try {
         const response = await fetch(`${API}/satellites?source=${dataSource}`)
@@ -314,12 +386,14 @@ export default function App() {
         const data: Satellite[] = await response.json()
         if (alive) {
           setSatellites(data)
-          setError('')
-          if (data.length && !data.some((item) => item.id === selectedId)) {
-            setSelectedId(data[0].id)
-          }
+          setCatalogError('')
+          setSelectedId((id) => data.length && !data.some((item) => item.id === id) ? data[0].id : id)
         }
-      } catch (e) { if (alive) { setError(e instanceof Error ? e.message : 'Unable to load satellite catalogue.'); if (dataSource === 'celestrak') setSatellites([]) } }
+      } catch {
+        if (alive) setCatalogError('Satellite catalogue is unavailable.')
+      } finally {
+        if (alive) setCatalogLoading(false)
+      }
     }
     loadCatalog()
     const id = window.setInterval(loadCatalog, 60 * 60 * 1000)
@@ -338,6 +412,9 @@ export default function App() {
     const controller = new AbortController()
     const { signal } = controller
     setPosition(null)
+    setPositionError('')
+    setOrbitError('')
+    setOrbitReady(false)
     if (satelliteRef.current) viewer.entities.remove(satelliteRef.current)
     satelliteRef.current = null
     viewer.entities.removeById('satellite-orbit')
@@ -371,7 +448,7 @@ export default function App() {
         if (signal.aborted) return
         orbitalPeriod = data.orbital_parameters.orbital_period_minutes
         setPosition(data)
-        setError('')
+        setPositionError('')
         const p = Cartesian3.fromArray(data.ecef_km.map((km) => km * 1000))
         if (!satelliteRef.current) {
           satelliteRef.current = viewer.entities.add({ name: data.name, position: p, point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 }, label: { text: `${data.name}  ·  ${data.satellite_id}`, font: '600 12px Inter, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -24, 0), distanceDisplayCondition: undefined } })
@@ -380,8 +457,8 @@ export default function App() {
           satelliteRef.current.name = data.name
           if (satelliteRef.current.label) satelliteRef.current.label.text = new ConstantProperty(`${data.name}  ·  ${data.satellite_id}`)
         }
-      } catch (e) {
-        if (!signal.aborted) setError(e instanceof Error ? e.message : 'Unable to load satellite position.')
+      } catch {
+        if (!signal.aborted) setPositionError('Satellite position is unavailable.')
       } finally {
         positionPending = false
         refresh(latestAt)
@@ -393,7 +470,7 @@ export default function App() {
       orbitPending = true
       try {
         const response = await fetch(`${API}/satellites/${selectedId}/orbit?at=${encodeURIComponent(at.toISOString())}&${trajectoryRequest(period)}&source=${dataSource}`, { signal })
-        if (!response.ok) return
+        if (!response.ok) throw new Error('Orbit request failed.')
         const data = await response.json() as { positions: Pick<Position, 'ecef_km' | 'ground_ecef_km'>[] }
         if (signal.aborted) return
         const coords = data.positions.map((item) => Cartesian3.fromArray(item.ecef_km.map((km) => km * 1000)))
@@ -404,8 +481,10 @@ export default function App() {
         const groundEntity = viewer.entities.getById('satellite-ground-track')
         if (groundEntity?.polyline) groundEntity.polyline.positions = new ConstantProperty(groundCoords)
         else viewer.entities.add({ id: 'satellite-ground-track', show: showGroundTrackRef.current, polyline: { positions: groundCoords, width: 2, material: Color.fromCssColorString('#d4ef75').withAlpha(.8), arcType: ArcType.GEODESIC } })
+        setOrbitReady(true)
+        setOrbitError('')
       } catch {
-        // Keep the last completed path visible while the next update retries.
+        if (!signal.aborted) setOrbitError('Orbital path is unavailable.')
       } finally {
         orbitPending = false
         refresh(latestAt)
@@ -441,7 +520,7 @@ export default function App() {
         <label className="search"><Search size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search name or NORAD ID..."/><kbd>{satellites.length}</kbd></label>
         <div className="filter-row">{['ALL',...availableCategories].map((item)=><button key={item} className={`filter ${category===item?'active':''}`} onClick={()=>setCategory(item)}>{item==='ALL'?'All':item} {item==='ALL'&&<span>{satellites.length}</span>}</button>)}</div>
         <div className="section-label">CATALOGUE <span>{visibleSatellites.length} / {satellites.length}</span></div>
-        <div className="satellite-list">{visibleSatellites.map((satellite)=><button key={satellite.id} className={`sat-card ${selectedId===satellite.id?'selected':''}`} aria-pressed={selectedId===satellite.id} onClick={()=>setSelectedId(satellite.id)}><span className="sat-icon"><Satellite size={17}/></span><span className="sat-copy"><strong>{satellite.name}</strong><small>NORAD {satellite.norad_id} <i>·</i> {satellite.category}{satellite.is_demo&&<i>· SAMPLE</i>}{satellite.tle_stale&&<i className="stale-list-label">· STALE TLE</i>}</small></span>{selectedId===satellite.id&&<span className="signal"><Signal size={15}/></span>}</button>)}{!visibleSatellites.length&&<div className="empty-list">No satellites match this filter.</div>}</div>
+        <div className="satellite-list"><StatusMessage className="empty-list" message={catalogMessage} error={Boolean(catalogError)}/>{!catalogLoading&&visibleSatellites.map((satellite)=><button key={satellite.id} className={`sat-card ${selectedId===satellite.id?'selected':''}`} aria-pressed={selectedId===satellite.id} onClick={()=>setSelectedId(satellite.id)}><span className="sat-icon"><Satellite size={17}/></span><span className="sat-copy"><strong>{satellite.name}</strong><small>NORAD {satellite.norad_id} <i>·</i> {satellite.category}{satellite.is_demo&&<i>· SAMPLE</i>}{satellite.tle_stale&&<i className="stale-list-label">· STALE TLE</i>}</small></span>{selectedId===satellite.id&&<span className="signal"><Signal size={15}/></span>}</button>)}</div>
         <div className="sidebar-bottom"><div className="data-status"><span className="status-icon"><Database size={15}/></span><div><b>ORBITAL DATA</b><small>{position ? `${position.tle_stale?'STALE TLE':position.is_demo?'SAMPLE TLE':'CELESTRAK TLE'} · ${position.tle_age_hours.toFixed(1)}h` : 'Connecting to orbital data'}</small></div><label className="source-select-wrap"><span className="sr-only">Orbital data source</span><select aria-label="Orbital data source" value={dataSource} onChange={(event)=>setDataSource(event.target.value as typeof dataSource)}><option value="auto">AUTO</option><option value="sample">SAMPLE</option><option value="celestrak">CELESTRAK</option></select></label><span className="status-dot"/></div><div className="source-note">Positions are predictions based on orbital elements, not live satellite telemetry.</div></div>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe"/><div className="globe-vignette"/>
@@ -449,7 +528,11 @@ export default function App() {
         <div className="map-controls"><button title="Zoom in" onClick={()=>viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button><button title="Zoom out" onClick={()=>viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button><span/><button title="Reset view" onClick={()=>viewer()?.camera.setView({destination: Cartesian3.fromDegrees(18,22,23_000_000)})}><LocateFixed size={16}/></button></div>
         <div className="map-legend"><span><i className="legend-dot"/> POSITION</span><span><i className="legend-line"/> ORBITAL PATH</span>{groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}<button className={`ground-track-toggle ${showGroundTrack?'active':''}`} onClick={()=>setShowGroundTrack(!showGroundTrack)}><i className="ground-line"/> GROUND TRACK</button></div>
         <button className={`follow-button ${follow?'following':''}`} onClick={()=>setFollow(!follow)}><Crosshair size={15}/>{follow?'FOLLOWING':'FOLLOW SATELLITE'}</button>
-        <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : 'ACQUIRING COORDINATES'}</div>
+        <div className="map-status">
+          <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
+          <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
+        </div>
+        <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
       </div>
       <aside className="sidebar right-panel">
         <nav className="detail-tabs" role="tablist" aria-label="Information panels">
@@ -459,23 +542,54 @@ export default function App() {
         </nav>
         {rightTab==='object'&&<>
           <div className="detail-top"><span className="eyebrow">SELECTED OBJECT</span></div><div className="object-title"><div className="large-orbit"><Satellite size={24}/></div><div><h1>{position?.name??selectedSatellite?.name??'Satellite'} <span>({position?.satellite_id??selectedId})</span></h1><div className="object-sub"><span className="live-dot"/> {position?.tle_stale?'STALE TLE':position?.is_demo?'SAMPLE TLE':position&&position.tle_age_hours>24?'AGING TLE':'ORBITAL TRACKING'} <i>·</i> {selectedSatellite?.category??'SATELLITE'}</div></div></div>
-          <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> PREDICTED POSITION</span><span className="live-text">● SGP4</span></div><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>
+          <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> PREDICTED POSITION</span><span className="live-text">● SGP4</span></div><StatusMessage message={positionMessage} error={Boolean(positionError)}/><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>
           <div className="section-label details-label">ORBITAL PARAMETERS</div><div className="metric-grid"><div className="metric"><small>INCLINATION</small><strong>{position?.orbital_parameters.inclination_deg.toFixed(2)??'—'}<span>°</span></strong></div><div className="metric"><small>ORBITAL PERIOD</small><strong>{position?.orbital_parameters.orbital_period_minutes.toFixed(1)??'—'} <span>min</span></strong></div><div className="metric"><small>APOGEE</small><strong>{position?.orbital_parameters.apogee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div><div className="metric"><small>PERIGEE</small><strong>{position?.orbital_parameters.perigee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div></div>
           <div className="tle-card"><div className="tle-heading"><span><Layers3 size={14}/> ORBITAL ELEMENTS</span><span className={`tle-age ${position?.tle_stale?'stale':''}`}>{position?.tle_stale?'STALE · ':''}AGE {position?`${position.tle_age_hours.toFixed(1)}H`:'—'}</span></div><p className="tle-epoch">TLE EPOCH <b>{position?formatUtc(position.tle_epoch):'—'}</b></p><p>{position?.is_demo?'Fixed SatNOGS sample TLE for UI exploration.':'Two-Line Element data from CelesTrak.'} SGP4 propagation transformed from TEME to Earth-fixed coordinates; displayed positions are predictions.</p>{position?.tle_stale&&<p className="tle-warning">This TLE is more than 72 hours old. Predictions may be less accurate.</p>}<div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span> {position?.is_demo?'SATNOGS SAMPLE':'CELESTRAK'} <i/> SGP4</div></div>
-          <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> MISSION & SPACECRAFT</span><span className="data-source-tag">ESA DISCOS</span></div>{discosLoading?<p>Loading ESA metadata…</p>:discosError?<p className="data-empty">{discosError}</p>:!discosMetadata?.available||!discosMetadata.metadata?<p className="data-empty">No ESA metadata record is available for this NORAD ID.</p>:<><div className="metadata-grid"><div><small>MISSION</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>OBJECT TYPE</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>MASS</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>SHAPE</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>DIMENSIONS</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>LAUNCH</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>OPERATOR</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
-          <section className="tle-card imagery-card"><div className="tle-heading"><span><Globe2 size={13}/> IMAGES</span><span className="data-source-tag">NASA</span></div><p className="images-help">Load NASA spacecraft photos and mapped Earth imagery on demand.</p><button className="load-images-button" onClick={loadImages} disabled={gibsLoading||spacecraftImageLoading}><Globe2 size={14}/>{gibsLoading||spacecraftImageLoading?'LOADING IMAGES…':imagesRequested?'RELOAD IMAGES':'LOAD IMAGES'}</button>{imageError&&<p className="data-empty">{imageError}</p>}{imagesRequested&&<div className="image-results"><div className="image-result"><strong>SPACECRAFT PHOTO</strong>{spacecraftImageLoading?<p>Searching NASA Image Library…</p>:spacecraftImage?.available&&spacecraftImage.image_url?<><a className="spacecraft-image-link" href={spacecraftImage.source_url} target="_blank" rel="noreferrer"><img className="gibs-preview" src={spacecraftImage.image_url} alt={spacecraftImage.title}/></a><div className="imagery-caption"><b>{spacecraftImage.title}</b><span>{spacecraftImage.date_created?new Date(spacecraftImage.date_created).toISOString().slice(0,10):'Date not supplied'} · {spacecraftImage.credit||'NASA'}</span><span><a href={spacecraftImage.source_url} target="_blank" rel="noreferrer">NASA Image and Video Library</a></span></div></>:<p className="data-empty">{spacecraftImage?.message||'No directly matched spacecraft photo was found.'}</p>}</div><div className="image-result"><strong>EARTH OBSERVATION</strong>{gibsLoading?<p>Checking NASA GIBS…</p>:gibsImagery?.available&&gibsImagery.image_url?<><img className="gibs-preview" src={gibsImagery.image_url} alt={`${gibsImagery.title} preview from ${gibsImagery.platform}, ${gibsImagery.imagery_date}`}/><div className="imagery-caption"><b>{gibsImagery.title}</b><span>{gibsImagery.platform} · {gibsImagery.imagery_date}</span><span><a href={gibsImagery.source_url} target="_blank" rel="noreferrer">NASA GIBS</a> · {gibsImagery.layer_id}</span><p>{gibsImagery.note}</p></div></>:<p className="data-empty">{gibsImagery?.message||'No relevant GIBS layer is available for this satellite.'} {gibsImagery?.note}</p>}</div></div>}</section>
-          {error&&<div className="error-message">{error}. Ensure the API is running and CelesTrak is reachable.</div>}
+          <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> MISSION & SPACECRAFT</span><span className="data-source-tag">ESA DISCOS</span></div><StatusMessage message={discosLoading ? 'Loading ESA metadata…' : discosError || (!discosMetadata?.available || !discosMetadata.metadata ? 'No ESA metadata record is available for this NORAD ID.' : '')} error={Boolean(discosError)}/>{!discosLoading && !discosError && discosMetadata?.available && discosMetadata.metadata && <><div className="metadata-grid"><div><small>MISSION</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>OBJECT TYPE</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>MASS</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>SHAPE</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>DIMENSIONS</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>LAUNCH</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>OPERATOR</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
+          <section className="tle-card imagery-card">
+            <div className="tle-heading"><span><Globe2 size={13}/> IMAGES</span><span className="data-source-tag">NASA</span></div>
+            <p className="images-help">Load NASA spacecraft photos and mapped Earth imagery on demand.</p>
+            <button className="load-images-button" onClick={loadImages} disabled={gibsLoading || spacecraftImageLoading}><Globe2 size={14}/>{gibsLoading || spacecraftImageLoading ? 'LOADING IMAGES…' : imagesRequested ? 'RELOAD IMAGES' : 'LOAD IMAGES'}</button>
+            {imagesRequested && <div className="image-results">
+              <div className="image-result">
+                <strong>SPACECRAFT PHOTO</strong>
+                <StatusMessage message={spacecraftImageLoading ? 'Searching NASA Image Library…' : imageError || (!spacecraftImage?.available || !spacecraftImage.image_url ? spacecraftImage?.message || 'No directly matched spacecraft photo was found.' : '')} error={Boolean(imageError)}/>
+                {spacecraftImage?.available && spacecraftImage.image_url && <>
+                  <ImagePreview src={spacecraftImage.image_url} alt={spacecraftImage.title || 'Spacecraft photo'} href={spacecraftImage.source_url}/>
+                  <div className="imagery-caption">
+                    <b>{spacecraftImage.title}</b>
+                    <span>{spacecraftImage.date_created ? new Date(spacecraftImage.date_created).toISOString().slice(0,10) : 'Date not supplied'} · {spacecraftImage.credit || 'NASA'}</span>
+                    <span><a href={spacecraftImage.source_url} target="_blank" rel="noreferrer">NASA Image and Video Library</a></span>
+                  </div>
+                </>}
+              </div>
+              <div className="image-result">
+                <strong>EARTH OBSERVATION</strong>
+                <StatusMessage message={gibsLoading ? 'Checking NASA GIBS…' : gibsError || (!gibsImagery?.available || !gibsImagery.image_url ? gibsImagery?.message || 'No relevant GIBS layer is available for this satellite.' : '')} error={Boolean(gibsError)}/>
+                {gibsImagery?.available && gibsImagery.image_url ? <>
+                  <ImagePreview src={gibsImagery.image_url} alt={`${gibsImagery.title} preview from ${gibsImagery.platform}, ${gibsImagery.imagery_date}`}/>
+                  <div className="imagery-caption">
+                    <b>{gibsImagery.title}</b>
+                    <span>{gibsImagery.platform} · {gibsImagery.imagery_date}</span>
+                    <span><a href={gibsImagery.source_url} target="_blank" rel="noreferrer">NASA GIBS</a> · {gibsImagery.layer_id}</span>
+                    <p>{gibsImagery.note}</p>
+                  </div>
+                </> : gibsImagery?.note && <p>{gibsImagery.note}</p>}
+              </div>
+            </div>}
+          </section>
         </>}
         {rightTab==='observation'&&<>
           <div className="detail-top"><span className="eyebrow">OBSERVATION POINT</span></div><h2 className="tab-heading">Ground stations</h2><p className="tab-description">Choose an observer location to calculate when {selectedSatellite?.name??'the selected satellite'} rises above the horizon.</p>
           <button className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;mapPickingRef.current=next;setPickingStationLocation(next)}}><MapPin size={15}/>{pickingStationLocation?'CLICK THE GLOBE TO SET LOCATION':'PICK LOCATION ON MAP'}</button>
-          <div className="position-card observer-card"><label className="station-label">ACTIVE STATION<select className="station-select" aria-label="Ground station" value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">Choose an observer location</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {station.latitude.toFixed(2)}°, {station.longitude.toFixed(2)}°</option>)}</select></label>
+          <div className="position-card observer-card"><label className="station-label">ACTIVE STATION<select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {station.latitude.toFixed(2)}°, {station.longitude.toFixed(2)}°</option>)}</select></label>
+            <StatusMessage message={stationsLoading ? 'Loading observer locations…' : stationsError || (groundStations.length === 0 ? 'No observer locations saved.' : '')} error={Boolean(stationsError)}/>
             {groundStationId!==''&&(()=>{const station=groundStations.find((item)=>item.id===groundStationId);return station?<div className="station-summary"><MapPin size={15}/><span><strong>{station.name}</strong><small>{station.latitude.toFixed(4)}°, {station.longitude.toFixed(4)}° · min elevation {station.min_elevation_deg}°</small></span><button className="station-delete" type="button" aria-label={`Delete ${station.name}`} title="Delete station" onClick={()=>deleteGroundStation(station.id)}><Trash2 size={15}/></button></div>:null})()}
             <button className="station-add" onClick={()=>setShowStationForm(!showStationForm)}><LocateFixed size={13}/>{showStationForm?'CANCEL':'ADD GROUND STATION'}</button>
           </div>
-          {showStationForm&&<form className="station-form" onSubmit={saveGroundStation}><label>Station name<input required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label><div className="station-coordinates"><label>Latitude<input required type="number" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/></label><label>Longitude<input required type="number" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/></label></div><button type="submit">SAVE STATION</button>{passError&&<small>{passError}</small>}</form>}
-          <div className="next-pass pass-panel"><div className="pass-icon"><Radio size={16}/></div><div className="pass-content"><div className="pass-heading"><small>NEXT VISIBLE PASS</small><button title="Refresh predictions" onClick={()=>setPassRefresh((value)=>value+1)}><Activity size={13}/></button></div>{passLoading?<span className="pass-result">Calculating upcoming passes…</span>:predictedPasses[0]?<><strong>{predictedPasses[0].ongoing?'In progress · ':''}{new Date(predictedPasses[0].rise_time).toLocaleString('en-GB',{timeZone:'UTC',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'})} UTC</strong><span className="pass-result">Peak {predictedPasses[0].max_elevation_deg.toFixed(1)}° · Az {predictedPasses[0].azimuth_at_peak_deg.toFixed(0)}° · {predictedPasses[0].set_time?`sets ${new Date(predictedPasses[0].set_time).toLocaleTimeString('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'})} UTC`:'currently visible'}</span></>:<span className="pass-result">{groundStationId===''?'Add an observer to predict passes.':'No pass above the elevation mask in 24h.'}</span>}</div></div>
-          {passError&&!showStationForm&&<div className="pass-error">{passError}</div>}
+          {showStationForm&&<form className="station-form" onSubmit={saveGroundStation}><label>Station name<input required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label><div className="station-coordinates"><label>Latitude<input required type="number" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/></label><label>Longitude<input required type="number" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/></label></div><button type="submit">SAVE STATION</button><StatusMessage message={stationActionError} error={Boolean(stationActionError)}/></form>}
+          <div className="next-pass pass-panel"><div className="pass-icon"><Radio size={16}/></div><div className="pass-content"><div className="pass-heading"><small>NEXT VISIBLE PASS</small><button title="Refresh predictions" disabled={groundStationId === '' || passLoading} onClick={()=>setPassRefresh((value)=>value+1)}><Activity size={13}/></button></div><StatusMessage className="pass-result" message={passLoading ? 'Calculating upcoming passes…' : passError || (groundStationId === '' ? (!stationsLoading && !stationsError ? 'Choose or add an observer to predict passes.' : '') : !predictedPasses.length ? 'No pass above the elevation mask in 24h.' : '')} error={Boolean(passError)}/>{!passLoading && !passError && predictedPasses[0] && <><strong>{predictedPasses[0].ongoing?'In progress · ':''}{new Date(predictedPasses[0].rise_time).toLocaleString('en-GB',{timeZone:'UTC',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'})} UTC</strong><span className="pass-result">Peak {predictedPasses[0].max_elevation_deg.toFixed(1)}° · Az {predictedPasses[0].azimuth_at_peak_deg.toFixed(0)}° · {predictedPasses[0].set_time?`sets ${new Date(predictedPasses[0].set_time).toLocaleTimeString('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'})} UTC`:'currently visible'}</span></>}</div></div>
+          {!showStationForm && <StatusMessage message={stationActionError} error={Boolean(stationActionError)}/>}
         </>}
         {rightTab==='about'&&<>
           <div className="detail-top"><span className="eyebrow">ABOUT SAT-ORBIT</span></div><h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">Satellite locations shown here are orbital predictions, not live GPS telemetry.</p>
@@ -491,12 +605,15 @@ export default function App() {
       <button className="now-button" onClick={()=>{setSimulationTime(new Date());setSpeed(1);setIsPlaying(true)}}><span/> LIVE NOW</button>
     </footer>
     {showSettings&&<div className="settings-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setShowSettings(false)}}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><header><div><span className="eyebrow">PREFERENCES</span><h2 id="settings-title">Settings</h2></div><button className="icon-button" aria-label="Close settings" onClick={()=>setShowSettings(false)}><X size={17}/></button></header><div className="settings-options">
-      <label><span><strong>Satellite imagery</strong><small>Use the ArcGIS World Imagery basemap.</small></span><input type="checkbox" checked={showSatelliteImagery} onChange={(event)=>{setShowSatelliteImagery(event.target.checked);setImageryError('')}}/></label>
-      <label><span><strong>Country labels</strong><small>Show country names and borders on the map.</small></span><input type="checkbox" checked={showCountryLabels} onChange={(event)=>{setShowCountryLabels(event.target.checked);setCountryLabelsError('')}}/></label>
+      <label><span><strong>Satellite imagery</strong><small>Use the ArcGIS World Imagery basemap.</small></span><input type="checkbox" checked={showSatelliteImagery} onChange={(event)=>setShowSatelliteImagery(event.target.checked)}/></label>
+      <label><span><strong>Country labels</strong><small>Show country names and borders on the map.</small></span><input type="checkbox" checked={showCountryLabels} onChange={(event)=>setShowCountryLabels(event.target.checked)}/></label>
       <label><span><strong>2D map</strong><small>Switch between flat and 3D globe views.</small></span><input type="checkbox" checked={use2D} onChange={(event)=>setUse2D(event.target.checked)}/></label>
       <label><span><strong>Star background</strong><small>Available in 3D; fades out in 2D.</small></span><input type="checkbox" checked={showStars} onChange={(event)=>setShowStars(event.target.checked)}/></label>
       <label><span><strong>Sun</strong><small>Show the Cesium Sun object in 3D.</small></span><input type="checkbox" checked={showSun} onChange={(event)=>setShowSun(event.target.checked)}/></label>
       <label><span><strong>Moon</strong><small>Show the Cesium Moon object in 3D.</small></span><input type="checkbox" checked={showMoon} onChange={(event)=>setShowMoon(event.target.checked)}/></label>
-    </div>{imageryError&&<p className="settings-error">{imageryError}</p>}{countryLabelsError&&<p className="settings-error">{countryLabelsError}</p>}</section></div>}
+    </div>
+      <StatusMessage message={showSatelliteImagery ? imageryError || (!imageryReady || tilesLoading ? 'Loading satellite imagery…' : '') : undefined} error={showSatelliteImagery && Boolean(imageryError)}/>
+      <StatusMessage message={showCountryLabels ? countryLabelsError || (!countryLabelsReady ? 'Loading country labels…' : '') : undefined} error={showCountryLabels && Boolean(countryLabelsError)}/>
+    </section></div>}
   </main>
 }

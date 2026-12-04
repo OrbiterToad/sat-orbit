@@ -60,6 +60,14 @@ Updated: 2026-11-24
 - [ ] Add keyboard access for controls and tabs, and respect reduced-motion preferences.
 - [ ] Persist selected objects, observer locations, map settings and simulation speed between visits.
 
+### Loading states
+
+- [x] Show “Loading satellites…” during initial catalogue load and when switching orbital data sources. Show the empty-search message after the catalogue has loaded and a search returns zero matches.
+- [x] Show “Calculating position…” while waiting for the selected satellite’s predicted location. Keep the last valid position visible during routine refreshes for that satellite.
+- [x] Show “Calculating orbital path…” while the orbit and ground-track data are pending. Clear the previous satellite’s path when selection changes.
+- [x] Show separate loading states for NASA spacecraft photos and Earth-observation previews, from lookup through image download. Give each image a clear unavailable or retry state.
+- [x] Make loading, empty and error states consistent for ESA metadata, observer locations, pass predictions and map imagery. Announce meaningful status changes for screen readers.
+
 ### Observation and passes
 
 - [x] Allow choosing an observation location directly on the map.
