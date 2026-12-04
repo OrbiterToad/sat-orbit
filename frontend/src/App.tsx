@@ -35,6 +35,7 @@ export default function App() {
   const imageRequestRef = useRef(0)
   const viewerRef = useRef<Viewer | null>(null)
   const satelliteRef = useRef<Entity | null>(null)
+  const refreshTrackingRef = useRef<(at: Date) => void>(() => {})
   const stationMarkerRef = useRef<Entity | null>(null)
   const mapPickingRef = useRef(false)
   const baseLayerRef = useRef<ImageryLayer | null>(null)
@@ -68,6 +69,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [follow, setFollow] = useState(true)
   const [showGroundTrack, setShowGroundTrack] = useState(false)
+  const showGroundTrackRef = useRef(showGroundTrack)
   const [showSettings, setShowSettings] = useState(false)
   const [rightTab, setRightTab] = useState<'object' | 'observation' | 'about'>('object')
   const [pickingStationLocation, setPickingStationLocation] = useState(false)
@@ -225,8 +227,6 @@ export default function App() {
     setImageError('')
   }, [selectedId, dataSource])
 
-  useEffect(() => { setPosition(null) }, [selectedId, dataSource])
-
   useEffect(() => {
     if (groundStationId === '') { setPredictedPasses([]); return }
     let alive = true
@@ -327,44 +327,106 @@ export default function App() {
   }, [dataSource])
 
   useEffect(() => {
-    let alive = true
-    const update = async () => {
+    showGroundTrackRef.current = showGroundTrack
+    const entity = viewerRef.current?.entities.getById('satellite-ground-track')
+    if (entity) entity.show = showGroundTrack
+  }, [showGroundTrack])
+
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const controller = new AbortController()
+    const { signal } = controller
+    setPosition(null)
+    if (satelliteRef.current) viewer.entities.remove(satelliteRef.current)
+    satelliteRef.current = null
+    viewer.entities.removeById('satellite-orbit')
+    viewer.entities.removeById('satellite-ground-track')
+
+    let latestAt: Date
+    let positionRequestedAt: Date | undefined
+    let orbitRequestedAt: Date | undefined
+    let positionPending = false
+    let orbitPending = false
+    let orbitalPeriod: number | undefined
+
+    const refresh = (at: Date) => {
+      if (signal.aborted) return
+      latestAt = at
+      if (!positionPending && positionRequestedAt?.getTime() !== at.getTime()) {
+        void updatePosition(at)
+      }
+      if (orbitalPeriod !== undefined && !orbitPending && orbitRequestedAt?.getTime() !== at.getTime()) {
+        void updateOrbit(at, orbitalPeriod)
+      }
+    }
+
+    const updatePosition = async (at: Date) => {
+      positionRequestedAt = at
+      positionPending = true
       try {
-        const at = encodeURIComponent(simulationTime.toISOString())
-        const response = await fetch(`${API}/satellites/${selectedId}/position?at=${at}&source=${dataSource}`)
+        const response = await fetch(`${API}/satellites/${selectedId}/position?at=${encodeURIComponent(at.toISOString())}&source=${dataSource}`, { signal })
         if (!response.ok) throw new Error(`Position API returned ${response.status}`)
         const data: Position = await response.json()
-        if (!alive) return
-        setPosition(data); setError('')
-        const viewer = viewerRef.current
-        if (!viewer) return
-        const p = Cartesian3.fromElements(data.ecef_km[0] * 1000, data.ecef_km[1] * 1000, data.ecef_km[2] * 1000)
+        if (signal.aborted) return
+        orbitalPeriod = data.orbital_parameters.orbital_period_minutes
+        setPosition(data)
+        setError('')
+        const p = Cartesian3.fromArray(data.ecef_km.map((km) => km * 1000))
         if (!satelliteRef.current) {
-        satelliteRef.current = viewer.entities.add({ name: data.name, position: p, point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 }, label: { text: `${data.name}  ·  ${data.satellite_id}`, font: '600 12px Inter, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -24, 0), distanceDisplayCondition: undefined } })
-        } else satelliteRef.current.position = new ConstantPositionProperty(p)
-        satelliteRef.current.name = data.name
-        const label = satelliteRef.current.label
-        if (label) label.text = new ConstantProperty(`${data.name}  ·  ${data.satellite_id}`)
-        const orbitResponse = await fetch(`${API}/satellites/${selectedId}/orbit?at=${at}&${trajectoryRequest(data.orbital_parameters.orbital_period_minutes)}&source=${dataSource}`)
-        if (orbitResponse.ok && alive) {
-          const orbitData = await orbitResponse.json() as {positions: Position[]}
-          const coords = orbitData.positions.map((item) => Cartesian3.fromElements(item.ecef_km[0] * 1000, item.ecef_km[1] * 1000, item.ecef_km[2] * 1000))
-          const groundCoords = orbitData.positions.map((item) => Cartesian3.fromElements(item.ground_ecef_km[0] * 1000, item.ground_ecef_km[1] * 1000, item.ground_ecef_km[2] * 1000))
-          const orbitEntity = viewer.entities.getById('iss-orbit')
-          if (orbitEntity?.polyline) orbitEntity.polyline.positions = new ConstantProperty(coords)
-          else viewer.entities.add({ id: 'iss-orbit', polyline: { positions: coords, width: 2, material: Color.fromCssColorString('#a2b5ce').withAlpha(.48), arcType: ArcType.NONE } })
-          const groundEntity = viewer.entities.getById('iss-ground-track')
-          if (groundEntity?.polyline) {
-            groundEntity.polyline.positions = new ConstantProperty(groundCoords)
-            groundEntity.show = showGroundTrack
-          } else viewer.entities.add({ id: 'iss-ground-track', show: showGroundTrack, polyline: { positions: groundCoords, width: 2, material: Color.fromCssColorString('#d4ef75').withAlpha(.8), arcType: ArcType.GEODESIC } })
+          satelliteRef.current = viewer.entities.add({ name: data.name, position: p, point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 }, label: { text: `${data.name}  ·  ${data.satellite_id}`, font: '600 12px Inter, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -24, 0), distanceDisplayCondition: undefined } })
+        } else {
+          satelliteRef.current.position = new ConstantPositionProperty(p)
+          satelliteRef.current.name = data.name
+          if (satelliteRef.current.label) satelliteRef.current.label.text = new ConstantProperty(`${data.name}  ·  ${data.satellite_id}`)
         }
-        if (follow) viewer.camera.flyTo({ destination: Cartesian3.fromElements(p.x * 2.4, p.y * 2.4, p.z * 2.4), duration: 1.3 })
-      } catch (e) { if (alive) setError(e instanceof Error ? e.message : 'Unable to load satellite position.') }
+      } catch (e) {
+        if (!signal.aborted) setError(e instanceof Error ? e.message : 'Unable to load satellite position.')
+      } finally {
+        positionPending = false
+        refresh(latestAt)
+      }
     }
-    update()
-    return () => { alive = false }
-  }, [follow, showGroundTrack, selectedId, timeBucket, dataSource])
+
+    const updateOrbit = async (at: Date, period: number) => {
+      orbitRequestedAt = at
+      orbitPending = true
+      try {
+        const response = await fetch(`${API}/satellites/${selectedId}/orbit?at=${encodeURIComponent(at.toISOString())}&${trajectoryRequest(period)}&source=${dataSource}`, { signal })
+        if (!response.ok) return
+        const data = await response.json() as { positions: Pick<Position, 'ecef_km' | 'ground_ecef_km'>[] }
+        if (signal.aborted) return
+        const coords = data.positions.map((item) => Cartesian3.fromArray(item.ecef_km.map((km) => km * 1000)))
+        const groundCoords = data.positions.map((item) => Cartesian3.fromArray(item.ground_ecef_km.map((km) => km * 1000)))
+        const orbitEntity = viewer.entities.getById('satellite-orbit')
+        if (orbitEntity?.polyline) orbitEntity.polyline.positions = new ConstantProperty(coords)
+        else viewer.entities.add({ id: 'satellite-orbit', polyline: { positions: coords, width: 2, material: Color.fromCssColorString('#a2b5ce').withAlpha(.48), arcType: ArcType.NONE } })
+        const groundEntity = viewer.entities.getById('satellite-ground-track')
+        if (groundEntity?.polyline) groundEntity.polyline.positions = new ConstantProperty(groundCoords)
+        else viewer.entities.add({ id: 'satellite-ground-track', show: showGroundTrackRef.current, polyline: { positions: groundCoords, width: 2, material: Color.fromCssColorString('#d4ef75').withAlpha(.8), arcType: ArcType.GEODESIC } })
+      } catch {
+        // Keep the last completed path visible while the next update retries.
+      } finally {
+        orbitPending = false
+        refresh(latestAt)
+      }
+    }
+
+    refreshTrackingRef.current = refresh
+    return () => controller.abort()
+  }, [selectedId, dataSource])
+
+  useEffect(() => {
+    refreshTrackingRef.current(simulationTime)
+  }, [selectedId, dataSource, timeBucket])
+
+  useEffect(() => {
+    const camera = viewerRef.current?.camera
+    if (!camera || !follow || !position || position.satellite_id !== selectedId) return
+    const destination = Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400))
+    camera.flyTo({ destination, duration: speed === 1 ? 1.3 : 0.8 })
+    return () => camera.cancelFlight()
+  }, [follow, position, selectedId, speed])
 
   const viewer = () => viewerRef.current
   return <main className="app-shell">

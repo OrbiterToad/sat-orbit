@@ -25,6 +25,31 @@ def orbital_parameters(tle) -> dict:
         "perigee_altitude_km": round(semi_major_axis_km * (1 - eccentricity) - earth_radius_km, 1),
     }
 
+def _position_metadata(tle) -> dict:
+    return {
+        "satellite_id": tle.norad_id,
+        "name": tle.name.strip(),
+        "tle_epoch": tle.epoch.isoformat().replace("+00:00", "Z"),
+        "tle_age_hours": tle.age_hours,
+        "tle_stale": tle.is_stale,
+        "is_demo": tle.is_demo,
+        "orbital_parameters": orbital_parameters(tle),
+        "source": "SatNOGS sample TLE; SGP4 prediction" if tle.is_demo else "CelesTrak GP data; SGP4 prediction",
+    }
+
+
+def _position_sample(at, lat, lon, altitude, velocity, ecef, ground) -> dict:
+    return {
+        "timestamp": at.isoformat().replace("+00:00", "Z"),
+        "latitude": round(lat, 5),
+        "longitude": round(lon, 5),
+        "altitude_km": round(altitude, 2),
+        "velocity_km_s": round(sum(component * component for component in velocity) ** 0.5, 4),
+        "ecef_km": [round(component, 3) for component in ecef],
+        "ground_ecef_km": [round(component, 3) for component in ground],
+    }
+
+
 def position_at(tle, at: datetime, satellite=None) -> dict:
     if at.tzinfo is None:
         at = at.replace(tzinfo=timezone.utc)
@@ -39,31 +64,56 @@ def position_at(tle, at: datetime, satellite=None) -> dict:
     itrs = teme.transform_to(ITRS(obstime=obstime))
     geodetic = itrs.earth_location
     ground = EarthLocation.from_geodetic(geodetic.lon, geodetic.lat, 10 * u.km)
-    return {"satellite_id": tle.norad_id, "name": tle.name.strip(), "timestamp": at.isoformat().replace("+00:00", "Z"), "latitude": round(geodetic.lat.deg, 5), "longitude": round(geodetic.lon.deg, 5), "altitude_km": round(geodetic.height.to_value(u.km), 2), "velocity_km_s": round(sum(x*x for x in v) ** 0.5, 4), "ecef_km": [round(x.to_value(u.km), 3) for x in itrs.cartesian.xyz], "ground_ecef_km": [round(x.to_value(u.km), 3) for x in ground.geocentric], "tle_epoch": tle.epoch.isoformat().replace("+00:00", "Z"), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo, "orbital_parameters": orbital_parameters(tle), "source": "SatNOGS sample TLE; SGP4 prediction" if tle.is_demo else "CelesTrak GP data; SGP4 prediction"}
+    sample = _position_sample(
+        at, geodetic.lat.deg, geodetic.lon.deg, geodetic.height.to_value(u.km), v,
+        itrs.cartesian.xyz.to_value(u.km), [component.to_value(u.km) for component in ground.geocentric],
+    )
+    return {**_position_metadata(tle), **sample}
+
+
+def _earth_fixed_positions(tle, times):
+    satellite = Satrec.twoline2rv(tle.line1, tle.line2)
+    julian_dates = [jday(at.year, at.month, at.day, at.hour, at.minute, at.second + at.microsecond / 1e6) for at in times]
+    days, fractions = np.asarray(julian_dates).T.copy()
+    errors, positions, velocities = satellite.sgp4_array(days, fractions)
+    failed = np.flatnonzero(errors)
+    if failed.size:
+        raise ValueError(f"SGP4 propagation failed with error code {int(errors[failed[0]])}.")
+    obstimes = Time(times)
+    teme = TEME(CartesianRepresentation(positions.T * u.km), obstime=obstimes)
+    return teme.transform_to(ITRS(obstime=obstimes)), velocities
+
 
 def orbit_at(tle, start: datetime, minutes: int, step_seconds: int) -> list[dict]:
-    return [position_at(tle, start + timedelta(seconds=offset)) for offset in range(0, minutes * 60 + 1, step_seconds)]
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    start = start.astimezone(timezone.utc)
+    times = [start + timedelta(seconds=offset) for offset in range(0, minutes * 60 + 1, step_seconds)]
+    if not times:
+        return []
+    itrs, velocities = _earth_fixed_positions(tle, times)
+    geodetic = itrs.earth_location
+    ground = EarthLocation.from_geodetic(geodetic.lon, geodetic.lat, 10 * u.km)
+    metadata = _position_metadata(tle)
+    samples = zip(
+        times, geodetic.lat.deg, geodetic.lon.deg, geodetic.height.to_value(u.km), velocities,
+        itrs.cartesian.xyz.to_value(u.km).T, np.column_stack([component.to_value(u.km) for component in ground.geocentric]),
+    )
+    return [{**metadata, **_position_sample(*sample)} for sample in samples]
 
 def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, step_seconds: int = 60) -> list[dict]:
     if start.tzinfo is None:
         start = start.replace(tzinfo=timezone.utc)
     start = start.astimezone(timezone.utc)
     threshold = station["min_elevation_deg"]
-    propagator = Satrec.twoline2rv(tle.line1, tle.line2)
     observer = EarthLocation.from_geodetic(station["longitude"] * u.deg, station["latitude"] * u.deg, station["altitude_m"] * u.m)
     total_seconds = hours * 3600
     offsets = list(range(0, total_seconds, step_seconds))
     if not offsets or offsets[-1] != total_seconds:
         offsets.append(total_seconds)
     times = [start + timedelta(seconds=offset) for offset in offsets]
-    julian_dates = [jday(at.year, at.month, at.day, at.hour, at.minute, at.second + at.microsecond / 1e6) for at in times]
-    errors, positions, _ = propagator.sgp4_array(np.asarray([item[0] for item in julian_dates]), np.asarray([item[1] for item in julian_dates]))
-    if np.any(errors):
-        first_error = int(errors[np.flatnonzero(errors)[0]])
-        raise ValueError(f"SGP4 propagation failed with error code {first_error}.")
-    obstimes = Time(times)
-    teme = TEME(CartesianRepresentation(positions[:, 0] * u.km, positions[:, 1] * u.km, positions[:, 2] * u.km), obstime=obstimes)
-    ecef = teme.transform_to(ITRS(obstime=obstimes)).cartesian.xyz.to_value(u.km).T
+    itrs, _ = _earth_fixed_positions(tle, times)
+    ecef = itrs.cartesian.xyz.to_value(u.km).T
     ox, oy, oz = (component.to_value(u.km) for component in observer.geocentric)
     dx, dy, dz = ecef[:, 0] - ox, ecef[:, 1] - oy, ecef[:, 2] - oz
     lat, lon = radians(station["latitude"]), radians(station["longitude"])

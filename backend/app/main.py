@@ -4,6 +4,7 @@ from typing import Literal
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 
 from app.api.groundstations import router as groundstations_router
 from app.services.groundstation_service import get_groundstation
@@ -72,7 +73,9 @@ async def satellite_orbit(satellite_id: int, at: datetime | None = None, minutes
     if minutes < 1 or minutes > 1440 or step_seconds < 10 or step_seconds > 3600:
         raise HTTPException(422, "minutes must be 1–1440 and step_seconds 10–3600.")
     try:
-        return {"satellite_id": satellite_id, "positions": orbit_at(await get_tle(satellite_id, source), at or datetime.now(timezone.utc), minutes, step_seconds)}
+        tle = await get_tle(satellite_id, source)
+        positions = await run_in_threadpool(orbit_at, tle, at or datetime.now(timezone.utc), minutes, step_seconds)
+        return {"satellite_id": satellite_id, "positions": positions}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
