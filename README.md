@@ -2,9 +2,21 @@
 
 Web-based satellite tracking and orbital visualisation. The application predicts satellite positions from published Two-Line Element (TLE) sets; it does not receive live GPS telemetry from satellites.
 
+## Screenshots
+
+**LEO in 2D** — The ISS, its predicted path, and its ground track on the light basemap.
+
+![The ISS marker and its low Earth orbit on a light 2D map](docs/leo-2d.jpg)
+
+**MEO in 3D** — GPS BIIR-5 and its predicted path fitted around the globe.
+
+![GPS BIIR-5 marked on its medium Earth orbit with Earth and the full path in view](docs/meo-3d.jpg)
+
 ## Current scope
 
-The catalogue combines CelesTrak’s Visual, GPS Operational and Active Geosynchronous groups with Molniya spacecraft from GEO Protected Zone Plus. Five LEO spacecraft with fixed SatNOGS sample TLEs are available when live data is unavailable. FastAPI propagates selected TLEs with SGP4 and transforms TEME coordinates to Earth-fixed coordinates with Astropy. The React and CesiumJS frontend displays selected satellites, their predicted orbits and optional ground tracks. Map settings include a removable country-label overlay over the dark no-label CARTO basemap. The timeline supports pausing, playback speeds, stepping and scrubbing across a one-hour window.
+The catalogue combines CelesTrak’s Visual, GPS Operational and Active Geosynchronous groups with Molniya spacecraft from GEO Protected Zone Plus. Five LEO spacecraft with fixed SatNOGS sample TLEs are available when live data is unavailable. FastAPI propagates selected TLEs with SGP4 and transforms TEME coordinates to Earth-fixed coordinates with Astropy. The React and CesiumJS frontend displays selected satellites, their predicted orbits and optional ground tracks. Country labels are on by default and can be turned off in Settings. Enable **Dark basemap** in Settings to switch styles. The app remembers this setting in the browser. The timeline supports pausing, playback speeds, stepping and scrubbing across a one-hour window.
+
+The 3D skybox uses six 2048 × 2048 textures reprojected from the 8K celestial map by Ernie Wright at [NASA’s Scientific Visualization Studio](https://science.nasa.gov/svs/deep-star-maps/).
 
 ## Run with Docker
 
@@ -15,6 +27,8 @@ docker compose up --build
 Open [http://localhost:5173](http://localhost:5173). The API is available at [http://localhost:8000/docs](http://localhost:8000/docs); health check: `/api/health`.
 
 The frontend container proxies `/api` to the backend. CelesTrak is refreshed no more than once every two hours by default. The catalogue cache is stored on the mounted `./data` volume and reused after a container restart. `TLE_ERROR_COOLDOWN_SECONDS` limits retries after provider errors, while `TLE_MIN_REQUEST_INTERVAL_SECONDS` spaces upstream requests. The orbital data selector switches between automatic fallback, sample TLEs and CelesTrak-only data. ESA DISCOSweb metadata is cached on the backend for one day and its API key stays server-side. NASA spacecraft photos from the Image and Video Library and Earth-observation previews from GIBS are fetched only after the user clicks Load Images; unsupported sources show an empty state. Copy `.env.example` to `.env` to change these settings. Set `DISCOWEB_ESA_API_KEY` in `.env` to enable object metadata; it is passed only to the backend. NASA's Image and Video Library and GIBS browsing endpoints are public and do not require the NASA API key.
+
+Set `VITE_CARTO_API_KEY` in the root `.env` to enable CARTO Positron and Dark Matter tiles. The app uses bundled Natural Earth imagery when no CARTO key is configured. Use a CARTO Basemaps key intended for browser use, since the browser sends it to CARTO with each tile request.
 
 ## Run locally
 
@@ -34,7 +48,7 @@ npm install
 npm run dev
 ```
 
-Vite proxies `/api` to `localhost:8000`. To use another API URL, set `VITE_API_BASE_URL` when building the frontend.
+For CARTO tiles, export `VITE_CARTO_API_KEY` in the frontend terminal before running Vite. Vite proxies `/api` to `localhost:8000`. To use another API URL, set `VITE_API_BASE_URL` when building the frontend.
 
 ## API
 

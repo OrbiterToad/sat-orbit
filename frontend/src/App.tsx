@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArcGisMapServerImageryProvider, BoundingSphere, CallbackPositionProperty, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, CallbackPositionProperty, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Maximize2, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
 import { loadPreferences, savePreferences } from './preferences'
+import { UpcomingPasses, type PassPrediction } from './UpcomingPasses'
 
 type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
 type Satellite = { id: number; norad_id: number; name: string; category: string; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean }
@@ -12,9 +13,32 @@ type MetadataResponse = { available: boolean; fetched_at: string; source: string
 type GIBSImagery = { available: boolean; source?: string; source_url?: string; layer_id?: string; platform?: string; title?: string; imagery_date?: string; requested_date?: string; image_url?: string; message?: string; note: string }
 type SpacecraftImage = { available: boolean; source?: string; source_url?: string; nasa_id?: string; title?: string; date_created?: string | null; image_url?: string; credit?: string; message?: string }
 type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
-type PassPrediction = { rise_time: string; peak_time: string; set_time: string | null; max_elevation_deg: number; azimuth_at_peak_deg: number; ongoing: boolean }
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 const orbitCategories = ['LEO', 'MEO', 'GEO', 'HEO']
+async function loadCartoKey() {
+  let key = import.meta.env.VITE_CARTO_API_KEY?.trim()
+  if (!key) {
+    try {
+      const response = await fetch(`${API}/map/config`)
+      if (response.ok) {
+        const config = await response.json() as { carto_api_key: string }
+        key = config.carto_api_key.trim()
+      }
+    } catch {
+      // The bundled tiles also work when the backend is offline.
+    }
+  }
+
+  return key
+}
+
+function createCartoBasemap(style: 'light' | 'dark', key: string) {
+  return new UrlTemplateImageryProvider({
+    url: `https://basemaps.cartocdn.com/rastertiles/${style}_nolabels/{z}/{x}/{y}.png?key=${encodeURIComponent(key)}`,
+    credit: new Credit('© OpenStreetMap contributors, © CARTO', true),
+  })
+}
+
 const formatUtc = (value: string) => `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))} UTC`
 const formatDimensions = (dimensions: DiscosMetadata['dimensions_m']) => {
   const parts = [
@@ -61,7 +85,7 @@ export default function App() {
   const positionRef = useRef<Position | null>(null)
   const stationMarkerRef = useRef<Entity | null>(null)
   const mapPickingRef = useRef(false)
-  const baseLayerRef = useRef<ImageryLayer | null>(null)
+  const basemapLayersRef = useRef<{ light: ImageryLayer; dark: ImageryLayer } | null>(null)
   const satelliteLayerRef = useRef<ImageryLayer | null>(null)
   const countryLabelsLayerRef = useRef<ImageryLayer | null>(null)
   const [position, setPosition] = useState<Position | null>(null)
@@ -91,7 +115,9 @@ export default function App() {
   const [stationName, setStationName] = useState('')
   const [stationLatitude, setStationLatitude] = useState('')
   const [stationLongitude, setStationLongitude] = useState('')
-  const [predictedPasses, setPredictedPasses] = useState<PassPrediction[]>([])
+  const [passWindow, setPassWindow] = useState<{
+    start: number; end: number; passes: PassPrediction[]
+  } | null>(null)
   const [passLoading, setPassLoading] = useState(false)
   const [passError, setPassError] = useState('')
   const [passRefresh, setPassRefresh] = useState(0)
@@ -110,10 +136,12 @@ export default function App() {
   const showCountryLabelsRef = useRef(showCountryLabels)
   const [countryLabelsError, setCountryLabelsError] = useState('')
   const [countryLabelsReady, setCountryLabelsReady] = useState(false)
+  const [darkBasemap, setDarkBasemap] = useState(initialPreferences.darkBasemap)
   const [showSatelliteImagery, setShowSatelliteImagery] = useState(initialPreferences.showSatelliteImagery)
   const [use2D, setUse2D] = useState(initialPreferences.use2D)
   const [imageryError, setImageryError] = useState('')
   const [imageryReady, setImageryReady] = useState(false)
+  const [basemapReady, setBasemapReady] = useState(false)
   const [basemapError, setBasemapError] = useState('')
   const [tilesLoading, setTilesLoading] = useState(false)
   const [simulationTime, setSimulationTime] = useState(() => new Date())
@@ -128,13 +156,14 @@ export default function App() {
   useEffect(() => {
     animationAnchorRef.current = { time: simulationTime.getTime(), wall: performance.now() }
   }, [simulationTime, isPlaying, speed])
+
   useEffect(() => {
     savePreferences({
       selectedId, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
-      showCountryLabels, darkBasemap: initialPreferences.darkBasemap, showSatelliteImagery, use2D,
+      showCountryLabels, darkBasemap, showSatelliteImagery, use2D,
     })
   }, [selectedId, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
-    showCountryLabels, initialPreferences.darkBasemap, showSatelliteImagery, use2D])
+    showCountryLabels, darkBasemap, showSatelliteImagery, use2D])
   const timeBucket = Math.floor(simulationTime.getTime() / 10_000)
   const imageryDate = simulationTime.toISOString().slice(0, 10)
   const timeOffset = Math.round((simulationTime.getTime() - wallClock) / 1000)
@@ -155,7 +184,7 @@ export default function App() {
   const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
   const mapError = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
-  const mapLoading = !mapError && (tilesLoading || (showSatelliteImagery && !imageryReady))
+  const mapLoading = !mapError && (tilesLoading || (showSatelliteImagery ? !imageryReady : !basemapReady))
   const currentAnimationTime = () => {
     const anchor = animationAnchorRef.current
     const elapsed = isPlaying ? performance.now() - anchor.wall : 0
@@ -183,16 +212,34 @@ export default function App() {
   useEffect(() => {
     if (!globeEl.current) return
     Ion.defaultAccessToken = ''
-    const viewer = new Viewer(globeEl.current, { animation: false, timeline: false, baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false, skyBox: false, skyAtmosphere: false, baseLayer: false, terrainProvider: undefined })
-    baseLayerRef.current = viewer.imageryLayers.addImageryProvider(new UrlTemplateImageryProvider({ url: 'https://basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png', credit: new Credit('© OpenStreetMap contributors © CARTO') }))
+    const basemaps = loadCartoKey().then(async (key) => {
+      if (key) {
+        return { light: createCartoBasemap('light', key), dark: createCartoBasemap('dark', key), darkBrightness: 1 }
+      }
+      const provider = await TileMapServiceImageryProvider.fromUrl(buildModuleUrl('Assets/Textures/NaturalEarthII'), {
+        credit: new Credit('Natural Earth', true),
+      })
+      return { light: provider, dark: provider, darkBrightness: 0.5 }
+    })
+    const light = ImageryLayer.fromProviderAsync(basemaps.then((layers) => layers.light))
+    const dark: ImageryLayer = ImageryLayer.fromProviderAsync(basemaps.then((layers) => {
+      if (!dark.isDestroyed()) dark.brightness = layers.darkBrightness
+      return layers.dark
+    }), { show: false })
+    const viewer = new Viewer(globeEl.current, { animation: false, timeline: false, baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false, skyBox: false, skyAtmosphere: false, baseLayer: light, terrainProvider: undefined })
+    viewer.imageryLayers.add(dark)
+    basemapLayersRef.current = { light, dark }
     viewer.scene.backgroundColor = Color.fromCssColorString('#070b12')
     viewer.scene.globe.baseColor = Color.fromCssColorString('#111b29')
     viewer.scene.globe.showGroundAtmosphere = false
     viewer.scene.globe.enableLighting = true
     viewer.scene.skyBox = new SkyBox({ sources: {
-      positiveX: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_px.jpg', negativeX: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_mx.jpg',
-      positiveY: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_py.jpg', negativeY: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_my.jpg',
-      positiveZ: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_pz.jpg', negativeZ: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_mz.jpg',
+      positiveX: new URL('./assets/skybox/px.webp', import.meta.url).href,
+      negativeX: new URL('./assets/skybox/mx.webp', import.meta.url).href,
+      positiveY: new URL('./assets/skybox/py.webp', import.meta.url).href,
+      negativeY: new URL('./assets/skybox/my.webp', import.meta.url).href,
+      positiveZ: new URL('./assets/skybox/pz.webp', import.meta.url).href,
+      negativeZ: new URL('./assets/skybox/mz.webp', import.meta.url).href,
     }, show: showStars })
     const sun = new Sun()
     sun.show = showSun
@@ -226,9 +273,13 @@ export default function App() {
       }
     })
     const removeErrorListeners: (() => void)[] = []
-    removeErrorListeners.push(baseLayerRef.current.imageryProvider.errorEvent.addEventListener(
-      () => setBasemapError('Some basemap tiles could not load.'),
-    ))
+    void basemaps.then((layers) => {
+      if (cancelled) return
+      setBasemapReady(true)
+      for (const provider of new Set([layers.light, layers.dark])) {
+        removeErrorListeners.push(provider.errorEvent.addEventListener(() => setBasemapError('Some basemap tiles could not load.')))
+      }
+    }, () => { if (!cancelled) setBasemapError('Basemap imagery is unavailable.') })
     ArcGisMapServerImageryProvider.fromUrl('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer').then((provider) => {
       if (cancelled) return
       removeErrorListeners.push(provider.errorEvent.addEventListener(() => setImageryError('Some satellite imagery tiles could not load.')))
@@ -251,7 +302,7 @@ export default function App() {
       clickHandler.destroy()
       viewer.destroy()
       viewerRef.current = null
-      baseLayerRef.current = null
+      basemapLayersRef.current = null
       satelliteLayerRef.current = null
       countryLabelsLayerRef.current = null
     }
@@ -270,12 +321,17 @@ export default function App() {
     const viewer = viewerRef.current
     if (!viewer) return
     const layer = satelliteLayerRef.current
-    if (layer) layer.show = showSatelliteImagery
-    if (baseLayerRef.current && layer) baseLayerRef.current.show = !showSatelliteImagery
+    const satelliteImageryVisible = Boolean(layer && showSatelliteImagery)
+    if (layer) layer.show = satelliteImageryVisible
+    const basemap = basemapLayersRef.current
+    if (basemap) {
+      basemap.light.show = !satelliteImageryVisible && !darkBasemap
+      basemap.dark.show = !satelliteImageryVisible && darkBasemap
+    }
     if (showCountryLabels && countryLabelsLayerRef.current) viewer.imageryLayers.raiseToTop(countryLabelsLayerRef.current)
     if (use2D && viewer.scene.mode === SceneMode.SCENE3D) viewer.scene.morphTo2D(1.2)
     if (!use2D && viewer.scene.mode === SceneMode.SCENE2D) viewer.scene.morphTo3D(1.2)
-  }, [showSatelliteImagery, showCountryLabels, use2D, imageryReady])
+  }, [darkBasemap, showSatelliteImagery, showCountryLabels, use2D, imageryReady])
 
   useEffect(() => {
     showCountryLabelsRef.current = showCountryLabels
@@ -336,27 +392,40 @@ export default function App() {
   }, [selectedId, dataSource])
 
   useEffect(() => {
-    setPredictedPasses([])
+    setPassWindow(null)
     setPassError('')
     if (groundStationId === '') {
       setPassLoading(false)
       return
     }
-    let alive = true
+    const controller = new AbortController()
+    const { signal } = controller
     const loadPasses = async () => {
       setPassLoading(true)
       try {
         const at = encodeURIComponent(simulationTime.toISOString())
-        const response = await fetch(`${API}/satellites/${selectedId}/passes?groundstation_id=${groundStationId}&at=${at}&hours=24&source=${dataSource}`)
+        const response = await fetch(`${API}/satellites/${selectedId}/passes?groundstation_id=${groundStationId}&at=${at}&hours=24&source=${dataSource}`, { signal })
         if (!response.ok) throw new Error(`Pass prediction returned ${response.status}`)
-        const data = await response.json() as { passes: PassPrediction[] }
-        if (alive) setPredictedPasses(data.passes)
-      } catch { if (alive) setPassError('Pass predictions are unavailable. Refresh predictions to try again.') }
-      finally { if (alive) setPassLoading(false) }
+        const data = await response.json() as { start_time: string; hours: number; passes: PassPrediction[] }
+        const start = Date.parse(data.start_time)
+        if (!signal.aborted) setPassWindow({ start, end: start + data.hours * 3_600_000, passes: data.passes })
+      } catch {
+        if (!signal.aborted) setPassError('Pass predictions are unavailable. Refresh predictions to try again.')
+      } finally {
+        if (!signal.aborted) setPassLoading(false)
+      }
     }
-    loadPasses()
-    return () => { alive = false }
+    void loadPasses()
+    return () => controller.abort()
   }, [selectedId, groundStationId, passRefresh, dataSource])
+
+  useEffect(() => {
+    const at = simulationTime.getTime()
+    if (passWindow && !passLoading && (at < passWindow.start || at >= passWindow.end)) {
+      setPassWindow(null)
+      setPassRefresh((value) => value + 1)
+    }
+  }, [simulationTime, passWindow, passLoading])
 
   const saveGroundStation = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -651,7 +720,20 @@ export default function App() {
             <button className="station-add" onClick={()=>setShowStationForm(!showStationForm)}><LocateFixed size={13}/>{showStationForm?'CANCEL':'ADD GROUND STATION'}</button>
           </div>
           {showStationForm&&<form className="station-form" onSubmit={saveGroundStation}><label>Station name<input required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label><div className="station-coordinates"><label>Latitude<input required type="number" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/></label><label>Longitude<input required type="number" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/></label></div><button type="submit">SAVE STATION</button><StatusMessage message={stationActionError} error={Boolean(stationActionError)}/></form>}
-          <div className="next-pass pass-panel"><div className="pass-icon"><Radio size={16}/></div><div className="pass-content"><div className="pass-heading"><small>NEXT VISIBLE PASS</small><button title="Refresh predictions" disabled={groundStationId === '' || passLoading} onClick={()=>setPassRefresh((value)=>value+1)}><Activity size={13}/></button></div><StatusMessage className="pass-result" message={passLoading ? 'Calculating upcoming passes…' : passError || (groundStationId === '' ? (!stationsLoading && !stationsError ? 'Choose or add an observer to predict passes.' : '') : !predictedPasses.length ? 'No pass above the elevation mask in 24h.' : '')} error={Boolean(passError)}/>{!passLoading && !passError && predictedPasses[0] && <><strong>{predictedPasses[0].ongoing?'In progress · ':''}{new Date(predictedPasses[0].rise_time).toLocaleString('en-GB',{timeZone:'UTC',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'})} UTC</strong><span className="pass-result">Peak {predictedPasses[0].max_elevation_deg.toFixed(1)}° · Az {predictedPasses[0].azimuth_at_peak_deg.toFixed(0)}° · {predictedPasses[0].set_time?`sets ${new Date(predictedPasses[0].set_time).toLocaleTimeString('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'})} UTC`:'currently visible'}</span></>}</div></div>
+          <div className="next-pass pass-panel">
+            <div className="pass-icon"><Radio size={16}/></div>
+            <div className="pass-content">
+              <div className="pass-heading"><small>UPCOMING VISIBLE PASSES</small>
+                <button title="Refresh predictions" aria-label="Refresh predictions" disabled={groundStationId === '' || passLoading} onClick={() => setPassRefresh((value) => value + 1)}><Activity size={13}/></button>
+              </div>
+              <StatusMessage className="pass-result" message={passLoading ? 'Calculating upcoming passes…' : passError || (
+                groundStationId === '' ? (!stationsLoading && !stationsError ? 'Choose or add an observer to predict passes.' : '')
+                  : passWindow && passWindow.passes.length === 0 ? 'No pass above the elevation mask in 24h.' : ''
+              )} error={Boolean(passError)}/>
+              {!passLoading && !passError && !!passWindow?.passes.length &&
+                <UpcomingPasses predictions={passWindow.passes} at={simulationTime}/>}
+            </div>
+          </div>
           {!showStationForm && <StatusMessage message={stationActionError} error={Boolean(stationActionError)}/>}
         </>}
         {rightTab==='about'&&<>
@@ -669,6 +751,7 @@ export default function App() {
       <button className="now-button" onClick={()=>{setSimulationTime(new Date());setSpeed(1);setIsPlaying(true)}}><span/> LIVE NOW</button>
     </footer>
     {showSettings&&<div className="settings-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setShowSettings(false)}}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><header><div><span className="eyebrow">PREFERENCES</span><h2 id="settings-title">Settings</h2></div><button className="icon-button" aria-label="Close settings" onClick={()=>setShowSettings(false)}><X size={17}/></button></header><div className="settings-options">
+      <label><span><strong>Dark basemap</strong><small>Use a dark map when satellite imagery is off.</small></span><input type="checkbox" checked={darkBasemap} onChange={(event)=>setDarkBasemap(event.target.checked)}/></label>
       <label><span><strong>Satellite imagery</strong><small>Use the ArcGIS World Imagery basemap.</small></span><input type="checkbox" checked={showSatelliteImagery} onChange={(event)=>setShowSatelliteImagery(event.target.checked)}/></label>
       <label><span><strong>Country labels</strong><small>Show country names and borders on the map.</small></span><input type="checkbox" checked={showCountryLabels} onChange={(event)=>setShowCountryLabels(event.target.checked)}/></label>
       <label><span><strong>2D map</strong><small>Switch between flat and 3D globe views.</small></span><input type="checkbox" checked={use2D} onChange={(event)=>setUse2D(event.target.checked)}/></label>

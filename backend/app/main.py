@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
+from os import getenv
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 
@@ -22,6 +23,12 @@ app.include_router(groundstations_router)
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "sat-orbit-api"}
+
+@app.get("/api/map/config")
+def map_config(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return {"carto_api_key": getenv("VITE_CARTO_API_KEY", "")}
+
 
 @app.get("/api/satellites")
 async def satellites(source: Literal["auto", "sample", "celestrak"] = "auto"):

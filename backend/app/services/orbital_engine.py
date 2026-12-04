@@ -131,6 +131,7 @@ def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, ste
 
     passes = []
     in_pass = samples[0][2] >= threshold
+    already_visible_at_start = in_pass
     rise = start if in_pass else None
     peak = samples[0] if in_pass else None
     for previous, current in zip(samples, samples[1:]):
@@ -142,10 +143,11 @@ def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, ste
             peak = current
         if in_pass and previous[2] >= threshold > current[2]:
             setting = crossing_time(previous, current)
-            passes.append({"rise_time": rise.isoformat().replace("+00:00", "Z"), "peak_time": peak[0].isoformat().replace("+00:00", "Z"), "set_time": setting.isoformat().replace("+00:00", "Z"), "max_elevation_deg": round(peak[2], 1), "azimuth_at_peak_deg": round(peak[1], 1), "ongoing": False})
+            passes.append({"rise_time": rise.isoformat().replace("+00:00", "Z"), "peak_time": peak[0].isoformat().replace("+00:00", "Z"), "set_time": setting.isoformat().replace("+00:00", "Z"), "max_elevation_deg": round(peak[2], 1), "azimuth_at_peak_deg": round(peak[1], 1), "ongoing": False, "already_visible_at_start": already_visible_at_start})
             in_pass = False
+            already_visible_at_start = False
             rise = None
             peak = None
     if in_pass and rise and peak:
-        passes.append({"rise_time": rise.isoformat().replace("+00:00", "Z"), "peak_time": peak[0].isoformat().replace("+00:00", "Z"), "set_time": None, "max_elevation_deg": round(peak[2], 1), "azimuth_at_peak_deg": round(peak[1], 1), "ongoing": True})
+        passes.append({"rise_time": rise.isoformat().replace("+00:00", "Z"), "peak_time": peak[0].isoformat().replace("+00:00", "Z"), "set_time": None, "max_elevation_deg": round(peak[2], 1), "azimuth_at_peak_deg": round(peak[1], 1), "ongoing": True, "already_visible_at_start": already_visible_at_start})
     return passes

@@ -22,7 +22,7 @@ All routes are under `/api`. The interactive OpenAPI page is available at `/docs
 
 `GET /satellites/{norad_id}/orbit?at=...&minutes=100&step_seconds=60` returns sampled future positions. The frontend keeps the compact LEO view and requests about two orbits ahead for MEO, GEO and HEO, with up to a quarter orbit of history. HEO uses finer samples to capture motion around perigee. `minutes` is limited to 1–4320 and `step_seconds` to 10–3600. Each response is limited to 8,641 samples.
 
-`GET /satellites/{norad_id}/passes?groundstation_id=1&at=...&hours=24&step_seconds=60` predicts visibility windows for a saved ground station. `hours` is limited to 1–48 and `step_seconds` to 10–300. Rise and set times are interpolated between propagation samples; peak elevation and azimuth are reported from the highest sampled point in each pass.
+`GET /satellites/{norad_id}/passes?groundstation_id=1&at=...&hours=24&step_seconds=60` predicts visibility windows for a saved ground station. `hours` is limited to 1–48 and `step_seconds` to 10–300. Rise and set times are interpolated between propagation samples. Peak elevation and azimuth come from the highest sampled point in the window. `already_visible_at_start` flags a pass that began before the window. A null `set_time` means the pass remains visible at the end of the window.
 
 ## Ground stations
 
