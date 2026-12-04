@@ -41,6 +41,7 @@ Updated: 2026-11-24
 - [x] Add NASA GIBS Earth-observation previews for supported platforms (Terra and Landsat 9), including source/date and a clear empty state for unsupported satellites; clarify that previews are not spacecraft photos.
 - [x] Show the TLE epoch and age, mark elements stale after 72 hours, and label calculated positions as SGP4 predictions.
 - [x] Load NASA Image Library spacecraft photos and NASA GIBS imagery only when the user requests images; show source/date and clear empty states.
+- [ ] Prefer photos that clearly show the selected satellite. Skip images that only show its launch vehicle, and show an unavailable state when no suitable spacecraft photo is found.
 
 ### Orbit coverage and visualisation
 
