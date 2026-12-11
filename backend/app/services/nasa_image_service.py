@@ -1,11 +1,16 @@
 import asyncio
+import os
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 
+from app.services.cache_store import read_cache, write_cache
+
 NASA_IMAGES_API = "https://images-api.nasa.gov/search"
 CACHE_TTL = timedelta(hours=24)
+CACHE_DIR = Path(os.getenv("DATA_DIR", "/data")) / "nasa_images"
 TITLE_QUERIES = {
     25544: "International Space Station",
     33591: "NOAA 19",
@@ -59,24 +64,38 @@ def _photo_score(data: dict, aliases: tuple[str, ...]) -> int:
 async def get_spacecraft_image(norad_id: int, satellite_name: str) -> dict:
     now = datetime.now(timezone.utc)
     cached = _cache.get(norad_id)
+    if cached is None:
+        cached = read_cache(CACHE_DIR / f"{norad_id}.json")
+        if cached is not None:
+            _cache[norad_id] = cached
     if cached and now - cached[0] < CACHE_TTL:
         return cached[1]
 
     lock = _locks.setdefault(norad_id, asyncio.Lock())
     async with lock:
         cached = _cache.get(norad_id)
+        if cached is None:
+            cached = read_cache(CACHE_DIR / f"{norad_id}.json")
+            if cached is not None:
+                _cache[norad_id] = cached
         if cached and now - cached[0] < CACHE_TTL:
             return cached[1]
 
         title_query = TITLE_QUERIES.get(norad_id, satellite_name.strip())
         aliases = IDENTITY_ALIASES.get(norad_id, (title_query, satellite_name.strip()))
-        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
-            response = await client.get(
-                NASA_IMAGES_API,
-                params={"title": title_query, "media_type": "image", "page_size": 20},
-            )
-            response.raise_for_status()
-            payload = response.json()
+        try:
+            async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+                response = await client.get(
+                    NASA_IMAGES_API,
+                    params={"title": title_query, "media_type": "image", "page_size": 20},
+                )
+                response.raise_for_status()
+                payload = response.json()
+        except (httpx.HTTPError, ValueError):
+            if cached:
+                _cache[norad_id] = cached
+                return cached[1]
+            raise
 
         item = None
         best_score = 0
@@ -106,4 +125,5 @@ async def get_spacecraft_image(norad_id: int, satellite_name: str) -> dict:
             "message": "No suitable photo of this satellite was found in the NASA Image and Video Library.",
         }
         _cache[norad_id] = (now, result)
+        write_cache(CACHE_DIR / f"{norad_id}.json", now, result)
         return result

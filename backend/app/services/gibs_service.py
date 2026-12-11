@@ -1,13 +1,18 @@
 import asyncio
+import os
 from datetime import date, datetime, timezone
+from pathlib import Path
 from urllib.parse import urlencode
 import xml.etree.ElementTree as ET
 
 import httpx
 
+from app.services.cache_store import read_cache, write_cache
+
 WMTS_BASE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0"
 WMS_BASE = "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi"
 CACHE_SECONDS = 6 * 60 * 60
+CACHE_DIR = Path(os.getenv("DATA_DIR", "/data")) / "gibs"
 LAYERS = {
     25994: {
         "layer": "MODIS_Terra_CorrectedReflectance_TrueColor",
@@ -46,21 +51,36 @@ async def get_gibs_imagery(norad_id: int, requested_at: datetime | None = None) 
         return _empty(norad_id, "No directly relevant NASA GIBS browse layer is mapped to this satellite.", requested_date)
 
     cache_key = (norad_id, requested_date)
+    cache_path = CACHE_DIR / str(norad_id) / f"{requested_date.isoformat()}.json"
     cached = _cache.get(cache_key)
+    if cached is None:
+        cached = read_cache(cache_path)
+        if cached is not None:
+            _cache[cache_key] = cached
     if cached and (now - cached[0]).total_seconds() < CACHE_SECONDS:
         return cached[1]
 
     lock = _locks.setdefault(cache_key, asyncio.Lock())
     async with lock:
         cached = _cache.get(cache_key)
+        if cached is None:
+            cached = read_cache(cache_path)
+            if cached is not None:
+                _cache[cache_key] = cached
         if cached and (now - cached[0]).total_seconds() < CACHE_SECONDS:
             return cached[1]
 
         domain_url = f"{WMTS_BASE}/{mapping['layer']}/default/{mapping['tile_matrix_set']}/all/--{requested_date.isoformat()}.xml"
-        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
-            response = await client.get(domain_url)
-            response.raise_for_status()
-        root = ET.fromstring(response.content)
+        try:
+            async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+                response = await client.get(domain_url)
+                response.raise_for_status()
+            root = ET.fromstring(response.content)
+        except (httpx.HTTPError, ET.ParseError):
+            if cached:
+                _cache[cache_key] = cached
+                return cached[1]
+            raise
         dates: list[date] = []
         for element in root.iter():
             if element.tag.endswith("Domain") and element.text:
@@ -106,4 +126,5 @@ async def get_gibs_imagery(norad_id: int, requested_at: datetime | None = None) 
                 "note": "Earth-observation visualization associated with this platform; it is not a photograph of the spacecraft or a frame from its current pass. Blank areas indicate locations without a valid observation in this product.",
             }
         _cache[cache_key] = (now, result)
+        write_cache(cache_path, now, result)
         return result

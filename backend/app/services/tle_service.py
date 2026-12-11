@@ -40,6 +40,15 @@ class TLE:
         return int(self.line1[2:7])
 
     @property
+    def cospar_id(self) -> str | None:
+        designator = self.line1[9:17].strip()
+        if not re.fullmatch(r"[0-9]{5}[A-Z]{1,3}", designator):
+            return None
+        year = int(designator[:2])
+        year += 2000 if year < 57 else 1900
+        return f"{year}-{designator[2:]}"
+
+    @property
     def age_hours(self) -> float:
         return round((datetime.now(timezone.utc) - self.epoch).total_seconds() / 3600, 1)
 

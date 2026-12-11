@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, CallbackPositionProperty, Cartesian2, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
-import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Maximize2, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
 import { loadPreferences, savePreferences } from './preferences'
@@ -10,6 +10,7 @@ type Position = { satellite_id: number; name: string; category: string; timestam
 type Satellite = { id: number; norad_id: number; name: string; category: string; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean }
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
 type MetadataResponse = { available: boolean; fetched_at: string; source: string; source_url: string; cache_stale?: boolean; metadata: DiscosMetadata | null }
+type MissionSummaryResponse = { summary: string | null; source_url: string | null }
 type GIBSImagery = { available: boolean; source?: string; source_url?: string; layer_id?: string; platform?: string; title?: string; imagery_date?: string; requested_date?: string; image_url?: string; message?: string; note: string }
 type SpacecraftImage = { available: boolean; source?: string; source_url?: string; nasa_id?: string; title?: string; date_created?: string | null; image_url?: string; credit?: string; message?: string }
 type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
@@ -18,6 +19,7 @@ const orbitCategories = ['LEO', 'MEO', 'GEO', 'HEO']
 const motionQuery = '(prefers-reduced-motion: reduce)'
 const detailTabs = [
   { id: 'object', label: 'Selected object', Icon: Satellite },
+  { id: 'images', label: 'Images', Icon: Images },
   { id: 'observation', label: 'Observation point', Icon: MapPin },
   { id: 'about', label: 'About', Icon: Info },
 ] as const
@@ -59,6 +61,40 @@ const formatDimensions = (dimensions: DiscosMetadata['dimensions_m']) => {
 
 function StatusMessage({ message, className, error = false }: { message?: string; className?: string; error?: boolean }) {
   return <p className={['status-message', className, error && 'status-message-error'].filter(Boolean).join(' ')} role="status" aria-atomic="true">{message}</p>
+}
+
+function MissionSummary({ satelliteId, dataSource }: { satelliteId: number; dataSource: 'auto' | 'sample' | 'celestrak' }) {
+  const [result, setResult] = useState<MissionSummaryResponse | null>(null)
+  const [unavailable, setUnavailable] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(`${API}/satellites/${satelliteId}/mission-summary?source=${dataSource}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Mission summary lookup failed')
+        const data = await response.json() as MissionSummaryResponse
+        if (!controller.signal.aborted) setResult(data)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setUnavailable(true)
+      })
+    return () => controller.abort()
+  }, [satelliteId, dataSource])
+
+  return <section className="about-card mission-card">
+    <h3>Mission summary</h3>
+    {result?.summary && result.source_url ? <>
+      <p>{result.summary}</p>
+      <div className="metadata-credit">
+        Excerpt from <a href={result.source_url} target="_blank" rel="noreferrer">Wikipedia</a> ·{' '}
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
+      </div>
+    </> : <StatusMessage
+      message={unavailable ? 'Mission summary is temporarily unavailable.' :
+        result ? 'No published mission summary was found for this satellite.' : 'Loading mission summary…'}
+      error={unavailable}
+    />}
+  </section>
 }
 
 function ImagePreview({ src, alt, href }: { src: string; alt: string; href?: string }) {
@@ -180,6 +216,7 @@ export default function App() {
   const sliderOffset = Math.max(-1800, Math.min(1800, timeOffset))
   const markerPercent = ((sliderOffset + 1800) / 3600) * 100
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
+  const orbitalElements = position?.satellite_id === selectedId ? position : selectedSatellite
   const availableCategories = orbitCategories.filter((orbitClass) => satellites.some((satellite) => satellite.category === orbitClass))
   const activeCategory = availableCategories.includes(category) ? category : 'ALL'
   const search = query.trim().toLowerCase()
@@ -768,10 +805,12 @@ export default function App() {
         </nav>
         <div role="tabpanel" id="panel-object" aria-labelledby="tab-object" hidden={rightTab !== 'object'} tabIndex={0}>{rightTab === 'object' && <>
           <div className="detail-top"><span className="eyebrow">SELECTED OBJECT</span></div><div className="object-title"><div className="large-orbit"><Satellite size={24}/></div><div><h1>{position?.name??selectedSatellite?.name??'Satellite'} <span>({position?.satellite_id??selectedId})</span></h1><div className="object-sub"><span className="live-dot"/> {position?.tle_stale?'STALE TLE':position?.is_demo?'SAMPLE TLE':position&&position.tle_age_hours>24?'AGING TLE':'ORBITAL TRACKING'} <i>·</i> {selectedSatellite?.category??'SATELLITE'}</div></div></div>
+          <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> MISSION & SPACECRAFT</span><span className="data-source-tag">ESA DISCOS</span></div><StatusMessage message={discosLoading ? 'Loading ESA metadata…' : discosError || (!discosMetadata?.available || !discosMetadata.metadata ? 'No ESA metadata record is available for this NORAD ID.' : '')} error={Boolean(discosError)}/>{!discosLoading && !discosError && discosMetadata?.available && discosMetadata.metadata && <><div className="metadata-grid"><div><small>MISSION</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>OBJECT TYPE</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>MASS</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>SHAPE</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>DIMENSIONS</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>LAUNCH</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>OPERATOR</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
+          {selectedSatellite && <MissionSummary key={`${dataSource}:${selectedId}`} satelliteId={selectedId} dataSource={dataSource}/>}
           <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> PREDICTED POSITION</span><span className="live-text">● SGP4</span></div><StatusMessage message={positionMessage} error={Boolean(positionError)}/><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>
           <div className="section-label details-label">ORBITAL PARAMETERS</div><div className="metric-grid"><div className="metric"><small>INCLINATION</small><strong>{position?.orbital_parameters.inclination_deg.toFixed(2)??'—'}<span>°</span></strong></div><div className="metric"><small>ORBITAL PERIOD</small><strong>{position?.orbital_parameters.orbital_period_minutes.toFixed(1)??'—'} <span>min</span></strong></div><div className="metric"><small>APOGEE</small><strong>{position?.orbital_parameters.apogee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div><div className="metric"><small>PERIGEE</small><strong>{position?.orbital_parameters.perigee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div></div>
-          <div className="tle-card"><div className="tle-heading"><span><Layers3 size={14}/> ORBITAL ELEMENTS</span><span className={`tle-age ${position?.tle_stale?'stale':''}`}>{position?.tle_stale?'STALE · ':''}AGE {position?`${position.tle_age_hours.toFixed(1)}H`:'—'}</span></div><p className="tle-epoch">TLE EPOCH <b>{position?formatUtc(position.tle_epoch):'—'}</b></p><p>{position?.is_demo?'Fixed SatNOGS sample TLE for UI exploration.':'Two-Line Element data from CelesTrak.'} SGP4 propagation transformed from TEME to Earth-fixed coordinates; displayed positions are predictions.</p>{position?.tle_stale&&<p className="tle-warning">This TLE is more than 72 hours old. Predictions may be less accurate.</p>}<div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span> {position?.is_demo?'SATNOGS SAMPLE':'CELESTRAK'} <i/> SGP4</div></div>
-          <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> MISSION & SPACECRAFT</span><span className="data-source-tag">ESA DISCOS</span></div><StatusMessage message={discosLoading ? 'Loading ESA metadata…' : discosError || (!discosMetadata?.available || !discosMetadata.metadata ? 'No ESA metadata record is available for this NORAD ID.' : '')} error={Boolean(discosError)}/>{!discosLoading && !discosError && discosMetadata?.available && discosMetadata.metadata && <><div className="metadata-grid"><div><small>MISSION</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>OBJECT TYPE</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>MASS</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>SHAPE</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>DIMENSIONS</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>LAUNCH</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>OPERATOR</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
+        </>}</div>
+        <div role="tabpanel" id="panel-images" aria-labelledby="tab-images" hidden={rightTab !== 'images'} tabIndex={0}>
           <section className="tle-card imagery-card">
             <div className="tle-heading"><span><Globe2 size={13}/> IMAGES</span><span className="data-source-tag">NASA</span></div>
             <p className="images-help">Load NASA spacecraft photos and mapped Earth imagery on demand.</p>
@@ -804,7 +843,7 @@ export default function App() {
               </div>
             </div>}
           </section>
-        </>}</div>
+        </div>
         <div role="tabpanel" id="panel-observation" aria-labelledby="tab-observation" hidden={rightTab !== 'observation'} tabIndex={0}>{rightTab === 'observation' && <>
           <div className="detail-top"><span className="eyebrow">OBSERVATION POINT</span></div><h2 className="tab-heading">Ground stations</h2><p className="tab-description">Choose an observer location to calculate when {selectedSatellite?.name??'the selected satellite'} rises above the horizon.</p>
           <button ref={mapPickButton} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;mapPickingRef.current=next;setPickingStationLocation(next);if(next)globeEl.current?.focus()}}><MapPin size={15}/>{pickingStationLocation?'CLICK THE GLOBE TO SET LOCATION':'PICK LOCATION ON MAP'}</button>
@@ -832,9 +871,23 @@ export default function App() {
         </>}</div>
         <div role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden={rightTab !== 'about'} tabIndex={0}>{rightTab === 'about' && <>
           <div className="detail-top"><span className="eyebrow">ABOUT SAT-ORBIT</span></div><h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">Satellite locations shown here are orbital predictions, not live GPS telemetry.</p>
+          <section className="tle-card">
+            <div className="tle-heading">
+              <span><Layers3 size={14}/> ORBITAL ELEMENTS</span>
+              {orbitalElements && <span className={`tle-age ${orbitalElements.tle_stale ? 'stale' : ''}`}>
+                {orbitalElements.tle_stale ? 'STALE · ' : ''}AGE {orbitalElements.tle_age_hours.toFixed(1)} H
+              </span>}
+            </div>
+            <p>{orbitalElements?.name ?? 'Selected satellite'}</p>
+            <p className="tle-epoch">TLE EPOCH <b>{orbitalElements ? formatUtc(orbitalElements.tle_epoch) : '—'}</b></p>
+            {orbitalElements?.tle_stale && <p className="tle-warning">These orbital elements are stale. Predictions may be less accurate.</p>}
+            {orbitalElements && <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
+              {orbitalElements.is_demo ? 'SATNOGS SAMPLE' : 'CELESTRAK'} <i/> SGP4
+            </div>}
+          </section>
           <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
           <section className="about-card"><h3>Marker scale and prediction limits</h3><p>The marker is sized for visibility on your screen. Its size and glow don’t represent the spacecraft’s dimensions or the uncertainty of its position. The ground track shows where the predicted path passes over Earth.</p><p>A TLE describes an orbit at a reference time called its epoch. Predictions tend to become less reliable farther from that time, and a maneuver after the epoch can shift the actual path. The app shows the TLE’s age and flags old elements. See <a href="https://ssd.jpl.nasa.gov/horizons/manual.html" target="_blank" rel="noreferrer">NASA JPL’s prediction guidance</a>.</p></section>
-          <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> provides spacecraft photos where a direct title match is available. NASA GIBS previews Earth-observation products for supported platforms. Both image sources load only when requested; TLE positions remain SGP4 predictions.</p></section>
+          <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Mission summaries come from Wikipedia. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> provides spacecraft photos where a direct title match is available. NASA GIBS previews Earth-observation products for supported platforms. Both image sources load only when requested; TLE positions remain SGP4 predictions.</p></section>
           <section className="about-card"><h3>Inspiration</h3><p>Inspired by <a href="https://github.com/EnguerranVidal/PySatTracker" target="_blank" rel="noreferrer">PySatTracker</a>. sat-orbit is an independent project.</p></section>
         </>}</div>
       </aside>

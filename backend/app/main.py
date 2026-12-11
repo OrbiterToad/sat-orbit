@@ -14,6 +14,7 @@ from app.services.orbital_engine import position_at, orbit_at, orbital_parameter
 from app.services.orbital_engine import passes_for_station
 from app.services.discos_service import get_discos_metadata
 from app.services.gibs_service import get_gibs_imagery
+from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
 
 app = FastAPI(title="sat-orbit API", version="0.1.0", description="Satellite positions predicted from public orbital elements.")
@@ -56,6 +57,22 @@ async def satellite_metadata(satellite_id: int):
         raise HTTPException(503, str(exc)) from exc
     except httpx.HTTPError as exc:
         raise HTTPException(502, "ESA DISCOSweb metadata is temporarily unavailable.") from exc
+
+@app.get("/api/satellites/{satellite_id}/mission-summary")
+async def satellite_mission_summary(satellite_id: int, source: Literal["auto", "sample", "celestrak"] = "auto"):
+    if not 1 <= satellite_id <= 999_999:
+        raise HTTPException(422, "Invalid NORAD catalogue number.")
+    try:
+        tle = await get_tle(satellite_id, source)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        raise HTTPException(503, "Satellite catalogue is temporarily unavailable.") from exc
+    try:
+        return await get_mission_summary(tle.norad_id, tle.cospar_id)
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(502, "Satellite mission summary is temporarily unavailable.") from exc
+
 
 @app.get("/api/satellites/{satellite_id}/imagery")
 async def satellite_imagery(satellite_id: int, at: datetime | None = None):
