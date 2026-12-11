@@ -59,7 +59,7 @@ Updated: 2026-12-04
 - [x] Use single satellite selection to avoid confusing multi-selection behavior.
 - [x] Selected-object tab: position, orbital parameters, mission/details, imagery when available and useful metadata.
 - [x] Increase small supporting text in the dashboard panels for readability.
-- [ ] Add keyboard access for controls and tabs, and respect reduced-motion preferences.
+- [x] Add keyboard access for controls and tabs, and respect reduced-motion preferences.
 - [x] Save the selected satellite and map settings in browser local storage. Restore them on reload and fall back to an available satellite if the saved one is missing from the catalogue.
 - [ ] Remember the active observer location and simulation speed between visits.
 

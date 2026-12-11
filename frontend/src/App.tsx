@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, CallbackPositionProperty, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
-import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Maximize2, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, CallbackPositionProperty, Cartesian2, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { Activity, Crosshair, Database, Globe2, Info, Layers3, LocateFixed, MapPin, Maximize2, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
 import { loadPreferences, savePreferences } from './preferences'
@@ -15,6 +15,12 @@ type SpacecraftImage = { available: boolean; source?: string; source_url?: strin
 type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 const orbitCategories = ['LEO', 'MEO', 'GEO', 'HEO']
+const motionQuery = '(prefers-reduced-motion: reduce)'
+const detailTabs = [
+  { id: 'object', label: 'Selected object', Icon: Satellite },
+  { id: 'observation', label: 'Observation point', Icon: MapPin },
+  { id: 'about', label: 'About', Icon: Info },
+] as const
 async function loadCartoKey() {
   let key = import.meta.env.VITE_CARTO_API_KEY?.trim()
   if (!key) {
@@ -126,8 +132,11 @@ export default function App() {
   const [orbitTrack, setOrbitTrack] = useState<{ key: string; samples: OrbitSample[] } | null>(null)
   const [follow, setFollow] = useState(initialPreferences.follow)
   const [showGroundTrack, setShowGroundTrack] = useState(initialPreferences.showGroundTrack)
-  const [showSettings, setShowSettings] = useState(false)
-  const [rightTab, setRightTab] = useState<'object' | 'observation' | 'about'>('object')
+  const settingsDialog = useRef<HTMLDialogElement>(null)
+  const mapPickButton = useRef<HTMLButtonElement>(null)
+  const stationNameInput = useRef<HTMLInputElement>(null)
+  const focusPickedStation = useRef(false)
+  const [rightTab, setRightTab] = useState<(typeof detailTabs)[number]['id']>('object')
   const [pickingStationLocation, setPickingStationLocation] = useState(false)
   const [showStars, setShowStars] = useState(initialPreferences.showStars)
   const [showSun, setShowSun] = useState(initialPreferences.showSun)
@@ -146,16 +155,17 @@ export default function App() {
   const [tilesLoading, setTilesLoading] = useState(false)
   const [simulationTime, setSimulationTime] = useState(() => new Date())
   const [wallClock, setWallClock] = useState(() => Date.now())
-  const [isPlaying, setIsPlaying] = useState(true)
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia(motionQuery).matches)
+  const [isPlaying, setIsPlaying] = useState(() => !reducedMotion)
   const [speed, setSpeed] = useState(1)
   orbitTrackRef.current = orbitTrack
-  playingRef.current = isPlaying
+  playingRef.current = isPlaying && !reducedMotion
   speedRef.current = speed
   positionRef.current = position
 
   useEffect(() => {
     animationAnchorRef.current = { time: simulationTime.getTime(), wall: performance.now() }
-  }, [simulationTime, isPlaying, speed])
+  }, [simulationTime, isPlaying, speed, reducedMotion])
 
   useEffect(() => {
     savePreferences({
@@ -187,7 +197,7 @@ export default function App() {
   const mapLoading = !mapError && (tilesLoading || (showSatelliteImagery ? !imageryReady : !basemapReady))
   const currentAnimationTime = () => {
     const anchor = animationAnchorRef.current
-    const elapsed = isPlaying ? performance.now() - anchor.wall : 0
+    const elapsed = isPlaying && !reducedMotion ? performance.now() - anchor.wall : 0
     return new Date(anchor.time + elapsed * speed)
   }
   const animatedPosition = (fallback: Cartesian3) => new CallbackPositionProperty((_time, result) => {
@@ -203,11 +213,36 @@ export default function App() {
 
 
   useEffect(() => {
-    if (!showSettings) return
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setShowSettings(false) }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [showSettings])
+    const preference = window.matchMedia(motionQuery)
+    const update = () => {
+      setReducedMotion(preference.matches)
+      if (preference.matches) setIsPlaying(false)
+    }
+    preference.addEventListener('change', update)
+    return () => preference.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
+    if (showStationForm && focusPickedStation.current && stationNameInput.current) {
+      stationNameInput.current.focus()
+      focusPickedStation.current = false
+    }
+  }, [showStationForm, pickingStationLocation])
+
+  const pickStation = (screenPoint: Cartesian2, keyboard = false) => {
+    const viewer = viewerRef.current
+    if (!viewer || !mapPickingRef.current) return
+    const point = viewer.camera.pickEllipsoid(screenPoint, viewer.scene.globe.ellipsoid)
+    if (!point) return
+    const location = Cartographic.fromCartesian(point)
+    setStationLatitude((location.latitude * 180 / Math.PI).toFixed(5))
+    setStationLongitude((location.longitude * 180 / Math.PI).toFixed(5))
+    setStationName((name) => name || 'Map observation point')
+    focusPickedStation.current = keyboard
+    setShowStationForm(true)
+    mapPickingRef.current = false
+    setPickingStationLocation(false)
+  }
 
   useEffect(() => {
     if (!globeEl.current) return
@@ -249,16 +284,7 @@ export default function App() {
     if (initialPreferences.use2D) viewer.scene.morphTo2D(0)
     const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
     clickHandler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
-      if (!mapPickingRef.current) return
-      const point = viewer.camera.pickEllipsoid(event.position, viewer.scene.globe.ellipsoid)
-      if (!point) return
-      const location = Cartographic.fromCartesian(point)
-      setStationLatitude((location.latitude * 180 / Math.PI).toFixed(5))
-      setStationLongitude((location.longitude * 180 / Math.PI).toFixed(5))
-      setStationName((name) => name || 'Map observation point')
-      setShowStationForm(true)
-      mapPickingRef.current = false
-      setPickingStationLocation(false)
+      pickStation(event.position)
     }, ScreenSpaceEventType.LEFT_CLICK)
     viewerRef.current = viewer
     let cancelled = false
@@ -329,9 +355,9 @@ export default function App() {
       basemap.dark.show = !satelliteImageryVisible && darkBasemap
     }
     if (showCountryLabels && countryLabelsLayerRef.current) viewer.imageryLayers.raiseToTop(countryLabelsLayerRef.current)
-    if (use2D && viewer.scene.mode === SceneMode.SCENE3D) viewer.scene.morphTo2D(1.2)
-    if (!use2D && viewer.scene.mode === SceneMode.SCENE2D) viewer.scene.morphTo3D(1.2)
-  }, [darkBasemap, showSatelliteImagery, showCountryLabels, use2D, imageryReady])
+    if (use2D && viewer.scene.mode === SceneMode.SCENE3D) viewer.scene.morphTo2D(reducedMotion ? 0 : 1.2)
+    if (!use2D && viewer.scene.mode === SceneMode.SCENE2D) viewer.scene.morphTo3D(reducedMotion ? 0 : 1.2)
+  }, [darkBasemap, showSatelliteImagery, showCountryLabels, use2D, imageryReady, reducedMotion])
 
   useEffect(() => {
     showCountryLabelsRef.current = showCountryLabels
@@ -607,11 +633,22 @@ export default function App() {
 
   useEffect(() => {
     const camera = viewerRef.current?.camera
-    if (!camera || !follow || !position || position.satellite_id !== selectedId) return
+    if (!camera || reducedMotion || !follow || !position || position.satellite_id !== selectedId) return
     const destination = Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400))
     camera.flyTo({ destination, duration: speed === 1 ? 1.3 : 0.8 })
     return () => camera.cancelFlight()
-  }, [follow, position, selectedId, speed])
+  }, [follow, position, selectedId, speed, reducedMotion])
+
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer || !reducedMotion) return
+    const controls = viewer.scene.screenSpaceCameraController
+    const { inertiaSpin, inertiaTranslate, inertiaZoom } = controls
+    controls.inertiaSpin = controls.inertiaTranslate = controls.inertiaZoom = 0
+    return () => {
+      if (!viewer.isDestroyed()) Object.assign(controls, { inertiaSpin, inertiaTranslate, inertiaZoom })
+    }
+  }, [reducedMotion])
 
   const fitOrbit = () => {
     const viewer = viewerRef.current
@@ -627,17 +664,69 @@ export default function App() {
     viewer.camera.flyToBoundingSphere(bounds, { duration: 0 })
   }
 
+  const handleTabKeys = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next: number
+    switch (event.key) {
+      case 'ArrowLeft': next = (index + detailTabs.length - 1) % detailTabs.length; break
+      case 'ArrowRight': next = (index + 1) % detailTabs.length; break
+      case 'Home': next = 0; break
+      case 'End': next = detailTabs.length - 1; break
+      default: return
+    }
+    event.preventDefault()
+    setRightTab(detailTabs[next].id)
+    document.getElementById(`tab-${detailTabs[next].id}`)?.focus()
+  }
+
+  const handleMapKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const { camera, scene } = viewer
+    const flat = scene.mode === SceneMode.SCENE2D
+    const distance = Math.max(1_000, camera.positionCartographic.height * 0.12)
+    switch (event.key) {
+      case 'ArrowLeft': flat ? camera.moveLeft(distance) : camera.rotateLeft(0.08); break
+      case 'ArrowRight': flat ? camera.moveRight(distance) : camera.rotateRight(0.08); break
+      case 'ArrowUp': flat ? camera.moveUp(distance) : camera.rotateUp(0.08); break
+      case 'ArrowDown': flat ? camera.moveDown(distance) : camera.rotateDown(0.08); break
+      case '+': case '=': camera.zoomIn(distance); break
+      case '-': camera.zoomOut(distance); break
+      case 'Escape':
+        if (!mapPickingRef.current) return
+        mapPickingRef.current = false
+        setPickingStationLocation(false)
+        mapPickButton.current?.focus()
+        event.preventDefault()
+        return
+      case 'Enter':
+        if (!mapPickingRef.current) return
+        pickStation(new Cartesian2(scene.canvas.clientWidth / 2, scene.canvas.clientHeight / 2), true)
+        event.preventDefault()
+        return
+      default: return
+    }
+    event.preventDefault()
+    setFollow(false)
+    scene.requestRender()
+  }
+
   const viewer = () => viewerRef.current
   return <main className="app-shell">
+    <div className="skip-links">
+      <a href="#orbit-map">Skip to orbit map</a>
+      <a href="#information-tabs">Skip to information panels</a>
+      <a href="#simulation-controls">Skip to simulation controls</a>
+    </div>
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Orbit size={21}/></div><div><strong>sat<span>·</span>orbit</strong></div></div>
       <div className="top-center"><div className={`live-chip ${isPlaying?'':'paused'}`}><i/> {isPlaying?'SIMULATION RUNNING':'SIMULATION PAUSED'}</div><span className="divider"/><span className="clock">{simulationTime.toISOString().slice(0,19).replace('T',' ')} <em>UTC</em></span></div>
-      <div className="top-actions"><button className="icon-button" aria-label="Settings" aria-haspopup="dialog" onClick={()=>setShowSettings(true)}><Settings2 size={17}/></button></div>
+      <div className="top-actions"><button className="icon-button" aria-label="Settings" aria-haspopup="dialog" onClick={() => settingsDialog.current?.showModal()}><Settings2 size={17}/></button></div>
     </header>
     <section className="workspace">
       <aside className="sidebar left-panel">
-        <div className="panel-heading"><div><span className="eyebrow">SPACE OBJECTS</span><h2>Satellites <span className="count">{satellites.length.toString().padStart(2,'0')}</span></h2></div><button className="icon-button small"><SlidersHorizontal size={16}/></button></div>
-        <label className="search"><Search size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search name or NORAD ID..."/><kbd>{satellites.length}</kbd></label>
+        <div className="panel-heading"><div><span className="eyebrow">SPACE OBJECTS</span><h2>Satellites <span className="count">{satellites.length.toString().padStart(2,'0')}</span></h2></div></div>
+        <label className="search"><Search size={16}/><input aria-label="Search by satellite name or NORAD ID" value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search name or NORAD ID..."/><kbd>{satellites.length}</kbd></label>
         <div className="filter-row" role="group" aria-label="Orbit class">{['ALL', ...availableCategories].map((item) =>
           <button key={item} className={`filter ${activeCategory === item ? 'active' : ''}`} aria-pressed={activeCategory === item} onClick={() => setCategory(item)}>
             {item === 'ALL' ? 'All' : item} {item === 'ALL' && <span>{satellites.length}</span>}
@@ -647,8 +736,10 @@ export default function App() {
         <div className="satellite-list"><StatusMessage className="empty-list" message={catalogMessage} error={Boolean(catalogError)}/>{!catalogLoading&&visibleSatellites.map((satellite)=><button key={satellite.id} className={`sat-card ${selectedId===satellite.id?'selected':''}`} aria-pressed={selectedId===satellite.id} onClick={()=>setSelectedId(satellite.id)}><span className="sat-icon"><Satellite size={17}/></span><span className="sat-copy"><strong>{satellite.name}</strong><small>NORAD {satellite.norad_id} <i>·</i> {satellite.category}{satellite.is_demo&&<i>· SAMPLE</i>}{satellite.tle_stale&&<i className="stale-list-label">· STALE TLE</i>}</small></span>{selectedId===satellite.id&&<span className="signal"><Signal size={15}/></span>}</button>)}</div>
         <div className="sidebar-bottom"><div className="data-status"><span className="status-icon"><Database size={15}/></span><div><b>ORBITAL DATA</b><small>{position ? `${position.tle_stale?'STALE TLE':position.is_demo?'SAMPLE TLE':'CELESTRAK TLE'} · ${position.tle_age_hours.toFixed(1)}h` : 'Connecting to orbital data'}</small></div><label className="source-select-wrap"><span className="sr-only">Orbital data source</span><select aria-label="Orbital data source" value={dataSource} onChange={(event)=>setDataSource(event.target.value as typeof dataSource)}><option value="auto">AUTO</option><option value="sample">SAMPLE</option><option value="celestrak">CELESTRAK</option></select></label><span className="status-dot"/></div><div className="source-note">Positions are predictions based on orbital elements, not live satellite telemetry.</div></div>
       </aside>
-      <div className="globe-wrap"><div ref={globeEl} className="globe"/><div className="globe-vignette"/>
-        {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK A POINT ON EARTH TO SET OBSERVER LOCATION</div>}
+      <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={0} aria-label="Orbit map" aria-describedby="map-keyboard-help" onKeyDown={handleMapKeys}/>
+        <p className="sr-only" id="map-keyboard-help">Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
+        {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
+        {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK THE MAP OR PRESS ENTER TO PICK ITS CENTER</div>}
         <div className="map-controls"><button title="Zoom in" onClick={()=>viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button><button title="Zoom out" onClick={()=>viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button><span/><button title="Reset view" onClick={()=>viewer()?.camera.setView({destination: Cartesian3.fromDegrees(18,22,23_000_000)})}><LocateFixed size={16}/></button><button title="Fit orbital path" aria-label="Fit orbital path" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}><Maximize2 size={16}/></button></div>
         <div className="map-legend">
           <span><i className="legend-dot"/> POSITION</span>
@@ -659,7 +750,10 @@ export default function App() {
             <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> GROUND TRACK
           </button>
         </div>
-        <button className={`follow-button ${follow?'following':''}`} onClick={()=>setFollow(!follow)}><Crosshair size={15}/>{follow?'FOLLOWING':'FOLLOW SATELLITE'}</button>
+        {reducedMotion ? <button className="follow-button" disabled={!position || position.satellite_id !== selectedId} onClick={() => {
+          if (position) viewer()?.camera.flyTo({ destination: Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400)), duration: 0 })
+        }}><Crosshair size={15}/>CENTER SATELLITE</button> :
+          <button aria-pressed={follow} className={`follow-button ${follow?'following':''}`} onClick={()=>setFollow(!follow)}><Crosshair size={15}/>{follow?'FOLLOWING':'FOLLOW SATELLITE'}</button>}
         <div className="map-status">
           <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
           <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
@@ -667,12 +761,10 @@ export default function App() {
         <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
       </div>
       <aside className="sidebar right-panel">
-        <nav className="detail-tabs" role="tablist" aria-label="Information panels">
-          <button role="tab" aria-selected={rightTab==='object'} aria-label="Selected object" title="Selected object" className={rightTab==='object'?'active':''} onClick={()=>setRightTab('object')}><Satellite size={17}/></button>
-          <button role="tab" aria-selected={rightTab==='observation'} aria-label="Observation point" title="Observation point" className={rightTab==='observation'?'active':''} onClick={()=>setRightTab('observation')}><MapPin size={17}/></button>
-          <button role="tab" aria-selected={rightTab==='about'} aria-label="About" title="About" className={rightTab==='about'?'active':''} onClick={()=>setRightTab('about')}><Info size={17}/></button>
+        <nav className="detail-tabs" id="information-tabs" tabIndex={-1} role="tablist" aria-label="Information panels">
+          {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => setRightTab(id)}><Icon size={17}/></button>)}
         </nav>
-        {rightTab==='object'&&<>
+        <div role="tabpanel" id="panel-object" aria-labelledby="tab-object" hidden={rightTab !== 'object'} tabIndex={0}>{rightTab === 'object' && <>
           <div className="detail-top"><span className="eyebrow">SELECTED OBJECT</span></div><div className="object-title"><div className="large-orbit"><Satellite size={24}/></div><div><h1>{position?.name??selectedSatellite?.name??'Satellite'} <span>({position?.satellite_id??selectedId})</span></h1><div className="object-sub"><span className="live-dot"/> {position?.tle_stale?'STALE TLE':position?.is_demo?'SAMPLE TLE':position&&position.tle_age_hours>24?'AGING TLE':'ORBITAL TRACKING'} <i>·</i> {selectedSatellite?.category??'SATELLITE'}</div></div></div>
           <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> PREDICTED POSITION</span><span className="live-text">● SGP4</span></div><StatusMessage message={positionMessage} error={Boolean(positionError)}/><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>
           <div className="section-label details-label">ORBITAL PARAMETERS</div><div className="metric-grid"><div className="metric"><small>INCLINATION</small><strong>{position?.orbital_parameters.inclination_deg.toFixed(2)??'—'}<span>°</span></strong></div><div className="metric"><small>ORBITAL PERIOD</small><strong>{position?.orbital_parameters.orbital_period_minutes.toFixed(1)??'—'} <span>min</span></strong></div><div className="metric"><small>APOGEE</small><strong>{position?.orbital_parameters.apogee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div><div className="metric"><small>PERIGEE</small><strong>{position?.orbital_parameters.perigee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div></div>
@@ -710,16 +802,16 @@ export default function App() {
               </div>
             </div>}
           </section>
-        </>}
-        {rightTab==='observation'&&<>
+        </>}</div>
+        <div role="tabpanel" id="panel-observation" aria-labelledby="tab-observation" hidden={rightTab !== 'observation'} tabIndex={0}>{rightTab === 'observation' && <>
           <div className="detail-top"><span className="eyebrow">OBSERVATION POINT</span></div><h2 className="tab-heading">Ground stations</h2><p className="tab-description">Choose an observer location to calculate when {selectedSatellite?.name??'the selected satellite'} rises above the horizon.</p>
-          <button className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;mapPickingRef.current=next;setPickingStationLocation(next)}}><MapPin size={15}/>{pickingStationLocation?'CLICK THE GLOBE TO SET LOCATION':'PICK LOCATION ON MAP'}</button>
+          <button ref={mapPickButton} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;mapPickingRef.current=next;setPickingStationLocation(next);if(next)globeEl.current?.focus()}}><MapPin size={15}/>{pickingStationLocation?'CLICK THE GLOBE TO SET LOCATION':'PICK LOCATION ON MAP'}</button>
           <div className="position-card observer-card"><label className="station-label">ACTIVE STATION<select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {station.latitude.toFixed(2)}°, {station.longitude.toFixed(2)}°</option>)}</select></label>
             <StatusMessage message={stationsLoading ? 'Loading observer locations…' : stationsError || (groundStations.length === 0 ? 'No observer locations saved.' : '')} error={Boolean(stationsError)}/>
             {groundStationId!==''&&(()=>{const station=groundStations.find((item)=>item.id===groundStationId);return station?<div className="station-summary"><MapPin size={15}/><span><strong>{station.name}</strong><small>{station.latitude.toFixed(4)}°, {station.longitude.toFixed(4)}° · min elevation {station.min_elevation_deg}°</small></span><button className="station-delete" type="button" aria-label={`Delete ${station.name}`} title="Delete station" onClick={()=>deleteGroundStation(station.id)}><Trash2 size={15}/></button></div>:null})()}
             <button className="station-add" onClick={()=>setShowStationForm(!showStationForm)}><LocateFixed size={13}/>{showStationForm?'CANCEL':'ADD GROUND STATION'}</button>
           </div>
-          {showStationForm&&<form className="station-form" onSubmit={saveGroundStation}><label>Station name<input required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label><div className="station-coordinates"><label>Latitude<input required type="number" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/></label><label>Longitude<input required type="number" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/></label></div><button type="submit">SAVE STATION</button><StatusMessage message={stationActionError} error={Boolean(stationActionError)}/></form>}
+          {showStationForm&&<form className="station-form" onSubmit={saveGroundStation}><label>Station name<input ref={stationNameInput} required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label><div className="station-coordinates"><label>Latitude<input required type="number" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/></label><label>Longitude<input required type="number" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/></label></div><button type="submit">SAVE STATION</button><StatusMessage message={stationActionError} error={Boolean(stationActionError)}/></form>}
           <div className="next-pass pass-panel">
             <div className="pass-icon"><Radio size={16}/></div>
             <div className="pass-content">
@@ -735,22 +827,28 @@ export default function App() {
             </div>
           </div>
           {!showStationForm && <StatusMessage message={stationActionError} error={Boolean(stationActionError)}/>}
-        </>}
-        {rightTab==='about'&&<>
+        </>}</div>
+        <div role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden={rightTab !== 'about'} tabIndex={0}>{rightTab === 'about' && <>
           <div className="detail-top"><span className="eyebrow">ABOUT SAT-ORBIT</span></div><h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">Satellite locations shown here are orbital predictions, not live GPS telemetry.</p>
           <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
           <section className="about-card"><h3>Marker scale and prediction limits</h3><p>The marker is sized for visibility on your screen. Its size and glow don’t represent the spacecraft’s dimensions or the uncertainty of its position. The ground track shows where the predicted path passes over Earth.</p><p>A TLE describes an orbit at a reference time called its epoch. Predictions tend to become less reliable farther from that time, and a maneuver after the epoch can shift the actual path. The app shows the TLE’s age and flags old elements. See <a href="https://ssd.jpl.nasa.gov/horizons/manual.html" target="_blank" rel="noreferrer">NASA JPL’s prediction guidance</a>.</p></section>
           <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> provides spacecraft photos where a direct title match is available. NASA GIBS previews Earth-observation products for supported platforms. Both image sources load only when requested; TLE positions remain SGP4 predictions.</p></section>
           <section className="about-card"><h3>Inspiration</h3><p>Inspired by <a href="https://github.com/EnguerranVidal/PySatTracker" target="_blank" rel="noreferrer">PySatTracker</a>. sat-orbit is an independent project.</p></section>
-        </>}
+        </>}</div>
       </aside>
     </section>
-    <footer className="timeline">
-      <div className="time-info"><Activity size={16}/><span>SIM TIME</span><button className="time-step" title="Back one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-60_000));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} onClick={()=>{if(isPlaying)setSimulationTime(currentAnimationTime());setIsPlaying(!isPlaying)}}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title="Forward one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+60_000));setIsPlaying(false)}}><SkipForward size={12}/></button><b>{simulationTime.toISOString().slice(11,19)} <em>UTC</em></b><select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event)=>{setSimulationTime(currentAnimationTime());setSpeed(Number(event.target.value))}}><option value={1}>1×</option><option value={10}>10×</option><option value={60}>60×</option><option value={300}>300×</option></select></div>
+    <footer className="timeline" id="simulation-controls" tabIndex={-1}>
+      <div className="time-info"><Activity size={16}/><span>SIM TIME</span><button className="time-step" title="Back one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-60_000));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={()=>{if(isPlaying)setSimulationTime(currentAnimationTime());setIsPlaying(!isPlaying)}}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title="Forward one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+60_000));setIsPlaying(false)}}><SkipForward size={12}/></button><b>{simulationTime.toISOString().slice(11,19)} <em>UTC</em></b><select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event)=>{setSimulationTime(currentAnimationTime());setSpeed(Number(event.target.value))}}><option value={1}>1×</option><option value={10}>10×</option><option value={60}>60×</option><option value={300}>300×</option></select></div>
       <div className="timeline-track"><span className="tick-label start">− 30 MIN</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div><input className="timeline-slider" aria-label="Simulation time from 30 minutes ago to 30 minutes ahead" type="range" min={-1800} max={1800} step={30} value={sliderOffset} onChange={(event)=>{setSimulationTime(new Date(Date.now()+Number(event.target.value)*1000));setIsPlaying(false)}}/><span className="tick-label end">+ 30 MIN</span></div>
-      <button className="now-button" onClick={()=>{setSimulationTime(new Date());setSpeed(1);setIsPlaying(true)}}><span/> LIVE NOW</button>
+      <button className="now-button" onClick={()=>{setSimulationTime(new Date());setSpeed(1);setIsPlaying(!reducedMotion)}}><span/> LIVE NOW</button>
     </footer>
-    {showSettings&&<div className="settings-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setShowSettings(false)}}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><header><div><span className="eyebrow">PREFERENCES</span><h2 id="settings-title">Settings</h2></div><button className="icon-button" aria-label="Close settings" onClick={()=>setShowSettings(false)}><X size={17}/></button></header><div className="settings-options">
+    <dialog ref={settingsDialog} className="settings-modal" aria-labelledby="settings-title" onClick={(event) => {
+      if (event.target !== event.currentTarget) return
+      const bounds = event.currentTarget.getBoundingClientRect()
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+        event.currentTarget.close()
+      }
+    }}><header><div><span className="eyebrow">PREFERENCES</span><h2 id="settings-title">Settings</h2></div><button className="icon-button" aria-label="Close settings" onClick={() => settingsDialog.current?.close()}><X size={17}/></button></header><div className="settings-options">
       <label><span><strong>Dark basemap</strong><small>Use a dark map when satellite imagery is off.</small></span><input type="checkbox" checked={darkBasemap} onChange={(event)=>setDarkBasemap(event.target.checked)}/></label>
       <label><span><strong>Satellite imagery</strong><small>Use the ArcGIS World Imagery basemap.</small></span><input type="checkbox" checked={showSatelliteImagery} onChange={(event)=>setShowSatelliteImagery(event.target.checked)}/></label>
       <label><span><strong>Country labels</strong><small>Show country names and borders on the map.</small></span><input type="checkbox" checked={showCountryLabels} onChange={(event)=>setShowCountryLabels(event.target.checked)}/></label>
@@ -761,6 +859,6 @@ export default function App() {
     </div>
       <StatusMessage message={showSatelliteImagery ? imageryError || (!imageryReady || tilesLoading ? 'Loading satellite imagery…' : '') : undefined} error={showSatelliteImagery && Boolean(imageryError)}/>
       <StatusMessage message={showCountryLabels ? countryLabelsError || (!countryLabelsReady ? 'Loading country labels…' : '') : undefined} error={showCountryLabels && Boolean(countryLabelsError)}/>
-    </section></div>}
+    </dialog>
   </main>
 }

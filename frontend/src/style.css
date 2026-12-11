@@ -57,3 +57,13 @@
 .upcoming-pass-list dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;margin:0;font-size:10px}
 .upcoming-pass-list dt{color:#a1afbf}
 .upcoming-pass-list dd{margin:0;color:#e7edf7}
+
+.settings-modal{margin:auto;color:inherit;max-height:calc(100dvh - 48px);overflow:auto}
+.settings-modal::backdrop{background:#02060bcc;backdrop-filter:blur(4px)}
+:where(button,a,input,select,[tabindex]):focus-visible{outline:2px solid #d8fa68;outline-offset:2px}
+.search:focus-within,.timeline-track:focus-within .track-line{outline:2px solid #d8fa68;outline-offset:3px}
+.globe:focus-visible{outline-offset:-4px;z-index:1}
+.skip-links a{position:absolute;left:12px;top:12px;transform:translateY(-160%);z-index:20;padding:8px 12px;background:#0d151f;color:#e7edf7;border-radius:4px}
+.skip-links a:focus{transform:none}
+.map-center-target{position:absolute;inset:0;display:grid;place-items:center;color:#d8fa68;filter:drop-shadow(0 0 3px #070b12);pointer-events:none}
+@media(prefers-reduced-motion:reduce){.globe *, .settings-modal *{animation-duration:0s;transition-duration:0s;scroll-behavior:auto}}
