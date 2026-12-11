@@ -11,8 +11,11 @@ type Satellite = { id: number; norad_id: number; name: string; category: string;
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
 type MetadataResponse = { available: boolean; fetched_at: string; source: string; source_url: string; cache_stale?: boolean; metadata: DiscosMetadata | null }
 type MissionSummaryResponse = { summary: string | null; source_url: string | null }
-type GIBSImagery = { available: boolean; source?: string; source_url?: string; layer_id?: string; platform?: string; title?: string; imagery_date?: string; requested_date?: string; image_url?: string; message?: string; note: string }
-type SpacecraftImage = { available: boolean; source?: string; source_url?: string; nasa_id?: string; title?: string; date_created?: string | null; image_url?: string; credit?: string; message?: string }
+type ImageResult = { category: 'spacecraft' | 'direct_platform' | 'mission_related'; title: string; image_url: string; source: string; source_url: string; date_created?: string | null; credit?: string; note?: string; platform?: string; layer_id?: string; imagery_date?: string; message?: string }
+type SatelliteImages = {
+  spacecraft_photos: { available: boolean; results: ImageResult[]; message: string | null; sources: string[] }
+  satellite_imagery: { direct_products: ImageResult[]; mission_fallback: ImageResult[]; message: string | null; fallback_message: string | null }
+}
 type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 const orbitCategories = ['LEO', 'MEO', 'GEO', 'HEO']
@@ -134,13 +137,10 @@ export default function App() {
   const [discosMetadata, setDiscosMetadata] = useState<MetadataResponse | null>(null)
   const [discosLoading, setDiscosLoading] = useState(true)
   const [discosError, setDiscosError] = useState('')
-  const [gibsImagery, setGibsImagery] = useState<GIBSImagery | null>(null)
-  const [gibsLoading, setGibsLoading] = useState(false)
-  const [spacecraftImage, setSpacecraftImage] = useState<SpacecraftImage | null>(null)
-  const [spacecraftImageLoading, setSpacecraftImageLoading] = useState(false)
+  const [satelliteImages, setSatelliteImages] = useState<SatelliteImages | null>(null)
+  const [imagesLoading, setImagesLoading] = useState(false)
   const [imagesRequested, setImagesRequested] = useState(false)
-  const [imageError, setImageError] = useState('')
-  const [gibsError, setGibsError] = useState('')
+  const [imagesError, setImagesError] = useState('')
   const [satellites, setSatellites] = useState<Satellite[]>([])
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState('')
@@ -445,12 +445,9 @@ export default function App() {
 
   useEffect(() => {
     setImagesRequested(false)
-    setGibsImagery(null)
-    setGibsLoading(false)
-    setSpacecraftImage(null)
-    setSpacecraftImageLoading(false)
-    setImageError('')
-    setGibsError('')
+    setSatelliteImages(null)
+    setImagesLoading(false)
+    setImagesError('')
     return () => imageRequestRef.current?.abort()
   }, [selectedId, dataSource])
 
@@ -519,21 +516,14 @@ export default function App() {
     imageRequestRef.current = controller
     const { signal } = controller
     setImagesRequested(true)
-    setGibsLoading(true)
-    setSpacecraftImageLoading(true)
-    setImageError('')
-    setGibsError('')
-    setGibsImagery(null)
-    setSpacecraftImage(null)
+    setImagesLoading(true)
+    setImagesError('')
+    setSatelliteImages(null)
     const at = encodeURIComponent(`${imageryDate}T23:59:59Z`)
-    void fetchImageResult<GIBSImagery>(`${API}/satellites/${selectedId}/imagery?at=${at}`, signal)
-      .then((result) => { if (!signal.aborted) setGibsImagery(result) })
-      .catch(() => { if (!signal.aborted) setGibsError('NASA GIBS is unavailable. Reload images to try again.') })
-      .finally(() => { if (!signal.aborted) setGibsLoading(false) })
-    void fetchImageResult<SpacecraftImage>(`${API}/satellites/${selectedId}/spacecraft-image?source=${dataSource}`, signal)
-      .then((result) => { if (!signal.aborted) setSpacecraftImage(result) })
-      .catch(() => { if (!signal.aborted) setImageError('NASA Image Library is unavailable. Reload images to try again.') })
-      .finally(() => { if (!signal.aborted) setSpacecraftImageLoading(false) })
+    void fetchImageResult<SatelliteImages>(`${API}/satellites/${selectedId}/images?source=${dataSource}&at=${at}`, signal)
+      .then((result) => { if (!signal.aborted) setSatelliteImages(result) })
+      .catch(() => { if (!signal.aborted) setImagesError('Image sources are unavailable. Reload images to try again.') })
+      .finally(() => { if (!signal.aborted) setImagesLoading(false) })
   }
 
   useEffect(() => {
@@ -812,34 +802,47 @@ export default function App() {
         </>}</div>
         <div role="tabpanel" id="panel-images" aria-labelledby="tab-images" hidden={rightTab !== 'images'} tabIndex={0}>
           <section className="tle-card imagery-card">
-            <div className="tle-heading"><span><Globe2 size={13}/> IMAGES</span><span className="data-source-tag">NASA</span></div>
-            <p className="images-help">Load NASA spacecraft photos and mapped Earth imagery on demand.</p>
-            <button className="load-images-button" onClick={loadImages} disabled={gibsLoading || spacecraftImageLoading}><Globe2 size={14}/>{gibsLoading || spacecraftImageLoading ? 'LOADING IMAGES…' : imagesRequested ? 'RELOAD IMAGES' : 'LOAD IMAGES'}</button>
+            <div className="tle-heading"><span><Globe2 size={13}/> IMAGES</span><span className="data-source-tag">NASA · WIKIMEDIA</span></div>
+            <p className="images-help">Browse spacecraft photos and imagery linked to this satellite or its mission.</p>
+            <button className="load-images-button" onClick={loadImages} disabled={imagesLoading}><Globe2 size={14}/>{imagesLoading ? 'LOADING IMAGES…' : imagesRequested ? 'RELOAD IMAGES' : 'LOAD IMAGES'}</button>
             {imagesRequested && <div className="image-results">
               <div className="image-result">
-                <strong>SPACECRAFT PHOTO</strong>
-                <StatusMessage message={spacecraftImageLoading ? 'Searching NASA Image Library…' : imageError || (!spacecraftImage?.available || !spacecraftImage.image_url ? spacecraftImage?.message || 'No suitable spacecraft photo was found.' : '')} error={Boolean(imageError)}/>
-                {spacecraftImage?.available && spacecraftImage.image_url && <>
-                  <ImagePreview src={spacecraftImage.image_url} alt={spacecraftImage.title || 'Spacecraft photo'} href={spacecraftImage.source_url}/>
+                <strong>IMAGES OF THIS SPACECRAFT</strong>
+                <StatusMessage message={imagesLoading ? 'Searching NASA and Wikimedia Commons…' : imagesError || (!satelliteImages?.spacecraft_photos.results.length ? satelliteImages?.spacecraft_photos.message || '' : '')} error={Boolean(imagesError)}/>
+                {satelliteImages?.spacecraft_photos.results.map((photo) => <div className="image-entry" key={photo.image_url}>
+                  <ImagePreview src={photo.image_url} alt={photo.title || 'Spacecraft photo'} href={photo.source_url}/>
                   <div className="imagery-caption">
-                    <b>{spacecraftImage.title}</b>
-                    <span>{spacecraftImage.date_created ? new Date(spacecraftImage.date_created).toISOString().slice(0,10) : 'Date not supplied'} · {spacecraftImage.credit || 'NASA'}</span>
-                    <span><a href={spacecraftImage.source_url} target="_blank" rel="noreferrer">NASA Image and Video Library</a></span>
+                    <b>{photo.title}</b>
+                    <span>{photo.date_created ? photo.date_created.slice(0,10) : 'Date not supplied'} · {photo.credit || photo.source}</span>
+                    <span><a href={photo.source_url} target="_blank" rel="noreferrer">{photo.source}</a></span>
                   </div>
-                </>}
+                </div>)}
               </div>
               <div className="image-result">
-                <strong>EARTH OBSERVATION</strong>
-                <StatusMessage message={gibsLoading ? 'Checking NASA GIBS…' : gibsError || (!gibsImagery?.available || !gibsImagery.image_url ? gibsImagery?.message || 'No relevant GIBS layer is available for this satellite.' : '')} error={Boolean(gibsError)}/>
-                {gibsImagery?.available && gibsImagery.image_url ? <>
-                  <ImagePreview src={gibsImagery.image_url} alt={`${gibsImagery.title} preview from ${gibsImagery.platform}, ${gibsImagery.imagery_date}`}/>
+                <strong>IMAGES FROM THIS SATELLITE OR MISSION</strong>
+                {satelliteImages?.satellite_imagery.direct_products.length ? satelliteImages.satellite_imagery.direct_products.map((product) => <div className="image-entry" key={`${product.layer_id}-${product.imagery_date}`}>
+                  <ImagePreview src={product.image_url} alt={`${product.title} from ${product.platform}, ${product.imagery_date}`}/>
                   <div className="imagery-caption">
-                    <b>{gibsImagery.title}</b>
-                    <span>{gibsImagery.platform} · {gibsImagery.imagery_date}</span>
-                    <span><a href={gibsImagery.source_url} target="_blank" rel="noreferrer">NASA GIBS</a> · {gibsImagery.layer_id}</span>
-                    <p>{gibsImagery.note}</p>
+                    <b>{product.title}</b>
+                    <span>Direct platform product · {product.platform} · {product.imagery_date}</span>
+                    <span><a href={product.source_url} target="_blank" rel="noreferrer">{product.source}</a> · {product.layer_id}</span>
+                    {product.note && <p>{product.note}</p>}
                   </div>
-                </> : gibsImagery?.note && <p>{gibsImagery.note}</p>}
+                </div>) : <>
+                  <p className="mission-image-note">{satelliteImages?.satellite_imagery.message || satelliteImages?.satellite_imagery.fallback_message}</p>
+                  {satelliteImages?.satellite_imagery.mission_fallback.length ? <>
+                    <div className="mission-fallback-label">MISSION-RELATED IMAGES · NOT VERIFIED AS SATELLITE-CAPTURED</div>
+                    {satelliteImages.satellite_imagery.mission_fallback.map((photo) => <div className="image-entry" key={photo.image_url}>
+                      <ImagePreview src={photo.image_url} alt={photo.title || 'Mission-related image'} href={photo.source_url}/>
+                      <div className="imagery-caption">
+                        <b>{photo.title}</b>
+                        <span>{photo.date_created ? photo.date_created.slice(0,10) : 'Date not supplied'} · {photo.credit || photo.source}</span>
+                        <span><a href={photo.source_url} target="_blank" rel="noreferrer">{photo.source}</a></span>
+                        {photo.note && <p>{photo.note}</p>}
+                      </div>
+                    </div>)}
+                  </> : <StatusMessage message={imagesLoading ? 'Checking direct and mission imagery…' : satelliteImages?.satellite_imagery.fallback_message || 'No direct or mission-related imagery was found.'} error={Boolean(imagesError)}/>}
+                </>}
               </div>
             </div>}
           </section>
@@ -887,7 +890,7 @@ export default function App() {
           </section>
           <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
           <section className="about-card"><h3>Marker scale and prediction limits</h3><p>The marker is sized for visibility on your screen. Its size and glow don’t represent the spacecraft’s dimensions or the uncertainty of its position. The ground track shows where the predicted path passes over Earth.</p><p>A TLE describes an orbit at a reference time called its epoch. Predictions tend to become less reliable farther from that time, and a maneuver after the epoch can shift the actual path. The app shows the TLE’s age and flags old elements. See <a href="https://ssd.jpl.nasa.gov/horizons/manual.html" target="_blank" rel="noreferrer">NASA JPL’s prediction guidance</a>.</p></section>
-          <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Mission summaries come from Wikipedia. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> provides spacecraft photos where a direct title match is available. NASA GIBS previews Earth-observation products for supported platforms. Both image sources load only when requested; TLE positions remain SGP4 predictions.</p></section>
+          <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Mission summaries come from Wikipedia. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> and <a href="https://commons.wikimedia.org/" target="_blank" rel="noreferrer">Wikimedia Commons</a> provide spacecraft and mission photos. NASA GIBS provides Earth-observation products for supported platforms. Image results load only when requested; TLE positions remain SGP4 predictions.</p></section>
           <section className="about-card"><h3>Inspiration</h3><p>Inspired by <a href="https://github.com/EnguerranVidal/PySatTracker" target="_blank" rel="noreferrer">PySatTracker</a>. sat-orbit is an independent project.</p></section>
         </>}</div>
       </aside>

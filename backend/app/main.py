@@ -14,6 +14,7 @@ from app.services.orbital_engine import position_at, orbit_at, orbital_parameter
 from app.services.orbital_engine import passes_for_station
 from app.services.discos_service import get_discos_metadata
 from app.services.gibs_service import get_gibs_imagery
+from app.services.satellite_images_service import get_satellite_images
 from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
 
@@ -80,6 +81,20 @@ async def satellite_imagery(satellite_id: int, at: datetime | None = None):
         return await get_gibs_imagery(satellite_id, at)
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(502, "NASA GIBS imagery metadata is temporarily unavailable.") from exc
+
+@app.get("/api/satellites/{satellite_id}/images")
+async def satellite_images(
+    satellite_id: int,
+    at: datetime | None = None,
+    source: Literal["auto", "sample", "celestrak"] = "auto",
+):
+    try:
+        tle = await get_tle(satellite_id, source)
+        return await get_satellite_images(tle.norad_id, tle.name.strip(), source, at)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        raise HTTPException(502, "Satellite images are temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}/position")
 async def satellite_position(satellite_id: int, at: datetime | None = None, source: Literal["auto", "sample", "celestrak"] = "auto"):

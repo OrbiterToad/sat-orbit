@@ -30,6 +30,7 @@
 .image-result{padding-top:11px;border-top:1px solid #26313d}
 .image-result>strong{color:#a9b6c3;font:500 0.75rem 'DM Mono';letter-spacing:.5px}
 .image-result>p{font:0.875rem/1.55 'DM Sans';color:#a1adba;margin:9px 0}
+.image-entry{margin-top:10px}.mission-fallback-label{margin:10px 0 6px;color:#e7c98b;font:500 0.6875rem/1.5 'DM Mono';letter-spacing:.35px}.mission-image-note{font:0.8125rem/1.5 'DM Sans';color:#8795a4;margin:7px 0}
 .spacecraft-image-link{display:block}
 .spacecraft-image-link:hover{opacity:.9}
 .station-summary{align-items:center}
