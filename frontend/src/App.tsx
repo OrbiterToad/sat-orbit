@@ -376,7 +376,7 @@ export default function App() {
     stationMarkerRef.current = null
     const station = groundStations.find((item) => item.id === groundStationId)
     if (!station) return
-    stationMarkerRef.current = viewer.entities.add({ name: station.name, position: Cartesian3.fromDegrees(station.longitude, station.latitude, station.altitude_m), point: { pixelSize: 8, color: Color.fromCssColorString('#6fe0d0'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 2 }, label: { text: station.name, font: '500 11px Inter, sans-serif', fillColor: Color.fromCssColorString('#b8eee7'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -18, 0) } })
+    stationMarkerRef.current = viewer.entities.add({ name: station.name, position: Cartesian3.fromDegrees(station.longitude, station.latitude, station.altitude_m), point: { pixelSize: 8, color: Color.fromCssColorString('#6fe0d0'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 2 }, label: { text: station.name, font: '500 14px DM Sans, sans-serif', fillColor: Color.fromCssColorString('#b8eee7'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -18, 0) } })
   }, [groundStationId, groundStations])
 
   useEffect(() => {
@@ -588,7 +588,7 @@ export default function App() {
         setPositionError('')
         const p = Cartesian3.fromArray(data.ecef_km.map((km) => km * 1000))
         if (!satelliteRef.current) {
-          satelliteRef.current = viewer.entities.add({ name: data.name, position: orbitTrackRef.current?.key === orbitKey ? animatedPosition(p) : p, point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 }, label: { text: `${data.name}  ·  ${data.satellite_id}`, font: '600 12px Inter, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -24, 0), distanceDisplayCondition: undefined } })
+          satelliteRef.current = viewer.entities.add({ name: data.name, position: orbitTrackRef.current?.key === orbitKey ? animatedPosition(p) : p, point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 }, label: { text: `${data.name}  ·  ${data.satellite_id}`, font: '600 15px DM Sans, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -24, 0), distanceDisplayCondition: undefined } })
         } else {
           if (!(satelliteRef.current.position instanceof CallbackPositionProperty)) satelliteRef.current.position = orbitTrackRef.current?.key === orbitKey ? animatedPosition(p) : new ConstantPositionProperty(p)
           satelliteRef.current.name = data.name
@@ -741,24 +741,26 @@ export default function App() {
         {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
         {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK THE MAP OR PRESS ENTER TO PICK ITS CENTER</div>}
         <div className="map-controls"><button title="Zoom in" onClick={()=>viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button><button title="Zoom out" onClick={()=>viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button><span/><button title="Reset view" onClick={()=>viewer()?.camera.setView({destination: Cartesian3.fromDegrees(18,22,23_000_000)})}><LocateFixed size={16}/></button><button title="Fit orbital path" aria-label="Fit orbital path" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}><Maximize2 size={16}/></button></div>
-        <div className="map-legend">
-          <span><i className="legend-dot"/> POSITION</span>
-          <span><i className="legend-line" style={{ backgroundColor: orbitColors.past }}/> PAST</span>
-          <span><i className="legend-line" style={{ backgroundColor: orbitColors.upcoming }}/> UPCOMING</span>
-          {groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}
-          <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
-            <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> GROUND TRACK
-          </button>
+        <div className="map-footer">
+          <div className="map-legend">
+            <span><i className="legend-dot"/> POSITION</span>
+            <span><i className="legend-line" style={{ backgroundColor: orbitColors.past }}/> PAST</span>
+            <span><i className="legend-line" style={{ backgroundColor: orbitColors.upcoming }}/> UPCOMING</span>
+            {groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}
+            <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
+              <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> GROUND TRACK
+            </button>
+          </div>
+          {reducedMotion ? <button className="follow-button" disabled={!position || position.satellite_id !== selectedId} onClick={() => {
+            if (position) viewer()?.camera.flyTo({ destination: Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400)), duration: 0 })
+          }}><Crosshair size={15}/>CENTER SATELLITE</button> :
+            <button aria-pressed={follow} className={`follow-button ${follow?'following':''}`} onClick={()=>setFollow(!follow)}><Crosshair size={15}/>{follow?'FOLLOWING':'FOLLOW SATELLITE'}</button>}
+          <div className="map-status">
+            <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
+            <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
+          </div>
+          <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
         </div>
-        {reducedMotion ? <button className="follow-button" disabled={!position || position.satellite_id !== selectedId} onClick={() => {
-          if (position) viewer()?.camera.flyTo({ destination: Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400)), duration: 0 })
-        }}><Crosshair size={15}/>CENTER SATELLITE</button> :
-          <button aria-pressed={follow} className={`follow-button ${follow?'following':''}`} onClick={()=>setFollow(!follow)}><Crosshair size={15}/>{follow?'FOLLOWING':'FOLLOW SATELLITE'}</button>}
-        <div className="map-status">
-          <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
-          <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
-        </div>
-        <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
       </div>
       <aside className="sidebar right-panel">
         <nav className="detail-tabs" id="information-tabs" tabIndex={-1} role="tablist" aria-label="Information panels">
