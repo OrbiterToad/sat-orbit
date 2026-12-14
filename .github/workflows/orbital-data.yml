@@ -1,0 +1,46 @@
+name: Refresh CelesTrak catalogue
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: celestrak-catalogue
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: orbital-data
+          path: orbital-data
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+      - name: Refresh groups at most once every two hours
+        env:
+          PYTHONPATH: backend
+          TLE_CACHE_PATH: orbital-data/tle_catalog.json
+        run: |
+          python -m pip install 'httpx>=0.27,<1' 'sgp4>=2.23,<3'
+          python -m app.services.refresh_tle_snapshot
+      - name: Publish the refreshed catalogue
+        working-directory: orbital-data
+        run: |
+          git add -- tle_catalog.json
+          if git diff --cached --quiet; then
+            echo "The published catalogue is still current."
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh CelesTrak catalogue'
+          git push origin HEAD:orbital-data
