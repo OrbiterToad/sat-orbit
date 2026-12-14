@@ -19,7 +19,17 @@ from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
 
 app = FastAPI(title="sat-orbit API", version="0.1.0", description="Satellite positions predicted from public orbital elements.")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://localhost"], allow_methods=["*"], allow_headers=["*"])
+frontend_origins = [
+    origin.strip()
+    for origin in getenv("FRONTEND_ORIGINS", "").split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost", *frontend_origins],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.include_router(groundstations_router)
 
 @app.get("/api/health")
