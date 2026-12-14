@@ -266,6 +266,28 @@ async def warm_up() -> None:
         logger.warning("Precomputed trajectory warm-up failed: %r", exc)
 
 
+async def _clamped_samples(command: str, center: str, start: datetime, stop: datetime, step: str, ref_plane: str) -> list[dict]:
+    """Fetch samples, clamping the window to the ephemeris coverage when it runs past its start or end.
+
+    Horizons reports only one side per error, so a window that overruns both the start (e.g. launch)
+    and the end of a short ephemeris needs two clamps before it succeeds.
+    """
+    for _ in range(3):
+        try:
+            return parse_vectors(await _request(_vector_params(command, center, start, stop, step, ref_plane)))
+        except NoEphemeris as exc:
+            limit = coverage_limit(str(exc))
+            if not limit:
+                raise
+            side, when = limit
+            clamped_start = max(start, when + timedelta(minutes=10)) if side == "prior to" else start
+            clamped_stop = min(stop, when - timedelta(minutes=10)) if side == "after" else stop
+            if clamped_stop <= clamped_start or (clamped_start, clamped_stop) == (start, stop):
+                raise
+            start, stop = clamped_start, clamped_stop
+    raise NoEphemeris("Horizons has no ephemeris for this object in the requested window.")
+
+
 async def get_vectors(
     command: str | int,
     start: datetime,
@@ -296,19 +318,7 @@ async def get_vectors(
         if cached and (now - cached[0]).total_seconds() < ttl_seconds:
             return {"fetched_at": cached[0].isoformat().replace("+00:00", "Z"), "cache_stale": False, **cached[1]}
         try:
-            try:
-                samples = parse_vectors(await _request(params))
-            except NoEphemeris as exc:
-                # Clamp to the ephemeris coverage when the window runs past its start or end.
-                limit = coverage_limit(str(exc))
-                if not limit:
-                    raise
-                side, when = limit
-                clamped_start = max(start, when + timedelta(minutes=10)) if side == "prior to" else start
-                clamped_stop = min(stop, when - timedelta(minutes=10)) if side == "after" else stop
-                if clamped_stop <= clamped_start:
-                    raise
-                samples = parse_vectors(await _request(_vector_params(str(command), center, clamped_start, clamped_stop, step, ref_plane)))
+            samples = await _clamped_samples(str(command), center, start, stop, step, ref_plane)
         except HorizonsUnavailable:
             if cached:
                 return {"fetched_at": cached[0].isoformat().replace("+00:00", "Z"), "cache_stale": True, **cached[1]}
