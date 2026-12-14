@@ -1,4 +1,4 @@
-import { ArcType, Cartesian3, Color, GeometryInstance, Material, PolylineGeometry, PolylineMaterialAppearance, Primitive } from 'cesium'
+import { ArcType, BillboardCollection, Cartesian2, Cartesian3, Color, GeometryInstance, Material, NearFarScalar, PolylineGeometry, PolylineMaterialAppearance, Primitive, SceneMode, SceneTransforms, type Scene } from 'cesium'
 
 export type OrbitSample = { timestamp: string; ecef_km: number[]; ground_ecef_km: number[] }
 export type OrbitTrack = { key: string; samples: OrbitSample[]; times: number[] }
@@ -50,30 +50,63 @@ function smoothPositions(samples: OrbitSample[], field: 'ecef_km' | 'ground_ecef
   return output
 }
 
-export function directionArrowIndex(times: number[], current: number) {
-  const interval = times[1] - times[0]
-  const target = current + Math.max(100_000, interval * 2)
-  const index = sampleAtOrAfter(times, target)
-  return index >= 1 && index < times.length - 1 ? index : null
-}
+export function createDirectionArrow(scene: Scene, { samples, times }: OrbitTrack) {
+  const image = document.createElement('canvas')
+  image.width = 28
+  image.height = 20
+  const context = image.getContext('2d')!
+  context.beginPath()
+  context.moveTo(3, 2)
+  context.lineTo(25, 10)
+  context.lineTo(3, 18)
+  context.closePath()
+  context.fillStyle = '#a4dbe8'
+  context.fill()
+  context.strokeStyle = '#162333'
+  context.lineWidth = 2
+  context.lineJoin = 'round'
+  context.stroke()
 
-export function createDirectionArrow(samples: OrbitSample[], index: number) {
-  const tip = Cartesian3.fromArray(samples[index].ecef_km.map((km) => km * 1000))
-  const before = Cartesian3.fromArray(samples[index - 1].ecef_km.map((km) => km * 1000))
-  const after = Cartesian3.fromArray(samples[index + 1].ecef_km.map((km) => km * 1000))
-  const tangent = Cartesian3.normalize(Cartesian3.subtract(after, before, new Cartesian3()), new Cartesian3())
-  const radial = Cartesian3.normalize(tip, new Cartesian3())
-  const side = Cartesian3.normalize(Cartesian3.cross(tangent, radial, new Cartesian3()), new Cartesian3())
-  const length = 340_000
-  const halfWidth = 140_000
-  const base = Cartesian3.subtract(tip, Cartesian3.multiplyByScalar(tangent, length, new Cartesian3()), new Cartesian3())
-  const left = Cartesian3.add(base, Cartesian3.multiplyByScalar(side, halfWidth, new Cartesian3()), new Cartesian3())
-  const right = Cartesian3.subtract(base, Cartesian3.multiplyByScalar(side, halfWidth, new Cartesian3()), new Cartesian3())
-  return polyline([left, tip, right], 3, Material.fromType('PolylineOutline', {
-    color: Color.fromCssColorString(orbitColors.upcoming),
-    outlineColor: Color.fromCssColorString('#111825'),
-    outlineWidth: 1,
-  }))
+  const collection = new BillboardCollection({ scene })
+  const triangle = collection.add({
+    image, position: Cartesian3.ZERO, width: 14, height: 10, show: false,
+    color: Color.WHITE.withAlpha(0.85),
+    scaleByDistance: new NearFarScalar(400_000, 1, 24_000_000, 0.55),
+  })
+  const before = new Cartesian3()
+  const after = new Cartesian3()
+  const windowBefore = new Cartesian2()
+  const windowAfter = new Cartesian2()
+  const leadTime = Math.max(100_000, (times[1] - times[0]) * 2)
+  let lastIndex = -1
+
+  return {
+    collection,
+    update(time: number) {
+      const index = sampleAtOrAfter(times, time + leadTime)
+      if (index < 1 || index >= samples.length - 1 || scene.mode === SceneMode.MORPHING) {
+        triangle.show = false
+        return
+      }
+      if (index !== lastIndex) {
+        triangle.position = Cartesian3.fromArray(samples[index].ecef_km.map((km) => km * 1000))
+        const point = triangle.position
+        for (const [sampleIndex, end] of [[index - 1, before], [index + 1, after]] as const) {
+          Cartesian3.fromArray(samples[sampleIndex].ecef_km.map((km) => km * 1000), 0, end)
+          const fraction = Math.min(1, 5_000 / Cartesian3.distance(point, end))
+          Cartesian3.lerp(point, end, fraction, end)
+        }
+        lastIndex = index
+      }
+      const start = SceneTransforms.worldToWindowCoordinates(scene, before, windowBefore)
+      const end = SceneTransforms.worldToWindowCoordinates(scene, after, windowAfter)
+      const dx = end && start ? end.x - start.x : 0
+      const dy = end && start ? end.y - start.y : 0
+      triangle.show = Math.hypot(dx, dy) > 0.01 &&
+        (scene.mode !== SceneMode.SCENE2D || Math.abs(dx) < scene.canvas.clientWidth / 2)
+      if (triangle.show) triangle.rotation = -Math.atan2(dy, dx)
+    },
+  }
 }
 
 export function trajectoryRequest(at: Date, periodMinutes: number, orbitClass: string) {

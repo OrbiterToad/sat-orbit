@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, Cartesian2, Cartesian3, Cartographic, Color, Credit, Entity, ImageryLayer, IntersectionTests, Ion, Moon, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Minimize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
-import { createDirectionArrow, createOrbitPath, directionArrowIndex, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample, type OrbitTrack } from './orbitPath'
+import { createDirectionArrow, createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample, type OrbitTrack } from './orbitPath'
 import { loadPreferences, savePreferences, simulationSpeeds } from './preferences'
 import { UpcomingPasses, type PassPrediction } from './UpcomingPasses'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
@@ -281,7 +281,6 @@ export default function App() {
         catalogueFreshness ? catalogueStatusLabels[catalogueFreshness.status] : 'CelesTrak sync time unavailable'
   const lastCatalogueSync = dataSource !== 'sample' ? catalogueFreshness?.last_synced_at : null
   const orbitKey = `${selectedId}:${dataSource}`
-  const arrowIndex = orbitTrack?.key === orbitKey ? directionArrowIndex(orbitTrack.times, simulationTime.getTime()) : null
   const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
   const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
@@ -683,31 +682,27 @@ export default function App() {
     if (!viewer || orbitTrack?.key !== orbitKey) return
     const { scene } = viewer
     const path = createOrbitPath(orbitTrack)
+    const direction = createDirectionArrow(scene, orbitTrack)
     path.setTime(currentAnimationTimestamp())
     path.ground.show = showGroundTrackRef.current
     scene.primitives.add(path.orbit)
     scene.primitives.add(path.ground)
+    scene.primitives.add(direction.collection)
     const updatePath = scene.preRender.addEventListener(() => {
-      path.setTime(currentAnimationTimestamp())
+      const time = currentAnimationTimestamp()
+      path.setTime(time)
       path.ground.show = showGroundTrackRef.current
+      direction.update(time)
     })
     return () => {
       updatePath()
       if (!viewer.isDestroyed()) {
         scene.primitives.remove(path.orbit)
         scene.primitives.remove(path.ground)
+        scene.primitives.remove(direction.collection)
       }
     }
   }, [orbitTrack, orbitKey, currentAnimationTimestamp, globeAttempt])
-
-  useEffect(() => {
-    const viewer = viewerRef.current
-    if (!viewer || orbitTrack?.key !== orbitKey || arrowIndex === null) return
-    const arrow = viewer.scene.primitives.add(createDirectionArrow(orbitTrack.samples, arrowIndex))
-    return () => {
-      if (!viewer.isDestroyed()) viewer.scene.primitives.remove(arrow)
-    }
-  }, [orbitTrack, orbitKey, arrowIndex, globeAttempt])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -1040,7 +1035,7 @@ export default function App() {
               <span><i className="legend-dot" aria-hidden="true"/> Satellite</span>
               <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>
               <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>
-              <span><span className="legend-arrow" aria-hidden="true">›</span> Direction of travel</span>
+              <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>
               {groundStationId!==''&&<span><i className="station-dot" aria-hidden="true"/> Observer</span>}
               <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
                 <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> Ground track
