@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArcGisMapServerImageryProvider, BoundingSphere, Matrix3, buildModuleUrl, Cartesian2, Cartesian3, Cartographic, Color, Credit, Entity, ImageryLayer, IntersectionTests, Ion, Moon, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { ArcGisMapServerImageryProvider, BoundingSphere, Matrix3, buildModuleUrl, Cartesian2, Cartesian3, Cartographic, Color, Credit, Entity, ImageryLayer, IntersectionTests, Ion, Moon, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import { Activity, Crosshair, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Minimize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createDirectionArrow, createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample, type OrbitTrack } from './orbitPath'
@@ -26,6 +26,7 @@ import {
 import { DeepSpaceDetails, DeepSpaceHeader, deepLive } from './DeepSpaceDetails'
 import { Walkthrough, walkthroughSeen } from './Walkthrough'
 import { DiscosCard, MissionSummary, StatusMessage, formatUtc, type MetadataResponse } from './SpacecraftInfo'
+import { installStarSkyBox } from './map/starSkyBox'
 
 type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbit_tags?: OrbitTag[]; orbital_parameters: { inclination_deg: number; eccentricity?: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number; nodal_precession_deg_per_day?: number; ltan_hours?: number | null }; source: string }
 type CatalogueFreshness = {
@@ -431,14 +432,7 @@ export default function App() {
     viewer.scene.globe.baseColor = Color.fromCssColorString('#111b29')
     viewer.scene.globe.showGroundAtmosphere = false
     viewer.scene.globe.enableLighting = true
-    viewer.scene.skyBox = new SkyBox({ sources: {
-      positiveX: new URL('./assets/skybox/px.webp', import.meta.url).href,
-      negativeX: new URL('./assets/skybox/mx.webp', import.meta.url).href,
-      positiveY: new URL('./assets/skybox/py.webp', import.meta.url).href,
-      negativeY: new URL('./assets/skybox/my.webp', import.meta.url).href,
-      positiveZ: new URL('./assets/skybox/pz.webp', import.meta.url).href,
-      negativeZ: new URL('./assets/skybox/mz.webp', import.meta.url).href,
-    } })
+    const removeStarSkyBox = installStarSkyBox(viewer.scene)
     viewer.scene.sun = new Sun()
     viewer.scene.moon = new Moon()
     viewer.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })
@@ -505,6 +499,7 @@ export default function App() {
       canvas.removeEventListener('webglcontextlost', onContextLost)
       for (const remove of removeErrorListeners) remove()
       clickHandler.destroy()
+      removeStarSkyBox()
       lagrangeSceneRef.current?.destroy()
       lagrangeSceneRef.current = null
       deepSceneRef.current?.destroy()
