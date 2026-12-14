@@ -18,30 +18,29 @@ function StepIcon({ status }: { status: StartupStep }) {
 
 /**
  * A small card over the globe with a progress bar, shown after picking a satellite or spacecraft
- * until its position, path and details have arrived. `selectionKey` restarts it for each new pick.
+ * until its position, path and details have arrived. The parent keys the card by selection.
  */
-export function SelectionLoading({ selectionKey, name, steps, reducedMotion }: {
-  selectionKey: string
+export function SelectionLoading({ name, steps, reducedMotion }: {
   name: string
   steps: LoadingStep[]
   reducedMotion: boolean
 }) {
   const finished = steps.every((step) => step.status === 'done' || step.status === 'failed')
-  const [visibleKey, setVisibleKey] = useState<string | null>(null)
+  const [show, setShow] = useState(false)
   // Once a pick has fully loaded, later refreshes (time jumps, new orbit windows) don't bring the card back.
-  const [completedKey, setCompletedKey] = useState<string | null>(null)
-  if (finished && completedKey !== selectionKey) setCompletedKey(selectionKey)
-  const settled = finished || completedKey === selectionKey
+  const [completed, setCompleted] = useState(false)
+  if (!completed && steps.every((step) => step.status === 'done')) setCompleted(true)
+  const settled = finished || completed
   const [now, setNow] = useState(() => performance.now())
-  const stepStart = useRef({ key: selectionKey, done: 0, at: performance.now() })
+  const stepStart = useRef({ done: 0, at: performance.now() })
 
   useEffect(() => {
     if (settled) return
-    const id = window.setTimeout(() => setVisibleKey(selectionKey), showDelayMs)
+    const id = window.setTimeout(() => setShow(true), showDelayMs)
     return () => window.clearTimeout(id)
-  }, [selectionKey, settled])
+  }, [settled])
 
-  const visible = !settled && visibleKey === selectionKey
+  const visible = !settled && show
   useEffect(() => {
     if (!visible || reducedMotion) return
     const id = window.setInterval(() => setNow(performance.now()), 200)
@@ -51,8 +50,8 @@ export function SelectionLoading({ selectionKey, name, steps, reducedMotion }: {
   if (!visible) return null
 
   const done = steps.filter((step) => step.status === 'done' || step.status === 'failed').length
-  if (stepStart.current.key !== selectionKey || stepStart.current.done !== done) {
-    stepStart.current = { key: selectionKey, done, at: performance.now() }
+  if (stepStart.current.done !== done) {
+    stepStart.current = { done, at: performance.now() }
   }
   // Each finished step fills its share of the bar. The current one eases towards 80% of its share,
   // so the bar keeps moving while a slow request is pending without claiming it is finished.
@@ -91,7 +90,7 @@ export function satelliteLoadingSteps({ positionReady, positionFailed, orbitRead
 }): LoadingStep[] {
   return [
     { label: 'Position', status: positionReady ? 'done' : positionFailed ? 'failed' : 'loading' },
-    { label: 'Orbital path', status: orbitReady ? 'done' : orbitFailed ? 'failed' : positionReady ? 'loading' : 'waiting' },
+    { label: 'Orbital path', status: orbitReady ? 'done' : orbitFailed || positionFailed ? 'failed' : positionReady ? 'loading' : 'waiting' },
     { label: 'Spacecraft details', status: detailsLoading ? 'loading' : 'done' },
   ]
 }

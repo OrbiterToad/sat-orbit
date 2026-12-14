@@ -168,8 +168,8 @@ export default function App() {
   const farLoadingName = far.deepSpacecraft?.name ?? far.farSpacecraft?.name
   const selectionLoading = farTarget
     ? farLoadingName && { key: JSON.stringify(farTarget), name: farLoadingName, steps: far.deepSpacecraft
-      ? farLoadingSteps(Boolean(far.deepTrajectory), Boolean(deep.deepDataError))
-      : farLoadingSteps(Boolean(far.farTrajectory), Boolean(lagrange.lagrangeDataError)) }
+      ? farLoadingSteps(far.deepTrajectory?.window === String(deep.deepBlock), Boolean(deep.deepDataError))
+      : farLoadingSteps(far.farTrajectory?.window === String(lagrange.lagrangeBlock), Boolean(lagrange.lagrangeDataError)) }
     : (startupFinished || startupDismissed) && { key: `${dataSource}:${selectedId}`, name: selectedName, steps: satelliteLoadingSteps({
       positionReady: Boolean(selectedPosition), positionFailed: Boolean(positionError),
       orbitReady: orbitTrack?.key === orbitKey, orbitFailed: Boolean(orbitError), detailsLoading: discos.discosLoading,
@@ -258,7 +258,7 @@ export default function App() {
         {showStartup && <StartupStatus server={server.state} startedAt={server.startedAt} name={selectedName}
           catalogue={startupSteps.catalogue} position={startupSteps.position} orbit={startupSteps.orbit}
           onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
-        {!showStartup && selectionLoading && <SelectionLoading selectionKey={selectionLoading.key} name={selectionLoading.name}
+        {!showStartup && selectionLoading && <SelectionLoading key={selectionLoading.key} name={selectionLoading.name}
           steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
         {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker}
           markerLabel={far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? selectedName}
