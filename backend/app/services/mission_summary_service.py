@@ -17,7 +17,7 @@ SUMMARY_TTL = 7 * 24 * 3600
 MISSING_TTL = 12 * 3600
 CACHE_DIR = Path(os.getenv("DATA_DIR", "/data")) / "mission_summaries"
 
-_cache: OrderedDict[tuple[int, str | None], tuple[datetime, dict]] = OrderedDict()
+_cache: OrderedDict[tuple[int | None, str | None], tuple[datetime, dict]] = OrderedDict()
 _lookup_locks = tuple(asyncio.Lock() for _ in range(16))
 
 
@@ -50,9 +50,9 @@ async def _find_title(client: httpx.AsyncClient, property_id: str, identifier: s
     return next(iter(candidates)) if len(candidates) == 1 else None
 
 
-async def _fetch_summary(norad_id: int, cospar_id: str | None) -> dict:
+async def _fetch_summary(norad_id: int | None, cospar_id: str | None) -> dict:
     async with httpx.AsyncClient(timeout=7, headers={"User-Agent": USER_AGENT}) as client:
-        title = await _find_title(client, "P377", f"{norad_id:05d}")
+        title = await _find_title(client, "P377", f"{norad_id:05d}") if norad_id is not None else None
         if title is None and cospar_id:
             title = await _find_title(client, "P247", cospar_id)
         if title is not None:
@@ -83,11 +83,15 @@ async def _fetch_summary(norad_id: int, cospar_id: str | None) -> dict:
     return {"summary": None, "source_url": None}
 
 
-async def get_mission_summary(norad_id: int, cospar_id: str | None) -> dict:
+async def get_mission_summary(norad_id: int | None, cospar_id: str | None) -> dict:
+    """Wikipedia summary matched by NORAD ID, then COSPAR ID. Spacecraft beyond Earth orbit pass only a COSPAR ID."""
+    if norad_id is None and not cospar_id:
+        return {"summary": None, "source_url": None}
     key = (norad_id, cospar_id)
-    cache_path = CACHE_DIR / f"{norad_id}-{cospar_id or 'unknown'}.json"
+    cache_path = CACHE_DIR / f"{norad_id if norad_id is not None else 'cospar'}-{cospar_id or 'unknown'}.json"
     now = datetime.now(timezone.utc)
-    async with _lookup_locks[norad_id % len(_lookup_locks)]:
+    lock_index = norad_id if norad_id is not None else sum(map(ord, cospar_id or ""))
+    async with _lookup_locks[lock_index % len(_lookup_locks)]:
         entry = _cache.get(key)
         if entry is None:
             entry = read_cache(cache_path)

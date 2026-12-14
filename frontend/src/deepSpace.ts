@@ -3,7 +3,7 @@ import {
   NearFarScalar, PointPrimitiveCollection, PolylineCollection, Transforms,
   type Label, type PointPrimitive, type Polyline, type Scene,
 } from 'cesium'
-import { orbitColors } from './orbitPath'
+import { createFarPath, type FarPath } from './farPath'
 import type { CameraFrame } from './lagrange'
 
 export const AU_KM = 149_597_870.7
@@ -135,7 +135,7 @@ export class DeepSpaceScene {
   private data: DeepSceneData = { list: [], trajectories: new Map(), planets: {}, orbits: {}, selectedId: null, showPlanetOrbits: true }
   private orbitLines: { key: string; line: Polyline; color: Color }[] = []
   private moving: { series: HelioSeries; point: PointPrimitive; label: Label }[] = []
-  private selectedPath: { past: Polyline; upcoming: Polyline; series: HelioSeries; split: number } | null = null
+  private selectedPath: { path: FarPath; series: HelioSeries } | null = null
 
   constructor(private readonly scene: Scene) {
     for (const collection of [this.lines, this.markers, this.labels]) {
@@ -146,6 +146,7 @@ export class DeepSpaceScene {
 
   set show(value: boolean) {
     this.lines.show = this.markers.show = this.labels.show = value
+    if (this.selectedPath) this.selectedPath.path.show = value
   }
 
   setData(data: DeepSceneData) {
@@ -155,6 +156,7 @@ export class DeepSpaceScene {
     this.labels.removeAll()
     this.orbitLines = []
     this.moving = []
+    this.selectedPath?.path.destroy()
     this.selectedPath = null
     const label = (text: string, position: Cartesian3, color: Color, id?: unknown) => this.labels.add({
       text, position, id, font: labelFont, fillColor: color, outlineColor: colors.outline, outlineWidth: 3,
@@ -192,12 +194,9 @@ export class DeepSpaceScene {
       const selected = spacecraft.id === data.selectedId
       const id = { deepId: spacecraft.id }
       if (selected) {
-        this.selectedPath = {
-          past: this.lines.add({ positions: [], width: 2, material: Material.fromType('PolylineDash', { color: Color.fromCssColorString(orbitColors.past), dashLength: 14 }) }),
-          upcoming: this.lines.add({ positions: [], width: 2.5, material: Material.fromType('Color', { color: Color.fromCssColorString(orbitColors.upcoming) }) }),
-          series,
-          split: -1,
-        }
+        const path = createFarPath(this.scene, this.lines, series.times, (time) => interpolateHelio(series, time), this.modelMatrix)
+        path.show = this.lines.show
+        this.selectedPath = { path, series }
       } else {
         this.lines.add({ positions: series.positions.map((km) => kmToCartesian(km)), width: 1, material: Material.fromType('Color', { color: colors.spacecraft.withAlpha(0.14) }) })
       }
@@ -243,24 +242,7 @@ export class DeepSpaceScene {
       marker.point.position = kmToCartesian(position, marker.point.position)
       marker.label.position = marker.point.position
     }
-    const path = this.selectedPath
-    if (path) {
-      const { times, positions } = path.series
-      let split = times.findIndex((sample) => sample > time)
-      if (split === -1) split = times.length
-      if (split !== path.split) {
-        path.split = split
-        const now = interpolateHelio(path.series, time)
-        const past = positions.slice(0, split).map((km) => kmToCartesian(km))
-        const upcoming = positions.slice(split).map((km) => kmToCartesian(km))
-        if (now) {
-          past.push(kmToCartesian(now))
-          upcoming.unshift(kmToCartesian(now))
-        }
-        path.past.positions = past.length > 1 ? past : []
-        path.upcoming.positions = upcoming.length > 1 ? upcoming : []
-      }
-    }
+    this.selectedPath?.path.update(time)
   }
 
   /** World (Earth-fixed, m) position of the selected spacecraft at `time`, after `update`. */
@@ -276,6 +258,7 @@ export class DeepSpaceScene {
   }
 
   destroy() {
+    this.selectedPath?.path.destroy()
     if (this.scene.isDestroyed()) return
     for (const collection of [this.lines, this.markers, this.labels]) this.scene.primitives.remove(collection)
   }

@@ -197,7 +197,11 @@ def _mission_candidate(item: dict, aliases: tuple[str, ...]) -> dict | None:
     }
 
 
-async def get_satellite_images(norad_id: int, satellite_name: str, source: str = "auto", requested_at: datetime | None = None) -> dict:
+async def get_satellite_images(
+    norad_id: int, satellite_name: str, source: str = "auto", requested_at: datetime | None = None, direct_imagery: bool = True,
+) -> dict:
+    """Photos of a spacecraft and imagery it captured. Spacecraft beyond Earth orbit pass their Horizons ID with
+    source "horizons" and `direct_imagery=False`, since NASA GIBS only holds Earth-observation products."""
     aliases = _aliases(norad_id, satellite_name)
     name_key = re.sub(r"[^a-z0-9]+", "-", _normalize(satellite_name)).strip("-")[:48] or "unknown"
     photo_calls = (
@@ -219,10 +223,13 @@ async def get_satellite_images(norad_id: int, satellite_name: str, source: str =
                 photos.append(photo)
                 seen.add(photo["image_url"])
 
-    try:
-        direct_result = await get_gibs_imagery(norad_id, requested_at)
-    except (httpx.HTTPError, ValueError):
-        direct_result = {"available": False, "message": "Direct satellite imagery is temporarily unavailable."}
+    if not direct_imagery:
+        direct_result = {"available": False, "message": "NASA GIBS only holds Earth imagery, so this spacecraft has no direct imagery there."}
+    else:
+        try:
+            direct_result = await get_gibs_imagery(norad_id, requested_at)
+        except (httpx.HTTPError, ValueError):
+            direct_result = {"available": False, "message": "Direct satellite imagery is temporarily unavailable."}
 
     direct_products = []
     if direct_result.get("available") and direct_result.get("image_url"):

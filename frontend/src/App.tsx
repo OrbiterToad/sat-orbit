@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ArcGisMapServerImageryProvider, BoundingSphere, Matrix3, buildModuleUrl, Cartesian2, Cartesian3, Cartographic, Color, Credit, Entity, ImageryLayer, IntersectionTests, Ion, Moon, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
-import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Minimize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Activity, Crosshair, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Minimize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createDirectionArrow, createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample, type OrbitTrack } from './orbitPath'
 import { loadPreferences, savePreferences, simulationSpeeds, speedLabel } from './preferences'
@@ -23,11 +23,9 @@ import {
 } from './deepSpace'
 import { DeepSpaceDetails, DeepSpaceHeader, deepLive } from './DeepSpaceDetails'
 import { Walkthrough, walkthroughSeen } from './Walkthrough'
+import { DiscosCard, MissionSummary, StatusMessage, formatUtc, type MetadataResponse } from './SpacecraftInfo'
 
 type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbit_tags?: OrbitTag[]; orbital_parameters: { inclination_deg: number; eccentricity?: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number; nodal_precession_deg_per_day?: number; ltan_hours?: number | null }; source: string }
-type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
-type MetadataResponse = { available: boolean; fetched_at: string; source: string; source_url: string; cache_stale?: boolean; metadata: DiscosMetadata | null }
-type MissionSummaryResponse = { summary: string | null; source_url: string | null }
 type CatalogueFreshness = {
   status: 'sample' | 'sample_fallback' | 'snapshot' | 'cached' | 'mixed' | 'synced'
   last_synced_at: string | null
@@ -83,55 +81,6 @@ function createCartoBasemap(style: 'light' | 'dark', key: string) {
   })
 }
 
-const formatUtc = (value: string) => `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))} UTC`
-const formatDimensions = (dimensions: DiscosMetadata['dimensions_m']) => {
-  const parts = [
-    dimensions.width != null ? `W ${dimensions.width} m` : null,
-    dimensions.height != null ? `H ${dimensions.height} m` : null,
-    dimensions.depth != null ? `D ${dimensions.depth} m` : null,
-    dimensions.diameter != null ? `Ø ${dimensions.diameter} m` : null,
-    dimensions.span != null ? `Span ${dimensions.span} m` : null,
-  ].filter(Boolean)
-  return parts.length ? parts.join(' · ') : 'Not supplied by ESA'
-}
-
-function StatusMessage({ message, className, error = false }: { message?: string; className?: string; error?: boolean }) {
-  return <p className={['status-message', className, error && 'status-message-error'].filter(Boolean).join(' ')} role="status" aria-atomic="true">{message}</p>
-}
-
-function MissionSummary({ satelliteId, dataSource }: { satelliteId: number; dataSource: 'auto' | 'sample' | 'celestrak' }) {
-  const [result, setResult] = useState<MissionSummaryResponse | null>(null)
-  const [unavailable, setUnavailable] = useState(false)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch(`${API}/satellites/${satelliteId}/mission-summary?source=${dataSource}`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Mission summary lookup failed')
-        const data = await response.json() as MissionSummaryResponse
-        if (!controller.signal.aborted) setResult(data)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setUnavailable(true)
-      })
-    return () => controller.abort()
-  }, [satelliteId, dataSource])
-
-  return <section className="about-card mission-card">
-    <h3>Mission summary</h3>
-    {result?.summary && result.source_url ? <>
-      <p>{result.summary}</p>
-      <div className="metadata-credit">
-        Excerpt from <a href={result.source_url} target="_blank" rel="noreferrer">Wikipedia</a> ·{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
-      </div>
-    </> : <StatusMessage
-      message={unavailable ? 'Mission summary is temporarily unavailable.' :
-        result ? 'No published mission summary was found for this satellite.' : 'Loading mission summary…'}
-      error={unavailable}
-    />}
-  </section>
-}
 
 async function fetchImageResult<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal })
@@ -213,7 +162,7 @@ export default function App() {
   const [showMoon, setShowMoon] = useState(initialPreferences.showMoon)
   const [showCountryLabels, setShowCountryLabels] = useState(initialPreferences.showCountryLabels)
   const showCountryLabelsRef = useRef(showCountryLabels)
-  const [farTarget, setFarTarget] = useState<FarTarget | null>(null)
+  const [farTarget, setFarTarget] = useState<FarTarget | null>(() => sharedSatellite?.far ?? null)
   const [farFlight, setFarFlight] = useState(0)
   const farTargetRef = useRef<FarTarget | null>(null)
   const farCameraRef = useRef<FarCamera | null>(null)
@@ -240,6 +189,8 @@ export default function App() {
   const [planetOrbits, setPlanetOrbits] = useState<PlanetOrbitsResponse['orbits']>({})
   const [deepDataError, setDeepDataError] = useState('')
   farTargetRef.current = farTarget
+  // Images follow the selected spacecraft beyond Earth orbit; Lagrange-point and planet views keep the Earth satellite's.
+  const farImageId = farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep' ? farTarget.id : null
   const [countryLabelsError, setCountryLabelsError] = useState('')
   const [countryLabelsReady, setCountryLabelsReady] = useState(false)
   const [darkBasemap, setDarkBasemap] = useState(initialPreferences.darkBasemap)
@@ -309,9 +260,9 @@ export default function App() {
 
   useEffect(() => {
     const url = new URL(window.location.href)
-    setSatelliteLinkParams(url, selectedId, dataSource, timeLinkParam)
+    setSatelliteLinkParams(url, selectedId, dataSource, timeLinkParam, farTarget)
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
-  }, [selectedId, dataSource, timeLinkParam])
+  }, [selectedId, dataSource, timeLinkParam, farTarget])
 
   const scrubberOffset = Math.round((simulationTime.getTime() - (scrubberAnchor ?? wallClock)) / 1000)
   const sliderOffset = Math.max(-1800, Math.min(1800, scrubberOffset))
@@ -618,7 +569,7 @@ export default function App() {
     setImagesLoading(false)
     setImagesError('')
     return () => imageRequestRef.current?.abort()
-  }, [selectedId, dataSource])
+  }, [selectedId, dataSource, farImageId])
 
   useEffect(() => {
     setPassWindow(null)
@@ -689,7 +640,8 @@ export default function App() {
     setImagesError('')
     setSatelliteImages(null)
     const at = encodeURIComponent(`${imageryDate}T23:59:59Z`)
-    void fetchImageResult<SatelliteImages>(`${API}/satellites/${selectedId}/images?source=${dataSource}&at=${at}`, signal)
+    const url = farImageId != null ? `${API}/far/spacecraft/${farImageId}/images` : `${API}/satellites/${selectedId}/images?source=${dataSource}&at=${at}`
+    void fetchImageResult<SatelliteImages>(url, signal)
       .then((result) => { if (!signal.aborted) setSatelliteImages(result) })
       .catch(() => { if (!signal.aborted) setImagesError('Image sources are unavailable. Reload images to try again.') })
       .finally(() => { if (!signal.aborted) setImagesLoading(false) })
@@ -1166,7 +1118,8 @@ export default function App() {
     const lagrangeScene = lagrangeSceneRef.current
     const deepScene = deepSceneRef.current
     const farCamera = farCameraRef.current
-    if (!viewer || !lagrangeScene || !deepScene || !farCamera) return
+    // Wait for the globe: a far target from a shared link is set before the viewer finishes starting up.
+    if (!viewer || !lagrangeScene || !deepScene || !farCamera || !globeReady) return
     const previous = previousFarTarget.current
     const duration = reducedMotion ? 0 : 3600
     const now = currentAnimationTimestamp()
@@ -1224,6 +1177,12 @@ export default function App() {
   const farTrajectory = farSpacecraft ? lagrangeTrajectories.get(farSpacecraft.id) : undefined
   const farLive = farSpacecraft ? lagrangeLive(farTrajectory?.series, farTrajectory?.speeds, lagrangePoints, simulationTime.getTime()) : null
   const farTrajectoryMessage = lagrangeDataError || (farSpacecraft && farTrajectory && !farLive ? 'This time is outside the loaded Horizons window.' : '')
+
+  const deepViewTitle = farTarget?.kind === 'preset'
+    ? farTarget.preset === 'inner' ? 'Inner planets' : farTarget.preset === 'outer' ? 'Outer planets' : 'Heliosphere' : 'Deep space'
+  const lagrangeViewTitle = farTarget?.kind === 'point' && farTarget.point !== 'both' ? `Sun–Earth ${farTarget.point}` : 'Sun–Earth L1 and L2'
+  const farShare = (name: string) => farTarget && <SatelliteShare key={JSON.stringify(farTarget)} name={name}
+    satelliteId={selectedId} source={dataSource} currentTime={currentAnimationTime} far={farTarget}/>
 
   const findSatellite = () => {
     const viewer = viewerRef.current
@@ -1414,7 +1373,7 @@ export default function App() {
               <span><i className="legend-dot" aria-hidden="true"/> Satellite</span>
               <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>
               <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>
-              {!farView && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
+              {(!farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep') && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
               {inertialView && showPlanetOrbits && <span><i className="legend-line" aria-hidden="true" style={{ color: '#9aa7b5' }}/> Planet orbit</span>}
               {isLagrangeTarget(farTarget) && showHalos && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: '#b5bfcb' }}/> Simulated halo</span>}
               {groundStationId!==''&&<span><i className="station-dot" aria-hidden="true"/> Observer</span>}
@@ -1441,17 +1400,17 @@ export default function App() {
             {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => setRightTab(id)}><Icon size={17}/></button>)}
           </nav>
           {(rightTab === 'object' || rightTab === 'images') && isDeepTarget(farTarget) && (deepSpacecraft
-            ? <DeepSpaceHeader spacecraft={deepSpacecraft} live={deepLiveValues}/>
+            ? <DeepSpaceHeader spacecraft={deepSpacecraft} live={deepLiveValues} share={farShare(deepSpacecraft.name)}/>
             : <div className="object-title"><div>
-              <h1>{farTarget.kind === 'preset' ? farTarget.preset === 'inner' ? 'Inner planets' : farTarget.preset === 'outer' ? 'Outer planets' : 'Heliosphere' : 'Deep space'}</h1>
+              <h1>{deepViewTitle}</h1>
               <div className="object-sub">Sun-centred view</div>
-            </div></div>)}
+            </div>{farTarget.kind === 'preset' && farShare(deepViewTitle)}</div>)}
           {(rightTab === 'object' || rightTab === 'images') && isLagrangeTarget(farTarget) && (farSpacecraft
-            ? <LagrangeHeader spacecraft={farSpacecraft} live={farLive}/>
+            ? <LagrangeHeader spacecraft={farSpacecraft} live={farLive} share={farShare(farSpacecraft.name)}/>
             : <div className="object-title"><div>
-              <h1>{farTarget.kind === 'point' && farTarget.point !== 'both' ? `Sun–Earth ${farTarget.point}` : 'Sun–Earth L1 and L2'}</h1>
+              <h1>{lagrangeViewTitle}</h1>
               <div className="object-sub">Lagrange {farTarget.kind === 'point' && farTarget.point !== 'both' ? 'point' : 'points'} <i>·</i> Sun–Earth rotating view</div>
-            </div></div>)}
+            </div>{farTarget.kind === 'point' && farShare(lagrangeViewTitle)}</div>)}
           {(rightTab === 'object' || rightTab === 'images') && !farTarget && <>
             <div className="object-title">
               <div>
@@ -1511,8 +1470,9 @@ export default function App() {
               <div><small>Longitude</small><strong>{selectedPosition ? `${Math.abs(selectedPosition.longitude).toFixed(4)}° ${selectedPosition.longitude >= 0 ? 'E' : 'W'}` : '—'}</strong></div>
             </div>
           </div>
-          <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> Mission and spacecraft</span><span className="data-source-tag">ESA DISCOS</span></div><StatusMessage message={discosLoading ? 'Loading ESA metadata…' : discosError || (!discosMetadata?.available || !discosMetadata.metadata ? 'No ESA metadata record is available for this NORAD ID.' : '')} error={Boolean(discosError)}/>{!discosLoading && !discosError && discosMetadata?.available && discosMetadata.metadata && <><div className="metadata-grid"><div><small>Mission</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>Object type</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>Mass</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>Shape</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>Dimensions</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>Launch</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>Operator</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
-          {selectedSatellite && <MissionSummary key={`${dataSource}:${selectedId}`} satelliteId={selectedId} dataSource={dataSource}/>}
+          <DiscosCard entry={discosLoading || discosError ? null : discosMetadata} error={Boolean(discosError)}
+            message={discosLoading ? 'Loading ESA metadata…' : discosError || 'No ESA metadata record is available for this NORAD ID.'}/>
+          {selectedSatellite && <MissionSummary key={`${dataSource}:${selectedId}`} url={`${API}/satellites/${selectedId}/mission-summary?source=${dataSource}`}/>}
           {(selectedSatellite?.mission_collections?.length || selectedPosition) && <section className="orbit-types" aria-labelledby="orbit-types-heading">
             <h2 id="orbit-types-heading" className="section-label details-label">Mission and orbit type</h2>
             {selectedSatellite?.mission_collections?.length ? <p className="orbit-type-line"><b>{selectedSatellite.mission_collections.map((id) => missionCollections[id]).join(' · ')}</b> collection</p> : null}
@@ -1535,7 +1495,7 @@ export default function App() {
         <div role="tabpanel" id="panel-images" aria-labelledby="tab-images" hidden={rightTab !== 'images'} tabIndex={0}>
           <section className="tle-card imagery-card">
             <div className="tle-heading"><span><Globe2 size={13}/> Images</span><span className="data-source-tag">NASA · Wikimedia</span></div>
-            <p className="images-help">{farTarget ? `Images are available for Earth-orbit satellites. These are for ${selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'the selected satellite'}.` : 'Browse spacecraft photos and imagery linked to this satellite or its mission.'}</p>
+            <p className="images-help">{farTarget && farImageId == null ? `Pick a spacecraft to see its images. These are for ${selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'the selected satellite'}.` : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}</p>
             <button className="load-images-button" onClick={loadImages} disabled={imagesLoading}><Globe2 size={14}/>{imagesLoading ? 'Loading images…' : imagesRequested ? 'Reload images' : 'Load images'}</button>
             {imagesRequested && <div className="image-results">
               <div className="image-result">

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { Database, LocateFixed, Orbit } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { LocateFixed, Orbit } from 'lucide-react'
+import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
 import {
   AU_KM, LIGHT_KM_S, deepGroupLabel, formatAu, formatLightTime, interpolateHelio, interpolateVelocity,
   type DeepSpacecraft, type HelioSeries,
@@ -14,7 +15,7 @@ type PlanetOrbit = {
 }
 type Detail = {
   metrics: { planet_orbit: PlanetOrbit | null }
-  discos: { available: boolean; metadata: { mission: string | null; object_class: string | null; mass_kg: number | null; launch_epoch: string | null; operators: string[]; active: boolean | null } | null } | null
+  discos: MetadataResponse | null
   discos_message: string | null
 }
 
@@ -42,13 +43,13 @@ export function deepLive(series: HelioSeries | undefined, earth: HelioSeries | u
 const formatBoth = (km: number) => km >= 0.05 * AU_KM ? `${formatAu(km)} · ${formatDistance(km)}` : formatDistance(km)
 const formatUtc = (value: string) => `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))} UTC`
 
-export function DeepSpaceHeader({ spacecraft, live }: { spacecraft: DeepSpacecraft; live: DeepLive }) {
+export function DeepSpaceHeader({ spacecraft, live, share }: { spacecraft: DeepSpacecraft; live: DeepLive; share?: ReactNode }) {
   return <>
     <div className="object-title"><div>
       <h1>{spacecraft.name}</h1>
       <div className="object-sub">Horizons {spacecraft.id} <i>·</i> {deepGroupLabel(spacecraft.classification)}
         {spacecraft.cospar_id && <> <i>·</i> {spacecraft.cospar_id}</>}</div>
-    </div></div>
+    </div>{share}</div>
     <dl className="object-measurements">
       <div><dt>From Sun</dt><dd>{live ? formatAu(live.fromSun) : '—'}</dd></div>
       <div><dt>From Earth</dt><dd>{live ? formatAu(live.fromEarth) : '—'}</dd></div>
@@ -79,7 +80,6 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
 
   const metadata = detail?.discos?.metadata
   const orbit = detail?.metrics.planet_orbit
-  const unavailable = 'Not supplied by ESA'
   return <>
     <div className="position-card">
       <div className="card-head"><span><LocateFixed size={14}/> Ephemeris position</span><span className="live-text">Horizons</span></div>
@@ -99,19 +99,11 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
         <div className="metric"><dt>Inclination</dt><dd>{orbit.inclination_deg != null ? `${orbit.inclination_deg.toFixed(2)}°` : '—'}</dd><dd>Tilt relative to {orbit.planet}’s equator.</dd></div>
       </dl>
     </section>}
-    <section className="tle-card data-card">
-      <div className="tle-heading"><span><Database size={13}/> Mission and spacecraft</span><span className="data-source-tag">ESA DISCOS</span></div>
-      {metadata ? <div className="metadata-grid">
-        <div><small>Mission</small><b>{metadata.mission || unavailable}</b></div>
-        <div><small>Object type</small><b>{metadata.object_class || unavailable}</b></div>
-        <div><small>Mass</small><b>{metadata.mass_kg != null ? `${metadata.mass_kg.toLocaleString()} kg` : unavailable}</b></div>
-        <div><small>Active</small><b>{metadata.active == null ? 'Unknown' : metadata.active ? 'Yes' : 'No'}</b></div>
-        {metadata.launch_epoch && <div><small>Launch</small><b>{new Date(metadata.launch_epoch).toISOString().slice(0, 10)}</b></div>}
-        {metadata.operators.length > 0 && <div className="metadata-wide"><small>Operator</small><b>{metadata.operators.join(' · ')}</b></div>}
-      </div> : <p className="status-message" role="status">{detailError || detail?.discos_message ||
-        (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}</p>}
-      <p className="lagrange-note">Active status: {metadata?.active == null ? 'unknown' : metadata.active ? 'active' : 'inactive'}. Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>
-    </section>
+    <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
+      message={detailError || detail?.discos_message ||
+        (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}
+      note={<p className="lagrange-note">Active status: {metadata?.active == null ? 'unknown' : metadata.active ? 'active' : 'inactive'}. Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
+    <MissionSummary url={`${API}/far/spacecraft/${spacecraft.id}/mission-summary`}/>
     <section aria-labelledby="deep-details-heading">
       <h2 id="deep-details-heading" className="section-label details-label">Calculated from Horizons</h2>
       <dl className="metric-grid">

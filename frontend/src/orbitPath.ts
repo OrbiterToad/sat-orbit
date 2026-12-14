@@ -50,7 +50,7 @@ function smoothPositions(samples: OrbitSample[], field: 'ecef_km' | 'ground_ecef
   return output
 }
 
-export function createDirectionArrow(scene: Scene, { samples, times }: OrbitTrack) {
+function arrowImage() {
   const image = document.createElement('canvas')
   image.width = 28
   image.height = 20
@@ -62,34 +62,61 @@ export function createDirectionArrow(scene: Scene, { samples, times }: OrbitTrac
   context.closePath()
   context.fillStyle = orbitColors.upcoming
   context.fill()
+  return image
+}
 
+/**
+ * A filled triangle a little ahead of the object, pointing along its path.
+ * `worldAt(index, result)` gives sample `index` in Cesium world metres; the direction is taken over `offset` metres.
+ * With `minPixels`, the triangle sits at least that far ahead on screen whatever the zoom. Paths in a moving frame
+ * (`moving: true`) are re-placed every frame; Earth-fixed ones only when the sample changes.
+ */
+export function createPathArrow(scene: Scene, times: number[], worldAt: (index: number, result: Cartesian3) => Cartesian3,
+  { leadTime, moving = false, offset = 5_000, minPixels = 0 }: { leadTime: number; moving?: boolean; offset?: number; minPixels?: number }) {
   const collection = new BillboardCollection({ scene })
   const triangle = collection.add({
-    image, position: Cartesian3.ZERO, width: 22, height: 16, show: false,
+    image: arrowImage(), position: Cartesian3.ZERO, width: 22, height: 16, show: false,
     color: Color.WHITE,
     scaleByDistance: new NearFarScalar(400_000, 1, 24_000_000, 0.75),
   })
+  const point = new Cartesian3()
   const before = new Cartesian3()
   const after = new Cartesian3()
   const windowBefore = new Cartesian2()
   const windowAfter = new Cartesian2()
-  const leadTime = Math.max(100_000, (times[1] - times[0]) * 2)
+  const windowNow = new Cartesian2()
+  const windowAhead = new Cartesian2()
+  const maxSteps = Math.max(2, Math.floor(times.length / 8))
   let lastIndex = -1
+
+  // First sample at least `minPixels` ahead of `time` on screen, so the triangle clears the object's marker.
+  const indexOnScreen = (time: number) => {
+    const start = sampleAtOrAfter(times, time)
+    const now = start < times.length && SceneTransforms.worldToWindowCoordinates(scene, worldAt(start, point), windowNow)
+    if (!now) return start + 1
+    let index = start + 1
+    for (; index < times.length - 1 && index - start < maxSteps; index++) {
+      const ahead = SceneTransforms.worldToWindowCoordinates(scene, worldAt(index, point), windowAhead)
+      if (!ahead || Cartesian2.distance(ahead, now) >= minPixels) break
+    }
+    return index
+  }
 
   return {
     collection,
+    hide() { triangle.show = false },
     update(time: number) {
-      const index = sampleAtOrAfter(times, time + leadTime)
-      if (index < 1 || index >= samples.length - 1 || scene.mode === SceneMode.MORPHING) {
+      const index = minPixels > 0 ? indexOnScreen(time + leadTime) : sampleAtOrAfter(times, time + leadTime)
+      if (index < 1 || index >= times.length - 1 || scene.mode === SceneMode.MORPHING) {
         triangle.show = false
         return
       }
-      if (index !== lastIndex) {
-        triangle.position = Cartesian3.fromArray(samples[index].ecef_km.map((km) => km * 1000))
-        const point = triangle.position
+      if (moving || index !== lastIndex) {
+        worldAt(index, point)
+        triangle.position = point
         for (const [sampleIndex, end] of [[index - 1, before], [index + 1, after]] as const) {
-          Cartesian3.fromArray(samples[sampleIndex].ecef_km.map((km) => km * 1000), 0, end)
-          const fraction = Math.min(1, 5_000 / Cartesian3.distance(point, end))
+          worldAt(sampleIndex, end)
+          const fraction = Math.min(1, offset / Cartesian3.distance(point, end))
           Cartesian3.lerp(point, end, fraction, end)
         }
         lastIndex = index
@@ -105,6 +132,12 @@ export function createDirectionArrow(scene: Scene, { samples, times }: OrbitTrac
   }
 }
 
+export function createDirectionArrow(scene: Scene, { samples, times }: OrbitTrack) {
+  return createPathArrow(scene, times,
+    (index, result) => Cartesian3.fromElements(...samples[index].ecef_km.map((km) => km * 1000) as [number, number, number], result),
+    { leadTime: Math.max(100_000, (times[1] - times[0]) * 2) })
+}
+
 export function trajectoryRequest(at: Date, periodMinutes: number, orbitClass: string) {
   const extended = orbitClass !== 'LEO'
   const predictionMinutes = Math.max(100, Math.ceil(periodMinutes * (extended ? 2 : 1.05)))
@@ -116,6 +149,44 @@ export function trajectoryRequest(at: Date, periodMinutes: number, orbitClass: s
   const historySteps = Math.floor(historyMinutes * 60 / stepSeconds)
   const start = new Date(at.getTime() - historySteps * stepSeconds * 1000)
   return new URLSearchParams({ at: start.toISOString(), minutes: String(minutes), step_seconds: String(stepSeconds) })
+}
+
+/**
+ * Past/upcoming track material shared by every path. `st.s` must run 0 → 1 uniformly in time along the line.
+ * `current` is the present moment on that 0 → 1 scale; both ends fade out, the past is dashed.
+ */
+export function createTrackMaterial(dashCount: number, transition: number) {
+  return new Material({
+    fabric: {
+      type: 'OrbitTrack',
+      uniforms: {
+        current: 0,
+        dashCount,
+        transition,
+        pastColor: Color.fromCssColorString(orbitColors.past),
+        upcomingColor: Color.fromCssColorString(orbitColors.upcoming),
+      },
+      source: `
+        in float v_polylineAngle;
+        czm_material czm_getMaterial(czm_materialInput materialInput) {
+          czm_material material = czm_getDefaultMaterial(materialInput);
+          // Samples and spline subdivisions are uniformly spaced in time.
+          float time = materialInput.st.s;
+          float upcoming = smoothstep(-transition * 0.5, transition * 0.5, time - current);
+          float fade = min(smoothstep(0.0, 0.12, time), smoothstep(0.0, 0.12, 1.0 - time));
+          float phase = fract(time * dashCount);
+          float edge = fwidth(time * dashCount);
+          float dash = 1.0 - smoothstep(0.55 - edge, 0.55 + edge, phase);
+          float outline = smoothstep(0.26, 0.44, abs(materialInput.st.t - 0.5));
+          vec3 color = mix(pastColor.rgb, upcomingColor.rgb, upcoming);
+          material.emission = czm_gammaCorrect(mix(color, vec3(0.012, 0.02, 0.04), outline));
+          material.alpha = fade * mix(dash, 1.0, upcoming);
+          return material;
+        }
+      `,
+    },
+    translucent: true,
+  })
 }
 
 function polyline(positions: Cartesian3[], width: number, material: Material) {
@@ -147,37 +218,7 @@ export function createOrbitPath({ samples, times }: OrbitTrack) {
   })
   const spacingKm = Math.max(120, (2 * Math.PI * radiusSum / samples.length) / 90)
   const dashCount = Math.min(600, Math.max(20, Math.round(lengthKm / spacingKm)))
-  const material = new Material({
-    fabric: {
-      type: 'OrbitTrack',
-      uniforms: {
-        current: 0,
-        dashCount,
-        transition: Math.max(60_000, (times[1] - first) * 2) / duration,
-        pastColor: Color.fromCssColorString(orbitColors.past),
-        upcomingColor: Color.fromCssColorString(orbitColors.upcoming),
-      },
-      source: `
-        in float v_polylineAngle;
-        czm_material czm_getMaterial(czm_materialInput materialInput) {
-          czm_material material = czm_getDefaultMaterial(materialInput);
-          // Samples and spline subdivisions are uniformly spaced in time.
-          float time = materialInput.st.s;
-          float upcoming = smoothstep(-transition * 0.5, transition * 0.5, time - current);
-          float fade = min(smoothstep(0.0, 0.12, time), smoothstep(0.0, 0.12, 1.0 - time));
-          float phase = fract(time * dashCount);
-          float edge = fwidth(time * dashCount);
-          float dash = 1.0 - smoothstep(0.55 - edge, 0.55 + edge, phase);
-          float outline = smoothstep(0.26, 0.44, abs(materialInput.st.t - 0.5));
-          vec3 color = mix(pastColor.rgb, upcomingColor.rgb, upcoming);
-          material.emission = czm_gammaCorrect(mix(color, vec3(0.012, 0.02, 0.04), outline));
-          material.alpha = fade * mix(dash, 1.0, upcoming);
-          return material;
-        }
-      `,
-    },
-    translucent: true,
-  })
+  const material = createTrackMaterial(dashCount, Math.max(60_000, (times[1] - first) * 2) / duration)
   return {
     orbit: polyline(smoothPositions(samples, 'ecef_km'), 4, material),
     ground: polyline(smoothPositions(samples, 'ground_ecef_km'), 3, material),

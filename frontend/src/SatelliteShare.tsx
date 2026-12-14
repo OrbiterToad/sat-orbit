@@ -1,6 +1,32 @@
 import { useRef, useState } from 'react'
 import { Copy, Link2, X } from 'lucide-react'
 import type { DataSource } from './preferences'
+import type { FarTarget } from './lagrange'
+
+const presets = ['inner', 'outer', 'heliosphere'] as const
+const points = ['L1', 'L2', 'both'] as const
+
+/** `far` link parameter: `lagrange:<Horizons id>`, `deep:<Horizons id>`, `point:L1|L2|both` or `preset:inner|outer|heliosphere`. */
+export function formatFarParam(target: FarTarget): string {
+  switch (target.kind) {
+    case 'spacecraft': return `lagrange:${target.id}`
+    case 'deep': return `deep:${target.id}`
+    case 'point': return `point:${target.point}`
+    case 'preset': return `preset:${target.preset}`
+  }
+}
+
+export function parseFarParam(value: string | null): FarTarget | null {
+  const match = value?.match(/^(lagrange|deep|point|preset):(-?\d{1,9}|[A-Za-z0-9]{2,12})$/)
+  if (!match) return null
+  const [, kind, raw] = match
+  if (kind === 'lagrange' || kind === 'deep') {
+    if (!/^-?\d+$/.test(raw)) return null
+    return kind === 'deep' ? { kind: 'deep', id: Number(raw) } : { kind: 'spacecraft', id: Number(raw) }
+  }
+  if (kind === 'point') return (points as readonly string[]).includes(raw) ? { kind: 'point', point: raw as typeof points[number] } : null
+  return (presets as readonly string[]).includes(raw) ? { kind: 'preset', preset: raw as typeof presets[number] } : null
+}
 
 export function readSatelliteLink() {
   const params = new URLSearchParams(window.location.search)
@@ -15,11 +41,14 @@ export function readSatelliteLink() {
     id: Number(rawId),
     time: time && Number.isFinite(time.getTime()) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(at ?? '') ? time : null,
     source: (source === 'sample' || source === 'celestrak' ? source : 'auto') as DataSource,
+    far: parseFarParam(params.get('far')),
   }
 }
 
-export function setSatelliteLinkParams(url: URL, satelliteId: number, source: DataSource, at: string | null) {
+export function setSatelliteLinkParams(url: URL, satelliteId: number, source: DataSource, at: string | null, far: FarTarget | null = null) {
   url.searchParams.set('sat', String(satelliteId))
+  if (far) url.searchParams.set('far', formatFarParam(far))
+  else url.searchParams.delete('far')
   if (source === 'auto') url.searchParams.delete('source')
   else url.searchParams.set('source', source)
   if (at === null) url.searchParams.delete('at')
@@ -31,16 +60,18 @@ type ShareProps = {
   satelliteId: number
   source: DataSource
   currentTime: () => Date
+  /** Link to a spacecraft or view beyond Earth orbit; `satelliteId` stays the Earth satellite to return to. */
+  far?: FarTarget | null
 }
 
-export function SatelliteShare({ name, satelliteId, source, currentTime }: ShareProps) {
+export function SatelliteShare({ name, satelliteId, source, currentTime, far = null }: ShareProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const [shareTime, setShareTime] = useState<Date | null>(null)
   const [includeTime, setIncludeTime] = useState(false)
   const [feedback, setFeedback] = useState('')
   const url = new URL(window.location.pathname, window.location.origin)
-  setSatelliteLinkParams(url, satelliteId, source, includeTime && shareTime ? shareTime.toISOString() : null)
+  setSatelliteLinkParams(url, satelliteId, source, includeTime && shareTime ? shareTime.toISOString() : null, far)
 
   const open = () => {
     setShareTime(currentTime())
@@ -75,7 +106,7 @@ export function SatelliteShare({ name, satelliteId, source, currentTime }: Share
         <span>Include simulation time{shareTime && <small>{shareTime.toISOString().slice(0, 19).replace('T', ' ')} UTC</small>}</span>
       </label>
       <div className="share-link">
-        <input ref={linkField} aria-label="Satellite link" readOnly value={url.href} onFocus={(event) => event.currentTarget.select()}/>
+        <input ref={linkField} aria-label={far ? "Spacecraft link" : "Satellite link"} readOnly value={url.href} onFocus={(event) => event.currentTarget.select()}/>
         <button className="share-trigger" onClick={copy}><Copy size={15} aria-hidden="true"/> Copy link</button>
       </div>
       <p className="status-message" role="status">{feedback}</p>

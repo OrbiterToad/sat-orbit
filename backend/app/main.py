@@ -309,6 +309,35 @@ async def deep_space_trajectory(spacecraft_id: int, at: datetime | None = None):
         raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
 
 
+def _far_entry(registry: dict | None, spacecraft_id: int) -> dict:
+    entry = lagrange_service.find_entry(registry, spacecraft_id)
+    if not entry or entry.get("excluded") or spacecraft_id in lagrange_service.EXCLUDE_IDS:
+        raise HTTPException(404, "Spacecraft is not in the far-spacecraft registry.")
+    return entry
+
+
+@app.get("/api/far/spacecraft/{spacecraft_id}/mission-summary")
+async def far_spacecraft_mission_summary(spacecraft_id: int):
+    """Wikipedia summary for an L1/L2 or deep-space spacecraft, matched by its COSPAR ID."""
+    registry, _ = await lagrange_service.get_registry()
+    entry = _far_entry(registry, spacecraft_id)
+    try:
+        return await get_mission_summary(None, entry.get("cospar_id"))
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(502, "Spacecraft mission summary is temporarily unavailable.") from exc
+
+
+@app.get("/api/far/spacecraft/{spacecraft_id}/images")
+async def far_spacecraft_images(spacecraft_id: int):
+    """Photos of an L1/L2 or deep-space spacecraft and mission images, from NASA and Wikimedia Commons."""
+    registry, _ = await lagrange_service.get_registry()
+    entry = _far_entry(registry, spacecraft_id)
+    try:
+        return await get_satellite_images(spacecraft_id, entry["name"].strip(), "horizons", None, direct_imagery=False)
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        raise HTTPException(502, "Spacecraft images are temporarily unavailable.") from exc
+
+
 @app.get("/api/deep-space/planets")
 async def deep_space_planets(at: datetime | None = None):
     try:
