@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, CallbackPositionProperty, Cartesian2, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, CallbackPositionProperty, Cartesian2, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, IntersectionTests, Ion, Moon, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Minimize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
@@ -138,6 +138,8 @@ export default function App() {
   const pendingSharedId = useRef(sharedSatellite?.id)
   const preferredSource = useRef(initialPreferences.dataSource)
   const globeEl = useRef<HTMLDivElement>(null)
+  const retryGlobeButton = useRef<HTMLButtonElement>(null)
+  const restoreGlobeFocus = useRef(false)
   const imageRequestRef = useRef<AbortController | null>(null)
   const viewerRef = useRef<Viewer | null>(null)
   const satelliteRef = useRef<Entity | null>(null)
@@ -208,6 +210,10 @@ export default function App() {
   const [darkBasemap, setDarkBasemap] = useState(initialPreferences.darkBasemap)
   const [showSatelliteImagery, setShowSatelliteImagery] = useState(initialPreferences.showSatelliteImagery)
   const [use2D, setUse2D] = useState(initialPreferences.use2D)
+  const [globeAttempt, setGlobeAttempt] = useState(0)
+  const [globeReady, setGlobeReady] = useState(false)
+  const [globeError, setGlobeError] = useState('')
+  const [satelliteVisibilityMessage, setSatelliteVisibilityMessage] = useState('')
   const [imageryError, setImageryError] = useState('')
   const [imageryReady, setImageryReady] = useState(false)
   const [basemapReady, setBasemapReady] = useState(false)
@@ -285,8 +291,9 @@ export default function App() {
   const orbitKey = `${selectedId}:${dataSource}`
   const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
-  const mapError = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
-  const mapLoading = !mapError && (tilesLoading || (showSatelliteImagery ? !imageryReady : !basemapReady))
+  const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
+  const mapError = imageryProblem || (showCountryLabels ? countryLabelsError : '')
+  const mapLoading = !imageryProblem && (tilesLoading || (showSatelliteImagery ? !imageryReady : !basemapReady))
   const currentAnimationTime = () => {
     const anchor = animationAnchorRef.current
     const elapsed = isPlaying && !reducedMotion ? performance.now() - anchor.wall : 0
@@ -337,8 +344,38 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!globeEl.current) return
+    const container = globeEl.current
+    if (!container || globeError) return
     Ion.defaultAccessToken = ''
+    let viewer: Viewer
+    try {
+      viewer = new Viewer(container, {
+        animation: false, timeline: false, baseLayerPicker: false, geocoder: false,
+        homeButton: false, sceneModePicker: false, navigationHelpButton: false,
+        fullscreenButton: false, infoBox: false, selectionIndicator: false,
+        skyBox: false, skyAtmosphere: false, baseLayer: false, showRenderLoopErrors: false,
+      })
+    } catch {
+      container.replaceChildren()
+      setGlobeReady(false)
+      setGlobeError('The globe could not start. WebGL may be unavailable in this browser.')
+      setGlobeOnly(false)
+      return
+    }
+
+    const failGlobe = (message: string) => {
+      viewer.useDefaultRenderLoop = false
+      mapPickingRef.current = false
+      setPickingStationLocation(false)
+      setGlobeReady(false)
+      setGlobeError(message)
+      setGlobeOnly(false)
+    }
+    const onContextLost = () => failGlobe('The globe lost its WebGL connection.')
+    const canvas = viewer.scene.canvas
+    canvas.addEventListener('webglcontextlost', onContextLost)
+    const stopWatchingRender = viewer.scene.renderError.addEventListener(() => failGlobe('The globe stopped rendering.'))
+
     const basemaps = loadCartoKey().then(async (key) => {
       if (key) {
         return { light: createCartoBasemap('light', key), dark: createCartoBasemap('dark', key), darkBrightness: 1 }
@@ -353,7 +390,7 @@ export default function App() {
       if (!dark.isDestroyed()) dark.brightness = layers.darkBrightness
       return layers.dark
     }), { show: false })
-    const viewer = new Viewer(globeEl.current, { animation: false, timeline: false, baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false, skyBox: false, skyAtmosphere: false, baseLayer: light, terrainProvider: undefined })
+    viewer.imageryLayers.add(light)
     viewer.imageryLayers.add(dark)
     basemapLayersRef.current = { light, dark }
     viewer.scene.backgroundColor = Color.fromCssColorString('#070b12')
@@ -367,18 +404,17 @@ export default function App() {
       negativeY: new URL('./assets/skybox/my.webp', import.meta.url).href,
       positiveZ: new URL('./assets/skybox/pz.webp', import.meta.url).href,
       negativeZ: new URL('./assets/skybox/mz.webp', import.meta.url).href,
-    }, show: showStars })
-    const sun = new Sun()
-    sun.show = showSun
-    viewer.scene.sun = sun
-    viewer.scene.moon = new Moon({ show: showMoon })
+    } })
+    viewer.scene.sun = new Sun()
+    viewer.scene.moon = new Moon()
     viewer.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })
-    if (initialPreferences.use2D) viewer.scene.morphTo2D(0)
+    if (use2D) viewer.scene.morphTo2D(0)
     const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
     clickHandler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
       pickStation(event.position)
     }, ScreenSpaceEventType.LEFT_CLICK)
     viewerRef.current = viewer
+    setGlobeReady(true)
     let cancelled = false
     let tileLoadingDelay: number | undefined
     const stopWatchingTiles = viewer.scene.globe.tileLoadProgressEvent.addEventListener((pending: number) => {
@@ -401,7 +437,9 @@ export default function App() {
     ArcGisMapServerImageryProvider.fromUrl('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer').then((provider) => {
       if (cancelled) return
       removeErrorListeners.push(provider.errorEvent.addEventListener(() => setImageryError('Some satellite imagery tiles could not load.')))
-      satelliteLayerRef.current = viewer.imageryLayers.addImageryProvider(provider)
+      const layer = new ImageryLayer(provider, { show: false })
+      viewer.imageryLayers.add(layer)
+      satelliteLayerRef.current = layer
       setImageryReady(true)
     }).catch(() => { if (!cancelled) setImageryError('Satellite imagery is currently unavailable.') })
     ArcGisMapServerImageryProvider.fromUrl('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer', { enablePickFeatures: false }).then((provider) => {
@@ -416,15 +454,19 @@ export default function App() {
       cancelled = true
       window.clearTimeout(tileLoadingDelay)
       stopWatchingTiles()
+      stopWatchingRender()
+      canvas.removeEventListener('webglcontextlost', onContextLost)
       for (const remove of removeErrorListeners) remove()
       clickHandler.destroy()
       viewer.destroy()
       viewerRef.current = null
+      satelliteRef.current = null
+      stationMarkerRef.current = null
       basemapLayersRef.current = null
       satelliteLayerRef.current = null
       countryLabelsLayerRef.current = null
     }
-  }, [])
+  }, [globeAttempt, globeError])
 
   useEffect(() => {
     const scene = viewerRef.current?.scene
@@ -433,7 +475,16 @@ export default function App() {
     if (scene.sun) scene.sun.show = showSun
     if (scene.moon) scene.moon.show = showMoon
     scene.requestRender()
-  }, [showStars, showSun, showMoon])
+  }, [showStars, showSun, showMoon, globeAttempt])
+
+  useEffect(() => {
+    if (!restoreGlobeFocus.current) return
+    const target = globeReady ? globeEl.current : retryGlobeButton.current
+    if (target) {
+      target.focus({ preventScroll: true })
+      restoreGlobeFocus.current = false
+    }
+  }, [globeReady, globeError, globeAttempt])
 
   useEffect(() => {
     const viewer = viewerRef.current
@@ -447,7 +498,7 @@ export default function App() {
       basemap.dark.show = !satelliteImageryVisible && darkBasemap
     }
     if (showCountryLabels && countryLabelsLayerRef.current) viewer.imageryLayers.raiseToTop(countryLabelsLayerRef.current)
-  }, [darkBasemap, showSatelliteImagery, showCountryLabels, imageryReady])
+  }, [darkBasemap, showSatelliteImagery, showCountryLabels, imageryReady, globeAttempt])
 
   useEffect(() => {
     const scene = viewerRef.current?.scene
@@ -455,7 +506,7 @@ export default function App() {
     if (scene.mode === SceneMode.MORPHING) scene.completeMorph()
     if (use2D && scene.mode !== SceneMode.SCENE2D) scene.morphTo2D(reducedMotion ? 0 : 1.2)
     if (!use2D && scene.mode !== SceneMode.SCENE3D) scene.morphTo3D(reducedMotion ? 0 : 1.2)
-  }, [use2D, reducedMotion])
+  }, [use2D, reducedMotion, globeAttempt])
 
   useEffect(() => {
     showCountryLabelsRef.current = showCountryLabels
@@ -475,7 +526,7 @@ export default function App() {
     const station = groundStations.find((item) => item.id === groundStationId)
     if (!station) return
     stationMarkerRef.current = viewer.entities.add({ name: station.name, position: Cartesian3.fromDegrees(station.longitude, station.latitude, station.altitude_m), point: { pixelSize: 8, color: Color.fromCssColorString('#6fe0d0'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 2 }, label: { text: station.name, font: '500 14px DM Sans, sans-serif', fillColor: Color.fromCssColorString('#b8eee7'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -18, 0) } })
-  }, [groundStationId, groundStations])
+  }, [groundStationId, groundStations, globeAttempt])
 
   useEffect(() => {
     let alive = true
@@ -644,19 +695,43 @@ export default function App() {
     return () => {
       if (!viewer.isDestroyed()) viewer.scene.primitives.remove(primitive)
     }
-  }, [orbitTrack, orbitKey, simulationTime, showGroundTrack])
+  }, [orbitTrack, orbitKey, simulationTime, showGroundTrack, globeAttempt])
 
   useEffect(() => {
     const viewer = viewerRef.current
     if (!viewer) return
+    if (!selectedPosition) {
+      if (satelliteRef.current) viewer.entities.remove(satelliteRef.current)
+      satelliteRef.current = null
+      return
+    }
+    const { name, satellite_id } = selectedPosition
+    const label = `${name}  ·  ${satellite_id}`
+    let position = satelliteRef.current?.position
+    if (!(position instanceof CallbackPositionProperty)) {
+      const point = Cartesian3.fromArray(selectedPosition.ecef_km.map((km) => km * 1000))
+      position = orbitTrackRef.current?.key === orbitKey ? animatedPosition(point) : new ConstantPositionProperty(point)
+    }
+    if (!satelliteRef.current) {
+      satelliteRef.current = viewer.entities.add({
+        name, position,
+        point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 },
+        label: { text: label, font: '600 15px DM Sans, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian2(0, -24) },
+      })
+    } else {
+      if (satelliteRef.current.position !== position) satelliteRef.current.position = position
+      satelliteRef.current.name = name
+      if (satelliteRef.current.label) satelliteRef.current.label.text = new ConstantProperty(label)
+    }
+  }, [selectedPosition, orbitKey, globeAttempt])
+
+  useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
     setPosition(null)
     setPositionError('')
     setOrbitError('')
     setOrbitTrack(null)
-    if (satelliteRef.current) viewer.entities.remove(satelliteRef.current)
-    satelliteRef.current = null
 
     let latestAt: Date
     let positionRequestedAt: Date | undefined
@@ -687,14 +762,6 @@ export default function App() {
         orbitDetails = { period: data.orbital_parameters.orbital_period_minutes, category: data.category }
         setPosition(data)
         setPositionError('')
-        const p = Cartesian3.fromArray(data.ecef_km.map((km) => km * 1000))
-        if (!satelliteRef.current) {
-          satelliteRef.current = viewer.entities.add({ name: data.name, position: orbitTrackRef.current?.key === orbitKey ? animatedPosition(p) : p, point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 }, label: { text: `${data.name}  ·  ${data.satellite_id}`, font: '600 15px DM Sans, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -24, 0), distanceDisplayCondition: undefined } })
-        } else {
-          if (!(satelliteRef.current.position instanceof CallbackPositionProperty)) satelliteRef.current.position = orbitTrackRef.current?.key === orbitKey ? animatedPosition(p) : new ConstantPositionProperty(p)
-          satelliteRef.current.name = data.name
-          if (satelliteRef.current.label) satelliteRef.current.label.text = new ConstantProperty(`${data.name}  ·  ${data.satellite_id}`)
-        }
       } catch {
         if (!signal.aborted) setPositionError('Satellite position is unavailable.')
       } finally {
@@ -733,12 +800,13 @@ export default function App() {
   }, [selectedId, dataSource, timeBucket])
 
   useEffect(() => {
-    const camera = viewerRef.current?.camera
-    if (!camera || reducedMotion || !follow || !position || position.satellite_id !== selectedId) return
+    const viewer = viewerRef.current
+    if (!viewer || reducedMotion || !follow || !position || position.satellite_id !== selectedId) return
+    const { camera } = viewer
     const destination = Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400))
     camera.flyTo({ destination, duration: speed === 1 ? 1.3 : 0.8 })
-    return () => camera.cancelFlight()
-  }, [follow, position, selectedId, speed, reducedMotion])
+    return () => { if (!viewer.isDestroyed()) camera.cancelFlight() }
+  }, [follow, position, selectedId, speed, reducedMotion, globeAttempt])
 
   useEffect(() => {
     const viewer = viewerRef.current
@@ -749,7 +817,82 @@ export default function App() {
     return () => {
       if (!viewer.isDestroyed()) Object.assign(controls, { inertiaSpin, inertiaTranslate, inertiaZoom })
     }
-  }, [reducedMotion])
+  }, [reducedMotion, globeAttempt])
+
+  useEffect(() => {
+    setSatelliteVisibilityMessage('')
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const { scene, camera, clock } = viewer
+    const point = new Cartesian3()
+    const windowPoint = new Cartesian2()
+    const sightline = new Ray()
+    let lastCheck = -Infinity
+    let lastMessage = ''
+    return scene.postRender.addEventListener(() => {
+      const now = performance.now()
+      if (now - lastCheck < 150) return
+      lastCheck = now
+
+      let message = ''
+      const satellite = satelliteRef.current?.position?.getValue(clock.currentTime, point)
+      if (satellite && scene.mode !== SceneMode.MORPHING) {
+        const projected = SceneTransforms.worldToWindowCoordinates(scene, satellite, windowPoint)
+        const { clientWidth, clientHeight } = scene.canvas
+        const outsideCanvas = !projected || projected.x < 0 || projected.y < 0 ||
+          projected.x > clientWidth || projected.y > clientHeight
+        if (outsideCanvas) message = 'Selected satellite is off-screen.'
+        if (scene.mode === SceneMode.SCENE3D) {
+          Cartesian3.clone(camera.positionWC, sightline.origin)
+          Cartesian3.subtract(satellite, sightline.origin, sightline.direction)
+          const distance = Cartesian3.magnitude(sightline.direction)
+          if (distance > 0) {
+            Cartesian3.divideByScalar(sightline.direction, distance, sightline.direction)
+            if (Cartesian3.dot(sightline.direction, camera.directionWC) <= 0) message = 'Selected satellite is off-screen.'
+            const earth = IntersectionTests.rayEllipsoid(sightline, scene.globe.ellipsoid)
+            if (earth && earth.start < distance && earth.stop > 0) message = 'Selected satellite is behind Earth.'
+          }
+        }
+      }
+      if (message !== lastMessage) {
+        lastMessage = message
+        setSatelliteVisibilityMessage(message)
+      }
+    })
+  }, [orbitKey, globeAttempt, globeError])
+
+  const findSatellite = () => {
+    const viewer = viewerRef.current
+    if (!viewer || !selectedPosition) return
+    const { scene, camera, clock } = viewer
+    if (scene.mode === SceneMode.MORPHING) scene.completeMorph()
+    const point = satelliteRef.current?.position?.getValue(clock.currentTime) ??
+      Cartesian3.fromArray(selectedPosition.ecef_km.map((km) => km * 1000))
+    let destination = Cartesian3.multiplyByScalar(point, 2.4, new Cartesian3())
+    if (scene.mode === SceneMode.SCENE2D) {
+      const ellipsoid = scene.globe.ellipsoid
+      const location = ellipsoid.cartesianToCartographic(point)
+      if (!location) return
+      destination = Cartesian3.fromRadians(location.longitude, location.latitude, 8_000_000, ellipsoid)
+    }
+    camera.flyTo({ destination, duration: reducedMotion ? 0 : 0.75 })
+  }
+
+  const retryGlobe = () => {
+    restoreGlobeFocus.current = true
+    mapPickingRef.current = false
+    setPickingStationLocation(false)
+    setGlobeReady(false)
+    setGlobeError('')
+    setBasemapReady(false)
+    setBasemapError('')
+    setImageryReady(false)
+    setImageryError('')
+    setCountryLabelsReady(false)
+    setCountryLabelsError('')
+    setTilesLoading(false)
+    setGlobeAttempt((attempt) => attempt + 1)
+  }
 
   const fitOrbit = () => {
     const viewer = viewerRef.current
@@ -815,7 +958,7 @@ export default function App() {
   const viewer = () => viewerRef.current
   return <main className={`app-shell ${globeOnly ? 'globe-only' : ''}`}>
     <div className="skip-links">
-      <a href="#orbit-map">Skip to orbit map</a>
+      <a href={globeReady ? '#orbit-map' : '#globe-status'}>Skip to orbit map</a>
       <a href="#information-tabs" onClick={(event) => {
         if (window.matchMedia('(max-width: 879px)').matches) {
           event.preventDefault()
@@ -845,7 +988,7 @@ export default function App() {
       <div className="top-actions">
         <SatelliteSwitcher satellites={satellites} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
           onSelect={(id) => { selectSatellite(id); setRightTab('object') }}/>
-        <button type="button" className="icon-button globe-view-button" aria-label="Globe view"
+        <button type="button" className="icon-button globe-view-button" aria-label="Globe view" disabled={!globeReady}
           aria-pressed={globeOnly} aria-controls="satellite-catalogue satellite-details"
           title={globeOnly ? 'Restore catalogue and details' : 'Hide catalogue and details'}
           onClick={() => setGlobeOnly((value) => !value)}>
@@ -860,42 +1003,50 @@ export default function App() {
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogNotice}
           selectedId={selectedId} favoriteIds={favoriteIds} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
       </aside>
-      <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={0} aria-label="Orbit map" aria-describedby="map-keyboard-help" onKeyDown={handleMapKeys}/>
+      <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help" onKeyDown={handleMapKeys}/>
         <p className="sr-only" id="map-keyboard-help">Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
-        {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
-        {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK THE MAP OR PRESS ENTER TO PICK ITS CENTER</div>}
-        <div className="map-toolbar" role="group" aria-label="Map controls">
-          <div className="map-controls map-view-controls">
-            <button type="button" aria-pressed={use2D} onClick={() => setUse2D(true)}>2D</button>
-            <button type="button" aria-pressed={!use2D} onClick={() => setUse2D(false)}>3D</button>
-            {reducedMotion ? <button type="button" disabled={!position || position.satellite_id !== selectedId} onClick={() => {
-              if (position) viewer()?.camera.flyTo({ destination: Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400)), duration: 0 })
-            }}>Center satellite</button> :
-              <button type="button" aria-pressed={follow} onClick={() => setFollow(!follow)}>Follow</button>}
-            <button type="button" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}>Fit orbit</button>
+        {!globeReady && <div className="globe-status" id="globe-status" tabIndex={-1}>
+          <StatusMessage message={globeError || 'Starting the globe…'} error={Boolean(globeError)}/>
+          {globeError && <button ref={retryGlobeButton} type="button" className="filter" onClick={retryGlobe}>Retry globe</button>}
+        </div>}
+        {globeReady && <>
+          {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
+          {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK THE MAP OR PRESS ENTER TO PICK ITS CENTER</div>}
+          <div className="map-toolbar" role="group" aria-label="Map controls">
+            <div className="map-controls map-view-controls">
+              <button type="button" aria-pressed={use2D} onClick={() => setUse2D(true)}>2D</button>
+              <button type="button" aria-pressed={!use2D} onClick={() => setUse2D(false)}>3D</button>
+              {!reducedMotion && <button type="button" aria-pressed={follow} onClick={() => setFollow(!follow)}>Follow</button>}
+              <button type="button" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}>Fit orbit</button>
+            </div>
+            <div className="map-controls">
+              <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button>
+              <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button>
+              <button type="button" title="Reset view" aria-label="Reset view" onClick={() => viewer()?.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })}><LocateFixed size={16}/></button>
+              <button type="button" className="find-satellite" disabled={!selectedPosition} onClick={findSatellite}>Find satellite</button>
+            </div>
           </div>
-          <div className="map-controls">
-            <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button>
-            <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button>
-            <button type="button" title="Reset view" aria-label="Reset view" onClick={() => viewer()?.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })}><LocateFixed size={16}/></button>
+          <div className="map-footer">
+            <div className="map-legend">
+              <span><i className="legend-dot"/> POSITION</span>
+              <span><i className="legend-line" style={{ backgroundColor: orbitColors.past }}/> PAST</span>
+              <span><i className="legend-line" style={{ backgroundColor: orbitColors.upcoming }}/> UPCOMING</span>
+              {groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}
+              <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
+                <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> Ground track
+              </button>
+            </div>
+            <div className="map-status">
+              <StatusMessage message={satelliteVisibilityMessage}/>
+              <div className="map-imagery-status">
+                <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
+                {mapError && <button type="button" className="filter" onClick={retryGlobe}>Retry map imagery</button>}
+              </div>
+              <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
+            </div>
+            <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
           </div>
-        </div>
-        <div className="map-footer">
-          <div className="map-legend">
-            <span><i className="legend-dot"/> POSITION</span>
-            <span><i className="legend-line" style={{ backgroundColor: orbitColors.past }}/> PAST</span>
-            <span><i className="legend-line" style={{ backgroundColor: orbitColors.upcoming }}/> UPCOMING</span>
-            {groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}
-            <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
-              <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> Ground track
-            </button>
-          </div>
-          <div className="map-status">
-            <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
-            <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
-          </div>
-          <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
-        </div>
+        </>}
       </div>
       <aside id="satellite-details" aria-label="Satellite details" tabIndex={-1}
         className={`sidebar right-panel ${mobilePanel === 'details' ? 'mobile-panel-open' : ''}`}>
@@ -993,7 +1144,7 @@ export default function App() {
         </div>
         <div role="tabpanel" id="panel-observation" aria-labelledby="tab-observation" hidden={rightTab !== 'observation'} tabIndex={0}>{rightTab === 'observation' && <>
           <div className="detail-top"><span className="eyebrow">OBSERVATION POINT</span></div><h2 className="tab-heading">Ground stations</h2><p className="tab-description">Choose an observer location to calculate when {selectedSatellite?.name??'the selected satellite'} rises above the horizon.</p>
-          <button ref={mapPickButton} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;mapPickingRef.current=next;setPickingStationLocation(next);if(next)globeEl.current?.focus()}}><MapPin size={15}/>{pickingStationLocation?'CLICK THE GLOBE TO SET LOCATION':'PICK LOCATION ON MAP'}</button>
+          <button ref={mapPickButton} disabled={!globeReady} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;mapPickingRef.current=next;setPickingStationLocation(next);if(next)globeEl.current?.focus()}}><MapPin size={15}/>{pickingStationLocation?'CLICK THE GLOBE TO SET LOCATION':'PICK LOCATION ON MAP'}</button>
           <div className="position-card observer-card"><label className="station-label">ACTIVE STATION<select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {station.latitude.toFixed(2)}°, {station.longitude.toFixed(2)}°</option>)}</select></label>
             <StatusMessage message={stationsLoading ? 'Loading observer locations…' : stationsError || (groundStations.length === 0 ? 'No observer locations saved.' : '')} error={Boolean(stationsError)}/>
             {groundStationId!==''&&(()=>{const station=groundStations.find((item)=>item.id===groundStationId);return station?<div className="station-summary"><MapPin size={15}/><span><strong>{station.name}</strong><small>{station.latitude.toFixed(4)}°, {station.longitude.toFixed(4)}° · min elevation {station.min_elevation_deg}°</small></span><button className="station-delete" type="button" aria-label={`Delete ${station.name}`} title="Delete station" onClick={()=>deleteGroundStation(station.id)}><Trash2 size={15}/></button></div>:null})()}

@@ -58,8 +58,8 @@ Updated: 2026-12-14
 - [x] Add a country-name label overlay toggle using an ArcGIS country/place reference layer over the basemap.
 - [ ] **Smooth out playback** — Profile scrubbing and 300× playback, then reuse orbit geometry where possible to reduce stutter.
 - [ ] **Make the map easier to read** — Make the selected satellite easier to spot, improve orbit contrast on light and dark basemaps, and keep controls clear of the globe on small screens.
-- [ ] **Keep the selected satellite in context** — Indicate when the selected satellite is off-screen or behind Earth, and provide a one-tap **Find satellite** action that brings it into view.
-- [ ] **Recover from map failures** — Keep the catalogue, simulation clock, and orbital details usable when WebGL or map tiles fail. Show what went wrong and offer a retry for the globe.
+- [x] **Keep the selected satellite in context** — Indicate when the selected satellite is off-screen or behind Earth, and provide a one-tap **Find satellite** action that brings it into view.
+- [x] **Recover from map failures** — Keep the catalogue, simulation clock, and orbital details usable when WebGL or map tiles fail. Show what went wrong and offer a retry for the globe.
 - [ ] **Make the orbit legend readable without relying on color** — Use distinct line styles for past and upcoming track segments, show each style in the legend, and explain the direction-of-travel marker.
 - [ ] **Render the spacecraft above its tracks** — Keep the selected spacecraft marker and label in front wherever its orbit or ground track overlaps them. Preserve globe occlusion when the spacecraft is behind Earth.
 - [x] **Consolidate the map controls** — Group **2D / 3D**, **Follow**, and **Fit orbit** in one map toolbar. Keep playback, speed, and **Return to now** together in the timeline.
@@ -116,9 +116,8 @@ Updated: 2026-12-14
 
 ## Suggested implementation order
 
-1. Improve globe failure recovery and add a **Find satellite** action.
-2. Give imagery more room and add mission collections to the catalogue.
-3. Profile scrubbing and 300× playback, then improve track readability and map contrast.
+1. Give imagery more room and add mission collections to the catalogue.
+2. Profile scrubbing and 300× playback, then improve track readability and map contrast.
 
 ## Notes
 
