@@ -31,6 +31,7 @@ import { ObjectHeader } from './panels/ObjectHeader'
 import { ObjectTab } from './panels/ObjectTab'
 import { ImagesTab } from './panels/ImagesTab'
 import { ObservationTab } from './panels/ObservationTab'
+import { PassAlertToasts } from './observation/PassAlerts'
 import { AboutTab } from './panels/AboutTab'
 
 export default function App() {
@@ -282,6 +283,7 @@ export default function App() {
     </nav>
     <Timeline clock={clock}/>
     <SettingsDialog ref={settingsDialog} settings={settings} status={globe}/>
+    <PassAlertToasts/>
     <Walkthrough open={walkthroughOpen && (globeReady || Boolean(globeError))} onClose={() => setWalkthroughOpen(false)}/>
   </main>
 }

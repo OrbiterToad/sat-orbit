@@ -40,7 +40,8 @@ export function ObservationTab({ stations, passes, satelliteName, globeReady, on
             : passWindow && passWindow.passes.length === 0 ? 'No pass above the elevation mask in 24h.' : ''
         )} error={Boolean(passError)}/>
         {!passLoading && !passError && !!passWindow?.passes.length &&
-          <UpcomingPasses predictions={passWindow.passes} at={simulationTime}/>}
+          <UpcomingPasses predictions={passWindow.passes} at={simulationTime}
+            alertContext={{ satelliteName: satelliteName ?? 'Satellite', stationName: groundStations.find((station) => station.id === groundStationId)?.name ?? 'your location' }}/>}
       </div>
     </div>
     {!showStationForm && <StatusMessage message={stationActionError} error={Boolean(stationActionError)}/>}
