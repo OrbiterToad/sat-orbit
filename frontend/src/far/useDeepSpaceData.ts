@@ -75,14 +75,9 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
         const ids = deepSelectedId === null ? [] : [deepSelectedId]
         for (const id of ids) {
           if (deepTrajectories.get(id)?.window === windowKey) continue
-          try {
-            const trajectory = await getJson<DeepTrajectoryResponse>(`${API}/deep-space/spacecraft/${id}/trajectory?at=${at}`)
-            if (signal.aborted) return
-            setDeepTrajectories((current) => new Map(current).set(id, { series: toHelioSeries(trajectory), fetchedAt: trajectory.fetched_at, window: windowKey }))
-          } catch (error) {
-            if (signal.aborted) return
-            if (error instanceof Error && error.message === '503') throw error
-          }
+          const trajectory = await getJson<DeepTrajectoryResponse>(`${API}/deep-space/spacecraft/${id}/trajectory?at=${at}`)
+          if (signal.aborted) return
+          setDeepTrajectories((current) => new Map(current).set(id, { series: toHelioSeries(trajectory), fetchedAt: trajectory.fetched_at, window: windowKey }))
         }
       } catch {
         if (!signal.aborted) setDeepDataError('JPL Horizons data is temporarily unavailable.')
