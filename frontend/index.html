@@ -1,2 +1,38 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#070b12"/><title>sat-orbit</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#070b12"/>
+<title>sat-orbit</title>
+<script>
+  // Wake the API while the globe bundle downloads; the app reuses this first health check.
+  (function () {
+    var api = String(__SAT_ORBIT_API__).replace(/\/$/, '')
+    try {
+      window.__satOrbitHealth = fetch(api + '/health', { cache: 'no-store' })
+        .then(function (response) { return response.ok }, function () { return false })
+    } catch (error) { /* The app checks again on its own. */ }
+  })()
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"/>
+<style>
+  /* Shown until the app renders, so the first paint does not wait for the globe bundle. */
+  html,body{margin:0;background:#070b12;color:#e7edf7}
+  .boot-screen{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;font-family:'DM Sans',system-ui,sans-serif;text-align:center}
+  .boot-screen strong{font:700 1.5rem 'Space Grotesk','DM Sans',system-ui,sans-serif;letter-spacing:-.6px}
+  .boot-screen strong span{color:#d8fa68}
+  .boot-screen p{margin:0;color:#9eabb9;font-size:.875rem}
+  .boot-bar{width:180px;height:3px;overflow:hidden;border-radius:2px;background:#1d2833}
+  .boot-bar i{display:block;width:40%;height:100%;background:#d8fa68;animation:boot-slide 1.2s ease-in-out infinite}
+  @keyframes boot-slide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+  @media(prefers-reduced-motion:reduce){.boot-bar i{animation:none;width:100%;opacity:.5}}
+</style>
+</head>
+<body>
+<div id="root"><div class="boot-screen" role="status"><strong>sat<span>·</span>orbit</strong><div class="boot-bar" aria-hidden="true"><i></i></div><p>Loading the globe…</p></div></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
