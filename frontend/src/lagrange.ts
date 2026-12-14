@@ -202,7 +202,8 @@ export class LagrangeScene {
       }
     }
 
-    for (const spacecraft of data.list) {
+    // Only the selected spacecraft is drawn; the others would clutter the view.
+    for (const spacecraft of data.list.filter((item) => item.id === data.selectedId)) {
       const series = data.trajectories.get(spacecraft.id)
       if (!series?.positions.length) continue
       const selected = spacecraft.id === data.selectedId

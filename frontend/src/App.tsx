@@ -981,9 +981,8 @@ export default function App() {
           if (signal.aborted) return
           if (halo) setHalos((current) => ({ ...current, [halo.libration_point]: halo }))
         }
-        // Selected spacecraft first, then the others for their markers and faint paths.
-        const ids = lagrangeList.spacecraft.map((item) => item.id)
-          .sort((a, b) => Number(b === (farTarget.kind === 'spacecraft' ? farTarget.id : null)) - Number(a === (farTarget.kind === 'spacecraft' ? farTarget.id : null)))
+        // Only the selected spacecraft is drawn, so only its trajectory is needed.
+        const ids = farTarget.kind === 'spacecraft' ? [farTarget.id] : []
         for (const id of ids) {
           if (lagrangeTrajectories.get(id)?.window === windowKey) continue
           try {
@@ -1073,8 +1072,7 @@ export default function App() {
           if (signal.aborted) return
           setPlanetOrbits(data.orbits)
         }
-        const ids = (deepList?.spacecraft ?? []).map((item) => item.id)
-          .sort((a, b) => Number(b === deepSelectedId) - Number(a === deepSelectedId))
+        const ids = deepSelectedId === null ? [] : [deepSelectedId]
         for (const id of ids) {
           if (deepTrajectories.get(id)?.window === windowKey) continue
           try {

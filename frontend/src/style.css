@@ -229,3 +229,4 @@
 .lagrange-note{color:#8593a3!important;font-size:.75rem!important;margin:10px 0 0!important}.lagrange-buttons{display:flex;flex-wrap:wrap;gap:5px}.back-to-earth{margin-top:14px;width:100%;min-height:36px}
 .about-card h3 svg{vertical-align:-2px;margin-right:4px}
 .frame-label{position:absolute;left:20px;top:100px;max-width:calc(100% - 40px);z-index:2;display:flex;flex-direction:column;gap:3px;padding:8px 11px;border:1px solid #26323e;border-radius:6px;background:#0b121cf2;color:#d8e6a8;font:600 .8125rem 'DM Sans',sans-serif}.frame-label span{color:#8796a6;font:.75rem 'DM Mono';font-weight:400}
+.far-label{color:#f2c16b}
