@@ -765,11 +765,6 @@ export default function App() {
       <aside className="sidebar left-panel">
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogNotice}
           selectedId={selectedId} favoriteIds={favoriteIds} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
-        <div className="sidebar-bottom"><div className="data-status"><span className="status-icon"><Database size={15}/></span><div><b>ORBITAL DATA</b><small>{position ? `${position.tle_stale?'STALE TLE':position.is_demo?'SAMPLE TLE':'CELESTRAK TLE'} · ${position.tle_age_hours.toFixed(1)}h` : 'Connecting to orbital data'}</small></div><label className="source-select-wrap"><span className="sr-only">Orbital data source</span><select aria-label="Orbital data source" value={dataSource} onChange={(event)=>{
-          preferredSource.current = event.target.value as typeof dataSource
-          setDataSource(preferredSource.current)
-          setCatalogNotice('')
-        }}><option value="auto">AUTO</option><option value="sample">SAMPLE</option><option value="celestrak">CELESTRAK</option></select></label><span className="status-dot"/></div><div className="source-note">Positions are predictions based on orbital elements, not live satellite telemetry.</div></div>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={0} aria-label="Orbit map" aria-describedby="map-keyboard-help" onKeyDown={handleMapKeys}/>
         <p className="sr-only" id="map-keyboard-help">Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
@@ -900,6 +895,18 @@ export default function App() {
             {orbitalElements && <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
               {orbitalElements.is_demo ? 'SATNOGS SAMPLE' : 'CELESTRAK'} <i/> SGP4
             </div>}
+            <label className="source-select-wrap">
+              <span>Orbital data source</span>
+              <select value={dataSource} onChange={(event) => {
+                preferredSource.current = event.target.value as typeof dataSource
+                setDataSource(preferredSource.current)
+                setCatalogNotice('')
+              }}>
+                <option value="auto">Auto</option>
+                <option value="sample">Sample</option>
+                <option value="celestrak">CelesTrak</option>
+              </select>
+            </label>
           </section>
           <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
           <section className="about-card"><h3>Marker scale and prediction limits</h3><p>The marker is sized for visibility on your screen. Its size and glow don’t represent the spacecraft’s dimensions or the uncertainty of its position. The ground track shows where the predicted path passes over Earth.</p><p>A TLE describes an orbit at a reference time called its epoch. Predictions tend to become less reliable farther from that time, and a maneuver after the epoch can shift the actual path. The app shows the TLE’s age and flags old elements. See <a href="https://ssd.jpl.nasa.gov/horizons/manual.html" target="_blank" rel="noreferrer">NASA JPL’s prediction guidance</a>.</p></section>
