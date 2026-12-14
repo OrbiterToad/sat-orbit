@@ -60,18 +60,14 @@ export function createDirectionArrow(scene: Scene, { samples, times }: OrbitTrac
   context.lineTo(25, 10)
   context.lineTo(3, 18)
   context.closePath()
-  context.fillStyle = '#a4dbe8'
+  context.fillStyle = orbitColors.upcoming
   context.fill()
-  context.strokeStyle = '#162333'
-  context.lineWidth = 2
-  context.lineJoin = 'round'
-  context.stroke()
 
   const collection = new BillboardCollection({ scene })
   const triangle = collection.add({
-    image, position: Cartesian3.ZERO, width: 14, height: 10, show: false,
-    color: Color.WHITE.withAlpha(0.85),
-    scaleByDistance: new NearFarScalar(400_000, 1, 24_000_000, 0.55),
+    image, position: Cartesian3.ZERO, width: 22, height: 16, show: false,
+    color: Color.WHITE,
+    scaleByDistance: new NearFarScalar(400_000, 1, 24_000_000, 0.75),
   })
   const before = new Cartesian3()
   const after = new Cartesian3()
