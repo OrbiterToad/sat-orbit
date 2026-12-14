@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PassSkyChart, type SkyPoint } from './PassSkyChart'
 
 export type PassPrediction = {
   rise_time: string
@@ -7,6 +8,7 @@ export type PassPrediction = {
   max_elevation_deg: number
   azimuth_at_peak_deg: number
   already_visible_at_start?: boolean
+  sky_path?: SkyPoint[]
 }
 
 const utcTime = new Intl.DateTimeFormat('en-GB', {
@@ -66,6 +68,7 @@ export function UpcomingPasses({ predictions, at }: { predictions: PassPredictio
             <dt>Peak azimuth</dt><dd>{pass.azimuth_at_peak_deg.toFixed(1)}°</dd>
             <dt>Set</dt><dd>{pass.set_time ? <PassTime value={pass.set_time}/> : 'Beyond window'}</dd>
           </dl>
+          {pass.sky_path && <PassSkyChart path={pass.sky_path} peakElevation={pass.max_elevation_deg} peakAzimuth={pass.azimuth_at_peak_deg} sets={pass.set_time !== null} alreadyUp={pass.already_visible_at_start} at={current}/>}
         </li>)}
       </ol>
     </> : <p className="pass-result">No passes meet this minimum peak elevation.</p>}

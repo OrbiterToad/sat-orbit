@@ -249,3 +249,17 @@
 .startup-retry{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin-top:12px;background:#101822;color:#dce4ec}
 @media(max-width:879px){.startup-status{top:96px;left:16px}}
 @media(prefers-reduced-motion:reduce){.startup-spinner{animation:none}.startup-progress span{transition:none}}
+.pass-sky{margin:8px 0 0;display:grid;grid-template-columns:104px 1fr;align-items:center;gap:10px}
+.pass-sky svg{width:104px;height:104px;display:block;overflow:visible}
+.pass-sky text{fill:#8796a6;font:8px 'DM Mono',monospace}
+.pass-sky .pass-sky-north{fill:#d9ef91}
+.pass-sky-horizon{fill:#0d151e;stroke:#3a4757;stroke-width:1}
+.pass-sky-ring{fill:none;stroke:#26313d;stroke-width:.75}
+.pass-sky-path{fill:none;stroke:#d8fa68;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pass-sky-arrow{fill:#d8fa68}
+.pass-sky-rise{fill:#0d151e;stroke:#d8fa68;stroke-width:1.5}
+.pass-sky-peak{fill:#d8fa68}
+.pass-sky-now{fill:#fff;stroke:#d8fa68;stroke-width:1.5}
+.pass-sky figcaption{display:grid;gap:3px;color:#aab8c6;font:.75rem/1.45 'DM Sans',sans-serif}
+.pass-sky figcaption b{color:#e7edf7;font-weight:600}
+.pass-sky-live{color:#d9ef91}

@@ -112,6 +112,8 @@ def orbit_at(tle, start: datetime, minutes: int, step_seconds: int) -> list[dict
     )
     return [{**metadata, **_position_sample(*sample)} for sample in samples]
 
+MAX_SKY_PATH_POINTS = 90
+
 def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, step_seconds: int = 60) -> list[dict]:
     if start.tzinfo is None:
         start = start.replace(tzinfo=timezone.utc)
@@ -135,29 +137,56 @@ def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, ste
     elevations = np.degrees(np.arctan2(up, np.hypot(east, north)))
     samples = list(zip(times, azimuths.tolist(), elevations.tolist()))
 
-    def crossing_time(first, second):
+    def crossing(first, second):
         fraction = (threshold - first[2]) / (second[2] - first[2])
-        return first[0] + timedelta(seconds=(second[0] - first[0]).total_seconds() * fraction)
+        turn = (second[1] - first[1] + 180) % 360 - 180
+        when = first[0] + timedelta(seconds=(second[0] - first[0]).total_seconds() * fraction)
+        return when, (first[1] + turn * fraction) % 360, threshold
+
+    def sky_point(sample):
+        return {"time": sample[0].isoformat().replace("+00:00", "Z"), "azimuth_deg": round(sample[1], 1), "elevation_deg": round(sample[2], 1)}
+
+    def sky_path(points):
+        # Keep long passes (for example a GEO satellite that never sets) small.
+        if len(points) > MAX_SKY_PATH_POINTS:
+            stride = (len(points) - 1) / (MAX_SKY_PATH_POINTS - 1)
+            points = [points[round(index * stride)] for index in range(MAX_SKY_PATH_POINTS)]
+        return [sky_point(point) for point in points]
+
+    def finish(path, ongoing):
+        return {
+            "rise_time": rise.isoformat().replace("+00:00", "Z"), "peak_time": peak[0].isoformat().replace("+00:00", "Z"),
+            "set_time": None if ongoing else path[-1][0].isoformat().replace("+00:00", "Z"),
+            "max_elevation_deg": round(peak[2], 1), "azimuth_at_peak_deg": round(peak[1], 1),
+            "rise_azimuth_deg": round(path[0][1], 1), "set_azimuth_deg": None if ongoing else round(path[-1][1], 1),
+            "ongoing": ongoing, "already_visible_at_start": already_visible_at_start, "sky_path": sky_path(path),
+        }
 
     passes = []
     in_pass = samples[0][2] >= threshold
     already_visible_at_start = in_pass
     rise = start if in_pass else None
     peak = samples[0] if in_pass else None
+    path = [samples[0]] if in_pass else []
     for previous, current in zip(samples, samples[1:]):
         if not in_pass and previous[2] < threshold <= current[2]:
             in_pass = True
-            rise = crossing_time(previous, current)
+            entry = crossing(previous, current)
+            rise = entry[0]
             peak = current
+            path = [entry]
         if in_pass and peak and current[2] > peak[2]:
             peak = current
         if in_pass and previous[2] >= threshold > current[2]:
-            setting = crossing_time(previous, current)
-            passes.append({"rise_time": rise.isoformat().replace("+00:00", "Z"), "peak_time": peak[0].isoformat().replace("+00:00", "Z"), "set_time": setting.isoformat().replace("+00:00", "Z"), "max_elevation_deg": round(peak[2], 1), "azimuth_at_peak_deg": round(peak[1], 1), "ongoing": False, "already_visible_at_start": already_visible_at_start})
+            path.append(crossing(previous, current))
+            passes.append(finish(path, False))
             in_pass = False
             already_visible_at_start = False
             rise = None
             peak = None
+            path = []
+        elif in_pass:
+            path.append(current)
     if in_pass and rise and peak:
-        passes.append({"rise_time": rise.isoformat().replace("+00:00", "Z"), "peak_time": peak[0].isoformat().replace("+00:00", "Z"), "set_time": None, "max_elevation_deg": round(peak[2], 1), "azimuth_at_peak_deg": round(peak[1], 1), "ongoing": True, "already_visible_at_start": already_visible_at_start})
+        passes.append(finish(path, True))
     return passes
