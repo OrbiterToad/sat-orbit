@@ -249,3 +249,5 @@
 .startup-retry{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin-top:12px;background:#101822;color:#dce4ec}
 @media(max-width:879px){.startup-status{top:96px;left:16px}}
 @media(prefers-reduced-motion:reduce){.startup-spinner{animation:none}.startup-progress span{transition:none}}
+.use-location-button:disabled{opacity:.7;cursor:progress}
+.use-location-message{margin:-6px 0 14px}

@@ -1,6 +1,7 @@
 import { Activity, LocateFixed, MapPin, Radio, Trash2 } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import { UpcomingPasses } from '../UpcomingPasses'
+import { UseMyLocationButton } from './UseMyLocationButton'
 import type { GroundStations } from '../observation/useGroundStations'
 import type { PassPredictions } from '../observation/usePassPredictions'
 
@@ -23,6 +24,7 @@ export function ObservationTab({ stations, passes, satelliteName, globeReady, on
   return <>
     <h2 className="tab-heading">Ground stations</h2><p className="tab-description">Choose an observer location to calculate when {satelliteName??'the selected satellite'} rises above the horizon.</p>
     <button ref={mapPickButton} disabled={!globeReady} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;setPicking(next);if(next)onStartPicking()}}><MapPin size={15}/>{pickingStationLocation?'Click the globe to set location':'Pick location on map'}</button>
+    <UseMyLocationButton stations={stations}/>
     <div className="position-card observer-card"><label className="station-label">Active station<select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {station.latitude.toFixed(2)}°, {station.longitude.toFixed(2)}°</option>)}</select></label>
       <StatusMessage message={stationsLoading ? 'Loading observer locations…' : stationsError || (groundStations.length === 0 ? 'No observer locations saved.' : '')} error={Boolean(stationsError)}/>
       {groundStationId!==''&&(()=>{const station=groundStations.find((item)=>item.id===groundStationId);return station?<div className="station-summary"><MapPin size={15}/><span><strong>{station.name}</strong><small>{station.latitude.toFixed(4)}°, {station.longitude.toFixed(4)}° · min elevation {station.min_elevation_deg}°</small></span><button className="station-delete" type="button" aria-label={`Delete ${station.name}`} title="Delete station" onClick={()=>deleteGroundStation(station.id)}><Trash2 size={15}/></button></div>:null})()}

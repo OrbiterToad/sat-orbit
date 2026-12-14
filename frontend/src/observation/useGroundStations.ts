@@ -76,15 +76,22 @@ export function useGroundStations({ initialStationId, serverEpoch, serverWaiting
     setPickingStationLocation(picking)
   }
 
+  /** Saves a new observer location and makes it the active one. */
+  const addStation = async ({ name, latitude, longitude }: { name: string; latitude: number; longitude: number }) => {
+    const response = await fetch(`${API}/groundstations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, latitude, longitude, altitude_m: 0, min_elevation_deg: 10 }) })
+    if (!response.ok) throw new Error(`Could not save station (${response.status})`)
+    const station: GroundStation = await response.json()
+    setGroundStations((items) => [...items, station].sort((a,b)=>a.name.localeCompare(b.name)))
+    setGroundStationId(station.id)
+    return station
+  }
+
   const saveGroundStation = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setStationActionError('')
     try {
-      const response = await fetch(`${API}/groundstations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: stationName, latitude: Number(stationLatitude), longitude: Number(stationLongitude), altitude_m: 0, min_elevation_deg: 10 }) })
-      if (!response.ok) throw new Error(`Could not save station (${response.status})`)
-      const station: GroundStation = await response.json()
-      setGroundStations((items) => [...items, station].sort((a,b)=>a.name.localeCompare(b.name)))
-      setGroundStationId(station.id); setStationName(''); setStationLatitude(''); setStationLongitude(''); setShowStationForm(false)
+      await addStation({ name: stationName, latitude: Number(stationLatitude), longitude: Number(stationLongitude) })
+      setStationName(''); setStationLatitude(''); setStationLongitude(''); setShowStationForm(false)
     } catch (e) { setStationActionError(e instanceof Error ? e.message : 'Unable to save ground station.') }
   }
 
@@ -103,7 +110,7 @@ export function useGroundStations({ initialStationId, serverEpoch, serverWaiting
     groundStations, activeGroundStation, groundStationId, setGroundStationId, stationsLoading, stationsError, stationActionError,
     showStationForm, setShowStationForm, stationName, setStationName, stationLatitude, setStationLatitude, stationLongitude, setStationLongitude,
     pickingStationLocation, mapPickingRef, setPicking, pickStation, mapPickButton, stationNameInput,
-    saveGroundStation, deleteGroundStation,
+    addStation, saveGroundStation, deleteGroundStation,
   }
 }
 
