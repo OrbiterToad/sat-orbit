@@ -3,7 +3,7 @@ import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, Callbac
 import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Minimize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
-import { loadPreferences, savePreferences } from './preferences'
+import { loadPreferences, savePreferences, simulationSpeeds } from './preferences'
 import { UpcomingPasses, type PassPrediction } from './UpcomingPasses'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, SatelliteShare, setSatelliteLinkParams } from './SatelliteShare'
@@ -11,7 +11,7 @@ import { SatelliteSwitcher } from './SatelliteSwitcher'
 import { satelliteDisplayName, type Satellite as CatalogueSatellite } from './satelliteSearch'
 import { formatLocalTime, SimulationTimePicker } from './SimulationTimePicker'
 
-type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
+type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; eccentricity?: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
 type MetadataResponse = { available: boolean; fetched_at: string; source: string; source_url: string; cache_stale?: boolean; metadata: DiscosMetadata | null }
 type MissionSummaryResponse = { summary: string | null; source_url: string | null }
@@ -159,7 +159,8 @@ export default function App() {
   const [stationsLoading, setStationsLoading] = useState(true)
   const [stationsError, setStationsError] = useState('')
   const [stationActionError, setStationActionError] = useState('')
-  const [groundStationId, setGroundStationId] = useState<number | ''>('')
+  const [activeGroundStation, setGroundStationId] = useState<number | ''>()
+  const groundStationId = activeGroundStation ?? ''
   const [showStationForm, setShowStationForm] = useState(false)
   const [stationName, setStationName] = useState('')
   const [stationLatitude, setStationLatitude] = useState('')
@@ -203,7 +204,7 @@ export default function App() {
   const [wallClock, setWallClock] = useState(() => Date.now())
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia(motionQuery).matches)
   const [isPlaying, setIsPlaying] = useState(() => !reducedMotion && !sharedSatellite?.time)
-  const [speed, setSpeed] = useState(1)
+  const [speed, setSpeed] = useState(initialPreferences.simulationSpeed)
   orbitTrackRef.current = orbitTrack
   playingRef.current = isPlaying && !reducedMotion
   speedRef.current = speed
@@ -216,10 +217,11 @@ export default function App() {
   useEffect(() => {
     savePreferences({
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack, showStars, showSun, showMoon,
-      showCountryLabels, darkBasemap, showSatelliteImagery, use2D,
+      showCountryLabels, darkBasemap, showSatelliteImagery, use2D, simulationSpeed: speed,
+      groundStationId: activeGroundStation ?? initialPreferences.groundStationId,
     })
   }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
-    showCountryLabels, darkBasemap, showSatelliteImagery, use2D])
+    showCountryLabels, darkBasemap, showSatelliteImagery, use2D, speed, activeGroundStation, initialPreferences])
 
   const selectSatellite = useCallback((id: number) => {
     const fromMobileCatalogue = window.matchMedia('(max-width: 879px)').matches &&
@@ -257,8 +259,10 @@ export default function App() {
   const sliderOffset = Math.max(-1800, Math.min(1800, scrubberOffset))
   const markerPercent = ((sliderOffset + 1800) / 3600) * 100
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
-  const orbitalElements = position?.satellite_id === selectedId ? position : selectedSatellite
-  const positionMessage = positionError || (position ? '' : 'Calculating position…')
+  const selectedPosition = position?.satellite_id === selectedId ? position : null
+  const orbitalElements = selectedPosition ?? selectedSatellite
+  const orbitalParameters = selectedPosition?.orbital_parameters
+  const positionMessage = positionError || (selectedPosition ? '' : 'Calculating position…')
   const orbitKey = `${selectedId}:${dataSource}`
   const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
@@ -424,9 +428,15 @@ export default function App() {
       basemap.dark.show = !satelliteImageryVisible && darkBasemap
     }
     if (showCountryLabels && countryLabelsLayerRef.current) viewer.imageryLayers.raiseToTop(countryLabelsLayerRef.current)
-    if (use2D && viewer.scene.mode === SceneMode.SCENE3D) viewer.scene.morphTo2D(reducedMotion ? 0 : 1.2)
-    if (!use2D && viewer.scene.mode === SceneMode.SCENE2D) viewer.scene.morphTo3D(reducedMotion ? 0 : 1.2)
-  }, [darkBasemap, showSatelliteImagery, showCountryLabels, use2D, imageryReady, reducedMotion])
+  }, [darkBasemap, showSatelliteImagery, showCountryLabels, imageryReady])
+
+  useEffect(() => {
+    const scene = viewerRef.current?.scene
+    if (!scene) return
+    if (scene.mode === SceneMode.MORPHING) scene.completeMorph()
+    if (use2D && scene.mode !== SceneMode.SCENE2D) scene.morphTo2D(reducedMotion ? 0 : 1.2)
+    if (!use2D && scene.mode !== SceneMode.SCENE3D) scene.morphTo3D(reducedMotion ? 0 : 1.2)
+  }, [use2D, reducedMotion])
 
   useEffect(() => {
     showCountryLabelsRef.current = showCountryLabels
@@ -456,12 +466,14 @@ export default function App() {
     }).then((stations) => {
       if (alive) {
         setGroundStations(stations)
-        if (stations.length) setGroundStationId(stations[0].id)
+        const savedStation = initialPreferences.groundStationId
+        const availableStation = stations.find((station) => station.id === savedStation)
+        setGroundStationId(savedStation === '' ? '' : availableStation?.id ?? stations[0]?.id)
       }
     }).catch(() => { if (alive) setStationsError('Observer locations are unavailable.') })
       .finally(() => { if (alive) setStationsLoading(false) })
     return () => { alive = false }
-  }, [])
+  }, [initialPreferences.groundStationId])
 
   useEffect(() => {
     let alive = true
@@ -829,7 +841,22 @@ export default function App() {
         <p className="sr-only" id="map-keyboard-help">Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
         {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
         {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK THE MAP OR PRESS ENTER TO PICK ITS CENTER</div>}
-        <div className="map-controls"><button title="Zoom in" onClick={()=>viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button><button title="Zoom out" onClick={()=>viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button><span/><button title="Reset view" onClick={()=>viewer()?.camera.setView({destination: Cartesian3.fromDegrees(18,22,23_000_000)})}><LocateFixed size={16}/></button><button title="Fit orbital path" aria-label="Fit orbital path" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}><Maximize2 size={16}/></button></div>
+        <div className="map-toolbar" role="group" aria-label="Map controls">
+          <div className="map-controls map-view-controls">
+            <button type="button" aria-pressed={use2D} onClick={() => setUse2D(true)}>2D</button>
+            <button type="button" aria-pressed={!use2D} onClick={() => setUse2D(false)}>3D</button>
+            {reducedMotion ? <button type="button" disabled={!position || position.satellite_id !== selectedId} onClick={() => {
+              if (position) viewer()?.camera.flyTo({ destination: Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400)), duration: 0 })
+            }}>Center satellite</button> :
+              <button type="button" aria-pressed={follow} onClick={() => setFollow(!follow)}>Follow</button>}
+            <button type="button" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}>Fit orbit</button>
+          </div>
+          <div className="map-controls">
+            <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button>
+            <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button>
+            <button type="button" title="Reset view" aria-label="Reset view" onClick={() => viewer()?.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })}><LocateFixed size={16}/></button>
+          </div>
+        </div>
         <div className="map-footer">
           <div className="map-legend">
             <span><i className="legend-dot"/> POSITION</span>
@@ -837,13 +864,9 @@ export default function App() {
             <span><i className="legend-line" style={{ backgroundColor: orbitColors.upcoming }}/> UPCOMING</span>
             {groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}
             <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
-              <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> GROUND TRACK
+              <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> Ground track
             </button>
           </div>
-          {reducedMotion ? <button className="follow-button" disabled={!position || position.satellite_id !== selectedId} onClick={() => {
-            if (position) viewer()?.camera.flyTo({ destination: Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400)), duration: 0 })
-          }}><Crosshair size={15}/>CENTER SATELLITE</button> :
-            <button aria-pressed={follow} className={`follow-button ${follow?'following':''}`} onClick={()=>setFollow(!follow)}><Crosshair size={15}/>{follow?'FOLLOWING':'FOLLOW SATELLITE'}</button>}
           <div className="map-status">
             <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
             <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
@@ -853,20 +876,50 @@ export default function App() {
       </div>
       <aside id="satellite-details" aria-label="Satellite details" tabIndex={-1}
         className={`sidebar right-panel ${mobilePanel === 'details' ? 'mobile-panel-open' : ''}`}>
-        <nav className="detail-tabs" id="information-tabs" tabIndex={-1} role="tablist" aria-label="Information panels">
-          {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => setRightTab(id)}><Icon size={17}/></button>)}
-        </nav>
+        <div className="details-header">
+          <nav className="detail-tabs" id="information-tabs" tabIndex={-1} role="tablist" aria-label="Information panels">
+            {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => setRightTab(id)}><Icon size={17}/></button>)}
+          </nav>
+          {(rightTab === 'object' || rightTab === 'images') && <>
+            <div className="object-title">
+              <div>
+                <h1>{selectedSatellite ? satelliteDisplayName(selectedSatellite) : selectedPosition?.name ?? 'Satellite'}</h1>
+                <div className="object-sub">NORAD {selectedId} <i>·</i> {orbitalElements?.category ?? 'Satellite'}
+                  {orbitalElements?.is_demo && <> <i>·</i> Sample TLE</>}
+                  {orbitalElements?.tle_stale && <> <i>·</i> Stale TLE</>}
+                  {orbitalElements && !orbitalElements.tle_stale && orbitalElements.tle_age_hours > 24 && <> <i>·</i> Aging TLE</>}
+                </div>
+              </div>
+              {selectedSatellite && <SatelliteShare key={selectedId} name={satelliteDisplayName(selectedSatellite)}
+                satelliteId={selectedId} source={dataSource} currentTime={currentAnimationTime}/>}
+            </div>
+            <dl className="object-measurements">
+              <div><dt>Altitude</dt><dd>{selectedPosition ? `${selectedPosition.altitude_km.toFixed(1)} km` : '—'}</dd></div>
+              <div><dt>Speed</dt><dd>{selectedPosition ? `${selectedPosition.velocity_km_s.toFixed(2)} km/s` : '—'}</dd></div>
+              <div><dt>Orbit period</dt><dd>{orbitalParameters ? `${orbitalParameters.orbital_period_minutes.toFixed(1)} min` : '—'}</dd></div>
+            </dl>
+          </>}
+        </div>
         <div role="tabpanel" id="panel-object" aria-labelledby="tab-object" hidden={rightTab !== 'object'} tabIndex={0}>{rightTab === 'object' && <>
-          <div className="detail-top">
-            <span className="eyebrow">SELECTED OBJECT</span>
-            {selectedSatellite && <SatelliteShare key={selectedId} name={satelliteDisplayName(selectedSatellite)}
-              satelliteId={selectedId} source={dataSource} currentTime={currentAnimationTime}/>}
+          <div className="position-card">
+            <div className="card-head"><span><LocateFixed size={14}/> Predicted position</span><span className="live-text">SGP4</span></div>
+            <StatusMessage message={positionMessage} error={Boolean(positionError)}/>
+            <div className="coords-grid">
+              <div><small>Latitude</small><strong>{selectedPosition ? `${Math.abs(selectedPosition.latitude).toFixed(4)}° ${selectedPosition.latitude >= 0 ? 'N' : 'S'}` : '—'}</strong></div>
+              <div><small>Longitude</small><strong>{selectedPosition ? `${Math.abs(selectedPosition.longitude).toFixed(4)}° ${selectedPosition.longitude >= 0 ? 'E' : 'W'}` : '—'}</strong></div>
+            </div>
           </div>
-          <div className="object-title"><div className="large-orbit"><Satellite size={24}/></div><div><h1>{selectedSatellite ? satelliteDisplayName(selectedSatellite) : position?.name ?? 'Satellite'} <span>({selectedId})</span></h1><div className="object-sub"><span className="live-dot"/> {position?.tle_stale?'STALE TLE':position?.is_demo?'SAMPLE TLE':position&&position.tle_age_hours>24?'AGING TLE':'ORBITAL TRACKING'} <i>·</i> {selectedSatellite?.category??'SATELLITE'}</div></div></div>
           <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> MISSION & SPACECRAFT</span><span className="data-source-tag">ESA DISCOS</span></div><StatusMessage message={discosLoading ? 'Loading ESA metadata…' : discosError || (!discosMetadata?.available || !discosMetadata.metadata ? 'No ESA metadata record is available for this NORAD ID.' : '')} error={Boolean(discosError)}/>{!discosLoading && !discosError && discosMetadata?.available && discosMetadata.metadata && <><div className="metadata-grid"><div><small>MISSION</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>OBJECT TYPE</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>MASS</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>SHAPE</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>DIMENSIONS</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>LAUNCH</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>OPERATOR</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
           {selectedSatellite && <MissionSummary key={`${dataSource}:${selectedId}`} satelliteId={selectedId} dataSource={dataSource}/>}
-          <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> PREDICTED POSITION</span><span className="live-text">● SGP4</span></div><StatusMessage message={positionMessage} error={Boolean(positionError)}/><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>
-          <div className="section-label details-label">ORBITAL PARAMETERS</div><div className="metric-grid"><div className="metric"><small>INCLINATION</small><strong>{position?.orbital_parameters.inclination_deg.toFixed(2)??'—'}<span>°</span></strong></div><div className="metric"><small>ORBITAL PERIOD</small><strong>{position?.orbital_parameters.orbital_period_minutes.toFixed(1)??'—'} <span>min</span></strong></div><div className="metric"><small>APOGEE</small><strong>{position?.orbital_parameters.apogee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div><div className="metric"><small>PERIGEE</small><strong>{position?.orbital_parameters.perigee_altitude_km.toFixed(0)??'—'} <span>km</span></strong></div></div>
+          <section aria-labelledby="orbital-details-heading">
+            <h2 id="orbital-details-heading" className="section-label details-label">Orbital details</h2>
+            <dl className="metric-grid">
+              <div className="metric"><dt>Inclination</dt><dd>{orbitalParameters ? `${orbitalParameters.inclination_deg.toFixed(2)}°` : '—'}</dd><dd>Orbit tilt relative to Earth’s equator.</dd></div>
+              <div className="metric"><dt>Eccentricity</dt><dd>{orbitalParameters?.eccentricity?.toFixed(4) ?? '—'}</dd><dd>How elongated the orbit is. A circle has a value of 0.</dd></div>
+              <div className="metric"><dt>Apogee</dt><dd>{orbitalParameters ? `${orbitalParameters.apogee_altitude_km.toFixed(0)} km` : '—'}</dd><dd>Estimated altitude at the farthest point.</dd></div>
+              <div className="metric"><dt>Perigee</dt><dd>{orbitalParameters ? `${orbitalParameters.perigee_altitude_km.toFixed(0)} km` : '—'}</dd><dd>Estimated altitude at the closest point.</dd></div>
+            </dl>
+          </section>
         </>}</div>
         <div role="tabpanel" id="panel-images" aria-labelledby="tab-images" hidden={rightTab !== 'images'} tabIndex={0}>
           <section className="tle-card imagery-card">
@@ -982,7 +1035,16 @@ export default function App() {
         onClick={() => setMobilePanel((current) => current === 'details' ? null : 'details')}>Satellite details</button>
     </nav>
     <footer className="timeline" id="simulation-controls" tabIndex={-1}>
-      <div className="time-info"><Activity size={16}/><span>SIM TIME</span><button className="time-step" title="Back one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-60_000));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={()=>{if(isPlaying)setSimulationTime(currentAnimationTime());setIsPlaying(!isPlaying)}}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title="Forward one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+60_000));setIsPlaying(false)}}><SkipForward size={12}/></button><select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event)=>{setSimulationTime(currentAnimationTime());setSpeed(Number(event.target.value))}}><option value={1}>1×</option><option value={10}>10×</option><option value={60}>60×</option><option value={300}>300×</option></select></div>
+      <div className="time-info"><Activity size={16}/><span>SIM TIME</span><button className="time-step" title="Back one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-60_000));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={()=>{if(isPlaying)setSimulationTime(currentAnimationTime());setIsPlaying(!isPlaying)}}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title="Forward one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+60_000));setIsPlaying(false)}}><SkipForward size={12}/></button>
+        <select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event) => {
+          const nextSpeed = simulationSpeeds[event.currentTarget.selectedIndex]
+          if (nextSpeed === undefined) return
+          setSimulationTime(currentAnimationTime())
+          setSpeed(nextSpeed)
+        }}>
+          {simulationSpeeds.map((value) => <option key={value} value={value}>{value}×</option>)}
+        </select>
+      </div>
       <div className="timeline-track"><span className="tick-label start">− 30 MIN</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div>
         <input className="timeline-slider" aria-label={scrubberAnchor === null
           ? 'Simulation time within 30 minutes of now'
@@ -1017,7 +1079,6 @@ export default function App() {
       <label><span><strong>Dark basemap</strong><small>Use a dark map when satellite imagery is off.</small></span><input type="checkbox" checked={darkBasemap} onChange={(event)=>setDarkBasemap(event.target.checked)}/></label>
       <label><span><strong>Satellite imagery</strong><small>Use the ArcGIS World Imagery basemap.</small></span><input type="checkbox" checked={showSatelliteImagery} onChange={(event)=>setShowSatelliteImagery(event.target.checked)}/></label>
       <label><span><strong>Country labels</strong><small>Show country names and borders on the map.</small></span><input type="checkbox" checked={showCountryLabels} onChange={(event)=>setShowCountryLabels(event.target.checked)}/></label>
-      <label><span><strong>2D map</strong><small>Switch between flat and 3D globe views.</small></span><input type="checkbox" checked={use2D} onChange={(event)=>setUse2D(event.target.checked)}/></label>
       <label><span><strong>Star background</strong><small>Available in 3D; fades out in 2D.</small></span><input type="checkbox" checked={showStars} onChange={(event)=>setShowStars(event.target.checked)}/></label>
       <label><span><strong>Sun</strong><small>Show the Cesium Sun object in 3D.</small></span><input type="checkbox" checked={showSun} onChange={(event)=>setShowSun(event.target.checked)}/></label>
       <label><span><strong>Moon</strong><small>Show the Cesium Moon object in 3D.</small></span><input type="checkbox" checked={showMoon} onChange={(event)=>setShowMoon(event.target.checked)}/></label>

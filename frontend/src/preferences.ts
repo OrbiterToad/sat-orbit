@@ -2,12 +2,16 @@ const storageKey = 'sat-orbit.preferences'
 const previousBasemapKey = 'sat-orbit.basemap-style'
 
 export type DataSource = 'auto' | 'sample' | 'celestrak'
+export const simulationSpeeds = [1, 10, 60, 300] as const
+export type SimulationSpeed = (typeof simulationSpeeds)[number]
 
 const defaults = {
   selectedId: 25544,
   favoriteIds: [] as number[],
   recentIds: [] as number[],
   dataSource: 'auto' as DataSource,
+  groundStationId: undefined as number | '' | undefined,
+  simulationSpeed: 1 as SimulationSpeed,
   follow: true,
   showGroundTrack: false,
   showStars: true,
@@ -31,7 +35,7 @@ export function loadPreferences(): Preferences {
     if (!saved || typeof saved !== 'object') return preferences
     const values = saved as Record<string, unknown>
 
-    const { selectedId, dataSource } = values
+    const { selectedId, dataSource, groundStationId, simulationSpeed } = values
     if (typeof selectedId === 'number' && Number.isSafeInteger(selectedId) && selectedId > 0) {
       preferences.selectedId = selectedId
     }
@@ -47,9 +51,14 @@ export function loadPreferences(): Preferences {
     if (dataSource === 'auto' || dataSource === 'sample' || dataSource === 'celestrak') {
       preferences.dataSource = dataSource
     }
+    if (groundStationId === '' || (typeof groundStationId === 'number' && Number.isSafeInteger(groundStationId) && groundStationId > 0)) {
+      preferences.groundStationId = groundStationId
+    }
+    preferences.simulationSpeed = simulationSpeeds.find((speed) => speed === simulationSpeed) ?? defaults.simulationSpeed
     for (const key of Object.keys(defaults) as (keyof Preferences)[]) {
       const value = values[key]
-      if (key !== 'selectedId' && key !== 'dataSource' && key !== 'favoriteIds' && key !== 'recentIds' && typeof value === 'boolean') {
+      if (key !== 'selectedId' && key !== 'dataSource' && key !== 'favoriteIds' && key !== 'recentIds' &&
+          key !== 'groundStationId' && key !== 'simulationSpeed' && typeof value === 'boolean') {
         preferences[key] = value
       }
     }

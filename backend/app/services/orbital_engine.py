@@ -20,6 +20,7 @@ def orbital_parameters(tle) -> dict:
     earth_radius_km = 6378.137
     return {
         "inclination_deg": round(inclination, 4),
+        "eccentricity": eccentricity,
         "orbital_period_minutes": round(1440 / mean_motion_rev_day, 2),
         "apogee_altitude_km": round(semi_major_axis_km * (1 + eccentricity) - earth_radius_km, 1),
         "perigee_altitude_km": round(semi_major_axis_km * (1 - eccentricity) - earth_radius_km, 1),

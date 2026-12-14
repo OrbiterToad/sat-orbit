@@ -62,7 +62,7 @@ Updated: 2026-12-14
 - [ ] **Recover from map failures** — Keep the catalogue, simulation clock, and orbital details usable when WebGL or map tiles fail. Show what went wrong and offer a retry for the globe.
 - [ ] **Make the orbit legend readable without relying on color** — Use distinct line styles for past and upcoming track segments, show each style in the legend, and explain the direction-of-travel marker.
 - [ ] **Render the spacecraft above its tracks** — Keep the selected spacecraft marker and label in front wherever its orbit or ground track overlaps them. Preserve globe occlusion when the spacecraft is behind Earth.
-- [ ] **Consolidate the map controls** — Group **2D / 3D**, **Follow**, and **Fit orbit** in one map toolbar. Keep playback, speed, and **Return to now** together in the timeline.
+- [x] **Consolidate the map controls** — Group **2D / 3D**, **Follow**, and **Fit orbit** in one map toolbar. Keep playback, speed, and **Return to now** together in the timeline.
 - [x] **Add a distraction-free globe view** — Collapse both sidebars with one control while keeping the selected satellite, orbit, and timeline visible. Use the same control to restore the panels.
 
 ### Selection, dashboard and settings
@@ -72,19 +72,19 @@ Updated: 2026-12-14
 - [x] Increase small supporting text in the dashboard panels for readability.
 - [x] Add keyboard access for controls and tabs, and respect reduced-motion preferences.
 - [x] Save the selected satellite and map settings in browser local storage. Restore them on reload and fall back to an available satellite if the saved one is missing from the catalogue.
-- [ ] Remember the active observer location and simulation speed between visits.
+- [x] Remember the active observer location and simulation speed between visits.
 - [x] **Make it work on phones** — Give the globe most of the screen and move the catalogue and details into a bottom sheet. Verify that shared satellite links open to a usable view on phones.
 - [x] **Polish search** — Rank exact NORAD IDs and name matches first, highlight matches, and let Enter select the top result.
 - [x] **Help people recover from an empty search** — Show active catalogue and orbit filters as removable chips beside search. Offer **Clear filters** or **Search all satellites** when there are no results, and keep the search text when filters are removed.
-- [ ] **Give icon buttons visible labels where space allows** — Label common actions such as **Follow**, **Fit orbit**, and **Ground track**, especially on touch screens where hover tooltips are unavailable.
+- [x] **Give icon buttons visible labels where space allows** — Label common actions such as **Follow**, **Fit orbit**, and **Ground track**, especially on touch screens where hover tooltips are unavailable.
 - [x] **Make button states consistent** — Use consistent hover, pressed, keyboard focus, and selected states across the app. Use a brief visual response to a press and a persistent highlight for a selected toggle.
 - [ ] **Make the catalogue easier to scan** — Use quieter rows, align NORAD IDs consistently, and highlight the selected satellite with an accent bar. Keep the favorite star in the same spot on each row.
 - [ ] **Refine the typography** — Use sentence case for most labels, slightly larger text for controls, and tabular numerals so clocks and measurements stay aligned as values update.
 - [x] **Satellite quick switcher** — Press `/` outside text fields and dialogs to search by name or NORAD ID. Show recent selections when the search is empty, and support arrow keys and Enter to switch satellites.
 - [x] **Jump to a UTC date and time** — Add a date and time picker alongside the simulation scrubber that supports typing. Show the browser-local equivalent below the UTC input before applying it. Pause at the chosen UTC moment and let users include it in a satellite share link.
 - [x] **Show local time below UTC** — Display the same simulation moment in the browser’s local time zone on a second line beneath the UTC clock, with the local time zone labeled.
-- [ ] **Put the basics first** — Show altitude, speed, and time per orbit near the satellite name. Put technical values such as inclination and eccentricity under **Orbital details**, with short definitions.
-- [ ] **Keep the selected satellite header visible** — Pin the satellite name and key measurements while visitors scroll through imagery or orbital details.
+- [x] **Put the basics first** — Show altitude, speed, and time per orbit near the satellite name. Put technical values such as inclination and eccentricity under **Orbital details**, with short definitions.
+- [x] **Keep the selected satellite header visible** — Pin the satellite name and key measurements while visitors scroll through imagery or orbital details.
 - [x] **Make time travel obvious** — Show **Viewing simulated time** and a prominent **Return to now** button when playback is paused or the clock is away from the current time. Apply the same treatment when someone opens a timed share link.
 
 ### Loading states
@@ -116,12 +116,10 @@ Updated: 2026-12-14
 
 ## Suggested implementation order
 
-1. Improve observation-point selection from the map and pass information.
-2. Adapt orbit path length and sampling across LEO, MEO, GEO and HEO.
-3. Improve text sizing, keyboard access and reduced-motion support.
-4. Remember the active observer location and simulation speed.
-5. Continue object metadata and imagery work for new supported platforms; current ESA and NASA integrations are in place.
-6. Finish release documentation/deployment work.
+1. Show CelesTrak catalogue refresh times and make cached and sample data easier to identify.
+2. Improve globe failure recovery and add a **Find satellite** action.
+3. Give imagery more room and add mission collections to the catalogue.
+4. Profile scrubbing and 300× playback, then improve track readability and map contrast.
 
 ## Notes
 
