@@ -230,3 +230,4 @@
 .about-card h3 svg{vertical-align:-2px;margin-right:4px}
 .frame-label{position:absolute;left:20px;top:100px;max-width:calc(100% - 40px);z-index:2;display:flex;flex-direction:column;gap:3px;padding:8px 11px;border:1px solid #26323e;border-radius:6px;background:#0b121cf2;color:#d8e6a8;font:600 .8125rem 'DM Sans',sans-serif}.frame-label span{color:#8796a6;font:.75rem 'DM Mono';font-weight:400}
 .far-label{color:#f2c16b}
+.mission-select+.mission-select{margin-top:8px}.mission-select select:focus-visible{outline-offset:1px}.mission-select+.active-filters,.mission-select+.section-label{margin-top:12px}.hide-non-payloads+.active-filters{margin-top:0}

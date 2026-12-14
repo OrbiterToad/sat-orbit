@@ -163,7 +163,6 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     </label>}
     {hasFilters && <div className="active-filters" role="group" aria-label="Active search filters">
       {view !== 'All' && filterChip(view, () => setView('All'))}
-      {region !== 'ALL' && filterChip(regions[region], () => setRegion('ALL'))}
       {activeMission !== 'ALL' && filterChip(missionCollections[activeMission], () => setMission('ALL'))}
       {activeCategory !== 'ALL' && filterChip(activeCategory, () => setCategory('ALL'))}
       {activeTag !== 'ALL' && filterChip(activeTag, () => setOrbitTag('ALL'))}
