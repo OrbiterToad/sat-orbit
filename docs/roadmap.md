@@ -120,7 +120,7 @@ Updated: 2026-12-14
 - [ ] **Keep saved ground stations private** — Store saved observer locations in browser local storage instead of the shared backend database, so visitors can't see or delete each other's locations and they survive backend redeploys.
 - [ ] **Pass alerts** — Let visitors get a reminder before an upcoming pass, for example a browser notification a few minutes ahead or a calendar (.ics) download.
 - [ ] **Icon for ground locations** — Mark saved observer locations on the globe with a clear ground-station icon.
-- [ ] **Link previews for shared satellites** — Add a page description and Open Graph/social preview tags so shared links show a title, summary and image in chat apps.
+- [x] **Link previews for shared satellites** — Add a page description and Open Graph/social preview tags so shared links show a title, summary and image in chat apps. The preview is site-wide for now; per-satellite previews would need server-rendered pages.
 - [ ] **Split up `App.tsx`** — Move the map, timeline and side panels into their own modules so parallel PRs touch less shared code.
 - [ ] **Use my location** — Add a one-tap button that sets the observation point from the browser's location, with a clear message if permission is denied.
 - [ ] **Where to look** — Show a small sky chart for each pass with its path across the sky, from the rise direction through the peak to the set direction.
