@@ -3,7 +3,7 @@ import { ArcGisMapServerImageryProvider, BoundingSphere, Matrix3, buildModuleUrl
 import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Minimize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createDirectionArrow, createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample, type OrbitTrack } from './orbitPath'
-import { loadPreferences, savePreferences, simulationSpeeds } from './preferences'
+import { loadPreferences, savePreferences, simulationSpeeds, speedLabel } from './preferences'
 import { UpcomingPasses, type PassPrediction } from './UpcomingPasses'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, SatelliteShare, setSatelliteLinkParams } from './SatelliteShare'
@@ -16,6 +16,12 @@ import {
   type FarTarget, type HaloOrbit, type LagrangeClass, type LagrangeList, type LagrangePoints, type LagrangeTrajectory, type RotatingSeries,
 } from './lagrange'
 import { LagrangeDetails, LagrangeHeader, lagrangeLive } from './LagrangeDetails'
+import { isDeepTarget, isLagrangeTarget } from './lagrange'
+import {
+  DeepSpaceScene, presetRanges, toHelioSeries,
+  type DeepList, type DeepPreset, type DeepTrajectoryResponse, type HelioSeries, type PlanetOrbitsResponse, type PlanetsResponse,
+} from './deepSpace'
+import { DeepSpaceDetails, DeepSpaceHeader, deepLive } from './DeepSpaceDetails'
 
 type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbit_tags?: OrbitTag[]; orbital_parameters: { inclination_deg: number; eccentricity?: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number; nodal_precession_deg_per_day?: number; ltan_hours?: number | null }; source: string }
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
@@ -219,6 +225,19 @@ export default function App() {
   const [halos, setHalos] = useState<Partial<Record<LagrangeClass, HaloOrbit>>>({})
   const [lagrangeDataError, setLagrangeDataError] = useState('')
   const [showHalos, setShowHalos] = useState(initialPreferences.showHalos)
+  const [showPlanetOrbits, setShowPlanetOrbits] = useState(initialPreferences.showPlanetOrbits)
+  const deepSceneRef = useRef<DeepSpaceScene | null>(null)
+  const frameKindRef = useRef<'rotating' | 'inertial'>('rotating')
+  const autoInertialRef = useRef(false)
+  const [autoInertial, setAutoInertial] = useState(false)
+  const [deepWanted, setDeepWanted] = useState(false)
+  const [deepList, setDeepList] = useState<DeepList | null>(null)
+  const [deepListError, setDeepListError] = useState('')
+  const [deepTrajectories, setDeepTrajectories] = useState<Map<number, { series: HelioSeries; fetchedAt: string; window: string }>>(new Map())
+  const [deepPlanets, setDeepPlanets] = useState<Record<string, { name: string; series: HelioSeries }>>({})
+  const [deepPlanetsWindow, setDeepPlanetsWindow] = useState('')
+  const [planetOrbits, setPlanetOrbits] = useState<PlanetOrbitsResponse['orbits']>({})
+  const [deepDataError, setDeepDataError] = useState('')
   farTargetRef.current = farTarget
   const [countryLabelsError, setCountryLabelsError] = useState('')
   const [countryLabelsReady, setCountryLabelsReady] = useState(false)
@@ -254,11 +273,11 @@ export default function App() {
   useEffect(() => {
     savePreferences({
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack, showStars, showSun, showMoon,
-      showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, showHalos, simulationSpeed: speed,
+      showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, showHalos, showPlanetOrbits, simulationSpeed: speed,
       groundStationId: activeGroundStation ?? initialPreferences.groundStationId,
     })
   }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
-    showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, showHalos, speed, activeGroundStation, initialPreferences])
+    showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, showHalos, showPlanetOrbits, speed, activeGroundStation, initialPreferences])
 
   const selectSatellite = useCallback((id: number) => {
     const fromMobileCatalogue = window.matchMedia('(max-width: 879px)').matches &&
@@ -426,18 +445,20 @@ export default function App() {
     viewer.scene.sun = new Sun()
     viewer.scene.moon = new Moon()
     viewer.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })
-    // Sun–Earth L1/L2 sit about 1.5 million km away; keep them inside the view frustum.
-    viewer.camera.frustum.far = 1e12
+    // Keep L1/L2 (~1.5 million km) and Voyager (~170 AU, ~2.6e13 m) inside the view frustum.
+    viewer.camera.frustum.far = 5e14
     preloadEarthOrientation(viewer.scene)
     lagrangeSceneRef.current = new LagrangeScene(viewer.scene)
+    deepSceneRef.current = new DeepSpaceScene(viewer.scene)
     farCameraRef.current = new FarCamera(viewer.camera)
     if (use2D) viewer.scene.morphTo2D(0)
     const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
     clickHandler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
       if (farTargetRef.current && !mapPickingRef.current) {
         const picked: unknown = viewer.scene.pick(event.position)
-        const id = (picked as { id?: { lagrangeId?: number } } | undefined)?.id?.lagrangeId
-        if (typeof id === 'number') setFarTarget({ kind: 'spacecraft', id })
+        const pickedId = (picked as { id?: { lagrangeId?: number; deepId?: number } } | undefined)?.id
+        if (typeof pickedId?.lagrangeId === 'number') setFarTarget({ kind: 'spacecraft', id: pickedId.lagrangeId })
+        if (typeof pickedId?.deepId === 'number') setFarTarget({ kind: 'deep', id: pickedId.deepId })
         return
       }
       pickStation(event.position)
@@ -489,6 +510,8 @@ export default function App() {
       clickHandler.destroy()
       lagrangeSceneRef.current?.destroy()
       lagrangeSceneRef.current = null
+      deepSceneRef.current?.destroy()
+      deepSceneRef.current = null
       farCameraRef.current = null
       viewer.destroy()
       viewerRef.current = null
@@ -933,7 +956,7 @@ export default function App() {
   const lagrangeBlock = Math.floor(simulationTime.getTime() / (30 * 86_400_000))
   const lagrangeSpacecraftIds = lagrangeList?.spacecraft.map((item) => item.id).join(',') ?? ''
   useEffect(() => {
-    if (!farTarget || !lagrangeList) return
+    if (!isLagrangeTarget(farTarget) || !lagrangeList) return
     const controller = new AbortController()
     const { signal } = controller
     const at = new Date((lagrangeBlock + 0.5) * 30 * 86_400_000).toISOString()
@@ -985,7 +1008,7 @@ export default function App() {
     return () => controller.abort()
     // Trajectories, points and halos are read as a cache; only a new target, list or block triggers loading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(farTarget), farTarget?.kind === 'spacecraft' ? farTarget.id : null, lagrangeSpacecraftIds, lagrangeBlock])
+  }, [isLagrangeTarget(farTarget), farTarget?.kind === 'spacecraft' ? farTarget.id : null, lagrangeSpacecraftIds, lagrangeBlock])
 
   useEffect(() => {
     lagrangeSceneRef.current?.setData({
@@ -998,47 +1021,200 @@ export default function App() {
     })
   }, [lagrangeList, lagrangeTrajectories, lagrangePoints, halos, farTarget, showHalos, globeAttempt, globeReady])
 
+  // Deep-space data: the registry list, planets (120-day blocks, ±1 year served), full planet orbits and trajectories.
+  useEffect(() => {
+    let alive = true
+    let timer: number | undefined
+    const load = async () => {
+      try {
+        const response = await fetch(`${API}/deep-space/spacecraft`)
+        if (!response.ok) throw new Error(String(response.status))
+        const data = await response.json() as DeepList
+        if (!alive) return
+        setDeepList(data)
+        setDeepListError('')
+        if (data.status !== 'ready') timer = window.setTimeout(load, 20_000)
+      } catch {
+        if (!alive) return
+        setDeepListError('The deep-space spacecraft list is unavailable.')
+        timer = window.setTimeout(load, 60_000)
+      }
+    }
+    void load()
+    return () => { alive = false; window.clearTimeout(timer) }
+  }, [])
+
+  const deepActive = deepWanted || isDeepTarget(farTarget)
+  const deepBlock = Math.floor(simulationTime.getTime() / (120 * 86_400_000))
+  const deepSpacecraftIds = deepList?.spacecraft.map((item) => item.id).join(',') ?? ''
+  const deepSelectedId = farTarget?.kind === 'deep' ? farTarget.id : null
+  useEffect(() => {
+    if (!deepActive) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const at = new Date((deepBlock + 0.5) * 120 * 86_400_000).toISOString()
+    const windowKey = String(deepBlock)
+    const getJson = async <T,>(url: string) => {
+      const response = await fetch(url, { signal })
+      if (!response.ok) throw new Error(String(response.status))
+      return await response.json() as T
+    }
+    const load = async () => {
+      setDeepDataError('')
+      try {
+        if (deepPlanetsWindow !== windowKey) {
+          const data = await getJson<PlanetsResponse>(`${API}/deep-space/planets?at=${at}`)
+          if (signal.aborted) return
+          setDeepPlanets(Object.fromEntries(Object.entries(data.planets).map(([key, planet]) => [key, { name: planet.name, series: toHelioSeries(planet) }])))
+          setDeepPlanetsWindow(windowKey)
+        }
+        if (!Object.keys(planetOrbits).length) {
+          const data = await getJson<PlanetOrbitsResponse>(`${API}/deep-space/planets/orbits`)
+          if (signal.aborted) return
+          setPlanetOrbits(data.orbits)
+        }
+        const ids = (deepList?.spacecraft ?? []).map((item) => item.id)
+          .sort((a, b) => Number(b === deepSelectedId) - Number(a === deepSelectedId))
+        for (const id of ids) {
+          if (deepTrajectories.get(id)?.window === windowKey) continue
+          try {
+            const trajectory = await getJson<DeepTrajectoryResponse>(`${API}/deep-space/spacecraft/${id}/trajectory?at=${at}`)
+            if (signal.aborted) return
+            setDeepTrajectories((current) => new Map(current).set(id, { series: toHelioSeries(trajectory), fetchedAt: trajectory.fetched_at, window: windowKey }))
+          } catch (error) {
+            if (signal.aborted) return
+            if (error instanceof Error && error.message === '503') throw error
+          }
+        }
+      } catch {
+        if (!signal.aborted) setDeepDataError('JPL Horizons data is temporarily unavailable.')
+      }
+    }
+    void load()
+    return () => controller.abort()
+    // The loaded data is read as a cache; only activation, the selection, the list or the block trigger loading.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepActive, deepSelectedId, deepSpacecraftIds, deepBlock])
+
+  useEffect(() => {
+    deepSceneRef.current?.setData({
+      list: deepList?.spacecraft ?? [],
+      trajectories: new Map([...deepTrajectories].map(([id, value]) => [id, value.series])),
+      planets: deepPlanets,
+      orbits: planetOrbits,
+      selectedId: deepSelectedId,
+      showPlanetOrbits,
+    })
+  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, showPlanetOrbits, globeAttempt, globeReady])
+
+  // One loop drives both far scenes and the far camera, and switches to the Sun-centred frame when zooming far out.
   useEffect(() => {
     const viewer = viewerRef.current
     const lagrangeScene = lagrangeSceneRef.current
+    const deepScene = deepSceneRef.current
     const farCamera = farCameraRef.current
-    if (!viewer || !lagrangeScene || !farCamera) return
+    if (!viewer || !lagrangeScene || !deepScene || !farCamera) return
     const rotation = new Matrix3()
     return viewer.scene.preRender.addEventListener(() => {
       const target = farTargetRef.current
-      const engaged = farCamera.engaged
-      lagrangeScene.show = Boolean(target) || engaged
-      if (!target && !engaged) return
       const time = currentAnimationTimestamp()
-      lagrangeScene.update(time)
-      rotatingToFixed(time, rotation)
-      farCamera.update(rotation, () => target ? lagrangeScene.positionOf(target, time) : [0, 0, 0])
+      const distance = Cartesian3.magnitude(viewer.camera.positionWC)
+      if (!target && !farCamera.engaged && viewer.scene.mode === SceneMode.SCENE3D && distance > 3e9) {
+        setDeepWanted(true)
+        const frame = deepScene.frameAt(time)
+        const earth = deepScene.earthAt(time)
+        if (frame && earth) {
+          farCamera.attach(earth, frame)
+          frameKindRef.current = 'inertial'
+          autoInertialRef.current = true
+          setAutoInertial(true)
+        }
+      }
+      if (autoInertialRef.current && (target || !farCamera.engaged || (distance < 2e9 && !farCamera.flying))) {
+        if (!target && farCamera.engaged) farCamera.release()
+        autoInertialRef.current = false
+        setAutoInertial(false)
+      }
+      const engagedOnly = !target && farCamera.engaged
+      const lagrangeMode = isLagrangeTarget(target) || (engagedOnly && frameKindRef.current === 'rotating')
+      const deepMode = isDeepTarget(target) || autoInertialRef.current || (engagedOnly && frameKindRef.current === 'inertial')
+      lagrangeScene.show = lagrangeMode
+      deepScene.show = deepMode
+      if (lagrangeMode) {
+        lagrangeScene.update(time)
+        rotatingToFixed(time, rotation)
+        farCamera.update({ rotation, origin: Cartesian3.ZERO }, () => isLagrangeTarget(target) ? lagrangeScene.positionOf(target, time) : [0, 0, 0])
+      } else if (deepMode) {
+        deepScene.update(time, distance)
+        const frame = deepScene.frameAt(time)
+        if (frame) farCamera.update(frame, () => target?.kind === 'deep' ? deepScene.positionOf(target.id, time)
+          : target?.kind === 'preset' ? [0, 0, 0] : deepScene.earthAt(time))
+      }
     })
   }, [currentAnimationTimestamp, globeAttempt, globeReady])
 
+  const startedFlight = useRef('')
   const previousFarTarget = useRef<FarTarget | null>(null)
-  const previousFarFlight = useRef(0)
+  const deepTargetReady = farTarget?.kind === 'deep' ? deepTrajectories.has(farTarget.id) : true
+  const deepFrameReady = Boolean(deepPlanets.earth)
   useEffect(() => {
     const viewer = viewerRef.current
     const lagrangeScene = lagrangeSceneRef.current
+    const deepScene = deepSceneRef.current
     const farCamera = farCameraRef.current
+    if (!viewer || !lagrangeScene || !deepScene || !farCamera) return
     const previous = previousFarTarget.current
-    const repeatFlight = previousFarFlight.current !== farFlight
-    previousFarTarget.current = farTarget
-    previousFarFlight.current = farFlight
-    if (!viewer || !lagrangeScene || !farCamera) return
-    const duration = reducedMotion ? 0 : 3200
-    const rotation = rotatingToFixed(currentAnimationTimestamp(), new Matrix3())
-    if (farTarget) {
-      if (previous && JSON.stringify(previous) === JSON.stringify(farTarget) && !repeatFlight) return
+    const duration = reducedMotion ? 0 : 3600
+    const now = currentAnimationTimestamp()
+    const key = farTarget ? `${JSON.stringify(farTarget)}:${farFlight}` : ''
+    if (farTarget && key === startedFlight.current) return
+    if (isLagrangeTarget(farTarget)) {
+      const rotation = rotatingToFixed(now, new Matrix3())
       setUse2D(false)
       const range = farTarget.kind === 'spacecraft' ? 1.4e9 : farTarget.point === 'both' ? 5.2e9 : 3e9
-      farCamera.flyTo(() => lagrangeScene.positionOf(farTarget, currentAnimationTimestamp()), range, rotation, duration)
-    } else if (previous) {
-      farCamera.flyHome(rotation, duration)
+      frameKindRef.current = 'rotating'
+      farCamera.flyTo(() => lagrangeScene.positionOf(farTarget, currentAnimationTimestamp()), range, { rotation, origin: Cartesian3.ZERO }, duration)
+      startedFlight.current = key
+    } else if (isDeepTarget(farTarget)) {
+      setUse2D(false)
+      const frame = deepScene.frameAt(now)
+      if (!frame || !deepTargetReady) return
+      const position = farTarget.kind === 'deep' ? deepScene.positionOf(farTarget.id, now) : [0, 0, 0]
+      const range = farTarget.kind === 'preset' ? presetRanges[farTarget.preset]
+        : Math.min(2e14, Math.max(2e10, 0.35 * Math.hypot(...(position ?? [0, 0, 0])) * 1000))
+      frameKindRef.current = 'inertial'
+      farCamera.flyTo(() => farTarget.kind === 'deep' ? deepScene.positionOf(farTarget.id, currentAnimationTimestamp()) : [0, 0, 0],
+        range, { rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration)
+      startedFlight.current = key
+    } else if (previous && farCamera.engaged) {
+      startedFlight.current = ''
+      if (frameKindRef.current === 'rotating') {
+        farCamera.flyHome({ rotation: rotatingToFixed(now, new Matrix3()), origin: Cartesian3.ZERO }, duration)
+      } else {
+        const frame = deepScene.frameAt(now)
+        if (frame) farCamera.flyHome({ rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration)
+        else farCamera.release()
+      }
     }
+    previousFarTarget.current = farTarget
     viewer.scene.requestRender()
-  }, [farTarget, farFlight, reducedMotion, currentAnimationTimestamp, globeReady])
+  }, [farTarget, farFlight, reducedMotion, currentAnimationTimestamp, globeReady, deepTargetReady, deepFrameReady])
+
+  const deepSpacecraft = farTarget?.kind === 'deep' ? deepList?.spacecraft.find((item) => item.id === farTarget.id) ?? null : null
+  const deepTrajectory = deepSpacecraft ? deepTrajectories.get(deepSpacecraft.id) : undefined
+  const deepLiveValues = deepSpacecraft ? deepLive(deepTrajectory?.series, deepPlanets.earth?.series, simulationTime.getTime()) : null
+  const deepMessage = deepDataError || (deepSpacecraft && deepTrajectory && !deepLiveValues ? 'This time is outside the loaded Horizons window.' : '')
+  const inertialView = isDeepTarget(farTarget) || autoInertial
+  const farView = Boolean(farTarget) || autoInertial
+  const goHome = () => {
+    if (farTarget) return setFarTarget(null)
+    const deepScene = deepSceneRef.current
+    const frame = deepScene?.frameAt(currentAnimationTimestamp())
+    autoInertialRef.current = false
+    setAutoInertial(false)
+    if (frame) farCameraRef.current?.flyHome({ rotation: frame.rotation.clone(), origin: frame.origin.clone() }, reducedMotion ? 0 : 3600)
+    else farCameraRef.current?.release()
+  }
 
   const farSpacecraft = farTarget?.kind === 'spacecraft' ? lagrangeList?.spacecraft.find((item) => item.id === farTarget.id) ?? null : null
   const farTrajectory = farSpacecraft ? lagrangeTrajectories.get(farSpacecraft.id) : undefined
@@ -1188,6 +1364,7 @@ export default function App() {
           selectedId={selectedId} favoriteIds={favoriteIds}
           hideNonPayloads={hideNonPayloads} onHideNonPayloads={setHideNonPayloads}
           lagrange={lagrangeList} lagrangeError={lagrangeListError} farTarget={farTarget}
+          deep={deepList} deepError={deepListError}
           onSelectFar={(target) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help" onKeyDown={handleMapKeys}/>
@@ -1202,26 +1379,28 @@ export default function App() {
             <span className="spacecraft-marker-label">{selectedSatellite ? satelliteDisplayName(selectedSatellite) : selectedPosition?.name}</span>
           </div>
           {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
-          {farTarget && <div className="frame-label" role="status">Sun–Earth rotating view <span>Turns with the Sun–Earth line · the Sun lies beyond L1</span></div>}
+          {isLagrangeTarget(farTarget) && <div className="frame-label" role="status">Sun–Earth rotating view <span>Turns with the Sun–Earth line · the Sun lies beyond L1</span></div>}
+          {inertialView && <div className="frame-label" role="status">Sun-centred view <span>Fixed to the stars · real distances, markers enlarged</span></div>}
           {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> Click the map or press Enter to pick its center</div>}
           <div className="map-toolbar" role="group" aria-label="Map controls">
             <div className="map-controls map-view-controls">
-              <button type="button" aria-pressed={use2D} disabled={Boolean(farTarget)} onClick={() => setUse2D(true)}>2D</button>
+              <button type="button" aria-pressed={use2D} disabled={farView} onClick={() => setUse2D(true)}>2D</button>
               <button type="button" aria-pressed={!use2D} onClick={() => setUse2D(false)}>3D</button>
-              {!reducedMotion && !farTarget && <button type="button" aria-pressed={follow} onClick={() => setFollow(!follow)}>Follow</button>}
-              {!farTarget && <button type="button" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}>Fit orbit</button>}
-              {farTarget && <>
-                {(['L1', 'L2', 'both'] as const).map((point) => <button key={point} type="button"
-                  aria-pressed={farTarget.kind === 'point' && farTarget.point === point}
-                  onClick={() => setFarTarget({ kind: 'point', point })}>{point === 'both' ? 'Both' : point}</button>)}
-                <button type="button" onClick={() => setFarTarget(null)}>Earth</button>
-              </>}
+              {!reducedMotion && !farView && <button type="button" aria-pressed={follow} onClick={() => setFollow(!follow)}>Follow</button>}
+              {!farView && <button type="button" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}>Fit orbit</button>}
+              {isLagrangeTarget(farTarget) && (['L1', 'L2', 'both'] as const).map((point) => <button key={point} type="button"
+                aria-pressed={farTarget.kind === 'point' && farTarget.point === point}
+                onClick={() => setFarTarget({ kind: 'point', point })}>{point === 'both' ? 'Both' : point}</button>)}
+              {inertialView && (['inner', 'outer', 'heliosphere'] as DeepPreset[]).map((preset) => <button key={preset} type="button"
+                aria-pressed={farTarget?.kind === 'preset' && farTarget.preset === preset}
+                onClick={() => setFarTarget({ kind: 'preset', preset })}>{preset === 'inner' ? 'Inner planets' : preset === 'outer' ? 'Outer planets' : 'Heliosphere'}</button>)}
+              {farView && <button type="button" onClick={goHome}>Earth</button>}
             </div>
             <div className="map-controls">
               <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button>
               <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button>
               <button type="button" title="Reset view" aria-label="Reset view" onClick={() => viewer()?.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })}><LocateFixed size={16}/></button>
-              <button type="button" className="find-satellite" disabled={farTarget ? farTarget.kind !== 'spacecraft' : !selectedPosition} onClick={() => {
+              <button type="button" className="find-satellite" disabled={farTarget ? farTarget.kind !== 'spacecraft' && farTarget.kind !== 'deep' : autoInertial || !selectedPosition} onClick={() => {
                 if (!farTarget) return findSatellite()
                 setFarFlight((value) => value + 1)
               }}>{farTarget ? 'Find spacecraft' : 'Find satellite'}</button>
@@ -1232,10 +1411,11 @@ export default function App() {
               <span><i className="legend-dot" aria-hidden="true"/> Satellite</span>
               <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>
               <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>
-              {!farTarget && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
-              {farTarget && showHalos && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: '#b5bfcb' }}/> Simulated halo</span>}
+              {!farView && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
+              {inertialView && showPlanetOrbits && <span><i className="legend-line" aria-hidden="true" style={{ color: '#9aa7b5' }}/> Planet orbit</span>}
+              {isLagrangeTarget(farTarget) && showHalos && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: '#b5bfcb' }}/> Simulated halo</span>}
               {groundStationId!==''&&<span><i className="station-dot" aria-hidden="true"/> Observer</span>}
-              {!farTarget && <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
+              {!farView && <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
                 <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> Ground track
               </button>}
             </div>
@@ -1257,7 +1437,13 @@ export default function App() {
           <nav className="detail-tabs" id="information-tabs" tabIndex={-1} role="tablist" aria-label="Information panels">
             {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => setRightTab(id)}><Icon size={17}/></button>)}
           </nav>
-          {(rightTab === 'object' || rightTab === 'images') && farTarget && (farSpacecraft
+          {(rightTab === 'object' || rightTab === 'images') && isDeepTarget(farTarget) && (deepSpacecraft
+            ? <DeepSpaceHeader spacecraft={deepSpacecraft} live={deepLiveValues}/>
+            : <div className="object-title"><div>
+              <h1>{farTarget.kind === 'preset' ? farTarget.preset === 'inner' ? 'Inner planets' : farTarget.preset === 'outer' ? 'Outer planets' : 'Heliosphere' : 'Deep space'}</h1>
+              <div className="object-sub">Sun-centred view</div>
+            </div></div>)}
+          {(rightTab === 'object' || rightTab === 'images') && isLagrangeTarget(farTarget) && (farSpacecraft
             ? <LagrangeHeader spacecraft={farSpacecraft} live={farLive}/>
             : <div className="object-title"><div>
               <h1>{farTarget.kind === 'point' && farTarget.point !== 'both' ? `Sun–Earth ${farTarget.point}` : 'Sun–Earth L1 and L2'}</h1>
@@ -1283,7 +1469,18 @@ export default function App() {
             </dl>
           </>}
         </div>
-        <div role="tabpanel" id="panel-object" aria-labelledby="tab-object" hidden={rightTab !== 'object'} tabIndex={0}>{rightTab === 'object' && farTarget && <>
+        <div role="tabpanel" id="panel-object" aria-labelledby="tab-object" hidden={rightTab !== 'object'} tabIndex={0}>{rightTab === 'object' && isDeepTarget(farTarget) && <>
+          {deepSpacecraft ? <DeepSpaceDetails key={deepSpacecraft.id} spacecraft={deepSpacecraft} live={deepLiveValues} time={simulationTime}
+            fetchedAt={deepTrajectory?.fetchedAt ?? null} message={deepMessage}/> : <>
+            <section className="about-card">
+              <h3>Sun-centred view</h3>
+              <p>Planets and far-away spacecraft are drawn at their real positions from JPL Horizons, around the Sun. Markers keep a fixed size on screen; the planets and spacecraft themselves would be far too small to see.</p>
+              <p>Voyager 1 is more than 170 times farther from the Sun than Earth is. Its signals take about a day to reach us.</p>
+            </section>
+            <StatusMessage message={deepDataError}/>
+          </>}
+          <button className="filter back-to-earth" onClick={() => setFarTarget(null)}>Back to {selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'Earth'}</button>
+        </>}{rightTab === 'object' && isLagrangeTarget(farTarget) && <>
           {farSpacecraft ? <LagrangeDetails key={farSpacecraft.id} spacecraft={farSpacecraft} live={farLive} time={simulationTime}
             fetchedAt={farTrajectory?.fetchedAt ?? null} trajectoryError={farTrajectoryMessage}/> : <>
             <section className="about-card">
@@ -1436,7 +1633,7 @@ export default function App() {
           setSimulationTime(currentAnimationTime())
           setSpeed(nextSpeed)
         }}>
-          {simulationSpeeds.map((value) => <option key={value} value={value}>{value}×</option>)}
+          {simulationSpeeds.map((value) => <option key={value} value={value}>{speedLabel(value)}</option>)}
         </select>
       </div>
       <div className="timeline-track"><span className="tick-label start">−30 min</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div>
@@ -1476,6 +1673,7 @@ export default function App() {
       <label><span><strong>Star background</strong><small>Available in 3D; fades out in 2D.</small></span><input type="checkbox" checked={showStars} onChange={(event)=>setShowStars(event.target.checked)}/></label>
       <label><span><strong>Sun</strong><small>Show the Cesium Sun object in 3D.</small></span><input type="checkbox" checked={showSun} onChange={(event)=>setShowSun(event.target.checked)}/></label>
       <label><span><strong>Moon</strong><small>Show the Cesium Moon object in 3D.</small></span><input type="checkbox" checked={showMoon} onChange={(event)=>setShowMoon(event.target.checked)}/></label>
+      <label><span><strong>Planet orbits</strong><small>Fade in planetary orbits when zooming far away from Earth.</small></span><input type="checkbox" checked={showPlanetOrbits} onChange={(event)=>setShowPlanetOrbits(event.target.checked)}/></label>
       <label><span><strong>Simulated halo orbits</strong><small>Show idealized three-body halo loops around L1 and L2.</small></span><input type="checkbox" checked={showHalos} onChange={(event)=>setShowHalos(event.target.checked)}/></label>
     </div>
       <StatusMessage message={showSatelliteImagery ? imageryError || (!imageryReady || tilesLoading ? 'Loading satellite imagery…' : '') : undefined} error={showSatelliteImagery && Boolean(imageryError)}/>

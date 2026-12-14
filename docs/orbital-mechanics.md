@@ -15,3 +15,20 @@ Orbit types are derived from the TLE's mean inclination *i*, eccentricity *e* an
 - **LTAN:** for SSO satellites, the local time of the ascending node at TLE epoch is `12 h + (RAAN − α☉) / 15°`, wrapped to 0–24 h, where α☉ is the Sun's right ascension from the Astronomical Almanac's low-precision formula (about 0.01°). The descending node is 12 hours later. TLE RAAN is in the TEME frame, which differs from the mean equinox of date by well under a minute of local time.
 
 The thresholds are read from the backend environment and do not affect `category`.
+
+## Deep-space values
+
+All deep-space values are computed from JPL Horizons state vectors (heliocentric ecliptic J2000; r in km, v in km/s). sat-orbit does not propagate these spacecraft; it interpolates between daily Horizons samples with cubic Hermite interpolation using the velocities.
+
+| Value | Calculation |
+|---|---|
+| Distance from Sun | \|r_sc\| |
+| Distance from Earth | \|r_sc − r_earth\| at the same time |
+| One-way light time | distance from Earth / c, with c = 299,792.458 km/s |
+| Heliocentric speed | \|v_sc\| |
+| Speed relative to Earth | \|v_sc − v_earth\| |
+| AU | km / 149,597,870.7 |
+| Planet-orbiter elements | from the planet-centred state in the planet's body-equator frame: specific energy gives a = −μ/2ε, the eccentricity vector gives e, the angular momentum's z-component gives i, and T = 2π√(a³/μ) |
+| Areostationary (AO) | Mars orbiter with T within `AO_PERIOD_TOLERANCE_SECONDS` (600 s) of one sol (88,775.244 s), e ≤ `AO_MAX_ECCENTRICITY` (0.01) and i ≤ `AO_MAX_INCLINATION_DEG` (1°). No current spacecraft is expected to qualify. |
+
+Horizons keeps predicting paths for spacecraft that have gone silent, so a position does not mean the spacecraft is active. Active status comes from ESA DISCOSweb when available and is otherwise shown as unknown.

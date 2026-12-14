@@ -34,7 +34,8 @@ EXCLUDE_IDS = {
 WINDOW_DAYS = int(os.getenv("LAGRANGE_WINDOW_DAYS", "60"))
 SUN_ID = "10"
 POINT_IDS = {"L1": "31", "L2": "32"}  # Horizons SEMB-L1 and SEMB-L2
-CLASSES = ("L1", "L2", "earth-moon", "deep-space", "no-current-data")
+CLASSES = ("L1", "L2", "earth-moon", "planet-orbiter:<planet>", "deep-space", "no-current-data")
+REGISTRY_VERSION = 2
 
 _registry: dict | None = None
 _discovery_task: asyncio.Task | None = None
@@ -87,9 +88,12 @@ async def discover(progress: dict | None = None) -> dict:
     """Build the registry: every Horizons spacecraft, classified by its current position."""
     now = _utc_now().replace(second=0, microsecond=0)
     bodies = await horizons_service.list_spacecraft()
+    from app.services.deep_space_service import classify_planet_orbiter, planet_states_geocentric
+
     points = {
         name: np.array((await horizons_service.get_state(body_id, now))["r"]) for name, body_id in POINT_IDS.items()
     }
+    planets = await planet_states_geocentric(now)
     entries = []
     if progress is not None:
         progress.update(checked=0, total=len(bodies))
@@ -105,6 +109,8 @@ async def discover(progress: dict | None = None) -> dict:
             state = await horizons_service.get_state(body.id, now)
             position = np.array(state["r"])
             classification, distance = classify(position, points["L1"], points["L2"])
+            if classification == "deep-space":
+                classification = classify_planet_orbiter(position, planets) or classification
             entry.update(
                 classification=classification,
                 reference_distance_km=round(distance, 1),
@@ -115,10 +121,12 @@ async def discover(progress: dict | None = None) -> dict:
         entries.append(entry)
         if progress is not None:
             progress["checked"] += 1
-    return {"version": 1, "discovered_at": _iso(now), "spacecraft": entries}
+    return {"version": REGISTRY_VERSION, "discovered_at": _iso(now), "spacecraft": entries}
 
 
 def _registry_age_seconds(registry: dict) -> float:
+    if registry.get("version", 1) < REGISTRY_VERSION:
+        return float("inf")  # an older format lacks newer classes; treat it as due for rediscovery
     discovered = datetime.fromisoformat(registry["discovered_at"].replace("Z", "+00:00"))
     return (_utc_now() - discovered).total_seconds()
 

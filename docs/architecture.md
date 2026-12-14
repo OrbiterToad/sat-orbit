@@ -27,6 +27,12 @@ Trajectories are interpolated from Horizons, not propagated by sat-orbit: the th
 
 In the browser, all L1/L2 geometry is built once in rotating-frame metres. Every frame, Cesium's own Sun model (the same one that lights the globe) and its ICRF→Earth-fixed rotation give one matrix that orients the whole set. Selecting a spacecraft flies the camera out with a logarithmic zoom and keeps it attached to the rotating frame; selecting an Earth satellite flies back and returns to the Earth-fixed controls. Earth-only layers (orbit, ground track, observer marker) are hidden while the camera is out there.
 
+### Deep-space spacecraft
+
+The same weekly discovery also classifies spacecraft beyond the Earth–Moon system: inside a planet's sphere of influence they become `planet-orbiter:<planet>`, otherwise `deep-space`. Trajectories, planet positions and full planet orbits come from Horizons in heliocentric ecliptic J2000 coordinates and are cached on the data volume (24 hours for spacecraft, 30 days for planets).
+
+The browser keeps all deep-space geometry in heliocentric metres and places it with one model matrix per frame: ecliptic → ICRF (obliquity) → Earth-fixed (Cesium's ICRF→fixed rotation), translated so Earth's interpolated position lands on the globe. Cesium renders relative to the eye in model space, so Voyager 1's marker at about 2.6 × 10¹³ m stays steady; the camera far plane is raised to 5 × 10¹⁴ m. Selecting a deep-space spacecraft or a preset attaches the camera to this Sun-centred inertial frame. Zooming beyond about 3 million km with nothing far selected switches to the same frame (and back below 2 million km), and planet orbits fade in with distance from Earth: inner planets from about 0.05 AU, outer planets from about 0.5 AU.
+
 ## Initial API contract
 
 Positions include geodetic latitude/longitude/altitude, speed, Earth-fixed Cartesian coordinates, a slightly raised surface projection for the ground track, TLE epoch and TLE age. Orbital inclination, period, apogee and perigee are derived from TLE mean motion and eccentricity. Orbit samples use the same position schema, so both paths can be rendered without another coordinate conversion in the browser.

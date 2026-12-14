@@ -43,6 +43,7 @@ Updated: 2026-12-14
 - [x] Load NASA Image Library spacecraft photos and NASA GIBS imagery only when the user requests images; show source/date and clear empty states.
 - [x] Prefer photos that clearly show the selected satellite. Skip images that only show its launch vehicle, and show an unavailable state when no suitable spacecraft photo is found.
 - [x] **Browse by mission** — Add collections for weather, Earth observation, navigation, space stations, and telescopes. Let visitors hide rocket bodies and debris while browsing.
+- [x] **Deep-space spacecraft (issue #3)** — Show Voyager, New Horizons, planet orbiters and planets from JPL Horizons in a Sun-centred view, with distance, light time and orbits around planets, and fade planet orbits in when zooming out.
 - [x] **Sun–Earth L1/L2 spacecraft (issue #1)** — Discover L1/L2 spacecraft from JPL Horizons, show them with simulated halo orbits in a Sun–Earth rotating view, and fly the camera out and back across scales.
 - [x] **Sun-synchronous and polar orbit tags (issue #2)** — Tag SSO and PO orbits from the TLE, filter the catalogue by them alongside LEO/MEO/GEO/HEO, and show nodal drift and local node time for SSO satellites.
 - [x] **Clarify data freshness** — Show when the CelesTrak catalogue last synced alongside the age of the selected satellite’s orbital elements. Label cached data and sample mode clearly.
@@ -120,7 +121,8 @@ Updated: 2026-12-14
 
 ## Suggested implementation order
 
-1. Deep-space spacecraft in the same scene (issue #3).
+1. Keep past-track dashes consistent and enlarge the direction-of-travel triangle.
+2. Improve the first load and add the first-visit walkthrough.
 
 ## Notes
 

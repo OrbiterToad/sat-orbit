@@ -18,7 +18,7 @@ from app.services.gibs_service import get_gibs_imagery
 from app.services.satellite_images_service import get_satellite_images
 from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
-from app.services import lagrange_service
+from app.services import deep_space_service, lagrange_service
 from app.services.cr3bp_service import get_halo
 from app.services.discos_service import get_discos_metadata_by_cospar
 from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
@@ -246,3 +246,71 @@ async def lagrange_halo(libr: int = Query(ge=1, le=2)):
         return await get_halo(libr)
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(503, "The JPL periodic orbit catalog is temporarily unavailable.") from exc
+
+
+def _deep_space_entries(registry: dict | None) -> list[dict]:
+    if not registry:
+        return []
+    return [
+        entry for entry in registry["spacecraft"]
+        if (entry.get("classification") == "deep-space" or str(entry.get("classification", "")).startswith("planet-orbiter:"))
+        and not entry.get("excluded") and entry["id"] not in lagrange_service.EXCLUDE_IDS
+    ]
+
+
+@app.get("/api/deep-space/spacecraft")
+async def deep_space_spacecraft():
+    registry, status = await lagrange_service.get_registry()
+    return {**status, "spacecraft": _deep_space_entries(registry)}
+
+
+@app.get("/api/deep-space/spacecraft/{spacecraft_id}")
+async def deep_space_spacecraft_detail(spacecraft_id: int, at: datetime | None = None):
+    registry, _ = await lagrange_service.get_registry()
+    entry = next((item for item in _deep_space_entries(registry) if item["id"] == spacecraft_id), None)
+    if not entry:
+        raise HTTPException(404, "Spacecraft is not classified as deep space.")
+    try:
+        metrics = await deep_space_service.spacecraft_metrics(spacecraft_id, entry["classification"], _utc(at))
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
+    except HorizonsUnavailable as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
+    metadata = None
+    metadata_message = None
+    if entry.get("cospar_id"):
+        try:
+            metadata = await get_discos_metadata_by_cospar(entry["cospar_id"])
+        except RuntimeError as exc:
+            metadata_message = str(exc)
+        except httpx.HTTPError:
+            metadata_message = "ESA DISCOSweb metadata is temporarily unavailable."
+    else:
+        metadata_message = "Horizons lists no COSPAR ID for this spacecraft, so ESA metadata cannot be matched."
+    return {**entry, "metrics": metrics, "discos": metadata, "discos_message": metadata_message, "source": "JPL Horizons ephemeris"}
+
+
+@app.get("/api/deep-space/spacecraft/{spacecraft_id}/trajectory")
+async def deep_space_trajectory(spacecraft_id: int, at: datetime | None = None):
+    try:
+        return await deep_space_service.spacecraft_trajectory(spacecraft_id, _utc(at))
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
+    except HorizonsUnavailable as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
+
+
+@app.get("/api/deep-space/planets")
+async def deep_space_planets(at: datetime | None = None):
+    try:
+        return await deep_space_service.planets_trajectory(_utc(at))
+    except (HorizonsUnavailable, NoEphemeris) as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
+
+
+@app.get("/api/deep-space/planets/orbits")
+async def deep_space_planet_orbits():
+    try:
+        return await deep_space_service.planet_orbits()
+    except (HorizonsUnavailable, NoEphemeris) as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc

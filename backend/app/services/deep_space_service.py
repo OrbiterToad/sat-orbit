@@ -1,0 +1,202 @@
+"""Deep-space spacecraft and planets from JPL Horizons, in heliocentric ecliptic J2000 coordinates.
+
+Nothing is propagated here: positions are Horizons samples and the backend only derives
+distances, light time, speeds and, for planet orbiters, orbital elements around the planet.
+"""
+
+import os
+from datetime import datetime, timedelta, timezone
+from math import acos, degrees, pi, sqrt
+
+import numpy as np
+
+from app.services import horizons_service
+
+AU_KM = 149_597_870.7
+LIGHT_KM_S = 299_792.458
+WINDOW_DAYS = int(os.getenv("DEEP_SPACE_WINDOW_DAYS", "365"))
+PLANET_CACHE_TTL_SECONDS = int(os.getenv("PLANET_CACHE_TTL_SECONDS", str(30 * 86400)))
+MARS_SOL_SECONDS = 88_775.244
+AO_PERIOD_TOLERANCE_SECONDS = float(os.getenv("AO_PERIOD_TOLERANCE_SECONDS", "600"))
+AO_MAX_ECCENTRICITY = float(os.getenv("AO_MAX_ECCENTRICITY", "0.01"))
+AO_MAX_INCLINATION_DEG = float(os.getenv("AO_MAX_INCLINATION_DEG", "1"))
+
+# Heliocentric markers use system barycentres for the outer planets; planet-centred orbit
+# queries use the planet body. Spheres of influence (km) and GM (km³/s²) are standard values.
+PLANETS = [
+    {"key": "mercury", "name": "Mercury", "id": "199", "body": "199", "period_days": 87.969, "soi_km": 112_000, "gm": 22_031.87},
+    {"key": "venus", "name": "Venus", "id": "299", "body": "299", "period_days": 224.701, "soi_km": 616_000, "gm": 324_858.59},
+    {"key": "earth", "name": "Earth", "id": "399", "body": "399", "period_days": 365.256, "soi_km": 924_000, "gm": 398_600.44},
+    {"key": "mars", "name": "Mars", "id": "499", "body": "499", "period_days": 686.980, "soi_km": 577_000, "gm": 42_828.37},
+    {"key": "jupiter", "name": "Jupiter", "id": "5", "body": "599", "period_days": 4_332.59, "soi_km": 48_200_000, "gm": 126_686_531.9},
+    {"key": "saturn", "name": "Saturn", "id": "6", "body": "699", "period_days": 10_759.22, "soi_km": 54_800_000, "gm": 37_931_206.2},
+    {"key": "uranus", "name": "Uranus", "id": "7", "body": "799", "period_days": 30_688.5, "soi_km": 51_800_000, "gm": 5_793_951.3},
+    {"key": "neptune", "name": "Neptune", "id": "8", "body": "899", "period_days": 60_195.0, "soi_km": 86_800_000, "gm": 6_835_099.5},
+    {"key": "pluto", "name": "Pluto", "id": "9", "body": "999", "period_days": 90_560.0, "soi_km": 3_100_000, "gm": 869.6},
+]
+PLANET_BY_KEY = {planet["key"]: planet for planet in PLANETS}
+
+
+def _iso(value: datetime) -> str:
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def window_for(at: datetime) -> tuple[datetime, datetime]:
+    day = at.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    return day - timedelta(days=WINDOW_DAYS), day + timedelta(days=WINDOW_DAYS)
+
+
+def classify_planet_orbiter(spacecraft_geocentric_km: np.ndarray, planets_geocentric_km: dict[str, np.ndarray]) -> str | None:
+    """Return "planet-orbiter:<planet>" when the spacecraft is inside a planet's sphere of influence."""
+    for key, position in planets_geocentric_km.items():
+        if key == "earth":
+            continue
+        if np.linalg.norm(spacecraft_geocentric_km - position) <= PLANET_BY_KEY[key]["soi_km"]:
+            return f"planet-orbiter:{key}"
+    return None
+
+
+async def planet_states_geocentric(at: datetime) -> dict[str, np.ndarray]:
+    """Geocentric positions of each planet body, for sphere-of-influence checks during discovery."""
+    states = {}
+    for planet in PLANETS:
+        if planet["key"] == "earth":
+            continue
+        states[planet["key"]] = np.array((await horizons_service.get_state(planet["body"], at))["r"])
+    return states
+
+
+async def heliocentric(command: str | int, start: datetime, stop: datetime, step: str = "1 d", ttl: int | None = None) -> dict:
+    return await horizons_service.get_vectors(
+        command, start, stop, step, center=horizons_service.HELIOCENTRIC, ref_plane="ECLIPTIC",
+        **({"ttl_seconds": ttl} if ttl else {}),
+    )
+
+
+def _series(vectors: dict) -> dict:
+    samples = vectors["samples"]
+    return {
+        "times": [sample["t"] for sample in samples],
+        "positions_km": [[round(value, 1) for value in sample["r"]] for sample in samples],
+        "velocities_km_s": [[round(value, 6) for value in sample["v"]] for sample in samples],
+    }
+
+
+async def planets_trajectory(at: datetime) -> dict:
+    start, stop = window_for(at)
+    planets = {}
+    fetched_at = None
+    for planet in PLANETS:
+        vectors = await heliocentric(planet["id"], start, stop, "1 d", PLANET_CACHE_TTL_SECONDS)
+        fetched_at = vectors["fetched_at"]
+        planets[planet["key"]] = {"name": planet["name"], **_series(vectors)}
+    return {"start": _iso(start), "end": _iso(stop), "frame": "heliocentric-ecliptic-j2000", "fetched_at": fetched_at, "planets": planets}
+
+
+async def planet_orbits() -> dict:
+    """One full orbit per planet, ~360 samples each, so even Neptune's 165-year orbit stays light."""
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    orbits = {}
+    fetched_at = None
+    for planet in PLANETS:
+        stop = start + timedelta(days=planet["period_days"])
+        vectors = await heliocentric(planet["id"], start, stop, "360", PLANET_CACHE_TTL_SECONDS)
+        fetched_at = vectors["fetched_at"]
+        orbits[planet["key"]] = {"name": planet["name"], "positions_km": _series(vectors)["positions_km"]}
+    return {"frame": "heliocentric-ecliptic-j2000", "fetched_at": fetched_at, "orbits": orbits}
+
+
+async def spacecraft_trajectory(spacecraft_id: int, at: datetime) -> dict:
+    start, stop = window_for(at)
+    vectors = await heliocentric(spacecraft_id, start, stop, "1 d")
+    return {
+        "id": spacecraft_id,
+        "start": _iso(start),
+        "end": _iso(stop),
+        "step_seconds": 86400,
+        "frame": "heliocentric-ecliptic-j2000",
+        "source": "JPL Horizons ephemeris",
+        "fetched_at": vectors["fetched_at"],
+        "cache_stale": vectors["cache_stale"],
+        **_series(vectors),
+    }
+
+
+def orbital_elements(r: np.ndarray, v: np.ndarray, gm: float) -> dict:
+    """Classical elements from a planet-centred state (km, km/s); inclination is to the planet's equator."""
+    radius = float(np.linalg.norm(r))
+    speed = float(np.linalg.norm(v))
+    h = np.cross(r, v)
+    h_norm = float(np.linalg.norm(h))
+    eccentricity_vector = np.cross(v, h) / gm - r / radius
+    eccentricity = float(np.linalg.norm(eccentricity_vector))
+    energy = speed**2 / 2 - gm / radius
+    semi_major_axis = -gm / (2 * energy) if energy < 0 else None
+    period = 2 * pi * sqrt(semi_major_axis**3 / gm) if semi_major_axis else None
+    inclination = degrees(acos(max(-1.0, min(1.0, h[2] / h_norm)))) if h_norm else None
+    return {
+        "semi_major_axis_km": round(semi_major_axis, 1) if semi_major_axis else None,
+        "eccentricity": round(eccentricity, 5),
+        "inclination_deg": round(inclination, 3) if inclination is not None else None,
+        "period_seconds": round(period, 1) if period else None,
+        "bound": semi_major_axis is not None,
+    }
+
+
+def is_areostationary(elements: dict) -> bool:
+    """Mars orbit with a period of one sol, near-circular and in Mars' equatorial plane."""
+    period = elements.get("period_seconds")
+    return bool(
+        elements.get("bound") and period is not None
+        and abs(period - MARS_SOL_SECONDS) <= AO_PERIOD_TOLERANCE_SECONDS
+        and elements["eccentricity"] <= AO_MAX_ECCENTRICITY
+        and elements["inclination_deg"] is not None and elements["inclination_deg"] <= AO_MAX_INCLINATION_DEG
+    )
+
+
+def _interpolate(times: list[str], values: np.ndarray, at: datetime) -> np.ndarray:
+    stamps = np.array([datetime.fromisoformat(time.replace("Z", "+00:00")).timestamp() for time in times])
+    return np.array([np.interp(at.timestamp(), stamps, values[:, axis]) for axis in range(values.shape[1])])
+
+
+def distance_metrics(spacecraft_r: np.ndarray, spacecraft_v: np.ndarray, earth_r: np.ndarray, earth_v: np.ndarray) -> dict:
+    from_sun = float(np.linalg.norm(spacecraft_r))
+    from_earth = float(np.linalg.norm(spacecraft_r - earth_r))
+    return {
+        "distance_from_sun_km": round(from_sun, 0),
+        "distance_from_sun_au": round(from_sun / AU_KM, 4),
+        "distance_from_earth_km": round(from_earth, 0),
+        "distance_from_earth_au": round(from_earth / AU_KM, 4),
+        "light_time_seconds": round(from_earth / LIGHT_KM_S, 1),
+        "heliocentric_speed_km_s": round(float(np.linalg.norm(spacecraft_v)), 4),
+        "speed_relative_to_earth_km_s": round(float(np.linalg.norm(spacecraft_v - earth_v)), 4),
+    }
+
+
+async def spacecraft_metrics(spacecraft_id: int, classification: str, at: datetime) -> dict:
+    trajectory = await spacecraft_trajectory(spacecraft_id, at)
+    start, stop = window_for(at)
+    earth = _series(await heliocentric("399", start, stop, "1 d", PLANET_CACHE_TTL_SECONDS))
+    r = _interpolate(trajectory["times"], np.array(trajectory["positions_km"]), at)
+    v = _interpolate(trajectory["times"], np.array(trajectory["velocities_km_s"]), at)
+    earth_r = _interpolate(earth["times"], np.array(earth["positions_km"]), at)
+    earth_v = _interpolate(earth["times"], np.array(earth["velocities_km_s"]), at)
+    result = {
+        "at": _iso(at),
+        **distance_metrics(r, v, earth_r, earth_v),
+        "fetched_at": trajectory["fetched_at"],
+        "cache_stale": trajectory["cache_stale"],
+        "planet_orbit": None,
+    }
+    if classification.startswith("planet-orbiter:"):
+        planet = PLANET_BY_KEY.get(classification.split(":", 1)[1])
+        if planet:
+            day = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+            vectors = await horizons_service.get_vectors(
+                spacecraft_id, day, day + timedelta(minutes=1), "1 m", center=f"500@{planet['body']}", ref_plane="'BODY EQUATOR'",
+            )
+            state = vectors["samples"][0]
+            elements = orbital_elements(np.array(state["r"]), np.array(state["v"]), planet["gm"])
+            tags = ["AO"] if planet["key"] == "mars" and is_areostationary(elements) else []
+            result["planet_orbit"] = {"planet": planet["name"], "at": state["t"], **elements, "tags": tags}
+    return result

@@ -48,6 +48,18 @@ Each catalogue entry also includes:
 
 Horizons errors return 503 when nothing is cached; an object without ephemeris for the window returns 404.
 
+## Deep-space spacecraft and planets
+
+All positions here are heliocentric, ecliptic J2000, in km and km/s, from JPL Horizons.
+
+`GET /deep-space/spacecraft` lists registry entries classified `deep-space` or `planet-orbiter:<planet>` (a spacecraft inside that planet's sphere of influence at discovery, landers included), with the same fields and `status` as the L1/L2 list.
+
+`GET /deep-space/spacecraft/{id}?at=...` returns the entry plus `metrics`: distance from the Sun and from Earth (km and AU), one-way `light_time_seconds`, heliocentric speed and speed relative to Earth. For planet orbiters, `planet_orbit` holds the semi-major axis, eccentricity, inclination to the planet's equator and period from a planet-centred Horizons state, and `tags` contains `AO` for an areostationary Mars orbit. `discos` and `discos_message` work as for L1/L2.
+
+`GET /deep-space/spacecraft/{id}/trajectory?at=...` returns daily `times`, `positions_km` and `velocities_km_s` over ±1 year around `at` (`DEEP_SPACE_WINDOW_DAYS`).
+
+`GET /deep-space/planets?at=...` returns daily samples for Mercury–Neptune and Pluto (outer planets as system barycentres) and Earth over the same window. `GET /deep-space/planets/orbits` returns one full orbit per planet, about 360 samples each, cached for 30 days.
+
 ## Ground stations
 
 `GET /groundstations` lists saved stations.

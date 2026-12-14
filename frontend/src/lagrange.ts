@@ -40,7 +40,15 @@ export type HaloOrbit = {
   closure_error_km: number
   rotating_km: number[][]
 }
-export type FarTarget = { kind: 'spacecraft'; id: number } | { kind: 'point'; point: LagrangeClass | 'both' }
+export type FarTarget =
+  | { kind: 'spacecraft'; id: number }
+  | { kind: 'point'; point: LagrangeClass | 'both' }
+  | { kind: 'deep'; id: number }
+  | { kind: 'preset'; preset: 'inner' | 'outer' | 'heliosphere' }
+export const isLagrangeTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'spacecraft' | 'point' }> =>
+  target?.kind === 'spacecraft' || target?.kind === 'point'
+export const isDeepTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'deep' | 'preset' }> =>
+  target?.kind === 'deep' || target?.kind === 'preset'
 
 /** A time series in the Sun–Earth rotating frame, prepared for interpolation. */
 export type RotatingSeries = { times: number[]; positions: number[][] }
@@ -276,6 +284,7 @@ export class LagrangeScene {
       const series = this.data.trajectories.get(target.id)
       return series ? interpolateSeries(series, time) : null
     }
+    if (target.kind !== 'point') return null
     if (target.point === 'both') return [0, 0, 0]
     const series = this.data.points[target.point]
     return series ? interpolateSeries(series, time) : null
@@ -288,7 +297,6 @@ export class LagrangeScene {
 }
 
 const scratchLocal = { position: new Cartesian3(), direction: new Cartesian3(), up: new Cartesian3(), right: new Cartesian3() }
-const scratchFocus = new Cartesian3()
 const scratchTranslation = new Cartesian3()
 
 /** Inverse of Cesium's heading/pitch/range offset, for a camera position relative to the focus. */
@@ -299,13 +307,35 @@ function headingPitchOf(offset: Cartesian3) {
   return { heading, pitch, range }
 }
 
+/** A camera reference frame: world (Earth-fixed, m) = origin + rotation · local (km × 1000). */
+export type CameraFrame = { rotation: Matrix3; origin: Cartesian3 }
+const scratchWorld = new Cartesian3()
+const scratchInverse = new Matrix3()
+
+function toWorld(frame: CameraFrame, local: number[], result: Cartesian3) {
+  Cartesian3.fromElements(local[0] * 1000, local[1] * 1000, local[2] * 1000, result)
+  Matrix3.multiplyByVector(frame.rotation, result, result)
+  return Cartesian3.add(frame.origin, result, result)
+}
+
+function toLocal(frame: CameraFrame, world: Cartesian3) {
+  const offset = Cartesian3.subtract(world, frame.origin, new Cartesian3())
+  const local = Matrix3.multiplyByVector(Matrix3.transpose(frame.rotation, scratchInverse), offset, offset)
+  return [local.x / 1000, local.y / 1000, local.z / 1000]
+}
+
 /**
- * Keeps the camera in the Sun–Earth rotating frame around a moving focus, and flies between
- * distances spanning several orders of magnitude by interpolating the range logarithmically.
+ * Keeps the camera attached to a non-Earth-fixed frame (Sun–Earth rotating, or Sun-centred inertial)
+ * around a moving focus. Flights zoom out, cross, then zoom in, interpolating range logarithmically
+ * so the camera can travel from a few thousand km to hundreds of AU smoothly.
  */
 export class FarCamera {
-  private flight: { start: number; duration: number; from: number[]; to: () => number[] | null; range: [number, number]; heading: [number, number]; pitch: [number, number]; release: boolean } | null = null
+  private flight: {
+    start: number; duration: number; from: number[]; to: () => number[] | null
+    range: [number, number, number]; heading: [number, number]; pitch: [number, number]; release: boolean
+  } | null = null
   private focus: number[] = [0, 0, 0]
+  private frame: CameraFrame | null = null
   private readonly transform = new Matrix4()
   private active = false
 
@@ -315,22 +345,32 @@ export class FarCamera {
     return Boolean(this.flight)
   }
 
-  /** True while the camera is attached to the rotating frame (including the flight home). */
+  /** True while the camera is attached to a far frame (including the flight home). */
   get engaged() {
     return this.active
   }
 
-  /** Start a flight from the current camera to `target` (rotating-frame km), ending at `range` metres. */
-  flyTo(target: () => number[] | null, range: number, rotation: Matrix3, duration: number, releaseAtEnd = false) {
-    const from = this.active ? this.focus : [0, 0, 0]
-    this.setTransform(from, rotation, false)
+  /** The current focus, re-expressed in `frame`; Earth's centre when not engaged. */
+  private focusIn(frame: CameraFrame) {
+    if (!this.active || !this.frame) return toLocal(frame, Cartesian3.ZERO)
+    return toLocal(frame, toWorld(this.frame, this.focus, scratchWorld))
+  }
+
+  /** Start a flight from the current camera to `target` (frame km), ending at `range` metres. */
+  flyTo(target: () => number[] | null, range: number, frame: CameraFrame, duration: number, releaseAtEnd = false) {
+    const from = this.focusIn(frame)
+    this.setTransform(from, frame, false)
     const start = headingPitchOf(this.camera.position)
+    const to = target() ?? from
+    const travel = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * 1000
+    const startRange = Math.max(1, start.range)
     this.flight = {
       start: performance.now(),
       duration,
-      from: [...from],
+      from,
       to: target,
-      range: [Math.max(1, start.range), range],
+      // Zoom out far enough to see both ends, travel, then zoom in.
+      range: [startRange, Math.max(startRange, range, travel * 1.6), range],
       heading: [start.heading, releaseAtEnd ? start.heading : 0],
       pitch: [start.pitch, CesiumMath.toRadians(releaseAtEnd ? -90 : -62)],
       release: releaseAtEnd,
@@ -339,27 +379,48 @@ export class FarCamera {
   }
 
   /** Fly back towards Earth, then hand the camera back to the ordinary Earth-fixed controls. */
-  flyHome(rotation: Matrix3, duration: number) {
+  flyHome(frame: CameraFrame, duration: number) {
     if (!this.active) return
-    this.flyTo(() => [0, 0, 0], 25_000_000, rotation, duration, true)
+    const earth = toLocal(frame, Cartesian3.ZERO)
+    this.flyTo(() => earth, 25_000_000, frame, duration, true)
   }
 
-  /** Call every frame with the current rotating → fixed rotation. Returns false once released. */
-  update(rotation: Matrix3, target: () => number[] | null) {
+  /** Attach to `frame` around `focus` without moving the camera (used when zooming far out). */
+  attach(focus: number[], frame: CameraFrame) {
+    this.flight = null
+    this.setTransform(focus, frame, false)
+    this.active = true
+  }
+
+  /** Call every frame with the current frame. Returns false once released. */
+  update(frame: CameraFrame, target: () => number[] | null) {
     if (!this.active) return false
     const { flight, camera } = this
     if (flight) {
       const progress = flight.duration <= 0 ? 1 : Math.min(1, (performance.now() - flight.start) / flight.duration)
-      const eased = progress < 0.5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2
+      const ease = (value: number) => value < 0.5 ? 4 * value ** 3 : 1 - (-2 * value + 2) ** 3 / 2
       const to = flight.to() ?? flight.from
-      const focus = flight.from.map((value, axis) => value + (to[axis] - value) * eased)
-      const range = Math.exp(Math.log(flight.range[0]) + (Math.log(flight.range[1]) - Math.log(flight.range[0])) * eased)
+      const split = 0.45
+      const [r0, rMid, r1] = flight.range.map(Math.log)
+      let focus: number[]
+      let logRange: number
+      if (progress < split) {
+        const phase = ease(progress / split)
+        focus = flight.from
+        logRange = r0 + (rMid - r0) * phase
+      } else {
+        const phase = ease((progress - split) / (1 - split))
+        focus = flight.from.map((value, axis) => value + (to[axis] - value) * phase)
+        logRange = rMid + (r1 - rMid) * phase
+      }
+      const overall = ease(progress)
       const headingDelta = CesiumMath.negativePiToPi(flight.heading[1] - flight.heading[0])
-      const heading = flight.heading[0] + headingDelta * eased
-      const pitch = flight.pitch[0] + (flight.pitch[1] - flight.pitch[0]) * eased
+      const heading = flight.heading[0] + headingDelta * overall
+      const pitch = flight.pitch[0] + (flight.pitch[1] - flight.pitch[0]) * overall
       this.focus = focus
-      this.computeTransform(focus, rotation)
-      camera.lookAtTransform(this.transform, new HeadingPitchRange(heading, pitch, range))
+      this.frame = frame
+      this.computeTransform(focus, frame)
+      camera.lookAtTransform(this.transform, new HeadingPitchRange(heading, pitch, Math.exp(logRange)))
       if (progress >= 1) {
         this.flight = null
         if (flight.release) {
@@ -370,25 +431,25 @@ export class FarCamera {
       return true
     }
     const focus = target()
-    if (focus) this.setTransform(focus, rotation, true)
+    this.setTransform(focus ?? this.focus, frame, true)
     return true
   }
 
-  /** Return the camera to the ordinary Earth-fixed controls immediately. */
+  /** Return the camera to the ordinary Earth-fixed controls immediately, keeping its position. */
   release() {
     this.flight = null
     this.active = false
+    this.frame = null
     this.camera.lookAtTransform(Matrix4.IDENTITY)
   }
 
-  private computeTransform(focus: number[], rotation: Matrix3) {
-    const local = Cartesian3.fromElements(focus[0] * 1000, focus[1] * 1000, focus[2] * 1000, scratchFocus)
-    const translation = Matrix3.multiplyByVector(rotation, local, scratchTranslation)
-    return Matrix4.fromRotationTranslation(rotation, translation, this.transform)
+  private computeTransform(focus: number[], frame: CameraFrame) {
+    const translation = toWorld(frame, focus, scratchTranslation)
+    return Matrix4.fromRotationTranslation(frame.rotation, translation, this.transform)
   }
 
   /** Move the frame origin while keeping the camera's pose relative to it. */
-  private setTransform(focus: number[], rotation: Matrix3, keepLocalPose: boolean) {
+  private setTransform(focus: number[], frame: CameraFrame, keepLocalPose: boolean) {
     const { camera } = this
     const pose = keepLocalPose ? {
       position: Cartesian3.clone(camera.position, scratchLocal.position),
@@ -397,8 +458,8 @@ export class FarCamera {
       right: Cartesian3.clone(camera.right, scratchLocal.right),
     } : null
     this.focus = focus
-    const transform = this.computeTransform(focus, rotation)
-    camera.lookAtTransform(transform)
+    this.frame = frame
+    camera.lookAtTransform(this.computeTransform(focus, frame))
     if (pose) {
       Cartesian3.clone(pose.position, camera.position)
       Cartesian3.clone(pose.direction, camera.direction)
@@ -409,6 +470,7 @@ export class FarCamera {
 }
 
 export function formatDistance(km: number) {
+  if (km >= 1e9) return `${(km / 1e9).toFixed(2)} billion km`
   if (km >= 1e6) return `${(km / 1e6).toFixed(km >= 1e7 ? 1 : 2)} million km`
   return `${Math.round(km).toLocaleString('en-US')} km`
 }

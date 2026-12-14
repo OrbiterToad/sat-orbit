@@ -6,6 +6,7 @@ import {
 } from './satelliteSearch'
 import { SearchMatch } from './SearchMatch'
 import { formatDistance, type FarTarget, type LagrangeList } from './lagrange'
+import { deepGroupLabel, formatAu, type DeepList } from './deepSpace'
 const orbitClasses = ['LEO', 'MEO', 'GEO', 'HEO']
 const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
@@ -26,14 +27,17 @@ type CatalogueProps = {
   lagrange: LagrangeList | null
   lagrangeError: string
   farTarget: FarTarget | null
+  deep: DeepList | null
+  deepError: string
   onSelectFar: (target: FarTarget) => void
 }
 
 export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   satellites, loading, error, notice, selectedId, favoriteIds, hideNonPayloads, onHideNonPayloads, onSelect, onFavorite,
-  lagrange, lagrangeError, farTarget, onSelectFar,
+  lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar,
 }: CatalogueProps) {
-  const [mode, setMode] = useState<'earth' | 'lagrange'>(farTarget ? 'lagrange' : 'earth')
+  const [mode, setMode] = useState<'earth' | 'lagrange' | 'deep'>(
+    farTarget?.kind === 'deep' || farTarget?.kind === 'preset' ? 'deep' : farTarget ? 'lagrange' : 'earth')
 
   const [view, setView] = useState<(typeof catalogueViews)[number]>('All')
   const [query, setQuery] = useState('')
@@ -86,8 +90,47 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
 
   const modeSwitch = <div className="catalogue-mode" role="group" aria-label="Catalogue">
     <button className="filter" aria-pressed={mode === 'earth'} onClick={() => setMode('earth')}>Earth orbit</button>
-    <button className="filter" aria-pressed={mode === 'lagrange'} onClick={() => setMode('lagrange')}>Sun–Earth L1/L2</button>
+    <button className="filter" aria-pressed={mode === 'lagrange'} onClick={() => setMode('lagrange')}>L1 / L2</button>
+    <button className="filter" aria-pressed={mode === 'deep'} onClick={() => setMode('deep')}>Deep space</button>
   </div>
+
+  if (mode === 'deep') {
+    const spacecraft = deep?.spacecraft ?? []
+    const classes = [...new Set(spacecraft.map((item) => item.classification))]
+      .sort((a, b) => a === 'deep-space' ? -1 : b === 'deep-space' ? 1 : a.localeCompare(b))
+    const status = deepError || (!deep ? 'Loading deep-space spacecraft…' : deep.status === 'discovering'
+      ? `Discovering spacecraft in JPL Horizons…${deep.progress?.total ? ` ${deep.progress.checked} of ${deep.progress.total} checked.` : ''}`
+      : spacecraft.length === 0 ? 'No deep-space spacecraft are listed yet.' : '')
+    return <>
+      <h2 className="panel-heading">Spacecraft <span className="count">{spacecraft.length.toString().padStart(2, '0')}</span></h2>
+      {modeSwitch}
+      <p className="lagrange-intro">Spacecraft beyond Earth and the Moon, from Voyager to Mars orbiters. Selecting one flies the camera out to it in a Sun-centred view.</p>
+      <div className="lagrange-presets" role="group" aria-label="Frame the solar system">
+        {(['inner', 'outer', 'heliosphere'] as const).map((preset) => <button key={preset} className="filter"
+          aria-pressed={farTarget?.kind === 'preset' && farTarget.preset === preset}
+          onClick={() => onSelectFar({ kind: 'preset', preset })}>{preset === 'inner' ? 'Inner planets' : preset === 'outer' ? 'Outer planets' : 'Heliosphere'}</button>)}
+      </div>
+      <div className="satellite-list">
+        <p className={`status-message empty-list ${deepError ? 'status-message-error' : ''}`} role="status">{status}</p>
+        {classes.map((classification) => <section key={classification} aria-label={deepGroupLabel(classification)}>
+          <div className="section-label lagrange-group">{deepGroupLabel(classification)} <span>{spacecraft.filter((item) => item.classification === classification).length}</span></div>
+          {spacecraft.filter((item) => item.classification === classification).map((item) => {
+            const selected = farTarget?.kind === 'deep' && farTarget.id === item.id
+            return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={item.id}>
+              <button className="sat-card" aria-pressed={selected} onClick={() => onSelectFar({ kind: 'deep', id: item.id })}>
+                <strong className="satellite-name" title={item.name}>{item.name}</strong>
+                <small className="satellite-row-details">
+                  <span className="satellite-id">Horizons {item.id}</span>
+                  {item.distance_from_earth_km != null && <span>{formatAu(item.distance_from_earth_km)} from Earth</span>}
+                </small>
+              </button>
+            </div>
+          })}
+        </section>)}
+        {deep?.discovered_at && <p className="lagrange-footnote">Discovered from JPL Horizons on {deep.discovered_at.slice(0, 10)}. No spacecraft list is built in.</p>}
+      </div>
+    </>
+  }
 
   if (mode === 'lagrange') {
     const groups = (['L1', 'L2'] as const).map((point) => ({
