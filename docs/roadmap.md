@@ -43,7 +43,7 @@ Updated: 2026-12-14
 - [x] Load NASA Image Library spacecraft photos and NASA GIBS imagery only when the user requests images; show source/date and clear empty states.
 - [x] Prefer photos that clearly show the selected satellite. Skip images that only show its launch vehicle, and show an unavailable state when no suitable spacecraft photo is found.
 - [ ] **Browse by mission** — Add collections for weather, Earth observation, navigation, space stations, and telescopes. Let visitors hide rocket bodies and debris while browsing.
-- [ ] **Clarify data freshness** — Show when the CelesTrak catalogue last synced alongside the age of the selected satellite’s orbital elements. Label cached data and sample mode clearly.
+- [x] **Clarify data freshness** — Show when the CelesTrak catalogue last synced alongside the age of the selected satellite’s orbital elements. Label cached data and sample mode clearly.
 - [ ] **Give imagery more room** — Show larger thumbnails with captions and source credits. Let users open a full-size image and return to the same satellite.
 
 ### Orbit coverage and visualisation
@@ -116,10 +116,9 @@ Updated: 2026-12-14
 
 ## Suggested implementation order
 
-1. Show CelesTrak catalogue refresh times and make cached and sample data easier to identify.
-2. Improve globe failure recovery and add a **Find satellite** action.
-3. Give imagery more room and add mission collections to the catalogue.
-4. Profile scrubbing and 300× playback, then improve track readability and map contrast.
+1. Improve globe failure recovery and add a **Find satellite** action.
+2. Give imagery more room and add mission collections to the catalogue.
+3. Profile scrubbing and 300× playback, then improve track readability and map contrast.
 
 ## Notes
 

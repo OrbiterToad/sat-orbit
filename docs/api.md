@@ -10,6 +10,8 @@ All routes are under `/api`. The interactive OpenAPI page is available at `/docs
 
 `GET /satellites?source=auto|sample|celestrak` returns the configured CelesTrak group and five real LEO identities with fixed SatNOGS sample TLEs by default. `sample` lists only the samples; `celestrak` lists live or cached CelesTrak records and returns 503 if none are available. The selected source is also accepted by detail, position, orbit, pass and spacecraft-image routes. The sample TLE epoch and age remain visible so they are not mistaken for fresh data. Provider errors trigger a `TLE_ERROR_COOLDOWN_SECONDS` retry cooldown, and upstream requests are spaced by `TLE_MIN_REQUEST_INTERVAL_SECONDS`.
 
+Add `include_freshness=true` to return an object with `satellites` and `freshness`. The `freshness` object includes `status`, `last_synced_at`, and `partial`. The timestamp is the latest successful CelesTrak group sync in UTC and is null for `sample` and `sample_fallback`. CelesTrak status is `synced` when all returned groups refreshed for this request, `mixed` when the response also uses cached groups, `cached` when all returned groups came from the cache, or `snapshot` when the server uses a hosted catalogue snapshot. `partial` is true if the CelesTrak catalogue is missing any configured groups.
+
 `GET /satellites/{norad_id}` returns the latest available TLE lines, epoch and age, stale status, and derived orbital parameters.
 
 `GET /satellites/{norad_id}/metadata` returns cached ESA DISCOSweb mission, class, mass, shape, dimensions, launch and operator data where available. Results are cached on disk for 24 hours; the DISCOSweb key is read only by the backend.

@@ -15,6 +15,11 @@ type Position = { satellite_id: number; name: string; category: string; timestam
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
 type MetadataResponse = { available: boolean; fetched_at: string; source: string; source_url: string; cache_stale?: boolean; metadata: DiscosMetadata | null }
 type MissionSummaryResponse = { summary: string | null; source_url: string | null }
+type CatalogueFreshness = {
+  status: 'sample' | 'sample_fallback' | 'snapshot' | 'cached' | 'mixed' | 'synced'
+  last_synced_at: string | null
+  partial: boolean
+}
 type ImageResult = { category: 'spacecraft' | 'direct_platform' | 'mission_related'; title: string; image_url: string; source: string; source_url: string; date_created?: string | null; credit?: string; note?: string; platform?: string; layer_id?: string; imagery_date?: string; message?: string }
 type SatelliteImages = {
   spacecraft_photos: { available: boolean; results: ImageResult[]; message: string | null; sources: string[] }
@@ -23,6 +28,14 @@ type SatelliteImages = {
 type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 const motionQuery = '(prefers-reduced-motion: reduce)'
+const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
+  sample: 'Sample mode · Fixed SatNOGS elements',
+  sample_fallback: 'CelesTrak unavailable · Showing fixed SatNOGS samples',
+  snapshot: 'Cached CelesTrak snapshot',
+  cached: 'Cached CelesTrak catalogue',
+  mixed: 'CelesTrak catalogue includes cached groups',
+  synced: 'CelesTrak catalogue refreshed',
+}
 const detailTabs = [
   { id: 'object', label: 'Selected object', Icon: Satellite },
   { id: 'images', label: 'Images', Icon: Images },
@@ -148,6 +161,7 @@ export default function App() {
   const [imagesRequested, setImagesRequested] = useState(false)
   const [imagesError, setImagesError] = useState('')
   const [satellites, setSatellites] = useState<CatalogueSatellite[]>([])
+  const [catalogueFreshness, setCatalogueFreshness] = useState<CatalogueFreshness | null>(null)
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState('')
   const [selectedId, setSelectedId] = useState(sharedSatellite?.id ?? initialPreferences.selectedId)
@@ -263,6 +277,11 @@ export default function App() {
   const orbitalElements = selectedPosition ?? selectedSatellite
   const orbitalParameters = selectedPosition?.orbital_parameters
   const positionMessage = positionError || (selectedPosition ? '' : 'Calculating position…')
+  const catalogueStatus = dataSource === 'sample' ? catalogueStatusLabels.sample :
+    catalogLoading ? 'Loading CelesTrak catalogue…' :
+      catalogError && satellites.length === 0 ? 'CelesTrak catalogue unavailable' :
+        catalogueFreshness ? catalogueStatusLabels[catalogueFreshness.status] : 'CelesTrak sync time unavailable'
+  const lastCatalogueSync = dataSource !== 'sample' ? catalogueFreshness?.last_synced_at : null
   const orbitKey = `${selectedId}:${dataSource}`
   const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
@@ -580,17 +599,21 @@ export default function App() {
   }, [isPlaying, speed])
 
   useEffect(() => {
-    let alive = true
+    const controller = new AbortController()
+    const { signal } = controller
     setCatalogLoading(true)
     setCatalogError('')
     setSatellites([])
+    setCatalogueFreshness(null)
     const loadCatalog = async () => {
       try {
-        const response = await fetch(`${API}/satellites?source=${dataSource}`)
+        const response = await fetch(`${API}/satellites?source=${dataSource}&include_freshness=true`, { signal })
         if (!response.ok) throw new Error(`Satellite catalogue returned ${response.status}`)
-        const data: CatalogueSatellite[] = await response.json()
-        if (alive) {
+        const payload: CatalogueSatellite[] | { satellites: CatalogueSatellite[]; freshness: CatalogueFreshness } = await response.json()
+        const data = Array.isArray(payload) ? payload : payload.satellites
+        if (!signal.aborted) {
           setSatellites(data)
+          setCatalogueFreshness(Array.isArray(payload) ? null : payload.freshness)
           setCatalogError('')
           const linkedId = pendingSharedId.current
           if (linkedId !== undefined) {
@@ -602,14 +625,14 @@ export default function App() {
           setSelectedId((id) => data.length && !data.some((item) => item.id === id) ? data[0].id : id)
         }
       } catch {
-        if (alive) setCatalogError('Satellite catalogue is unavailable.')
+        if (!signal.aborted) setCatalogError('Satellite catalogue is unavailable.')
       } finally {
-        if (alive) setCatalogLoading(false)
+        if (!signal.aborted) setCatalogLoading(false)
       }
     }
     loadCatalog()
     const id = window.setInterval(loadCatalog, 60 * 60 * 1000)
-    return () => { alive = false; clearInterval(id) }
+    return () => { controller.abort(); clearInterval(id) }
   }, [dataSource])
 
   useEffect(() => {
@@ -1003,7 +1026,14 @@ export default function App() {
               </span>}
             </div>
             <p>{orbitalElements?.name ?? 'Selected satellite'}</p>
-            <p className="tle-epoch">TLE EPOCH <b>{orbitalElements ? formatUtc(orbitalElements.tle_epoch) : '—'}</b></p>
+            <p className="tle-epoch">TLE epoch <b>{orbitalElements ? formatUtc(orbitalElements.tle_epoch) : '—'}</b></p>
+            {lastCatalogueSync && <p className="tle-epoch">
+              Latest CelesTrak group sync <b><time dateTime={lastCatalogueSync}>{formatUtc(lastCatalogueSync)}</time></b>
+            </p>}
+            <StatusMessage message={catalogueStatus}/>
+            {catalogError && satellites.length > 0 && <p>Catalogue refresh failed. Showing the last loaded catalogue.</p>}
+            {catalogError && dataSource === 'sample' && <p role="status">Sample catalogue unavailable.</p>}
+            {catalogueFreshness?.partial && dataSource !== 'sample' && <p>Some configured CelesTrak groups are unavailable.</p>}
             {orbitalElements?.tle_stale && <p className="tle-warning">These orbital elements are stale. Predictions may be less accurate.</p>}
             {orbitalElements && <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
               {orbitalElements.is_demo ? 'SATNOGS SAMPLE' : 'CELESTRAK'} <i/> SGP4

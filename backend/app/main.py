@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.groundstations import router as groundstations_router
 from app.services.groundstation_service import get_groundstation
-from app.services.tle_service import get_catalog, get_tle
+from app.services.tle_service import get_catalog_with_freshness, get_tle
 from app.services.orbital_engine import position_at, orbit_at, orbital_parameters
 from app.services.orbital_engine import passes_for_station
 from app.services.discos_service import get_discos_metadata
@@ -43,10 +43,23 @@ def map_config(response: Response):
 
 
 @app.get("/api/satellites")
-async def satellites(source: Literal["auto", "sample", "celestrak"] = "auto"):
+async def satellites(
+    source: Literal["auto", "sample", "celestrak"] = "auto",
+    include_freshness: bool = False,
+):
     try:
-        catalog = await get_catalog(source)
-        return [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo} for tle in catalog]
+        catalogue = await get_catalog_with_freshness(source)
+        entries = [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo} for tle in catalogue.entries]
+        if not include_freshness:
+            return entries
+        return {
+            "satellites": entries,
+            "freshness": {
+                "status": catalogue.status,
+                "last_synced_at": catalogue.last_synced_at,
+                "partial": catalogue.partial,
+            },
+        }
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(503, "Satellite catalogue is temporarily unavailable.") from exc
 

@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal
 
 import httpx
 from sgp4 import omm
@@ -75,6 +76,14 @@ class TLE:
         if 1200 <= period <= 1700:
             return "GEO"
         return "MEO"
+
+
+@dataclass
+class Catalogue:
+    entries: list[TLE]
+    status: Literal["sample", "sample_fallback", "snapshot", "cached", "mixed", "synced"]
+    last_synced_at: datetime | None = None
+    partial: bool = False
 
 
 def _parse_epoch(line1: str) -> datetime:
@@ -256,13 +265,18 @@ async def _refresh_snapshot() -> None:
 
 
 async def get_catalog(source: str = "auto") -> list[TLE]:
+    return (await get_catalog_with_freshness(source)).entries
+
+
+async def get_catalog_with_freshness(source: str = "auto") -> Catalogue:
     global _last_fetch_error_at, _last_fetch_error
     if source == "sample":
-        return DEMO_TLES.copy()
+        return Catalogue(DEMO_TLES.copy(), "sample")
     async with _catalog_lock:
         _load_disk_cache()
         now = datetime.now(timezone.utc)
         in_cooldown = _last_fetch_error_at and (now - _last_fetch_error_at).total_seconds() < ERROR_COOLDOWN_SECONDS
+        refreshed_groups = 0
         if SNAPSHOT_URL:
             await _refresh_snapshot()
         elif not in_cooldown:
@@ -290,6 +304,7 @@ async def get_catalog(source: str = "auto") -> list[TLE]:
                     break
                 _group_ids[group] = [item.norad_id for item in fresh]
                 _group_fetched_at[group] = datetime.now(timezone.utc)
+                refreshed_groups += 1
                 for item in fresh:
                     cached = _cache_by_id.get(item.norad_id)
                     if cached is None or cached.is_demo or item.epoch >= cached.epoch:
@@ -299,12 +314,29 @@ async def get_catalog(source: str = "auto") -> list[TLE]:
                 _merge_catalog()
                 _save_disk_cache()
 
+        entries = _catalog
         if source == "celestrak":
-            real_catalog = [item for item in _catalog if not item.is_demo]
-            if not real_catalog:
+            entries = [item for item in _catalog if not item.is_demo]
+            if not entries:
                 raise RuntimeError("CelesTrak data is unavailable; try Auto or Sample mode.") from _last_fetch_error
-            return real_catalog
-        return _catalog
+        synced_groups = len(_group_fetched_at)
+        if not synced_groups:
+            return Catalogue(_catalog, "sample_fallback")
+
+        if SNAPSHOT_URL:
+            status = "snapshot"
+        elif not refreshed_groups:
+            status = "cached"
+        elif refreshed_groups < synced_groups:
+            status = "mixed"
+        else:
+            status = "synced"
+        return Catalogue(
+            entries,
+            status,
+            last_synced_at=max(_group_fetched_at.values()),
+            partial=synced_groups < len(CELESTRAK_GROUPS),
+        )
 
 
 async def get_tle(norad_id: int, source: str = "auto") -> TLE:
