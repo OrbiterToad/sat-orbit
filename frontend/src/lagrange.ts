@@ -321,7 +321,7 @@ function toLocal(frame: CameraFrame, world: Cartesian3) {
  */
 export class FarCamera {
   private flight: {
-    start: number; duration: number; from: number[]; to: () => number[] | null
+    start: number; duration: number; from: number[]
     range: [number, number, number]; heading: [number, number]; pitch: [number, number]; release: boolean
   } | null = null
   private focus: number[] = [0, 0, 0]
@@ -347,18 +347,16 @@ export class FarCamera {
   }
 
   /** Start a flight from the current camera to `target` (frame km), ending at `range` metres. */
-  flyTo(target: () => number[] | null, range: number, frame: CameraFrame, duration: number, releaseAtEnd = false) {
+  flyTo(target: number[], range: number, frame: CameraFrame, duration: number, releaseAtEnd = false) {
     const from = this.focusIn(frame)
     this.setTransform(from, frame, false)
     const start = headingPitchOf(this.camera.position)
-    const to = target() ?? from
-    const travel = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * 1000
+    const travel = Math.hypot(target[0] - from[0], target[1] - from[1], target[2] - from[2]) * 1000
     const startRange = Math.max(1, start.range)
     this.flight = {
       start: performance.now(),
       duration,
       from,
-      to: target,
       // Zoom out far enough to see both ends, travel, then zoom in.
       range: [startRange, Math.max(startRange, range, travel * 1.6), range],
       heading: [start.heading, releaseAtEnd ? start.heading : 0],
@@ -372,7 +370,7 @@ export class FarCamera {
   flyHome(frame: CameraFrame, duration: number) {
     if (!this.active) return
     const earth = toLocal(frame, Cartesian3.ZERO)
-    this.flyTo(() => earth, 25_000_000, frame, duration, true)
+    this.flyTo(earth, 25_000_000, frame, duration, true)
   }
 
   /** Attach to `frame` around `focus` without moving the camera (used when zooming far out). */
@@ -386,21 +384,29 @@ export class FarCamera {
   update(frame: CameraFrame, target: () => number[] | null) {
     if (!this.active) return false
     const { flight, camera } = this
+    const focusAtTime = target()
     if (flight) {
       const progress = flight.duration <= 0 ? 1 : Math.min(1, (performance.now() - flight.start) / flight.duration)
       const ease = (value: number) => value < 0.5 ? 4 * value ** 3 : 1 - (-2 * value + 2) ** 3 / 2
-      const to = flight.to() ?? flight.from
-      const split = 0.45
+      if (!focusAtTime) return true
+      const pullbackEnd = 0.35
+      const panEnd = 0.62
       const [r0, rMid, r1] = flight.range.map(Math.log)
       let focus: number[]
       let logRange: number
-      if (progress < split) {
-        const phase = ease(progress / split)
+      if (progress < pullbackEnd) {
+        const phase = ease(progress / pullbackEnd)
         focus = flight.from
         logRange = r0 + (rMid - r0) * phase
+      } else if (progress < panEnd) {
+        // Move the focus to the spacecraft while the camera is still pulled back.
+        const phase = ease((progress - pullbackEnd) / (panEnd - pullbackEnd))
+        focus = flight.from.map((value, axis) => value + (focusAtTime[axis] - value) * phase)
+        logRange = rMid
       } else {
-        const phase = ease((progress - split) / (1 - split))
-        focus = flight.from.map((value, axis) => value + (to[axis] - value) * phase)
+        const phase = ease((progress - panEnd) / (1 - panEnd))
+        // Track the current ephemeris throughout the close-in leg, even when simulation time is moving.
+        focus = focusAtTime
         logRange = rMid + (r1 - rMid) * phase
       }
       const overall = ease(progress)
@@ -420,8 +426,7 @@ export class FarCamera {
       }
       return true
     }
-    const focus = target()
-    this.setTransform(focus ?? this.focus, frame, true)
+    this.setTransform(focusAtTime ?? this.focus, frame, true)
     return true
   }
 

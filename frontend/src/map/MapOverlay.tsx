@@ -53,7 +53,7 @@ export function MapOverlay(props: MapOverlayProps) {
   const { mapError, mapLoading } = globe
   const viewer = () => globe.viewerRef.current
   return <>
-    <div ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
+    <div key={markerLabel} ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
       <span className="spacecraft-marker-icon"><Satellite size={14}/></span>
       <span className="spacecraft-marker-label">{markerLabel}</span>
     </div>
