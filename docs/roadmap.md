@@ -109,7 +109,7 @@ Updated: 2026-12-14
 
 ### About and product clarity
 
-- [ ] **First-visit walkthrough** — Give new visitors a short interactive guide to finding a satellite, using the globe, and controlling simulation time. Offer **Skip** throughout the walkthrough. Store completed or skipped status in browser local storage so it does not reopen on later visits.
+- [x] **First-visit walkthrough** — Give new visitors a short interactive guide to finding a satellite, using the globe, and controlling simulation time. Offer **Skip** throughout the walkthrough. Store completed or skipped status in browser local storage so it does not reopen on later visits. A **Show the walkthrough** button in the about tab replays it on request.
 
 - [x] Add an about tab explaining the SGP4 prediction/calculation flow, data sources and coordinate conversion.
 - [x] Credit PySatTracker as inspiration: https://github.com/EnguerranVidal/PySatTracker.
