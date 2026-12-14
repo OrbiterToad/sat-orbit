@@ -10,7 +10,7 @@ Updated: 2026-12-14
 - [x] **4. Orbit visualisation (0.4)** — Predicted orbit, surface ground track, altitude, speed and TLE-derived orbital elements.
 - [x] **5. Satellite catalogue and search (0.5)** — CelesTrak catalogue, cached data, name/NORAD search, orbit category filters and details.
 - [x] **6. Time simulation (0.6)** — Playback, speed controls, time stepping and a UTC time scrubber.
-- [x] **7. Ground stations and passes (0.7)** — Persistent observer locations, elevation masks and pass windows with peak elevation and azimuth.
+- [x] **7. Ground stations and passes (0.7)** — Observer locations saved in the browser, elevation masks and pass windows with peak elevation and azimuth.
 - [x] **8. Runtime hardening** — Health checks, failure handling, performance work and deployment guidance.
 
 ## Current implementation step
@@ -117,7 +117,7 @@ Updated: 2026-12-14
 
 ## Next up
 
-- [ ] **Keep saved ground stations private** — Store saved observer locations in browser local storage instead of the shared backend database, so visitors can't see or delete each other's locations and they survive backend redeploys.
+- [x] **Keep saved ground stations private** — Store saved observer locations in browser local storage instead of the shared backend database, so visitors can't see or delete each other's locations and they survive backend redeploys.
 - [ ] **Pass alerts** — Let visitors get a reminder before an upcoming pass, for example a browser notification a few minutes ahead or a calendar (.ics) download.
 - [ ] **Icon for ground locations** — Mark saved observer locations on the globe with a clear ground-station icon.
 - [x] **Link previews for shared satellites** — Add a page description and Open Graph/social preview tags so shared links show a title, summary and image in chat apps. The preview is site-wide for now; per-satellite previews would need server-rendered pages.

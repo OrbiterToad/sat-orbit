@@ -62,12 +62,9 @@ For CARTO tiles, export `VITE_CARTO_API_KEY` in the frontend terminal before run
 | GET | `/api/satellites/{norad_id}/spacecraft-image` | NASA Image Library photo, when available |
 | GET | `/api/satellites/{norad_id}/position?at=<ISO-8601>` | Position, ground projection and TLE-derived orbital parameters |
 | GET | `/api/satellites/{norad_id}/orbit?minutes=100&step_seconds=60` | Predicted trajectory samples |
-| GET | `/api/groundstations` | Saved observer locations |
-| POST | `/api/groundstations` | Save an observer location |
-| DELETE | `/api/groundstations/{station_id}` | Delete a saved observer location |
-| GET | `/api/satellites/{norad_id}/passes?groundstation_id=1&hours=24` | Upcoming visibility windows for a saved station |
+| GET | `/api/satellites/{norad_id}/passes?latitude=47.37&longitude=8.54&hours=24` | Upcoming visibility windows for an observer location |
 
-Distances use kilometres, velocity uses kilometres per second, and timestamps are UTC. Satellite positions are predictions whose accuracy depends on TLE age and quality. Orbit samples include both spacecraft coordinates and projected surface coordinates for drawing the ground track. Ground stations are stored in SQLite under `./data` in Docker, so they survive a container restart. Pass predictions use a configurable minimum elevation angle and sample the requested period at one-minute intervals by default.
+Distances use kilometres, velocity uses kilometres per second, and timestamps are UTC. Satellite positions are predictions whose accuracy depends on TLE age and quality. Orbit samples include both spacecraft coordinates and projected surface coordinates for drawing the ground track. Saved ground stations stay in the visitor's browser (localStorage), so nobody else can see them and they survive backend redeploys; the backend only receives the coordinates with each pass request. Pass predictions use a configurable minimum elevation angle and sample the requested period at one-minute intervals by default.
 
 ## Repository layout
 
