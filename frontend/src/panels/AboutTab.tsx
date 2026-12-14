@@ -1,0 +1,70 @@
+import { Layers3, Sparkles } from 'lucide-react'
+import type { CatalogueFreshness } from '../api'
+import type { DataSource } from '../preferences'
+import { formatUtc, StatusMessage } from '../SpacecraftInfo'
+import type { Catalogue } from '../data/useCatalogue'
+import type { SelectedSatellite } from './DetailsPanel'
+
+const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
+  sample: 'Sample mode · Fixed SatNOGS elements',
+  sample_fallback: 'CelesTrak unavailable · Showing fixed SatNOGS samples',
+  snapshot: 'Cached CelesTrak snapshot',
+  cached: 'Cached CelesTrak catalogue',
+  mixed: 'CelesTrak catalogue includes cached groups',
+  synced: 'CelesTrak catalogue refreshed',
+}
+
+/** The About tab: orbital element freshness, the data source choice, and how the app works. */
+export function AboutTab({ selection, catalogue, onDataSource, onShowWalkthrough }: {
+  selection: SelectedSatellite
+  catalogue: Catalogue
+  onDataSource: (source: DataSource) => void
+  onShowWalkthrough: () => void
+}) {
+  const { dataSource, selectedSatellite, selectedPosition } = selection
+  const { satellites, catalogueFreshness, catalogLoading, catalogError } = catalogue
+  const orbitalElements = selectedPosition ?? selectedSatellite
+  const catalogueStatus = dataSource === 'sample' ? catalogueStatusLabels.sample :
+    catalogLoading ? 'Loading CelesTrak catalogue…' :
+      catalogError && satellites.length === 0 ? 'CelesTrak catalogue unavailable' :
+        catalogueFreshness ? catalogueStatusLabels[catalogueFreshness.status] : 'CelesTrak sync time unavailable'
+  const lastCatalogueSync = dataSource !== 'sample' ? catalogueFreshness?.last_synced_at : null
+  return <>
+    <h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">Satellite locations shown here are orbital predictions, not live GPS telemetry.</p>
+    <section className="tle-card">
+      <div className="tle-heading">
+        <span><Layers3 size={14}/> Orbital elements</span>
+        {orbitalElements && <span className={`tle-age ${orbitalElements.tle_stale ? 'stale' : ''}`}>
+          {orbitalElements.tle_stale ? 'Stale · ' : ''}Age {orbitalElements.tle_age_hours.toFixed(1)} h
+        </span>}
+      </div>
+      <p>{orbitalElements?.name ?? 'Selected satellite'}</p>
+      <p className="tle-epoch">TLE epoch <b>{orbitalElements ? formatUtc(orbitalElements.tle_epoch) : '—'}</b></p>
+      {lastCatalogueSync && <p className="tle-epoch">
+        Latest CelesTrak group sync <b><time dateTime={lastCatalogueSync}>{formatUtc(lastCatalogueSync)}</time></b>
+      </p>}
+      <StatusMessage message={catalogueStatus}/>
+      {catalogError && satellites.length > 0 && <p>Catalogue refresh failed. Showing the last loaded catalogue.</p>}
+      {catalogError && dataSource === 'sample' && <p role="status">Sample catalogue unavailable.</p>}
+      {catalogueFreshness?.partial && dataSource !== 'sample' && <p>Some configured CelesTrak groups are unavailable.</p>}
+      {orbitalElements?.tle_stale && <p className="tle-warning">These orbital elements are stale. Predictions may be less accurate.</p>}
+      {orbitalElements && <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
+        {orbitalElements.is_demo ? 'SatNOGS sample' : 'CelesTrak'} <i/> SGP4
+      </div>}
+      <label className="source-select-wrap">
+        <span>Orbital data source</span>
+        <select value={dataSource} onChange={(event) => onDataSource(event.target.value as DataSource)}>
+          <option value="auto">Auto</option>
+          <option value="sample">Sample</option>
+          <option value="celestrak">CelesTrak</option>
+        </select>
+      </label>
+    </section>
+    <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
+    <section className="about-card"><h3>Marker scale and prediction limits</h3><p>The marker is sized for visibility on your screen. Its size and glow don’t represent the spacecraft’s dimensions or the uncertainty of its position. The ground track shows where the predicted path passes over Earth.</p><p>A TLE describes an orbit at a reference time called its epoch. Predictions tend to become less reliable farther from that time, and a maneuver after the epoch can shift the actual path. The app shows the TLE’s age and flags old elements. See <a href="https://ssd.jpl.nasa.gov/horizons/manual.html" target="_blank" rel="noreferrer">NASA JPL’s prediction guidance</a>.</p></section>
+    <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Mission summaries come from Wikipedia. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> and <a href="https://commons.wikimedia.org/" target="_blank" rel="noreferrer">Wikimedia Commons</a> provide spacecraft and mission photos. NASA GIBS provides Earth-observation products for supported platforms. Image results load only when requested; TLE positions remain SGP4 predictions.</p></section>
+    <section className="about-card"><h3>New here?</h3><p>Take the quick tour of finding a satellite, moving around the globe and controlling time.</p>
+      <button type="button" className="filter walkthrough-replay" onClick={onShowWalkthrough}>Show the walkthrough</button></section>
+    <section className="about-card"><h3>Inspiration</h3><p>Inspired by <a href="https://github.com/EnguerranVidal/PySatTracker" target="_blank" rel="noreferrer">PySatTracker</a>. sat-orbit is an independent project.</p></section>
+  </>
+}

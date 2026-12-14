@@ -1,0 +1,207 @@
+import { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { Cartesian2, Cartesian3, Matrix3, SceneMode, type Viewer } from 'cesium'
+import { isDeepTarget, isLagrangeTarget, rotatingToFixed, type FarTarget } from '../lagrange'
+import { presetRanges } from '../deepSpace'
+import { lagrangeLive } from '../LagrangeDetails'
+import { deepLive } from '../DeepSpaceDetails'
+import type { Globe } from '../map/useGlobe'
+import type { LagrangeData } from './useLagrangeData'
+import type { DeepSpaceData } from './useDeepSpaceData'
+
+type FarViewOptions = {
+  globe: Globe
+  farTarget: FarTarget | null
+  farTargetRef: MutableRefObject<FarTarget | null>
+  /** Increments to fly to the same far target again. */
+  farFlight: number
+  setFarTarget: (target: FarTarget | null) => void
+  setUse2D: (value: boolean) => void
+  reducedMotion: boolean
+  currentAnimationTimestamp: () => number
+  lagrange: LagrangeData
+  deep: DeepSpaceData
+  showHalos: boolean
+  showPlanetOrbits: boolean
+}
+
+/**
+ * Drives the Sun–Earth rotating and Sun-centred views: feeds data to both far scenes, runs one loop
+ * for the scenes and the far camera, switches to the Sun-centred frame when zooming far out, and flies
+ * between Earth and far targets.
+ */
+export function useFarView(options: FarViewOptions) {
+  const {
+    globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
+    lagrange, deep, showHalos, showPlanetOrbits,
+  } = options
+  const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady } = globe
+  const { lagrangeList, lagrangeTrajectories, lagrangePoints, halos } = lagrange
+  const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId } = deep
+  const frameKindRef = useRef<'rotating' | 'inertial'>('rotating')
+  const autoInertialRef = useRef(false)
+  const [autoInertial, setAutoInertial] = useState(false)
+
+  useEffect(() => {
+    lagrangeSceneRef.current?.setData({
+      list: lagrangeList?.spacecraft ?? [],
+      trajectories: new Map([...lagrangeTrajectories].map(([id, value]) => [id, value.series])),
+      points: lagrangePoints,
+      halos,
+      selectedId: farTarget?.kind === 'spacecraft' ? farTarget.id : null,
+      showHalos,
+    })
+  }, [lagrangeList, lagrangeTrajectories, lagrangePoints, halos, farTarget, showHalos, globeAttempt, globeReady, lagrangeSceneRef])
+
+  useEffect(() => {
+    deepSceneRef.current?.setData({
+      list: deepList?.spacecraft ?? [],
+      trajectories: new Map([...deepTrajectories].map(([id, value]) => [id, value.series])),
+      planets: deepPlanets,
+      orbits: planetOrbits,
+      selectedId: deepSelectedId,
+      showPlanetOrbits,
+    })
+  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, showPlanetOrbits, globeAttempt, globeReady, deepSceneRef])
+
+  // One loop drives both far scenes and the far camera, and switches to the Sun-centred frame when zooming far out.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const lagrangeScene = lagrangeSceneRef.current
+    const deepScene = deepSceneRef.current
+    const farCamera = farCameraRef.current
+    if (!viewer || !lagrangeScene || !deepScene || !farCamera) return
+    const rotation = new Matrix3()
+    return viewer.scene.preRender.addEventListener(() => {
+      const target = farTargetRef.current
+      const time = currentAnimationTimestamp()
+      const distance = Cartesian3.magnitude(viewer.camera.positionWC)
+      if (!target && !farCamera.engaged && viewer.scene.mode === SceneMode.SCENE3D && distance > 3e9) {
+        setDeepWanted(true)
+        const frame = deepScene.frameAt(time)
+        const earth = deepScene.earthAt(time)
+        if (frame && earth) {
+          farCamera.attach(earth, frame)
+          frameKindRef.current = 'inertial'
+          autoInertialRef.current = true
+          setAutoInertial(true)
+        }
+      }
+      if (autoInertialRef.current && (target || !farCamera.engaged || (distance < 2e9 && !farCamera.flying))) {
+        if (!target && farCamera.engaged) farCamera.release()
+        autoInertialRef.current = false
+        setAutoInertial(false)
+      }
+      const engagedOnly = !target && farCamera.engaged
+      const lagrangeMode = isLagrangeTarget(target) || (engagedOnly && frameKindRef.current === 'rotating')
+      const deepMode = isDeepTarget(target) || autoInertialRef.current || (engagedOnly && frameKindRef.current === 'inertial')
+      lagrangeScene.show = lagrangeMode
+      deepScene.show = deepMode
+      if (lagrangeMode) {
+        lagrangeScene.update(time)
+        rotatingToFixed(time, rotation)
+        farCamera.update({ rotation, origin: Cartesian3.ZERO }, () => isLagrangeTarget(target) ? lagrangeScene.positionOf(target, time) : [0, 0, 0])
+      } else if (deepMode) {
+        deepScene.update(time, distance)
+        const frame = deepScene.frameAt(time)
+        if (frame) farCamera.update(frame, () => target?.kind === 'deep' ? deepScene.positionOf(target.id, time)
+          : target?.kind === 'preset' ? [0, 0, 0] : deepScene.earthAt(time))
+      }
+    })
+    // Scene refs are rebuilt with the globe, which globeAttempt and globeReady track.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentAnimationTimestamp, globeAttempt, globeReady])
+
+  const startedFlight = useRef('')
+  const previousFarTarget = useRef<FarTarget | null>(null)
+  const deepTargetReady = farTarget?.kind === 'deep' ? deepTrajectories.has(farTarget.id) : true
+  const deepFrameReady = Boolean(deepPlanets.earth)
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const lagrangeScene = lagrangeSceneRef.current
+    const deepScene = deepSceneRef.current
+    const farCamera = farCameraRef.current
+    // Wait for the globe: a far target from a shared link is set before the viewer finishes starting up.
+    if (!viewer || !lagrangeScene || !deepScene || !farCamera || !globeReady) return
+    const previous = previousFarTarget.current
+    const duration = reducedMotion ? 0 : 3600
+    const now = currentAnimationTimestamp()
+    const key = farTarget ? `${JSON.stringify(farTarget)}:${farFlight}` : ''
+    if (farTarget && key === startedFlight.current) return
+    if (isLagrangeTarget(farTarget)) {
+      const rotation = rotatingToFixed(now, new Matrix3())
+      setUse2D(false)
+      const range = farTarget.kind === 'spacecraft' ? 1.4e9 : farTarget.point === 'both' ? 5.2e9 : 3e9
+      frameKindRef.current = 'rotating'
+      farCamera.flyTo(() => lagrangeScene.positionOf(farTarget, currentAnimationTimestamp()), range, { rotation, origin: Cartesian3.ZERO }, duration)
+      startedFlight.current = key
+    } else if (isDeepTarget(farTarget)) {
+      setUse2D(false)
+      const frame = deepScene.frameAt(now)
+      if (!frame || !deepTargetReady) return
+      const position = farTarget.kind === 'deep' ? deepScene.positionOf(farTarget.id, now) : [0, 0, 0]
+      const range = farTarget.kind === 'preset' ? presetRanges[farTarget.preset]
+        : Math.min(2e14, Math.max(2e10, 0.35 * Math.hypot(...(position ?? [0, 0, 0])) * 1000))
+      frameKindRef.current = 'inertial'
+      farCamera.flyTo(() => farTarget.kind === 'deep' ? deepScene.positionOf(farTarget.id, currentAnimationTimestamp()) : [0, 0, 0],
+        range, { rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration)
+      startedFlight.current = key
+    } else if (previous && farCamera.engaged) {
+      startedFlight.current = ''
+      if (frameKindRef.current === 'rotating') {
+        farCamera.flyHome({ rotation: rotatingToFixed(now, new Matrix3()), origin: Cartesian3.ZERO }, duration)
+      } else {
+        const frame = deepScene.frameAt(now)
+        if (frame) farCamera.flyHome({ rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration)
+        else farCamera.release()
+      }
+    }
+    previousFarTarget.current = farTarget
+    viewer.scene.requestRender()
+    // Scene refs are rebuilt with the globe, which globeReady tracks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [farTarget, farFlight, reducedMotion, currentAnimationTimestamp, globeReady, deepTargetReady, deepFrameReady])
+
+  /** Leaves the far view and flies back to Earth. */
+  const goHome = () => {
+    if (farTarget) return setFarTarget(null)
+    const deepScene = deepSceneRef.current
+    const frame = deepScene?.frameAt(currentAnimationTimestamp())
+    autoInertialRef.current = false
+    setAutoInertial(false)
+    if (frame) farCameraRef.current?.flyHome({ rotation: frame.rotation.clone(), origin: frame.origin.clone() }, reducedMotion ? 0 : 3600)
+    else farCameraRef.current?.release()
+  }
+
+  return { autoInertial, goHome }
+}
+
+/** The L1/L2 or deep-space spacecraft under a click in a far view, if any. */
+export function pickFarTarget(viewer: Viewer, position: Cartesian2): FarTarget | null {
+  const picked: unknown = viewer.scene.pick(position)
+  const pickedId = (picked as { id?: { lagrangeId?: number; deepId?: number } } | undefined)?.id
+  if (typeof pickedId?.deepId === 'number') return { kind: 'deep', id: pickedId.deepId }
+  if (typeof pickedId?.lagrangeId === 'number') return { kind: 'spacecraft', id: pickedId.lagrangeId }
+  return null
+}
+
+/** The selected far spacecraft, its live values at the simulation time, and titles for the far views. */
+export function describeFarSelection(farTarget: FarTarget | null, lagrange: LagrangeData, deep: DeepSpaceData, simulationTime: Date) {
+  const deepSpacecraft = farTarget?.kind === 'deep' ? deep.deepList?.spacecraft.find((item) => item.id === farTarget.id) ?? null : null
+  const deepTrajectory = deepSpacecraft ? deep.deepTrajectories.get(deepSpacecraft.id) : undefined
+  const deepLiveValues = deepSpacecraft ? deepLive(deepTrajectory?.series, deep.deepPlanets.earth?.series, simulationTime.getTime()) : null
+  const deepMessage = deep.deepDataError || (deepSpacecraft && deepTrajectory && !deepLiveValues ? 'This time is outside the loaded Horizons window.' : '')
+  const farSpacecraft = farTarget?.kind === 'spacecraft' ? lagrange.lagrangeList?.spacecraft.find((item) => item.id === farTarget.id) ?? null : null
+  const farTrajectory = farSpacecraft ? lagrange.lagrangeTrajectories.get(farSpacecraft.id) : undefined
+  const farLive = farSpacecraft ? lagrangeLive(farTrajectory?.series, farTrajectory?.speeds, lagrange.lagrangePoints, simulationTime.getTime()) : null
+  const farTrajectoryMessage = lagrange.lagrangeDataError || (farSpacecraft && farTrajectory && !farLive ? 'This time is outside the loaded Horizons window.' : '')
+  const deepViewTitle = farTarget?.kind === 'preset'
+    ? farTarget.preset === 'inner' ? 'Inner planets' : farTarget.preset === 'outer' ? 'Outer planets' : 'Heliosphere' : 'Deep space'
+  const lagrangeViewTitle = farTarget?.kind === 'point' && farTarget.point !== 'both' ? `Sun–Earth ${farTarget.point}` : 'Sun–Earth L1 and L2'
+  return {
+    deepSpacecraft, deepTrajectory, deepLiveValues, deepMessage,
+    farSpacecraft, farTrajectory, farLive, farTrajectoryMessage,
+    deepViewTitle, lagrangeViewTitle,
+  }
+}
+
+export type FarSelection = ReturnType<typeof describeFarSelection>
