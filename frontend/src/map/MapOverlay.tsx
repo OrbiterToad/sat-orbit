@@ -6,6 +6,7 @@ import type { DeepPreset } from '../deepSpace'
 import type { Position } from '../api'
 import { StatusMessage } from '../SpacecraftInfo'
 import { homeView, type Globe } from './useGlobe'
+import { stationColors, stationPinImage } from './stationMarkers'
 
 type MapOverlayProps = {
   globe: Globe
@@ -93,7 +94,7 @@ export function MapOverlay(props: MapOverlayProps) {
         {(!farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep') && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
         {inertialView && showPlanetOrbits && <span><i className="legend-line" aria-hidden="true" style={{ color: '#9aa7b5' }}/> Planet orbit</span>}
         {isLagrangeTarget(farTarget) && showHalos && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: '#b5bfcb' }}/> Simulated halo</span>}
-        {showObserver&&<span><i className="station-dot" aria-hidden="true"/> Observer</span>}
+        {showObserver&&!farView&&<span><img className="legend-station" src={stationPinImage(stationColors.active)} alt="" aria-hidden="true"/> Ground station</span>}
         {!farView && <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => onShowGroundTrack(!showGroundTrack)}>
           <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> Ground track
         </button>}
