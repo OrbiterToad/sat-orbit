@@ -12,7 +12,13 @@ All routes are under `/api`. The interactive OpenAPI page is available at `/docs
 
 Add `include_freshness=true` to return an object with `satellites` and `freshness`. The `freshness` object includes `status`, `last_synced_at`, and `partial`. The timestamp is the latest successful CelesTrak group sync in UTC and is null for `sample` and `sample_fallback`. CelesTrak status is `synced` when all returned groups refreshed for this request, `mixed` when the response also uses cached groups, `cached` when all returned groups came from the cache, or `snapshot` when the server uses a hosted catalogue snapshot. `partial` is true if the CelesTrak catalogue is missing any configured groups.
 
-`GET /satellites/{norad_id}` returns the latest available TLE lines, epoch and age, stale status, and derived orbital parameters.
+Each catalogue entry also includes:
+
+- `orbit_tags`: `SSO` (sun-synchronous) and/or `PO` (polar), possibly empty. These sit alongside `category` and never change it. See [orbital mechanics notes](orbital-mechanics.md) for the rules and their settings.
+- `mission_collections`: any of `weather`, `earth-observation`, `navigation`, `stations` and `science`, from membership of the CelesTrak `weather`, `resource`, `gnss`/`gps-ops`, `stations` and `science` groups (`CELESTRAK_MISSION_GROUPS`). The five sample spacecraft carry fixed collections so the filters also work in sample mode.
+- `object_kind`: `payload`, `rocket-body` or `debris`, from CelesTrak naming conventions (`R/B`, `DEB` and similar). Rocket bodies whose names lack these markers are listed as payloads.
+
+`GET /satellites/{norad_id}` returns the latest available TLE lines, epoch and age, stale status, the fields above, and derived orbital parameters. `orbital_parameters` includes `raan_deg`, `nodal_precession_deg_per_day` (first-order J2 rate of the orbit plane) and, for sun-synchronous orbits only, `ltan_hours`: the mean local solar time of the ascending node at TLE epoch, in decimal hours. Position and orbit samples include `orbit_tags` and the same orbital parameters.
 
 `GET /satellites/{norad_id}/metadata` returns cached ESA DISCOSweb mission, class, mass, shape, dimensions, launch and operator data where available. Results are cached on disk for 24 hours; the DISCOSweb key is read only by the backend.
 

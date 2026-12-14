@@ -42,7 +42,8 @@ Updated: 2026-12-14
 - [x] Show the TLE epoch and age, mark elements stale after 72 hours, and label calculated positions as SGP4 predictions.
 - [x] Load NASA Image Library spacecraft photos and NASA GIBS imagery only when the user requests images; show source/date and clear empty states.
 - [x] Prefer photos that clearly show the selected satellite. Skip images that only show its launch vehicle, and show an unavailable state when no suitable spacecraft photo is found.
-- [ ] **Browse by mission** — Add collections for weather, Earth observation, navigation, space stations, and telescopes. Let visitors hide rocket bodies and debris while browsing.
+- [x] **Browse by mission** — Add collections for weather, Earth observation, navigation, space stations, and telescopes. Let visitors hide rocket bodies and debris while browsing.
+- [x] **Sun-synchronous and polar orbit tags (issue #2)** — Tag SSO and PO orbits from the TLE, filter the catalogue by them alongside LEO/MEO/GEO/HEO, and show nodal drift and local node time for SSO satellites.
 - [x] **Clarify data freshness** — Show when the CelesTrak catalogue last synced alongside the age of the selected satellite’s orbital elements. Label cached data and sample mode clearly.
 - [x] **Give imagery more room** — Show larger thumbnails with captions and source credits. Let users open a full-size image and return to the same satellite.
 
@@ -118,7 +119,8 @@ Updated: 2026-12-14
 
 ## Suggested implementation order
 
-1. Add mission collections to the catalogue.
+1. Sun–Earth L1/L2 spacecraft from JPL Horizons (issue #1).
+2. Deep-space spacecraft in the same scene (issue #3).
 
 ## Notes
 

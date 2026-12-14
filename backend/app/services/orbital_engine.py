@@ -8,13 +8,17 @@ from astropy.time import Time
 from astropy.utils import iers
 from sgp4.api import Satrec, jday
 
+from app.services.orbit_classification import (
+    is_sun_synchronous, local_time_of_ascending_node_hours, mean_elements, nodal_precession_deg_per_day,
+)
+
 iers.conf.auto_download = False
 
 def orbital_parameters(tle) -> dict:
     """Derive useful osculating-scale estimates from the TLE mean motion."""
-    inclination = float(tle.line2[8:16])
-    eccentricity = float(f"0.{tle.line2[26:33].strip()}")
-    mean_motion_rev_day = float(tle.line2[52:63])
+    inclination, raan, eccentricity, mean_motion_rev_day = mean_elements(tle.line2)
+    precession = nodal_precession_deg_per_day(inclination, eccentricity, mean_motion_rev_day)
+    ltan = local_time_of_ascending_node_hours(raan, tle.epoch) if is_sun_synchronous(precession) else None
     mean_motion_rad_s = mean_motion_rev_day * 2 * pi / 86400
     semi_major_axis_km = (398600.4418 / mean_motion_rad_s**2) ** (1 / 3)
     earth_radius_km = 6378.137
@@ -24,6 +28,10 @@ def orbital_parameters(tle) -> dict:
         "orbital_period_minutes": round(1440 / mean_motion_rev_day, 2),
         "apogee_altitude_km": round(semi_major_axis_km * (1 + eccentricity) - earth_radius_km, 1),
         "perigee_altitude_km": round(semi_major_axis_km * (1 - eccentricity) - earth_radius_km, 1),
+        "raan_deg": round(raan, 4),
+        "nodal_precession_deg_per_day": round(precession, 4),
+        # Mean local solar time of the ascending node at TLE epoch; only for sun-synchronous orbits.
+        "ltan_hours": round(ltan, 3) if ltan is not None else None,
     }
 
 def _position_metadata(tle) -> dict:
@@ -31,6 +39,7 @@ def _position_metadata(tle) -> dict:
         "satellite_id": tle.norad_id,
         "name": tle.name.strip(),
         "category": tle.category,
+        "orbit_tags": tle.orbit_tags,
         "tle_epoch": tle.epoch.isoformat().replace("+00:00", "Z"),
         "tle_age_hours": tle.age_hours,
         "tle_stale": tle.is_stale,

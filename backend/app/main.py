@@ -9,7 +9,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.groundstations import router as groundstations_router
 from app.services.groundstation_service import get_groundstation
-from app.services.tle_service import get_catalog_with_freshness, get_tle
+from app.services.tle_service import get_catalog_with_freshness, get_tle, group_membership
+from app.services.orbit_classification import mission_collections
 from app.services.orbital_engine import position_at, orbit_at, orbital_parameters
 from app.services.orbital_engine import passes_for_station
 from app.services.discos_service import get_discos_metadata
@@ -49,7 +50,8 @@ async def satellites(
 ):
     try:
         catalogue = await get_catalog_with_freshness(source)
-        entries = [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo} for tle in catalogue.entries]
+        groups = group_membership()
+        entries = [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "orbit_tags": tle.orbit_tags, "mission_collections": mission_collections(tle.norad_id, groups), "object_kind": tle.object_kind, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo} for tle in catalogue.entries]
         if not include_freshness:
             return entries
         return {
@@ -67,7 +69,7 @@ async def satellites(
 async def satellite_detail(satellite_id: int, source: Literal["auto", "sample", "celestrak"] = "auto"):
     try:
         tle = await get_tle(satellite_id, source)
-        return {"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "line1": tle.line1, "line2": tle.line2, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo, "orbital_parameters": orbital_parameters(tle)}
+        return {"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "orbit_tags": tle.orbit_tags, "mission_collections": mission_collections(tle.norad_id, group_membership()), "object_kind": tle.object_kind, "line1": tle.line1, "line2": tle.line2, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo, "orbital_parameters": orbital_parameters(tle)}
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except (httpx.HTTPError, RuntimeError) as exc:

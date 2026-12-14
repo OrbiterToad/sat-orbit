@@ -7,7 +7,25 @@ export type Satellite = {
   tle_age_hours: number
   tle_stale: boolean
   is_demo?: boolean
+  orbit_tags?: OrbitTag[]
+  mission_collections?: MissionCollection[]
+  object_kind?: 'payload' | 'rocket-body' | 'debris'
 }
+
+export type OrbitTag = 'SSO' | 'PO'
+export const orbitTagInfo: Record<OrbitTag, { label: string; description: string }> = {
+  SSO: { label: 'Sun-synchronous', description: 'The orbit plane turns with the Sun, so it passes over each place at about the same local solar time.' },
+  PO: { label: 'Polar', description: 'Inclined within about 10° of 90°, so the orbit passes near both poles and covers almost all of Earth.' },
+}
+
+export const missionCollections = {
+  weather: 'Weather',
+  'earth-observation': 'Earth observation',
+  navigation: 'Navigation',
+  stations: 'Space stations',
+  science: 'Telescopes & science',
+} as const
+export type MissionCollection = keyof typeof missionCollections
 
 export const featuredSatellites = new Map([
   [25544, { name: 'International Space Station', aliases: 'ISS' }],

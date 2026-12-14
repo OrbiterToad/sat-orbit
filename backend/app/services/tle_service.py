@@ -17,6 +17,8 @@ from sgp4.alpha5 import from_alpha5
 from sgp4.api import Satrec
 from sgp4.exporter import export_tle
 
+from app.services.orbit_classification import object_kind, orbit_tags
+
 logger = logging.getLogger(__name__)
 MOLNIYA_SPACECRAFT = re.compile(r"MOLNIYA\s+\d[T]?[- ]\d+[A-Z]?", re.IGNORECASE)
 
@@ -24,7 +26,12 @@ CELESTRAK_BASE = os.getenv("CELESTRAK_URL", "https://celestrak.org/NORAD/element
 CELESTRAK_GROUP = os.getenv("CELESTRAK_GROUP", "visual")
 CELESTRAK_GROUPS = tuple(dict.fromkeys(
     group.strip().lower()
-    for group in (CELESTRAK_GROUP + "," + os.getenv("CELESTRAK_EXTRA_GROUPS", "gps-ops,geo,gpz-plus")).split(",")
+    for group in ",".join((
+        CELESTRAK_GROUP,
+        os.getenv("CELESTRAK_EXTRA_GROUPS", "gps-ops,geo,gpz-plus"),
+        # Groups behind the mission collections (weather, Earth observation, navigation, stations, science).
+        os.getenv("CELESTRAK_MISSION_GROUPS", "weather,resource,gnss,stations,science"),
+    )).split(",")
     if group.strip()
 ))
 REFRESH_SECONDS = int(os.getenv("TLE_REFRESH_SECONDS", "7200"))
@@ -76,6 +83,14 @@ class TLE:
         if 1200 <= period <= 1700:
             return "GEO"
         return "MEO"
+
+    @property
+    def orbit_tags(self) -> list[str]:
+        return orbit_tags(self.line2)
+
+    @property
+    def object_kind(self) -> str:
+        return object_kind(self.name)
 
 
 @dataclass
@@ -262,6 +277,11 @@ async def _refresh_snapshot() -> None:
             _save_disk_cache()
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, IndexError, ZeroDivisionError) as exc:
         logger.warning("CelesTrak snapshot refresh failed: %r", exc)
+
+
+def group_membership() -> dict[str, set[int]]:
+    """NORAD IDs per CelesTrak group, from the most recent successful sync of each group."""
+    return {group: set(ids) for group, ids in _group_ids.items()}
 
 
 async def get_catalog(source: str = "auto") -> list[TLE]:

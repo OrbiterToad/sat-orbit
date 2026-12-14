@@ -8,11 +8,11 @@ import { UpcomingPasses, type PassPrediction } from './UpcomingPasses'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, SatelliteShare, setSatelliteLinkParams } from './SatelliteShare'
 import { SatelliteSwitcher } from './SatelliteSwitcher'
-import { satelliteDisplayName, type Satellite as CatalogueSatellite } from './satelliteSearch'
+import { missionCollections, orbitTagInfo, satelliteDisplayName, type OrbitTag, type Satellite as CatalogueSatellite } from './satelliteSearch'
 import { formatLocalTime, SimulationTimePicker } from './SimulationTimePicker'
 import { SatelliteImage, type ImageResult } from './SatelliteImage'
 
-type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; eccentricity?: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
+type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbit_tags?: OrbitTag[]; orbital_parameters: { inclination_deg: number; eccentricity?: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number; nodal_precession_deg_per_day?: number; ltan_hours?: number | null }; source: string }
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
 type MetadataResponse = { available: boolean; fetched_at: string; source: string; source_url: string; cache_stale?: boolean; metadata: DiscosMetadata | null }
 type MissionSummaryResponse = { summary: string | null; source_url: string | null }
@@ -27,6 +27,11 @@ type SatelliteImages = {
 }
 type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
+
+function formatSolarTime(hours: number) {
+  const minutes = Math.round(hours * 60) % 1440
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+}
 const motionQuery = '(prefers-reduced-motion: reduce)'
 const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
   sample: 'Sample mode · Fixed SatNOGS elements',
@@ -201,6 +206,7 @@ export default function App() {
   const [darkBasemap, setDarkBasemap] = useState(initialPreferences.darkBasemap)
   const [showSatelliteImagery, setShowSatelliteImagery] = useState(initialPreferences.showSatelliteImagery)
   const [use2D, setUse2D] = useState(initialPreferences.use2D)
+  const [hideNonPayloads, setHideNonPayloads] = useState(initialPreferences.hideNonPayloads)
   const [globeAttempt, setGlobeAttempt] = useState(0)
   const [globeReady, setGlobeReady] = useState(false)
   const [globeError, setGlobeError] = useState('')
@@ -229,11 +235,11 @@ export default function App() {
   useEffect(() => {
     savePreferences({
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack, showStars, showSun, showMoon,
-      showCountryLabels, darkBasemap, showSatelliteImagery, use2D, simulationSpeed: speed,
+      showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, simulationSpeed: speed,
       groundStationId: activeGroundStation ?? initialPreferences.groundStationId,
     })
   }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
-    showCountryLabels, darkBasemap, showSatelliteImagery, use2D, speed, activeGroundStation, initialPreferences])
+    showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, speed, activeGroundStation, initialPreferences])
 
   const selectSatellite = useCallback((id: number) => {
     const fromMobileCatalogue = window.matchMedia('(max-width: 879px)').matches &&
@@ -1001,7 +1007,8 @@ export default function App() {
       <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
         className={`sidebar left-panel ${mobilePanel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogNotice}
-          selectedId={selectedId} favoriteIds={favoriteIds} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
+          selectedId={selectedId} favoriteIds={favoriteIds}
+          hideNonPayloads={hideNonPayloads} onHideNonPayloads={setHideNonPayloads} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help" onKeyDown={handleMapKeys}/>
         <p className="sr-only" id="map-keyboard-help">Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
@@ -1090,6 +1097,13 @@ export default function App() {
           </div>
           <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> Mission and spacecraft</span><span className="data-source-tag">ESA DISCOS</span></div><StatusMessage message={discosLoading ? 'Loading ESA metadata…' : discosError || (!discosMetadata?.available || !discosMetadata.metadata ? 'No ESA metadata record is available for this NORAD ID.' : '')} error={Boolean(discosError)}/>{!discosLoading && !discosError && discosMetadata?.available && discosMetadata.metadata && <><div className="metadata-grid"><div><small>Mission</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>Object type</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>Mass</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>Shape</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>Dimensions</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>Launch</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>Operator</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
           {selectedSatellite && <MissionSummary key={`${dataSource}:${selectedId}`} satelliteId={selectedId} dataSource={dataSource}/>}
+          {(selectedSatellite?.mission_collections?.length || selectedPosition) && <section className="orbit-types" aria-labelledby="orbit-types-heading">
+            <h2 id="orbit-types-heading" className="section-label details-label">Mission and orbit type</h2>
+            {selectedSatellite?.mission_collections?.length ? <p className="orbit-type-line"><b>{selectedSatellite.mission_collections.map((id) => missionCollections[id]).join(' · ')}</b> collection</p> : null}
+            {selectedPosition && (selectedPosition.orbit_tags?.length ? selectedPosition.orbit_tags.map((tag) =>
+              <p key={tag} className="orbit-type-line"><span className="orbit-tag">{tag}</span> <b>{orbitTagInfo[tag].label}.</b> {orbitTagInfo[tag].description}</p>) :
+              <p className="orbit-type-line">Neither sun-synchronous nor polar.</p>)}
+          </section>}
           <section aria-labelledby="orbital-details-heading">
             <h2 id="orbital-details-heading" className="section-label details-label">Orbital details</h2>
             <dl className="metric-grid">
@@ -1097,6 +1111,8 @@ export default function App() {
               <div className="metric"><dt>Eccentricity</dt><dd>{orbitalParameters?.eccentricity?.toFixed(4) ?? '—'}</dd><dd>How elongated the orbit is. A circle has a value of 0.</dd></div>
               <div className="metric"><dt>Apogee</dt><dd>{orbitalParameters ? `${orbitalParameters.apogee_altitude_km.toFixed(0)} km` : '—'}</dd><dd>Estimated altitude at the farthest point.</dd></div>
               <div className="metric"><dt>Perigee</dt><dd>{orbitalParameters ? `${orbitalParameters.perigee_altitude_km.toFixed(0)} km` : '—'}</dd><dd>Estimated altitude at the closest point.</dd></div>
+              <div className="metric"><dt>Node drift</dt><dd>{orbitalParameters?.nodal_precession_deg_per_day != null ? `${orbitalParameters.nodal_precession_deg_per_day >= 0 ? '+' : ''}${orbitalParameters.nodal_precession_deg_per_day.toFixed(3)}°/day` : '—'}</dd><dd>How fast Earth’s bulge turns the orbit plane. The Sun moves +0.986°/day.</dd></div>
+              {orbitalParameters?.ltan_hours != null && <div className="metric"><dt>Node local time</dt><dd>{formatSolarTime(orbitalParameters.ltan_hours)} / {formatSolarTime((orbitalParameters.ltan_hours + 12) % 24)}</dd><dd>Local solar time at the northbound / southbound equator crossing, at TLE epoch.</dd></div>}
             </dl>
           </section>
         </>}</div>

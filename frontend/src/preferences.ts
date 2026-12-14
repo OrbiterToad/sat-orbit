@@ -21,6 +21,7 @@ const defaults = {
   darkBasemap: false,
   showSatelliteImagery: false,
   use2D: false,
+  hideNonPayloads: false,
 }
 
 type Preferences = typeof defaults
