@@ -121,7 +121,24 @@ async def get_halo(libration_point: int) -> dict:
         cached = _computed.get(libration_point)
         if cached and cached["catalog_fetched_at"] == fetched_at:
             return cached["halo"]
-        halo = await asyncio.to_thread(compute_halo, payload, libration_point)
+        # The integration is cached on disk, so it runs once per catalog download rather than per restart.
+        result_path = CACHE_DIR / f"halo-L{libration_point}-result.json"
+        saved = read_cache(result_path)
+        if saved and saved[0] == fetched_at:
+            halo = saved[1]
+        else:
+            halo = await asyncio.to_thread(compute_halo, payload, libration_point)
+            write_cache(result_path, fetched_at, halo)
         halo = {**halo, "libration_point": f"L{libration_point}", "catalog_fetched_at": fetched_at.isoformat().replace("+00:00", "Z")}
         _computed[libration_point] = {"catalog_fetched_at": fetched_at, "halo": halo}
         return halo
+
+
+async def warm_up() -> None:
+    """Compute both halos at startup so the first request is served from memory."""
+    for libration_point in (1, 2):
+        try:
+            await get_halo(libration_point)
+        except Exception as exc:  # noqa: BLE001 - warm-up must never stop the app
+            import logging
+            logging.getLogger(__name__).warning("Halo warm-up failed: %r", exc)

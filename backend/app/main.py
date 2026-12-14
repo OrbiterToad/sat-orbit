@@ -37,6 +37,15 @@ app.add_middleware(
 )
 app.include_router(groundstations_router)
 
+
+@app.on_event("startup")
+async def warm_up_far_data():
+    # Load the precomputed trajectories and halos in the background so first requests are fast.
+    import asyncio
+    from app.services import cr3bp_service, horizons_service
+    asyncio.create_task(horizons_service.warm_up())
+    asyncio.create_task(cr3bp_service.warm_up())
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "sat-orbit-api"}

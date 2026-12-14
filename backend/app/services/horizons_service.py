@@ -5,6 +5,7 @@ cooldown, as for CelesTrak. Every vector query is cached per object and settings
 """
 
 import asyncio
+import bisect
 import hashlib
 import json
 import logging
@@ -212,7 +213,8 @@ async def _precomputed_bundle() -> dict | None:
             return _precomputed
         _precomputed_checked = time.monotonic()
         try:
-            bundle = json.loads(PRECOMPUTED_PATH.read_text(encoding="utf-8"))
+            # Parse off the event loop: the file is ~10 MB and would otherwise stall every request.
+            bundle = await asyncio.to_thread(lambda: json.loads(PRECOMPUTED_PATH.read_text(encoding="utf-8")))
             if _bundle_age_seconds(bundle) < PRECOMPUTED_MAX_AGE_SECONDS:
                 _precomputed = bundle
                 return bundle
@@ -223,12 +225,12 @@ async def _precomputed_bundle() -> dict | None:
                 async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
                     response = await client.get(PRECOMPUTED_URL)
                     response.raise_for_status()
-                    bundle = response.json()
+                    bundle = await asyncio.to_thread(response.json)
                 _bundle_age_seconds(bundle)
                 _precomputed = bundle
                 try:
                     PRECOMPUTED_PATH.parent.mkdir(parents=True, exist_ok=True)
-                    PRECOMPUTED_PATH.write_text(json.dumps(bundle, separators=(",", ":")), encoding="utf-8")
+                    await asyncio.to_thread(PRECOMPUTED_PATH.write_bytes, response.content)
                 except OSError:
                     pass
             except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
@@ -244,13 +246,24 @@ def _from_bundle(bundle: dict, key: str, start: datetime, stop: datetime) -> dic
         return None
     if not (_parse_time(series["start"]) <= start and stop <= _parse_time(series["stop"])):
         return None
-    samples = [
-        {"t": row[0], "r": row[1:4], "v": row[4:7]}
-        for row in series["samples"] if start <= _parse_time(row[0]) <= stop
-    ]
+    # Sample timestamps are parsed once per series, then windows are cut with a binary search.
+    stamps = series.get("_stamps")
+    if stamps is None:
+        stamps = series["_stamps"] = [_parse_time(row[0]).timestamp() for row in series["samples"]]
+    low = bisect.bisect_left(stamps, start.timestamp())
+    high = bisect.bisect_right(stamps, stop.timestamp())
+    samples = [{"t": row[0], "r": row[1:4], "v": row[4:7]} for row in series["samples"][low:high]]
     if not samples:
         return None
     return {"fetched_at": bundle["generated_at"], "cache_stale": False, "precomputed": True, "samples": samples}
+
+
+async def warm_up() -> None:
+    """Load the precomputed bundle at startup so the first far-spacecraft request does not pay for it."""
+    try:
+        await _precomputed_bundle()
+    except Exception as exc:  # noqa: BLE001 - warm-up must never stop the app
+        logger.warning("Precomputed trajectory warm-up failed: %r", exc)
 
 
 async def get_vectors(

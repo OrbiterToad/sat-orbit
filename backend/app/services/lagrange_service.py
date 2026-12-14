@@ -60,8 +60,11 @@ def to_rotating(positions: np.ndarray, sun_r: np.ndarray, sun_v: np.ndarray) -> 
     """Rotate geocentric inertial positions (N×3, or 3) into the Sun–Earth rotating frame."""
     if positions.ndim == 1:
         return rotating_axes(sun_r, sun_v) @ positions
-    axes = np.stack([rotating_axes(r, v) for r, v in zip(sun_r, sun_v)])
-    return np.einsum("nij,nj->ni", axes, positions)
+    x = -sun_r / np.linalg.norm(sun_r, axis=1, keepdims=True)
+    z = np.cross(sun_r, sun_v)
+    z /= np.linalg.norm(z, axis=1, keepdims=True)
+    y = np.cross(z, x)
+    return np.column_stack([(x * positions).sum(1), (y * positions).sum(1), (z * positions).sum(1)])
 
 
 def classify(spacecraft_km: np.ndarray, l1_km: np.ndarray, l2_km: np.ndarray) -> tuple[str, float]:
@@ -237,8 +240,26 @@ def _aligned(times: list[str], reference_times: list[str], values: np.ndarray) -
     return np.array([values[lookup[time]] for time in times])
 
 
+_computed: dict[tuple, dict] = {}
+
+
+def _memo(key: tuple, fetched_at: str, value: dict | None = None) -> dict | None:
+    """Keep computed rotating-frame results per window, keyed by their source fetch time."""
+    if value is not None:
+        if len(_computed) > 64:
+            _computed.clear()
+        _computed[key] = {"fetched_at": fetched_at, "value": value}
+        return value
+    hit = _computed.get(key)
+    return hit["value"] if hit and hit["fetched_at"] == fetched_at else None
+
+
 async def points_trajectory(at: datetime) -> dict:
     start, stop = window_for(at)
+    sun = await horizons_service.get_vectors(SUN_ID, start, stop, "1 h")
+    cached = _memo(("points", start), sun["fetched_at"])
+    if cached:
+        return cached
     vectors = await _sun_and_points(start, stop)
     sun_times, sun_r, sun_v = _arrays(vectors["sun"])
     result = {"start": _iso(start), "end": _iso(stop), "step_seconds": 3600, "fetched_at": vectors["sun"]["fetched_at"], "points": {}}
@@ -246,7 +267,7 @@ async def points_trajectory(at: datetime) -> dict:
         times, positions, _ = _arrays(vectors[name])
         rotating = to_rotating(positions, _aligned(times, sun_times, sun_r), _aligned(times, sun_times, sun_v))
         result["points"][name] = {"times": times, "rotating_km": np.round(rotating, 1).tolist()}
-    return result
+    return _memo(("points", start), sun["fetched_at"], result)
 
 
 async def spacecraft_trajectory(spacecraft_id: int, at: datetime) -> dict:
