@@ -115,13 +115,25 @@ Updated: 2026-12-14
 - [x] Credit PySatTracker as inspiration: https://github.com/EnguerranVidal/PySatTracker.
 - [x] Explain satellite marker/model scale and clarify the prediction limits of TLE-based positions.
 
+## Next up
+
+- [ ] **Keep saved ground stations private** — Store saved observer locations in browser local storage instead of the shared backend database, so visitors can't see or delete each other's locations and they survive backend redeploys.
+- [ ] **Pass alerts** — Let visitors get a reminder before an upcoming pass, for example a browser notification a few minutes ahead or a calendar (.ics) download.
+- [ ] **Icon for ground locations** — Mark saved observer locations on the globe with a clear ground-station icon.
+- [ ] **Link previews for shared satellites** — Add a page description and Open Graph/social preview tags so shared links show a title, summary and image in chat apps.
+- [ ] **Split up `App.tsx`** — Move the map, timeline and side panels into their own modules so parallel PRs touch less shared code.
+- [ ] **Use my location** — Add a one-tap button that sets the observation point from the browser's location, with a clear message if permission is denied.
+- [ ] **Where to look** — Show a small sky chart for each pass with its path across the sky, from the rise direction through the peak to the set direction.
+- [ ] **Work while the backend sleeps** — Calculate positions and orbits in the browser from cached orbital data, so the globe is useful right away while the backend wakes up.
+
 ## Deferred
 
 - [ ] Automated test coverage — deferred at the user’s request; do not add or run tests until requested.
 
 ## Suggested implementation order
 
-1. Improve the first load and add the first-visit walkthrough.
+1. Keep saved ground stations private.
+2. Split up `App.tsx` before larger feature work.
 
 ## Notes
 
