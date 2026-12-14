@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, CallbackPositionProperty, Cartesian2, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
-import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Minimize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
 import { loadPreferences, savePreferences } from './preferences'
 import { UpcomingPasses, type PassPrediction } from './UpcomingPasses'
-import { SatelliteCatalogue, satelliteDisplayName, type Satellite as CatalogueSatellite } from './SatelliteCatalogue'
-import { readSatelliteLink, SatelliteShare } from './SatelliteShare'
+import { SatelliteCatalogue } from './SatelliteCatalogue'
+import { readSatelliteLink, SatelliteShare, setSatelliteLinkParams } from './SatelliteShare'
+import { SatelliteSwitcher } from './SatelliteSwitcher'
+import { satelliteDisplayName, type Satellite as CatalogueSatellite } from './satelliteSearch'
+import { formatLocalTime, SimulationTimePicker } from './SimulationTimePicker'
 
 type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
@@ -150,6 +153,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(sharedSatellite?.id ?? initialPreferences.selectedId)
   const [dataSource, setDataSource] = useState(sharedSatellite?.source ?? initialPreferences.dataSource)
   const [favoriteIds, setFavoriteIds] = useState(initialPreferences.favoriteIds)
+  const [recentIds, setRecentIds] = useState(initialPreferences.recentIds)
   const [catalogNotice, setCatalogNotice] = useState('')
   const [groundStations, setGroundStations] = useState<GroundStation[]>([])
   const [stationsLoading, setStationsLoading] = useState(true)
@@ -176,6 +180,8 @@ export default function App() {
   const stationNameInput = useRef<HTMLInputElement>(null)
   const focusPickedStation = useRef(false)
   const [rightTab, setRightTab] = useState<(typeof detailTabs)[number]['id']>('object')
+  const [globeOnly, setGlobeOnly] = useState(false)
+  const [mobilePanel, setMobilePanel] = useState<'catalogue' | 'details' | null>(null)
   const [pickingStationLocation, setPickingStationLocation] = useState(false)
   const [showStars, setShowStars] = useState(initialPreferences.showStars)
   const [showSun, setShowSun] = useState(initialPreferences.showSun)
@@ -193,6 +199,7 @@ export default function App() {
   const [basemapError, setBasemapError] = useState('')
   const [tilesLoading, setTilesLoading] = useState(false)
   const [simulationTime, setSimulationTime] = useState(() => sharedSatellite?.time ?? new Date())
+  const [scrubberAnchor, setScrubberAnchor] = useState<number | null>(sharedSatellite?.time?.getTime() ?? null)
   const [wallClock, setWallClock] = useState(() => Date.now())
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia(motionQuery).matches)
   const [isPlaying, setIsPlaying] = useState(() => !reducedMotion && !sharedSatellite?.time)
@@ -208,25 +215,46 @@ export default function App() {
 
   useEffect(() => {
     savePreferences({
-      selectedId, favoriteIds, dataSource: preferredSource.current, follow, showGroundTrack, showStars, showSun, showMoon,
+      selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack, showStars, showSun, showMoon,
       showCountryLabels, darkBasemap, showSatelliteImagery, use2D,
     })
-  }, [selectedId, favoriteIds, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
+  }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
     showCountryLabels, darkBasemap, showSatelliteImagery, use2D])
 
   const selectSatellite = useCallback((id: number) => {
+    const fromMobileCatalogue = window.matchMedia('(max-width: 879px)').matches &&
+      document.activeElement?.closest('#satellite-catalogue')
     pendingSharedId.current = undefined
     setCatalogNotice('')
     setSelectedId(id)
+    setRecentIds((ids) => [id, ...ids.filter((knownId) => knownId !== id)].slice(0, 8))
+    setMobilePanel(null)
+    if (fromMobileCatalogue) requestAnimationFrame(() => globeEl.current?.focus({ preventScroll: true }))
   }, [])
 
   const toggleFavorite = useCallback((id: number) => {
     setFavoriteIds((saved) => saved.includes(id) ? saved.filter((item) => item !== id) : [...saved, id])
   }, [])
+
+  useEffect(() => {
+    if (mobilePanel) document.getElementById(`satellite-${mobilePanel}`)?.focus({ preventScroll: true })
+  }, [mobilePanel])
   const timeBucket = Math.floor(simulationTime.getTime() / 10_000)
   const imageryDate = simulationTime.toISOString().slice(0, 10)
   const timeOffset = Math.round((simulationTime.getTime() - wallClock) / 1000)
-  const sliderOffset = Math.max(-1800, Math.min(1800, timeOffset))
+  const viewingSimulatedTime = !isPlaying || speed !== 1 || Math.abs(timeOffset) > 3
+  const simulationIsoTime = simulationTime.toISOString()
+  const timeLinkParam = viewingSimulatedTime ? simulationIsoTime : null
+  const localSimulationTime = formatLocalTime(simulationTime)
+
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    setSatelliteLinkParams(url, selectedId, dataSource, timeLinkParam)
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
+  }, [selectedId, dataSource, timeLinkParam])
+
+  const scrubberOffset = Math.round((simulationTime.getTime() - (scrubberAnchor ?? wallClock)) / 1000)
+  const sliderOffset = Math.max(-1800, Math.min(1800, scrubberOffset))
   const markerPercent = ((sliderOffset + 1800) / 3600) * 100
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
   const orbitalElements = position?.satellite_id === selectedId ? position : selectedSatellite
@@ -750,19 +778,50 @@ export default function App() {
   }
 
   const viewer = () => viewerRef.current
-  return <main className="app-shell">
+  return <main className={`app-shell ${globeOnly ? 'globe-only' : ''}`}>
     <div className="skip-links">
       <a href="#orbit-map">Skip to orbit map</a>
-      <a href="#information-tabs">Skip to information panels</a>
+      <a href="#information-tabs" onClick={(event) => {
+        if (window.matchMedia('(max-width: 879px)').matches) {
+          event.preventDefault()
+          setGlobeOnly(false)
+          setMobilePanel('details')
+          requestAnimationFrame(() => document.getElementById('information-tabs')?.focus())
+        } else if (globeOnly) {
+          event.preventDefault()
+          setGlobeOnly(false)
+          requestAnimationFrame(() => document.getElementById('information-tabs')?.focus())
+        }
+      }}>Skip to information panels</a>
       <a href="#simulation-controls">Skip to simulation controls</a>
     </div>
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Orbit size={21}/></div><div><strong>sat<span>·</span>orbit</strong></div></div>
-      <div className="top-center"><div className={`live-chip ${isPlaying?'':'paused'}`}><i/> {isPlaying?'SIMULATION RUNNING':'SIMULATION PAUSED'}</div><span className="divider"/><span className="clock">{simulationTime.toISOString().slice(0,19).replace('T',' ')} <em>UTC</em></span></div>
-      <div className="top-actions"><button className="icon-button" aria-label="Settings" aria-haspopup="dialog" onClick={() => settingsDialog.current?.showModal()}><Settings2 size={17}/></button></div>
+      <div className="top-center">
+        <div className={`live-chip ${viewingSimulatedTime ? 'paused' : ''}`}>
+          <i/> {viewingSimulatedTime ? 'Viewing simulated time' : 'Current time'}
+        </div>
+        <span className="divider"/>
+        <div className="clock simulation-clock">
+          <span><time dateTime={simulationIsoTime}>{simulationIsoTime.slice(0, 19).replace('T', ' ')}</time> <em>UTC</em></span>
+          <span className="clock-local"><time dateTime={simulationIsoTime}>{localSimulationTime.stamp}</time> <em>{localSimulationTime.zone}</em></span>
+        </div>
+      </div>
+      <div className="top-actions">
+        <SatelliteSwitcher satellites={satellites} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
+          onSelect={(id) => { selectSatellite(id); setRightTab('object') }}/>
+        <button type="button" className="icon-button globe-view-button" aria-label="Globe view"
+          aria-pressed={globeOnly} aria-controls="satellite-catalogue satellite-details"
+          title={globeOnly ? 'Restore catalogue and details' : 'Hide catalogue and details'}
+          onClick={() => setGlobeOnly((value) => !value)}>
+          {globeOnly ? <Minimize2 size={17} aria-hidden="true"/> : <Maximize2 size={17} aria-hidden="true"/>}
+        </button>
+        <button className="icon-button" aria-label="Settings" aria-haspopup="dialog" onClick={() => settingsDialog.current?.showModal()}><Settings2 size={17}/></button>
+      </div>
     </header>
     <section className="workspace">
-      <aside className="sidebar left-panel">
+      <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
+        className={`sidebar left-panel ${mobilePanel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogNotice}
           selectedId={selectedId} favoriteIds={favoriteIds} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
       </aside>
@@ -792,7 +851,8 @@ export default function App() {
           <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
         </div>
       </div>
-      <aside className="sidebar right-panel">
+      <aside id="satellite-details" aria-label="Satellite details" tabIndex={-1}
+        className={`sidebar right-panel ${mobilePanel === 'details' ? 'mobile-panel-open' : ''}`}>
         <nav className="detail-tabs" id="information-tabs" tabIndex={-1} role="tablist" aria-label="Information panels">
           {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => setRightTab(id)}><Icon size={17}/></button>)}
         </nav>
@@ -915,10 +975,37 @@ export default function App() {
         </>}</div>
       </aside>
     </section>
+    <nav className="mobile-panels" aria-label="Dashboard panels">
+      <button className="filter" aria-controls="satellite-catalogue" aria-expanded={mobilePanel === 'catalogue'}
+        onClick={() => setMobilePanel((current) => current === 'catalogue' ? null : 'catalogue')}>Catalogue</button>
+      <button className="filter" aria-controls="satellite-details" aria-expanded={mobilePanel === 'details'}
+        onClick={() => setMobilePanel((current) => current === 'details' ? null : 'details')}>Satellite details</button>
+    </nav>
     <footer className="timeline" id="simulation-controls" tabIndex={-1}>
-      <div className="time-info"><Activity size={16}/><span>SIM TIME</span><button className="time-step" title="Back one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-60_000));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={()=>{if(isPlaying)setSimulationTime(currentAnimationTime());setIsPlaying(!isPlaying)}}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title="Forward one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+60_000));setIsPlaying(false)}}><SkipForward size={12}/></button><b>{simulationTime.toISOString().slice(11,19)} <em>UTC</em></b><select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event)=>{setSimulationTime(currentAnimationTime());setSpeed(Number(event.target.value))}}><option value={1}>1×</option><option value={10}>10×</option><option value={60}>60×</option><option value={300}>300×</option></select></div>
-      <div className="timeline-track"><span className="tick-label start">− 30 MIN</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div><input className="timeline-slider" aria-label="Simulation time from 30 minutes ago to 30 minutes ahead" type="range" min={-1800} max={1800} step={30} value={sliderOffset} onChange={(event)=>{setSimulationTime(new Date(Date.now()+Number(event.target.value)*1000));setIsPlaying(false)}}/><span className="tick-label end">+ 30 MIN</span></div>
-      <button className="now-button" onClick={()=>{setSimulationTime(new Date());setSpeed(1);setIsPlaying(!reducedMotion)}}><span/> LIVE NOW</button>
+      <div className="time-info"><Activity size={16}/><span>SIM TIME</span><button className="time-step" title="Back one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-60_000));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={()=>{if(isPlaying)setSimulationTime(currentAnimationTime());setIsPlaying(!isPlaying)}}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title="Forward one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+60_000));setIsPlaying(false)}}><SkipForward size={12}/></button><select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event)=>{setSimulationTime(currentAnimationTime());setSpeed(Number(event.target.value))}}><option value={1}>1×</option><option value={10}>10×</option><option value={60}>60×</option><option value={300}>300×</option></select></div>
+      <div className="timeline-track"><span className="tick-label start">− 30 MIN</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div>
+        <input className="timeline-slider" aria-label={scrubberAnchor === null
+          ? 'Simulation time within 30 minutes of now'
+          : 'Simulation time within 30 minutes of the chosen time'}
+          type="range" min={-1800} max={1800} step={30} value={sliderOffset} onChange={(event) => {
+            setSimulationTime(new Date((scrubberAnchor ?? Date.now()) + Number(event.target.value) * 1000))
+            setIsPlaying(false)
+          }}/>
+        <span className="tick-label end">+ 30 MIN</span>
+      </div>
+      <div className="timeline-actions">
+        <SimulationTimePicker currentTime={currentAnimationTime} onJump={(time) => {
+          setSimulationTime(time)
+          setScrubberAnchor(time.getTime())
+          setIsPlaying(false)
+        }}/>
+        <button className="now-button" data-simulated={viewingSimulatedTime} onClick={() => {
+          setSimulationTime(new Date())
+          setScrubberAnchor(null)
+          setSpeed(1)
+          setIsPlaying(!reducedMotion)
+        }}><span/> Return to now</button>
+      </div>
     </footer>
     <dialog ref={settingsDialog} className="settings-modal" aria-labelledby="settings-title" onClick={(event) => {
       if (event.target !== event.currentTarget) return

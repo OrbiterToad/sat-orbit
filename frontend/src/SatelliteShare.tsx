@@ -18,6 +18,14 @@ export function readSatelliteLink() {
   }
 }
 
+export function setSatelliteLinkParams(url: URL, satelliteId: number, source: DataSource, at: string | null) {
+  url.searchParams.set('sat', String(satelliteId))
+  if (source === 'auto') url.searchParams.delete('source')
+  else url.searchParams.set('source', source)
+  if (at === null) url.searchParams.delete('at')
+  else url.searchParams.set('at', at)
+}
+
 type ShareProps = {
   name: string
   satelliteId: number
@@ -32,9 +40,7 @@ export function SatelliteShare({ name, satelliteId, source, currentTime }: Share
   const [includeTime, setIncludeTime] = useState(false)
   const [feedback, setFeedback] = useState('')
   const url = new URL(window.location.pathname, window.location.origin)
-  url.searchParams.set('sat', String(satelliteId))
-  if (source !== 'auto') url.searchParams.set('source', source)
-  if (includeTime && shareTime) url.searchParams.set('at', shareTime.toISOString())
+  setSatelliteLinkParams(url, satelliteId, source, includeTime && shareTime ? shareTime.toISOString() : null)
 
   const open = () => {
     setShareTime(currentTime())

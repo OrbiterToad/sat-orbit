@@ -6,6 +6,7 @@ export type DataSource = 'auto' | 'sample' | 'celestrak'
 const defaults = {
   selectedId: 25544,
   favoriteIds: [] as number[],
+  recentIds: [] as number[],
   dataSource: 'auto' as DataSource,
   follow: true,
   showGroundTrack: false,
@@ -34,17 +35,21 @@ export function loadPreferences(): Preferences {
     if (typeof selectedId === 'number' && Number.isSafeInteger(selectedId) && selectedId > 0) {
       preferences.selectedId = selectedId
     }
-    if (Array.isArray(values.favoriteIds)) {
-      preferences.favoriteIds = [...new Set(values.favoriteIds.filter((id): id is number =>
-        typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
-      ))]
+    for (const key of ['favoriteIds', 'recentIds'] as const) {
+      const ids = values[key]
+      if (Array.isArray(ids)) {
+        preferences[key] = [...new Set(ids.filter((id): id is number =>
+          typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
+        ))]
+      }
     }
+    preferences.recentIds = preferences.recentIds.slice(0, 8)
     if (dataSource === 'auto' || dataSource === 'sample' || dataSource === 'celestrak') {
       preferences.dataSource = dataSource
     }
     for (const key of Object.keys(defaults) as (keyof Preferences)[]) {
       const value = values[key]
-      if (key !== 'selectedId' && key !== 'dataSource' && key !== 'favoriteIds' && typeof value === 'boolean') {
+      if (key !== 'selectedId' && key !== 'dataSource' && key !== 'favoriteIds' && key !== 'recentIds' && typeof value === 'boolean') {
         preferences[key] = value
       }
     }
