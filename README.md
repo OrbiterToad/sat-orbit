@@ -4,13 +4,17 @@ Web-based satellite tracking and orbital visualisation. The application predicts
 
 ## Screenshots
 
-**LEO in 2D** — The ISS, its predicted path, and its ground track on the light basemap.
+**ISS on the 3D globe.** The dashed line shows the station’s past path, and the solid line shows where it’s headed.
 
-![The ISS marker and its low Earth orbit on a light 2D map](docs/leo-2d.jpg)
+![The International Space Station and its predicted orbit on the 3D globe against a star field](docs/iss-globe.jpg)
 
-**MEO in 3D** — GPS BIIR-5 and its predicted path fitted around the globe.
+**Where to look during a pass.** The sky chart shows where the ISS rises, peaks, and sets as seen from the Royal Observatory in Greenwich.
 
-![GPS BIIR-5 marked on its medium Earth orbit with Earth and the full path in view](docs/meo-3d.jpg)
+![An ISS pass prediction with rise, peak, and set times and a compass chart showing the path across the sky](docs/iss-pass-sky-chart.jpg)
+
+**James Webb at Sun–Earth L2.** The rotating view follows Webb’s path around the L2 point.
+
+![The James Webb Space Telescope and its trajectory around L2 in the Sun–Earth rotating view](docs/webb-l2.jpg)
 
 ## Current scope
 
