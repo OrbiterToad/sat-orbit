@@ -126,3 +126,74 @@ async def get_discos_metadata(norad_id: int) -> dict:
             _cache[norad_id] = entry
             _save_cache()
         return entry
+
+
+COSPAR_CACHE_PATH = Path(os.getenv("DATA_DIR", "/data")) / "discos_cospar_metadata.json"
+_cospar_cache: dict[str, dict] | None = None
+_cospar_locks: dict[str, asyncio.Lock] = {}
+
+
+def _load_cospar_cache() -> dict[str, dict]:
+    global _cospar_cache
+    if _cospar_cache is None:
+        try:
+            _cospar_cache = json.loads(COSPAR_CACHE_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _cospar_cache = {}
+    return _cospar_cache
+
+
+async def get_discos_metadata_by_cospar(cospar_id: str) -> dict:
+    """DISCOSweb metadata matched by international designator, for objects without NORAD IDs in the catalogue."""
+    lock = _cospar_locks.setdefault(cospar_id, asyncio.Lock())
+    async with lock:
+        cache = _load_cospar_cache()
+        entry = cache.get(cospar_id)
+        if entry and (_utc_now() - datetime.fromisoformat(entry["fetched_at"])).total_seconds() < CACHE_TTL_SECONDS:
+            return entry
+        api_key = os.getenv("DISCOWEB_ESA_API_KEY", "").strip()
+        if not api_key:
+            if entry:
+                return {**entry, "cache_stale": True}
+            raise RuntimeError("DISCOSweb API key is not configured on the backend.")
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Accept": "application/vnd.api+json",
+            "DiscosWeb-Api-Version": "2",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+                response = await client.get(
+                    f"{BASE_URL}/objects",
+                    params={"filter": f"eq(cosparId,'{cospar_id}')", "page[size]": 1, "include": "launch,operators"},
+                    headers=headers,
+                )
+                response.raise_for_status()
+                payload = response.json()
+        except httpx.HTTPError:
+            if entry:
+                return {**entry, "cache_stale": True}
+            raise
+        records = payload.get("data", [])
+        normalized = None
+        if records:
+            satno = records[0].get("attributes", {}).get("satno")
+            normalized = _normalize(records[0], payload.get("included", []), satno)
+        entry = {
+            "available": normalized is not None,
+            "cospar_id": cospar_id,
+            "source": "ESA DISCOSweb",
+            "source_url": "https://discosweb.esoc.esa.int/",
+            "fetched_at": _utc_now().isoformat().replace("+00:00", "Z"),
+            "cache_stale": False,
+            "metadata": normalized,
+        }
+        cache[cospar_id] = entry
+        try:
+            COSPAR_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            temporary = COSPAR_CACHE_PATH.with_suffix(".tmp")
+            temporary.write_text(json.dumps(cache, separators=(",", ":")), encoding="utf-8")
+            os.replace(temporary, COSPAR_CACHE_PATH)
+        except OSError:
+            pass
+        return entry

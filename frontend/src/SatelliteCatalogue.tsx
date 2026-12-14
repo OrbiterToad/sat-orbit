@@ -5,6 +5,7 @@ import {
   type MissionCollection, type OrbitTag, type Satellite,
 } from './satelliteSearch'
 import { SearchMatch } from './SearchMatch'
+import { formatDistance, type FarTarget, type LagrangeList } from './lagrange'
 const orbitClasses = ['LEO', 'MEO', 'GEO', 'HEO']
 const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
@@ -22,11 +23,18 @@ type CatalogueProps = {
   onHideNonPayloads: (hide: boolean) => void
   onSelect: (id: number) => void
   onFavorite: (id: number) => void
+  lagrange: LagrangeList | null
+  lagrangeError: string
+  farTarget: FarTarget | null
+  onSelectFar: (target: FarTarget) => void
 }
 
 export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   satellites, loading, error, notice, selectedId, favoriteIds, hideNonPayloads, onHideNonPayloads, onSelect, onFavorite,
+  lagrange, lagrangeError, farTarget, onSelectFar,
 }: CatalogueProps) {
+  const [mode, setMode] = useState<'earth' | 'lagrange'>(farTarget ? 'lagrange' : 'earth')
+
   const [view, setView] = useState<(typeof catalogueViews)[number]>('All')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('ALL')
@@ -76,8 +84,52 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     }}>{label}<X size={12} aria-hidden="true"/></button>
   }
 
+  const modeSwitch = <div className="catalogue-mode" role="group" aria-label="Catalogue">
+    <button className="filter" aria-pressed={mode === 'earth'} onClick={() => setMode('earth')}>Earth orbit</button>
+    <button className="filter" aria-pressed={mode === 'lagrange'} onClick={() => setMode('lagrange')}>Sun–Earth L1/L2</button>
+  </div>
+
+  if (mode === 'lagrange') {
+    const groups = (['L1', 'L2'] as const).map((point) => ({
+      point, spacecraft: (lagrange?.spacecraft ?? []).filter((item) => item.classification === point),
+    }))
+    const status = lagrangeError || (!lagrange ? 'Loading L1/L2 spacecraft…' : lagrange.status === 'discovering'
+      ? `Discovering spacecraft in JPL Horizons…${lagrange.progress?.total ? ` ${lagrange.progress.checked} of ${lagrange.progress.total} checked.` : ''}`
+      : lagrange.spacecraft.length === 0 ? 'No spacecraft are currently near L1 or L2.' : '')
+    return <>
+      <h2 className="panel-heading">Spacecraft <span className="count">{(lagrange?.spacecraft.length ?? 0).toString().padStart(2, '0')}</span></h2>
+      {modeSwitch}
+      <p className="lagrange-intro">Spacecraft orbiting the Sun–Earth Lagrange points, about 1.5 million km from Earth. Selecting one flies the camera out to it.</p>
+      <div className="lagrange-presets" role="group" aria-label="Frame Lagrange points">
+        {(['L1', 'L2', 'both'] as const).map((point) => <button key={point} className="filter"
+          aria-pressed={farTarget?.kind === 'point' && farTarget.point === point}
+          onClick={() => onSelectFar({ kind: 'point', point })}>{point === 'both' ? 'Frame both' : `Frame ${point}`}</button>)}
+      </div>
+      <div className="satellite-list">
+        <p className={`status-message empty-list ${lagrangeError ? 'status-message-error' : ''}`} role="status">{status}</p>
+        {groups.map(({ point, spacecraft }) => spacecraft.length > 0 && <section key={point} aria-label={`${point} spacecraft`}>
+          <div className="section-label lagrange-group">Sun–Earth {point} <span>{spacecraft.length}</span></div>
+          {spacecraft.map((item) => {
+            const selected = farTarget?.kind === 'spacecraft' && farTarget.id === item.id
+            return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={item.id}>
+              <button className="sat-card" aria-pressed={selected} onClick={() => onSelectFar({ kind: 'spacecraft', id: item.id })}>
+                <strong className="satellite-name" title={item.name}>{item.name}</strong>
+                <small className="satellite-row-details">
+                  <span className="satellite-id">Horizons {item.id}</span>
+                  {item.reference_distance_km != null && <span>{formatDistance(item.reference_distance_km)} from {point}</span>}
+                </small>
+              </button>
+            </div>
+          })}
+        </section>)}
+        {lagrange?.discovered_at && <p className="lagrange-footnote">Discovered from JPL Horizons on {lagrange.discovered_at.slice(0, 10)}. No spacecraft list is built in.</p>}
+      </div>
+    </>
+  }
+
   return <>
     <h2 className="panel-heading">Satellites <span className="count">{satellites.length.toString().padStart(2, '0')}</span></h2>
+    {modeSwitch}
     <form className="search" role="search" onSubmit={(event) => {
       event.preventDefault()
       if (!loading && query.trim() && visibleSatellites[0]) onSelect(visibleSatellites[0].id)

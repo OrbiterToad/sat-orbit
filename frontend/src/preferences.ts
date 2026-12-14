@@ -2,7 +2,7 @@ const storageKey = 'sat-orbit.preferences'
 const previousBasemapKey = 'sat-orbit.basemap-style'
 
 export type DataSource = 'auto' | 'sample' | 'celestrak'
-export const simulationSpeeds = [1, 10, 60, 300] as const
+export const simulationSpeeds = [1, 10, 60, 300, 3600, 86400] as const
 export type SimulationSpeed = (typeof simulationSpeeds)[number]
 
 const defaults = {
@@ -22,6 +22,7 @@ const defaults = {
   showSatelliteImagery: false,
   use2D: false,
   hideNonPayloads: false,
+  showHalos: true,
 }
 
 type Preferences = typeof defaults

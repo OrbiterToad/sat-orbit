@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, Cartesian2, Cartesian3, Cartographic, Color, Credit, Entity, ImageryLayer, IntersectionTests, Ion, Moon, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { ArcGisMapServerImageryProvider, BoundingSphere, Matrix3, buildModuleUrl, Cartesian2, Cartesian3, Cartographic, Color, Credit, Entity, ImageryLayer, IntersectionTests, Ion, Moon, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Minimize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createDirectionArrow, createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample, type OrbitTrack } from './orbitPath'
@@ -11,6 +11,11 @@ import { SatelliteSwitcher } from './SatelliteSwitcher'
 import { missionCollections, orbitTagInfo, satelliteDisplayName, type OrbitTag, type Satellite as CatalogueSatellite } from './satelliteSearch'
 import { formatLocalTime, SimulationTimePicker } from './SimulationTimePicker'
 import { SatelliteImage, type ImageResult } from './SatelliteImage'
+import {
+  FarCamera, LagrangeScene, preloadEarthOrientation, rotatingToFixed, toSeries,
+  type FarTarget, type HaloOrbit, type LagrangeClass, type LagrangeList, type LagrangePoints, type LagrangeTrajectory, type RotatingSeries,
+} from './lagrange'
+import { LagrangeDetails, LagrangeHeader, lagrangeLive } from './LagrangeDetails'
 
 type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbit_tags?: OrbitTag[]; orbital_parameters: { inclination_deg: number; eccentricity?: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number; nodal_precession_deg_per_day?: number; ltan_hours?: number | null }; source: string }
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
@@ -201,6 +206,20 @@ export default function App() {
   const [showMoon, setShowMoon] = useState(initialPreferences.showMoon)
   const [showCountryLabels, setShowCountryLabels] = useState(initialPreferences.showCountryLabels)
   const showCountryLabelsRef = useRef(showCountryLabels)
+  const [farTarget, setFarTarget] = useState<FarTarget | null>(null)
+  const [farFlight, setFarFlight] = useState(0)
+  const farTargetRef = useRef<FarTarget | null>(null)
+  const farCameraRef = useRef<FarCamera | null>(null)
+  const lagrangeSceneRef = useRef<LagrangeScene | null>(null)
+  const [lagrangeList, setLagrangeList] = useState<LagrangeList | null>(null)
+  const [lagrangeListError, setLagrangeListError] = useState('')
+  const [lagrangeTrajectories, setLagrangeTrajectories] = useState<Map<number, { series: RotatingSeries; speeds: RotatingSeries; fetchedAt: string; window: string }>>(new Map())
+  const [lagrangePoints, setLagrangePoints] = useState<Partial<Record<LagrangeClass, RotatingSeries>>>({})
+  const [lagrangeWindowKey, setLagrangeWindowKey] = useState('')
+  const [halos, setHalos] = useState<Partial<Record<LagrangeClass, HaloOrbit>>>({})
+  const [lagrangeDataError, setLagrangeDataError] = useState('')
+  const [showHalos, setShowHalos] = useState(initialPreferences.showHalos)
+  farTargetRef.current = farTarget
   const [countryLabelsError, setCountryLabelsError] = useState('')
   const [countryLabelsReady, setCountryLabelsReady] = useState(false)
   const [darkBasemap, setDarkBasemap] = useState(initialPreferences.darkBasemap)
@@ -235,17 +254,18 @@ export default function App() {
   useEffect(() => {
     savePreferences({
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack, showStars, showSun, showMoon,
-      showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, simulationSpeed: speed,
+      showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, showHalos, simulationSpeed: speed,
       groundStationId: activeGroundStation ?? initialPreferences.groundStationId,
     })
   }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
-    showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, speed, activeGroundStation, initialPreferences])
+    showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, showHalos, speed, activeGroundStation, initialPreferences])
 
   const selectSatellite = useCallback((id: number) => {
     const fromMobileCatalogue = window.matchMedia('(max-width: 879px)').matches &&
       document.activeElement?.closest('#satellite-catalogue')
     pendingSharedId.current = undefined
     setCatalogNotice('')
+    setFarTarget(null)
     setSelectedId(id)
     setRecentIds((ids) => [id, ...ids.filter((knownId) => knownId !== id)].slice(0, 8))
     setMobilePanel(null)
@@ -406,9 +426,20 @@ export default function App() {
     viewer.scene.sun = new Sun()
     viewer.scene.moon = new Moon()
     viewer.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })
+    // Sun–Earth L1/L2 sit about 1.5 million km away; keep them inside the view frustum.
+    viewer.camera.frustum.far = 1e12
+    preloadEarthOrientation(viewer.scene)
+    lagrangeSceneRef.current = new LagrangeScene(viewer.scene)
+    farCameraRef.current = new FarCamera(viewer.camera)
     if (use2D) viewer.scene.morphTo2D(0)
     const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
     clickHandler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
+      if (farTargetRef.current && !mapPickingRef.current) {
+        const picked: unknown = viewer.scene.pick(event.position)
+        const id = (picked as { id?: { lagrangeId?: number } } | undefined)?.id?.lagrangeId
+        if (typeof id === 'number') setFarTarget({ kind: 'spacecraft', id })
+        return
+      }
       pickStation(event.position)
     }, ScreenSpaceEventType.LEFT_CLICK)
     viewerRef.current = viewer
@@ -456,6 +487,9 @@ export default function App() {
       canvas.removeEventListener('webglcontextlost', onContextLost)
       for (const remove of removeErrorListeners) remove()
       clickHandler.destroy()
+      lagrangeSceneRef.current?.destroy()
+      lagrangeSceneRef.current = null
+      farCameraRef.current = null
       viewer.destroy()
       viewerRef.current = null
       stationMarkerRef.current = null
@@ -521,9 +555,9 @@ export default function App() {
     if (stationMarkerRef.current) viewer.entities.remove(stationMarkerRef.current)
     stationMarkerRef.current = null
     const station = groundStations.find((item) => item.id === groundStationId)
-    if (!station) return
+    if (!station || farTarget) return
     stationMarkerRef.current = viewer.entities.add({ name: station.name, position: Cartesian3.fromDegrees(station.longitude, station.latitude, station.altitude_m), point: { pixelSize: 8, color: Color.fromCssColorString('#6fe0d0'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 2 }, label: { text: station.name, font: '500 14px DM Sans, sans-serif', fillColor: Color.fromCssColorString('#b8eee7'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -18, 0) } })
-  }, [groundStationId, groundStations, globeAttempt])
+  }, [groundStationId, groundStations, globeAttempt, farTarget])
 
   useEffect(() => {
     let alive = true
@@ -696,9 +730,13 @@ export default function App() {
     scene.primitives.add(direction.collection)
     const updatePath = scene.preRender.addEventListener(() => {
       const time = currentAnimationTimestamp()
+      // Earth-only layers stay hidden while the camera is out in the Sun–Earth frame.
+      const far = Boolean(farTargetRef.current) || Boolean(farCameraRef.current?.engaged)
       path.setTime(time)
-      path.ground.show = showGroundTrackRef.current
-      direction.update(time)
+      path.orbit.show = !far
+      path.ground.show = showGroundTrackRef.current && !far
+      direction.collection.show = !far
+      if (!far) direction.update(time)
     })
     return () => {
       updatePath()
@@ -801,11 +839,12 @@ export default function App() {
   useEffect(() => {
     const viewer = viewerRef.current
     if (!viewer || reducedMotion || !follow || !position || position.satellite_id !== selectedId) return
+    if (farTarget || farCameraRef.current?.engaged) return
     const { camera } = viewer
     const destination = Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400))
     camera.flyTo({ destination, duration: speed === 1 ? 1.3 : 0.8 })
     return () => { if (!viewer.isDestroyed()) camera.cancelFlight() }
-  }, [follow, position, selectedId, speed, reducedMotion, globeAttempt])
+  }, [follow, position, selectedId, speed, reducedMotion, globeAttempt, farTarget])
 
   useEffect(() => {
     const viewer = viewerRef.current
@@ -831,7 +870,8 @@ export default function App() {
     return scene.postRender.addEventListener(() => {
       let message = ''
       let projected: Cartesian2 | undefined
-      const satellite = satellitePositionAt(point)
+      const far = Boolean(farTargetRef.current) || Boolean(farCameraRef.current?.engaged)
+      const satellite = far ? null : satellitePositionAt(point)
       if (satellite && scene.mode !== SceneMode.MORPHING) {
         projected = SceneTransforms.worldToWindowCoordinates(scene, satellite, windowPoint)
         const { clientWidth, clientHeight } = scene.canvas
@@ -866,6 +906,144 @@ export default function App() {
       }
     })
   }, [satellitePositionAt, globeAttempt, globeError])
+
+  useEffect(() => {
+    let alive = true
+    let timer: number | undefined
+    const load = async () => {
+      try {
+        const response = await fetch(`${API}/lagrange/spacecraft`)
+        if (!response.ok) throw new Error(`Lagrange list returned ${response.status}`)
+        const data = await response.json() as LagrangeList
+        if (!alive) return
+        setLagrangeList(data)
+        setLagrangeListError('')
+        if (data.status !== 'ready') timer = window.setTimeout(load, 20_000)
+      } catch {
+        if (!alive) return
+        setLagrangeListError('The L1/L2 spacecraft list is unavailable.')
+        timer = window.setTimeout(load, 60_000)
+      }
+    }
+    void load()
+    return () => { alive = false; window.clearTimeout(timer) }
+  }, [])
+
+  // Horizons data comes in 30-day blocks; the backend serves ±60 days around each block.
+  const lagrangeBlock = Math.floor(simulationTime.getTime() / (30 * 86_400_000))
+  const lagrangeSpacecraftIds = lagrangeList?.spacecraft.map((item) => item.id).join(',') ?? ''
+  useEffect(() => {
+    if (!farTarget || !lagrangeList) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const at = new Date((lagrangeBlock + 0.5) * 30 * 86_400_000).toISOString()
+    const windowKey = String(lagrangeBlock)
+    const getJson = async <T,>(url: string) => {
+      const response = await fetch(url, { signal })
+      if (!response.ok) throw new Error(String(response.status))
+      return await response.json() as T
+    }
+    const load = async () => {
+      setLagrangeDataError('')
+      try {
+        if (lagrangeWindowKey !== windowKey) {
+          const points = await getJson<LagrangePoints>(`${API}/lagrange/points?at=${at}`)
+          if (signal.aborted) return
+          setLagrangePoints({ L1: toSeries(points.points.L1.times, points.points.L1.rotating_km), L2: toSeries(points.points.L2.times, points.points.L2.rotating_km) })
+          setLagrangeWindowKey(windowKey)
+        }
+        for (const libration of [1, 2] as const) {
+          if (halos[`L${libration}`]) continue
+          const halo = await getJson<HaloOrbit>(`${API}/lagrange/halo?libr=${libration}`).catch(() => null)
+          if (signal.aborted) return
+          if (halo) setHalos((current) => ({ ...current, [halo.libration_point]: halo }))
+        }
+        // Selected spacecraft first, then the others for their markers and faint paths.
+        const ids = lagrangeList.spacecraft.map((item) => item.id)
+          .sort((a, b) => Number(b === (farTarget.kind === 'spacecraft' ? farTarget.id : null)) - Number(a === (farTarget.kind === 'spacecraft' ? farTarget.id : null)))
+        for (const id of ids) {
+          if (lagrangeTrajectories.get(id)?.window === windowKey) continue
+          try {
+            const trajectory = await getJson<LagrangeTrajectory>(`${API}/lagrange/spacecraft/${id}/trajectory?at=${at}`)
+            if (signal.aborted) return
+            setLagrangeTrajectories((current) => new Map(current).set(id, {
+              series: toSeries(trajectory.times, trajectory.rotating_km),
+              speeds: toSeries(trajectory.times, trajectory.speed_km_s.map((value) => [value])),
+              fetchedAt: trajectory.fetched_at,
+              window: windowKey,
+            }))
+          } catch (error) {
+            if (signal.aborted) return
+            if (error instanceof Error && error.message === '503') throw error
+          }
+        }
+      } catch {
+        if (!signal.aborted) setLagrangeDataError('JPL Horizons data is temporarily unavailable.')
+      }
+    }
+    void load()
+    return () => controller.abort()
+    // Trajectories, points and halos are read as a cache; only a new target, list or block triggers loading.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(farTarget), farTarget?.kind === 'spacecraft' ? farTarget.id : null, lagrangeSpacecraftIds, lagrangeBlock])
+
+  useEffect(() => {
+    lagrangeSceneRef.current?.setData({
+      list: lagrangeList?.spacecraft ?? [],
+      trajectories: new Map([...lagrangeTrajectories].map(([id, value]) => [id, value.series])),
+      points: lagrangePoints,
+      halos,
+      selectedId: farTarget?.kind === 'spacecraft' ? farTarget.id : null,
+      showHalos,
+    })
+  }, [lagrangeList, lagrangeTrajectories, lagrangePoints, halos, farTarget, showHalos, globeAttempt, globeReady])
+
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const lagrangeScene = lagrangeSceneRef.current
+    const farCamera = farCameraRef.current
+    if (!viewer || !lagrangeScene || !farCamera) return
+    const rotation = new Matrix3()
+    return viewer.scene.preRender.addEventListener(() => {
+      const target = farTargetRef.current
+      const engaged = farCamera.engaged
+      lagrangeScene.show = Boolean(target) || engaged
+      if (!target && !engaged) return
+      const time = currentAnimationTimestamp()
+      lagrangeScene.update(time)
+      rotatingToFixed(time, rotation)
+      farCamera.update(rotation, () => target ? lagrangeScene.positionOf(target, time) : [0, 0, 0])
+    })
+  }, [currentAnimationTimestamp, globeAttempt, globeReady])
+
+  const previousFarTarget = useRef<FarTarget | null>(null)
+  const previousFarFlight = useRef(0)
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const lagrangeScene = lagrangeSceneRef.current
+    const farCamera = farCameraRef.current
+    const previous = previousFarTarget.current
+    const repeatFlight = previousFarFlight.current !== farFlight
+    previousFarTarget.current = farTarget
+    previousFarFlight.current = farFlight
+    if (!viewer || !lagrangeScene || !farCamera) return
+    const duration = reducedMotion ? 0 : 3200
+    const rotation = rotatingToFixed(currentAnimationTimestamp(), new Matrix3())
+    if (farTarget) {
+      if (previous && JSON.stringify(previous) === JSON.stringify(farTarget) && !repeatFlight) return
+      setUse2D(false)
+      const range = farTarget.kind === 'spacecraft' ? 1.4e9 : farTarget.point === 'both' ? 5.2e9 : 3e9
+      farCamera.flyTo(() => lagrangeScene.positionOf(farTarget, currentAnimationTimestamp()), range, rotation, duration)
+    } else if (previous) {
+      farCamera.flyHome(rotation, duration)
+    }
+    viewer.scene.requestRender()
+  }, [farTarget, farFlight, reducedMotion, currentAnimationTimestamp, globeReady])
+
+  const farSpacecraft = farTarget?.kind === 'spacecraft' ? lagrangeList?.spacecraft.find((item) => item.id === farTarget.id) ?? null : null
+  const farTrajectory = farSpacecraft ? lagrangeTrajectories.get(farSpacecraft.id) : undefined
+  const farLive = farSpacecraft ? lagrangeLive(farTrajectory?.series, farTrajectory?.speeds, lagrangePoints, simulationTime.getTime()) : null
+  const farTrajectoryMessage = lagrangeDataError || (farSpacecraft && farTrajectory && !farLive ? 'This time is outside the loaded Horizons window.' : '')
 
   const findSatellite = () => {
     const viewer = viewerRef.current
@@ -1008,7 +1186,9 @@ export default function App() {
         className={`sidebar left-panel ${mobilePanel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogNotice}
           selectedId={selectedId} favoriteIds={favoriteIds}
-          hideNonPayloads={hideNonPayloads} onHideNonPayloads={setHideNonPayloads} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
+          hideNonPayloads={hideNonPayloads} onHideNonPayloads={setHideNonPayloads}
+          lagrange={lagrangeList} lagrangeError={lagrangeListError} farTarget={farTarget}
+          onSelectFar={(target) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help" onKeyDown={handleMapKeys}/>
         <p className="sr-only" id="map-keyboard-help">Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
@@ -1022,19 +1202,29 @@ export default function App() {
             <span className="spacecraft-marker-label">{selectedSatellite ? satelliteDisplayName(selectedSatellite) : selectedPosition?.name}</span>
           </div>
           {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
+          {farTarget && <div className="frame-label" role="status">Sun–Earth rotating view <span>Turns with the Sun–Earth line · the Sun lies beyond L1</span></div>}
           {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> Click the map or press Enter to pick its center</div>}
           <div className="map-toolbar" role="group" aria-label="Map controls">
             <div className="map-controls map-view-controls">
-              <button type="button" aria-pressed={use2D} onClick={() => setUse2D(true)}>2D</button>
+              <button type="button" aria-pressed={use2D} disabled={Boolean(farTarget)} onClick={() => setUse2D(true)}>2D</button>
               <button type="button" aria-pressed={!use2D} onClick={() => setUse2D(false)}>3D</button>
-              {!reducedMotion && <button type="button" aria-pressed={follow} onClick={() => setFollow(!follow)}>Follow</button>}
-              <button type="button" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}>Fit orbit</button>
+              {!reducedMotion && !farTarget && <button type="button" aria-pressed={follow} onClick={() => setFollow(!follow)}>Follow</button>}
+              {!farTarget && <button type="button" disabled={orbitTrack?.key !== orbitKey} onClick={fitOrbit}>Fit orbit</button>}
+              {farTarget && <>
+                {(['L1', 'L2', 'both'] as const).map((point) => <button key={point} type="button"
+                  aria-pressed={farTarget.kind === 'point' && farTarget.point === point}
+                  onClick={() => setFarTarget({ kind: 'point', point })}>{point === 'both' ? 'Both' : point}</button>)}
+                <button type="button" onClick={() => setFarTarget(null)}>Earth</button>
+              </>}
             </div>
             <div className="map-controls">
               <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button>
               <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button>
               <button type="button" title="Reset view" aria-label="Reset view" onClick={() => viewer()?.camera.setView({ destination: Cartesian3.fromDegrees(18, 22, 23_000_000) })}><LocateFixed size={16}/></button>
-              <button type="button" className="find-satellite" disabled={!selectedPosition} onClick={findSatellite}>Find satellite</button>
+              <button type="button" className="find-satellite" disabled={farTarget ? farTarget.kind !== 'spacecraft' : !selectedPosition} onClick={() => {
+                if (!farTarget) return findSatellite()
+                setFarFlight((value) => value + 1)
+              }}>{farTarget ? 'Find spacecraft' : 'Find satellite'}</button>
             </div>
           </div>
           <div className="map-footer">
@@ -1042,11 +1232,12 @@ export default function App() {
               <span><i className="legend-dot" aria-hidden="true"/> Satellite</span>
               <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>
               <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>
-              <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>
+              {!farTarget && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
+              {farTarget && showHalos && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: '#b5bfcb' }}/> Simulated halo</span>}
               {groundStationId!==''&&<span><i className="station-dot" aria-hidden="true"/> Observer</span>}
-              <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
+              {!farTarget && <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
                 <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> Ground track
-              </button>
+              </button>}
             </div>
             <div className="map-status">
               <StatusMessage message={satelliteVisibilityMessage}/>
@@ -1066,7 +1257,13 @@ export default function App() {
           <nav className="detail-tabs" id="information-tabs" tabIndex={-1} role="tablist" aria-label="Information panels">
             {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => setRightTab(id)}><Icon size={17}/></button>)}
           </nav>
-          {(rightTab === 'object' || rightTab === 'images') && <>
+          {(rightTab === 'object' || rightTab === 'images') && farTarget && (farSpacecraft
+            ? <LagrangeHeader spacecraft={farSpacecraft} live={farLive}/>
+            : <div className="object-title"><div>
+              <h1>{farTarget.kind === 'point' && farTarget.point !== 'both' ? `Sun–Earth ${farTarget.point}` : 'Sun–Earth L1 and L2'}</h1>
+              <div className="object-sub">Lagrange {farTarget.kind === 'point' && farTarget.point !== 'both' ? 'point' : 'points'} <i>·</i> Sun–Earth rotating view</div>
+            </div></div>)}
+          {(rightTab === 'object' || rightTab === 'images') && !farTarget && <>
             <div className="object-title">
               <div>
                 <h1>{selectedSatellite ? satelliteDisplayName(selectedSatellite) : selectedPosition?.name ?? 'Satellite'}</h1>
@@ -1086,7 +1283,24 @@ export default function App() {
             </dl>
           </>}
         </div>
-        <div role="tabpanel" id="panel-object" aria-labelledby="tab-object" hidden={rightTab !== 'object'} tabIndex={0}>{rightTab === 'object' && <>
+        <div role="tabpanel" id="panel-object" aria-labelledby="tab-object" hidden={rightTab !== 'object'} tabIndex={0}>{rightTab === 'object' && farTarget && <>
+          {farSpacecraft ? <LagrangeDetails key={farSpacecraft.id} spacecraft={farSpacecraft} live={farLive} time={simulationTime}
+            fetchedAt={farTrajectory?.fetchedAt ?? null} trajectoryError={farTrajectoryMessage}/> : <>
+            <section className="about-card">
+              <h3>Lagrange points</h3>
+              <p>L1 and L2 lie on the Sun–Earth line about 1.5 million km from Earth: L1 towards the Sun, L2 away from it. Spacecraft there circle the point on large halo orbits and need regular station-keeping.</p>
+              <p>The dashed loops are idealized halos from a three-body simulation. Their size is representative and their phase is arbitrary; they are not any spacecraft’s actual path.</p>
+            </section>
+            <StatusMessage message={lagrangeDataError}/>
+            {(['L1', 'L2'] as const).filter((point) => farTarget.kind === 'point' && (farTarget.point === 'both' || farTarget.point === point)).map((point) =>
+              <section key={point} aria-label={`${point} spacecraft`}>
+                <h2 className="section-label details-label">Spacecraft at {point}</h2>
+                <div className="lagrange-buttons">{lagrangeList?.spacecraft.filter((item) => item.classification === point).map((item) =>
+                  <button key={item.id} className="filter" onClick={() => setFarTarget({ kind: 'spacecraft', id: item.id })}>{item.name}</button>)}</div>
+              </section>)}
+          </>}
+          <button className="filter back-to-earth" onClick={() => setFarTarget(null)}>Back to {selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'Earth'}</button>
+        </>}{rightTab === 'object' && !farTarget && <>
           <div className="position-card">
             <div className="card-head"><span><LocateFixed size={14}/> Predicted position</span><span className="live-text">SGP4</span></div>
             <StatusMessage message={positionMessage} error={Boolean(positionError)}/>
@@ -1119,7 +1333,7 @@ export default function App() {
         <div role="tabpanel" id="panel-images" aria-labelledby="tab-images" hidden={rightTab !== 'images'} tabIndex={0}>
           <section className="tle-card imagery-card">
             <div className="tle-heading"><span><Globe2 size={13}/> Images</span><span className="data-source-tag">NASA · Wikimedia</span></div>
-            <p className="images-help">Browse spacecraft photos and imagery linked to this satellite or its mission.</p>
+            <p className="images-help">{farTarget ? `Images are available for Earth-orbit satellites. These are for ${selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'the selected satellite'}.` : 'Browse spacecraft photos and imagery linked to this satellite or its mission.'}</p>
             <button className="load-images-button" onClick={loadImages} disabled={imagesLoading}><Globe2 size={14}/>{imagesLoading ? 'Loading images…' : imagesRequested ? 'Reload images' : 'Load images'}</button>
             {imagesRequested && <div className="image-results">
               <div className="image-result">
@@ -1262,6 +1476,7 @@ export default function App() {
       <label><span><strong>Star background</strong><small>Available in 3D; fades out in 2D.</small></span><input type="checkbox" checked={showStars} onChange={(event)=>setShowStars(event.target.checked)}/></label>
       <label><span><strong>Sun</strong><small>Show the Cesium Sun object in 3D.</small></span><input type="checkbox" checked={showSun} onChange={(event)=>setShowSun(event.target.checked)}/></label>
       <label><span><strong>Moon</strong><small>Show the Cesium Moon object in 3D.</small></span><input type="checkbox" checked={showMoon} onChange={(event)=>setShowMoon(event.target.checked)}/></label>
+      <label><span><strong>Simulated halo orbits</strong><small>Show idealized three-body halo loops around L1 and L2.</small></span><input type="checkbox" checked={showHalos} onChange={(event)=>setShowHalos(event.target.checked)}/></label>
     </div>
       <StatusMessage message={showSatelliteImagery ? imageryError || (!imageryReady || tilesLoading ? 'Loading satellite imagery…' : '') : undefined} error={showSatelliteImagery && Boolean(imageryError)}/>
       <StatusMessage message={showCountryLabels ? countryLabelsError || (!countryLabelsReady ? 'Loading country labels…' : '') : undefined} error={showCountryLabels && Boolean(countryLabelsError)}/>

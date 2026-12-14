@@ -3,7 +3,7 @@ from os import getenv
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 
@@ -18,6 +18,10 @@ from app.services.gibs_service import get_gibs_imagery
 from app.services.satellite_images_service import get_satellite_images
 from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
+from app.services import lagrange_service
+from app.services.cr3bp_service import get_halo
+from app.services.discos_service import get_discos_metadata_by_cospar
+from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
 
 app = FastAPI(title="sat-orbit API", version="0.1.0", description="Satellite positions predicted from public orbital elements.")
 frontend_origins = [
@@ -179,3 +183,66 @@ async def satellite_spacecraft_image(satellite_id: int, source: Literal["auto", 
         raise HTTPException(404, str(exc)) from exc
     except (httpx.HTTPError, RuntimeError) as exc:
         raise HTTPException(502, "NASA Image Library is temporarily unavailable.") from exc
+
+
+def _utc(at: datetime | None) -> datetime:
+    at = at or datetime.now(timezone.utc)
+    return at.replace(tzinfo=timezone.utc) if at.tzinfo is None else at.astimezone(timezone.utc)
+
+
+@app.get("/api/lagrange/spacecraft")
+async def lagrange_spacecraft(class_: Literal["L1", "L2"] | None = Query(None, alias="class")):
+    registry, status = await lagrange_service.get_registry()
+    return {**status, "spacecraft": lagrange_service.lagrange_entries(registry, class_)}
+
+
+@app.get("/api/lagrange/points")
+async def lagrange_points(at: datetime | None = None):
+    try:
+        return await lagrange_service.points_trajectory(_utc(at))
+    except (HorizonsUnavailable, NoEphemeris) as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
+
+
+@app.get("/api/lagrange/spacecraft/{spacecraft_id}")
+async def lagrange_spacecraft_detail(spacecraft_id: int, at: datetime | None = None):
+    registry, _ = await lagrange_service.get_registry()
+    entry = lagrange_service.find_entry(registry, spacecraft_id)
+    if not entry:
+        raise HTTPException(404, "Spacecraft is not in the Lagrange registry.")
+    try:
+        metrics = await lagrange_service.spacecraft_metrics(spacecraft_id, _utc(at))
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
+    except HorizonsUnavailable as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
+    metadata = None
+    metadata_message = None
+    if entry.get("cospar_id"):
+        try:
+            metadata = await get_discos_metadata_by_cospar(entry["cospar_id"])
+        except RuntimeError as exc:
+            metadata_message = str(exc)
+        except httpx.HTTPError:
+            metadata_message = "ESA DISCOSweb metadata is temporarily unavailable."
+    else:
+        metadata_message = "Horizons lists no COSPAR ID for this spacecraft, so ESA metadata cannot be matched."
+    return {**entry, "metrics": metrics, "discos": metadata, "discos_message": metadata_message, "source": "JPL Horizons ephemeris"}
+
+
+@app.get("/api/lagrange/spacecraft/{spacecraft_id}/trajectory")
+async def lagrange_trajectory(spacecraft_id: int, at: datetime | None = None):
+    try:
+        return await lagrange_service.spacecraft_trajectory(spacecraft_id, _utc(at))
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
+    except HorizonsUnavailable as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
+
+
+@app.get("/api/lagrange/halo")
+async def lagrange_halo(libr: int = Query(ge=1, le=2)):
+    try:
+        return await get_halo(libr)
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(503, "The JPL periodic orbit catalog is temporarily unavailable.") from exc

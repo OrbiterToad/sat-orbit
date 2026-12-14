@@ -11,6 +11,22 @@ CelesTrak TLE -> FastAPI cache -> SGP4 (TEME) -> Astropy (ITRS/ECEF)
                                                     -> REST JSON -> CesiumJS
 ```
 
+### Sun–Earth L1/L2 spacecraft
+
+```text
+Horizons object list (MB) -> discovery job -> lagrange_registry.json (L1 / L2 / earth-moon / deep-space / no-current-data)
+Horizons vectors (geocentric ICRF, 1 h, ±60 days) + Sun vector -> rotating frame (x: Sun→Earth, z: orbit normal)
+                                                              -> REST JSON -> rotating→Earth-fixed in the browser -> CesiumJS
+JPL periodic orbit catalog -> one period integrated (DOP853) -> simulated halo, same rotating frame
+ESA DISCOSweb (by COSPAR ID) -> spacecraft metadata
+```
+
+The spacecraft list is discovered, not hardcoded. `python -m app.services.lagrange_discovery` lists every negative-ID Horizons spacecraft, asks Horizons for its state now (one request at a time), and classifies it by its distance from the SEMB-L1/L2 points and from Earth. The weekly `Build Lagrange registry` workflow publishes the registry to the `orbital-data` branch; the backend reads `LAGRANGE_REGISTRY_URL` when set, and otherwise runs discovery itself in the background when its registry is missing or older than a week. `LAGRANGE_EXCLUDE_IDS` hides junk entries.
+
+Trajectories are interpolated from Horizons, not propagated by sat-orbit: the three-body model omits the Moon, Earth's eccentric orbit and solar pressure, and drifts within days near L1/L2. Horizons responses, the periodic orbit catalog and DISCOSweb lookups are cached on the data volume; the stale copy is served when a source is unreachable. Windows that run past a spacecraft's ephemeris coverage are clamped to it.
+
+In the browser, all L1/L2 geometry is built once in rotating-frame metres. Every frame, Cesium's own Sun model (the same one that lights the globe) and its ICRF→Earth-fixed rotation give one matrix that orients the whole set. Selecting a spacecraft flies the camera out with a logarithmic zoom and keeps it attached to the rotating frame; selecting an Earth satellite flies back and returns to the Earth-fixed controls. Earth-only layers (orbit, ground track, observer marker) are hidden while the camera is out there.
+
 ## Initial API contract
 
 Positions include geodetic latitude/longitude/altitude, speed, Earth-fixed Cartesian coordinates, a slightly raised surface projection for the ground track, TLE epoch and TLE age. Orbital inclination, period, apogee and perigee are derived from TLE mean motion and eccentricity. Orbit samples use the same position schema, so both paths can be rendered without another coordinate conversion in the browser.

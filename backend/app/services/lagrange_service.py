@@ -1,0 +1,301 @@
+"""Sun–Earth L1/L2 spacecraft: dynamic discovery from Horizons, frame transform and metrics.
+
+Rotating frame ("Sun–Earth rotating"): origin at Earth's centre, x from the Sun towards Earth,
+z along Earth's orbit normal, y completing the right-handed set. Units are km. In this frame
+L1 sits near x ≈ −1.5 million km and L2 near x ≈ +1.5 million km.
+"""
+
+import asyncio
+import json
+import logging
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import httpx
+import numpy as np
+
+from app.services import horizons_service
+from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
+
+logger = logging.getLogger(__name__)
+
+DATA_DIR = Path(os.getenv("DATA_DIR", "/data"))
+REGISTRY_PATH = Path(os.getenv("LAGRANGE_REGISTRY_PATH", str(DATA_DIR / "lagrange_registry.json")))
+REGISTRY_URL = os.getenv("LAGRANGE_REGISTRY_URL", "")
+REGISTRY_MAX_AGE_SECONDS = int(os.getenv("LAGRANGE_REGISTRY_MAX_AGE_SECONDS", str(7 * 86400)))
+# A spacecraft within this distance of L1 or L2 is classified as orbiting that point.
+LAGRANGE_RADIUS_KM = float(os.getenv("LAGRANGE_POINT_RADIUS_KM", "1000000"))
+# Outside the L1/L2 neighbourhoods, anything closer to Earth than this is "earth-moon".
+EARTH_MOON_RADIUS_KM = float(os.getenv("LAGRANGE_EARTH_MOON_RADIUS_KM", "1000000"))
+EXCLUDE_IDS = {
+    int(value) for value in os.getenv("LAGRANGE_EXCLUDE_IDS", "").replace(" ", "").split(",") if value.strip()
+}
+WINDOW_DAYS = int(os.getenv("LAGRANGE_WINDOW_DAYS", "60"))
+SUN_ID = "10"
+POINT_IDS = {"L1": "31", "L2": "32"}  # Horizons SEMB-L1 and SEMB-L2
+CLASSES = ("L1", "L2", "earth-moon", "deep-space", "no-current-data")
+
+_registry: dict | None = None
+_discovery_task: asyncio.Task | None = None
+_discovery_progress: dict = {"checked": 0, "total": 0}
+_registry_lock = asyncio.Lock()
+
+
+def rotating_axes(sun_r: np.ndarray, sun_v: np.ndarray) -> np.ndarray:
+    """Rows are the rotating frame's x, y, z axes in the input (inertial) frame.
+
+    `sun_r`, `sun_v` are the Sun's geocentric position and velocity. Earth relative to the
+    Sun is the negative of both, so x = −sun_r and z ∥ (−sun_r) × (−sun_v) = sun_r × sun_v.
+    """
+    x = -sun_r / np.linalg.norm(sun_r)
+    z = np.cross(sun_r, sun_v)
+    z /= np.linalg.norm(z)
+    y = np.cross(z, x)
+    return np.vstack([x, y, z])
+
+
+def to_rotating(positions: np.ndarray, sun_r: np.ndarray, sun_v: np.ndarray) -> np.ndarray:
+    """Rotate geocentric inertial positions (N×3, or 3) into the Sun–Earth rotating frame."""
+    if positions.ndim == 1:
+        return rotating_axes(sun_r, sun_v) @ positions
+    axes = np.stack([rotating_axes(r, v) for r, v in zip(sun_r, sun_v)])
+    return np.einsum("nij,nj->ni", axes, positions)
+
+
+def classify(spacecraft_km: np.ndarray, l1_km: np.ndarray, l2_km: np.ndarray) -> tuple[str, float]:
+    """Classify a geocentric position; returns the class and the distance to the matching point (or Earth)."""
+    distance_l1 = float(np.linalg.norm(spacecraft_km - l1_km))
+    distance_l2 = float(np.linalg.norm(spacecraft_km - l2_km))
+    if min(distance_l1, distance_l2) <= LAGRANGE_RADIUS_KM:
+        return ("L1", distance_l1) if distance_l1 <= distance_l2 else ("L2", distance_l2)
+    distance_earth = float(np.linalg.norm(spacecraft_km))
+    if distance_earth <= EARTH_MOON_RADIUS_KM:
+        return "earth-moon", distance_earth
+    return "deep-space", distance_earth
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(value: datetime) -> str:
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+async def discover(progress: dict | None = None) -> dict:
+    """Build the registry: every Horizons spacecraft, classified by its current position."""
+    now = _utc_now().replace(second=0, microsecond=0)
+    bodies = await horizons_service.list_spacecraft()
+    points = {
+        name: np.array((await horizons_service.get_state(body_id, now))["r"]) for name, body_id in POINT_IDS.items()
+    }
+    entries = []
+    if progress is not None:
+        progress.update(checked=0, total=len(bodies))
+    for body in bodies:
+        entry = {
+            "id": body.id,
+            "name": body.name,
+            "cospar_id": body.cospar_id,
+            "aliases": body.aliases,
+            "excluded": body.id in EXCLUDE_IDS,
+        }
+        try:
+            state = await horizons_service.get_state(body.id, now)
+            position = np.array(state["r"])
+            classification, distance = classify(position, points["L1"], points["L2"])
+            entry.update(
+                classification=classification,
+                reference_distance_km=round(distance, 1),
+                distance_from_earth_km=round(float(np.linalg.norm(position)), 1),
+            )
+        except NoEphemeris:
+            entry.update(classification="no-current-data")
+        entries.append(entry)
+        if progress is not None:
+            progress["checked"] += 1
+    return {"version": 1, "discovered_at": _iso(now), "spacecraft": entries}
+
+
+def _registry_age_seconds(registry: dict) -> float:
+    discovered = datetime.fromisoformat(registry["discovered_at"].replace("Z", "+00:00"))
+    return (_utc_now() - discovered).total_seconds()
+
+
+def _load_registry_file() -> dict | None:
+    try:
+        registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+        _registry_age_seconds(registry)
+        return registry
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def save_registry(registry: dict) -> None:
+    REGISTRY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    temporary = REGISTRY_PATH.with_suffix(".tmp")
+    temporary.write_text(json.dumps(registry, indent=1), encoding="utf-8")
+    os.replace(temporary, REGISTRY_PATH)
+
+
+async def _fetch_published_registry() -> dict | None:
+    if not REGISTRY_URL:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            response = await client.get(REGISTRY_URL)
+            response.raise_for_status()
+            registry = response.json()
+        _registry_age_seconds(registry)
+        return registry
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("Published Lagrange registry is unavailable: %r", exc)
+        return None
+
+
+async def _run_discovery() -> None:
+    global _registry
+    try:
+        registry = await discover(_discovery_progress)
+        save_registry(registry)
+        _registry = registry
+    except (HorizonsUnavailable, NoEphemeris, OSError) as exc:
+        logger.warning("Lagrange discovery failed: %r", exc)
+
+
+async def get_registry() -> tuple[dict | None, dict]:
+    """Return the registry (possibly None while the first discovery runs) and a status dict."""
+    global _registry, _discovery_task
+    async with _registry_lock:
+        if _registry is None:
+            _registry = _load_registry_file()
+        stale = _registry is None or _registry_age_seconds(_registry) > REGISTRY_MAX_AGE_SECONDS
+        if stale:
+            published = await _fetch_published_registry()
+            if published and (_registry is None or published["discovered_at"] > _registry["discovered_at"]):
+                _registry = published
+                try:
+                    save_registry(published)
+                except OSError:
+                    pass
+                stale = _registry_age_seconds(_registry) > REGISTRY_MAX_AGE_SECONDS
+        if stale and (_discovery_task is None or _discovery_task.done()):
+            _discovery_task = asyncio.create_task(_run_discovery())
+        discovering = _discovery_task is not None and not _discovery_task.done()
+    status = {
+        "status": "discovering" if discovering and _registry is None else "refreshing" if discovering else "ready",
+        "discovered_at": _registry["discovered_at"] if _registry else None,
+        "progress": dict(_discovery_progress) if discovering else None,
+    }
+    return _registry, status
+
+
+def lagrange_entries(registry: dict | None, classification: str | None = None) -> list[dict]:
+    if not registry:
+        return []
+    wanted = {classification} if classification else {"L1", "L2"}
+    return [
+        entry for entry in registry["spacecraft"]
+        if entry.get("classification") in wanted and not entry.get("excluded") and entry["id"] not in EXCLUDE_IDS
+    ]
+
+
+def find_entry(registry: dict | None, spacecraft_id: int) -> dict | None:
+    if not registry:
+        return None
+    return next((entry for entry in registry["spacecraft"] if entry["id"] == spacecraft_id), None)
+
+
+def window_for(at: datetime) -> tuple[datetime, datetime]:
+    """A day-aligned window around `at`, so nearby simulation times share one cached Horizons query."""
+    day = at.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    return day - timedelta(days=WINDOW_DAYS), day + timedelta(days=WINDOW_DAYS)
+
+
+async def _sun_and_points(start: datetime, stop: datetime) -> dict:
+    sun = await horizons_service.get_vectors(SUN_ID, start, stop, "1 h")
+    points = {name: await horizons_service.get_vectors(body_id, start, stop, "1 h") for name, body_id in POINT_IDS.items()}
+    return {"sun": sun, **points}
+
+
+def _arrays(vectors: dict) -> tuple[list[str], np.ndarray, np.ndarray]:
+    samples = vectors["samples"]
+    return [sample["t"] for sample in samples], np.array([s["r"] for s in samples]), np.array([s["v"] for s in samples])
+
+
+def _aligned(times: list[str], reference_times: list[str], values: np.ndarray) -> np.ndarray:
+    lookup = {time: index for index, time in enumerate(reference_times)}
+    return np.array([values[lookup[time]] for time in times])
+
+
+async def points_trajectory(at: datetime) -> dict:
+    start, stop = window_for(at)
+    vectors = await _sun_and_points(start, stop)
+    sun_times, sun_r, sun_v = _arrays(vectors["sun"])
+    result = {"start": _iso(start), "end": _iso(stop), "step_seconds": 3600, "fetched_at": vectors["sun"]["fetched_at"], "points": {}}
+    for name in POINT_IDS:
+        times, positions, _ = _arrays(vectors[name])
+        rotating = to_rotating(positions, _aligned(times, sun_times, sun_r), _aligned(times, sun_times, sun_v))
+        result["points"][name] = {"times": times, "rotating_km": np.round(rotating, 1).tolist()}
+    return result
+
+
+async def spacecraft_trajectory(spacecraft_id: int, at: datetime) -> dict:
+    start, stop = window_for(at)
+    vectors = await horizons_service.get_vectors(spacecraft_id, start, stop, "1 h")
+    sun = await horizons_service.get_vectors(SUN_ID, start, stop, "1 h")
+    sun_times, sun_r, sun_v = _arrays(sun)
+    times, positions, velocities = _arrays(vectors)
+    known = set(sun_times)
+    keep = [index for index, time in enumerate(times) if time in known]
+    times = [times[index] for index in keep]
+    positions, velocities = positions[keep], velocities[keep]
+    rotating = to_rotating(positions, _aligned(times, sun_times, sun_r), _aligned(times, sun_times, sun_v))
+    return {
+        "id": spacecraft_id,
+        "start": _iso(start),
+        "end": _iso(stop),
+        "step_seconds": 3600,
+        "frame": "sun-earth-rotating",
+        "source": "JPL Horizons ephemeris",
+        "fetched_at": vectors["fetched_at"],
+        "cache_stale": vectors["cache_stale"],
+        "times": times,
+        "rotating_km": np.round(rotating, 1).tolist(),
+        "speed_km_s": np.round(np.linalg.norm(velocities, axis=1), 4).tolist(),
+    }
+
+
+def _interpolate(times: list[str], values: np.ndarray, at: datetime) -> np.ndarray:
+    stamps = np.array([datetime.fromisoformat(time.replace("Z", "+00:00")).timestamp() for time in times])
+    target = at.timestamp()
+    return np.array([np.interp(target, stamps, values[:, axis]) for axis in range(values.shape[1])])
+
+
+async def spacecraft_metrics(spacecraft_id: int, at: datetime) -> dict:
+    trajectory = await spacecraft_trajectory(spacecraft_id, at)
+    points = await points_trajectory(at)
+    rotating = np.array(trajectory["rotating_km"])
+    if not len(rotating):
+        raise NoEphemeris("No Horizons samples in this window.")
+    position = _interpolate(trajectory["times"], rotating, at)
+    speed = float(_interpolate(trajectory["times"], np.array(trajectory["speed_km_s"])[:, None], at)[0])
+    l1 = _interpolate(points["points"]["L1"]["times"], np.array(points["points"]["L1"]["rotating_km"]), at)
+    l2 = _interpolate(points["points"]["L2"]["times"], np.array(points["points"]["L2"]["rotating_km"]), at)
+    nearest = l1 if np.linalg.norm(position - l1) <= np.linalg.norm(position - l2) else l2
+    offsets = rotating - nearest
+    extent = np.ptp(offsets, axis=0)
+    return {
+        "at": _iso(at),
+        "rotating_km": np.round(position, 1).tolist(),
+        "distance_from_earth_km": round(float(np.linalg.norm(position)), 1),
+        "distance_from_l1_km": round(float(np.linalg.norm(position - l1)), 1),
+        "distance_from_l2_km": round(float(np.linalg.norm(position - l2)), 1),
+        "speed_km_s": round(speed, 4),
+        # Size of the path around its nearest point over the ±window, along each rotating axis.
+        "orbit_extent_km": {axis: round(float(value), 0) for axis, value in zip("xyz", extent)},
+        "window": {"start": trajectory["start"], "end": trajectory["end"]},
+        "fetched_at": trajectory["fetched_at"],
+        "cache_stale": trajectory["cache_stale"],
+    }

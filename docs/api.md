@@ -34,6 +34,20 @@ Each catalogue entry also includes:
 
 `GET /satellites/{norad_id}/passes?groundstation_id=1&at=...&hours=24&step_seconds=60` predicts visibility windows for a saved ground station. `hours` is limited to 1–48 and `step_seconds` to 10–300. Rise and set times are interpolated between propagation samples. Peak elevation and azimuth come from the highest sampled point in the window. `already_visible_at_start` flags a pass that began before the window. A null `set_time` means the pass remains visible at the end of the window.
 
+## Sun–Earth L1/L2 spacecraft
+
+`GET /lagrange/spacecraft?class=L1|L2` lists registry entries classified `L1` or `L2` (both by default) with `id` (Horizons ID), `name`, `cospar_id`, `aliases`, `classification`, `reference_distance_km` (distance from the point at discovery) and `distance_from_earth_km`. The response also has `status` (`ready`, `discovering` while the first discovery runs, or `refreshing`), `discovered_at` and discovery `progress`.
+
+`GET /lagrange/spacecraft/{id}?at=...` returns the registry entry plus `metrics` at `at`: rotating-frame position, distance from Earth, L1 and L2, speed relative to Earth (non-rotating), and `orbit_extent_km` (x/y/z extent of the path around its nearest point over the window). `discos` holds ESA DISCOSweb metadata matched by COSPAR ID, or null with `discos_message` explaining why.
+
+`GET /lagrange/spacecraft/{id}/trajectory?at=...` returns hourly `times`, `rotating_km` and `speed_km_s` over a day-aligned ±60-day window around `at` (`LAGRANGE_WINDOW_DAYS`), with `fetched_at` and `cache_stale`. The 72-hour `/orbit` cap does not apply. Positions are in the Sun–Earth rotating frame: origin at Earth's centre, x from the Sun towards Earth, z along Earth's orbit normal.
+
+`GET /lagrange/points?at=...` returns the SEMB-L1 and SEMB-L2 positions over the same window, in the same frame.
+
+`GET /lagrange/halo?libr=1|2` returns an idealized halo orbit with `simulated: true`: one period of a classical halo from JPL's Three-Body Periodic Orbit Catalog, integrated with DOP853 (rtol 1e-12), plus `period_seconds`, amplitudes and `closure_error_km`. Its phase is arbitrary and it is not any spacecraft's path.
+
+Horizons errors return 503 when nothing is cached; an object without ephemeris for the window returns 404.
+
 ## Ground stations
 
 `GET /groundstations` lists saved stations.
