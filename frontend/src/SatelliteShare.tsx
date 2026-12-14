@@ -1,0 +1,78 @@
+import { useRef, useState } from 'react'
+import { Copy, Link2, X } from 'lucide-react'
+import type { DataSource } from './preferences'
+
+export function readSatelliteLink() {
+  const params = new URLSearchParams(window.location.search)
+  const rawId = params.get('sat')
+  if (!rawId || !/^[1-9]\d{0,5}$/.test(rawId)) return null
+
+  const at = params.get('at')
+  const time = at ? new Date(at) : null
+  const source = params.get('source')
+
+  return {
+    id: Number(rawId),
+    time: time && Number.isFinite(time.getTime()) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(at ?? '') ? time : null,
+    source: (source === 'sample' || source === 'celestrak' ? source : 'auto') as DataSource,
+  }
+}
+
+type ShareProps = {
+  name: string
+  satelliteId: number
+  source: DataSource
+  currentTime: () => Date
+}
+
+export function SatelliteShare({ name, satelliteId, source, currentTime }: ShareProps) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const linkField = useRef<HTMLInputElement>(null)
+  const [shareTime, setShareTime] = useState<Date | null>(null)
+  const [includeTime, setIncludeTime] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const url = new URL(window.location.pathname, window.location.origin)
+  url.searchParams.set('sat', String(satelliteId))
+  if (source !== 'auto') url.searchParams.set('source', source)
+  if (includeTime && shareTime) url.searchParams.set('at', shareTime.toISOString())
+
+  const open = () => {
+    setShareTime(currentTime())
+    setIncludeTime(false)
+    setFeedback('')
+    dialog.current?.showModal()
+  }
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url.href)
+      setFeedback('Link copied.')
+    } catch {
+      linkField.current?.focus()
+      linkField.current?.select()
+      setFeedback('Copy the selected link to share it.')
+    }
+  }
+
+  return <>
+    <button className="share-trigger" onClick={open} aria-haspopup="dialog"><Link2 size={15} aria-hidden="true"/> Share</button>
+    <dialog ref={dialog} className="settings-modal share-dialog" aria-labelledby="share-satellite-title">
+      <header>
+        <h2 id="share-satellite-title">Share {name}</h2>
+        <form method="dialog"><button className="icon-button" aria-label="Close share dialog"><X size={17} aria-hidden="true"/></button></form>
+      </header>
+      <label className="share-time">
+        <input type="checkbox" checked={includeTime} onChange={(event) => {
+          setIncludeTime(event.target.checked)
+          setFeedback('')
+        }}/>
+        <span>Include simulation time{shareTime && <small>{shareTime.toISOString().slice(0, 19).replace('T', ' ')} UTC</small>}</span>
+      </label>
+      <div className="share-link">
+        <input ref={linkField} aria-label="Satellite link" readOnly value={url.href} onFocus={(event) => event.currentTarget.select()}/>
+        <button className="share-trigger" onClick={copy}><Copy size={15} aria-hidden="true"/> Copy link</button>
+      </div>
+      <p className="status-message" role="status">{feedback}</p>
+    </dialog>
+  </>
+}

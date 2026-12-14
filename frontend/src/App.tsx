@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, CallbackPositionProperty, Cartesian2, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
-import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Orbit, Pause, Play, Radio, Satellite, Search, Settings2, Signal, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
 import { loadPreferences, savePreferences } from './preferences'
 import { UpcomingPasses, type PassPrediction } from './UpcomingPasses'
+import { SatelliteCatalogue, satelliteDisplayName, type Satellite as CatalogueSatellite } from './SatelliteCatalogue'
+import { readSatelliteLink, SatelliteShare } from './SatelliteShare'
 
 type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
-type Satellite = { id: number; norad_id: number; name: string; category: string; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean }
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
 type MetadataResponse = { available: boolean; fetched_at: string; source: string; source_url: string; cache_stale?: boolean; metadata: DiscosMetadata | null }
 type MissionSummaryResponse = { summary: string | null; source_url: string | null }
@@ -18,7 +19,6 @@ type SatelliteImages = {
 }
 type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
-const orbitCategories = ['LEO', 'MEO', 'GEO', 'HEO']
 const motionQuery = '(prefers-reduced-motion: reduce)'
 const detailTabs = [
   { id: 'object', label: 'Selected object', Icon: Satellite },
@@ -118,6 +118,9 @@ async function fetchImageResult<T>(url: string, signal: AbortSignal): Promise<T>
 
 export default function App() {
   const [initialPreferences] = useState(loadPreferences)
+  const [sharedSatellite] = useState(readSatelliteLink)
+  const pendingSharedId = useRef(sharedSatellite?.id)
+  const preferredSource = useRef(initialPreferences.dataSource)
   const globeEl = useRef<HTMLDivElement>(null)
   const imageRequestRef = useRef<AbortController | null>(null)
   const viewerRef = useRef<Viewer | null>(null)
@@ -141,13 +144,13 @@ export default function App() {
   const [imagesLoading, setImagesLoading] = useState(false)
   const [imagesRequested, setImagesRequested] = useState(false)
   const [imagesError, setImagesError] = useState('')
-  const [satellites, setSatellites] = useState<Satellite[]>([])
+  const [satellites, setSatellites] = useState<CatalogueSatellite[]>([])
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState('')
-  const [selectedId, setSelectedId] = useState(initialPreferences.selectedId)
-  const [dataSource, setDataSource] = useState(initialPreferences.dataSource)
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('ALL')
+  const [selectedId, setSelectedId] = useState(sharedSatellite?.id ?? initialPreferences.selectedId)
+  const [dataSource, setDataSource] = useState(sharedSatellite?.source ?? initialPreferences.dataSource)
+  const [favoriteIds, setFavoriteIds] = useState(initialPreferences.favoriteIds)
+  const [catalogNotice, setCatalogNotice] = useState('')
   const [groundStations, setGroundStations] = useState<GroundStation[]>([])
   const [stationsLoading, setStationsLoading] = useState(true)
   const [stationsError, setStationsError] = useState('')
@@ -189,10 +192,10 @@ export default function App() {
   const [basemapReady, setBasemapReady] = useState(false)
   const [basemapError, setBasemapError] = useState('')
   const [tilesLoading, setTilesLoading] = useState(false)
-  const [simulationTime, setSimulationTime] = useState(() => new Date())
+  const [simulationTime, setSimulationTime] = useState(() => sharedSatellite?.time ?? new Date())
   const [wallClock, setWallClock] = useState(() => Date.now())
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia(motionQuery).matches)
-  const [isPlaying, setIsPlaying] = useState(() => !reducedMotion)
+  const [isPlaying, setIsPlaying] = useState(() => !reducedMotion && !sharedSatellite?.time)
   const [speed, setSpeed] = useState(1)
   orbitTrackRef.current = orbitTrack
   playingRef.current = isPlaying && !reducedMotion
@@ -205,11 +208,21 @@ export default function App() {
 
   useEffect(() => {
     savePreferences({
-      selectedId, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
+      selectedId, favoriteIds, dataSource: preferredSource.current, follow, showGroundTrack, showStars, showSun, showMoon,
       showCountryLabels, darkBasemap, showSatelliteImagery, use2D,
     })
-  }, [selectedId, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
+  }, [selectedId, favoriteIds, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
     showCountryLabels, darkBasemap, showSatelliteImagery, use2D])
+
+  const selectSatellite = useCallback((id: number) => {
+    pendingSharedId.current = undefined
+    setCatalogNotice('')
+    setSelectedId(id)
+  }, [])
+
+  const toggleFavorite = useCallback((id: number) => {
+    setFavoriteIds((saved) => saved.includes(id) ? saved.filter((item) => item !== id) : [...saved, id])
+  }, [])
   const timeBucket = Math.floor(simulationTime.getTime() / 10_000)
   const imageryDate = simulationTime.toISOString().slice(0, 10)
   const timeOffset = Math.round((simulationTime.getTime() - wallClock) / 1000)
@@ -217,15 +230,6 @@ export default function App() {
   const markerPercent = ((sliderOffset + 1800) / 3600) * 100
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
   const orbitalElements = position?.satellite_id === selectedId ? position : selectedSatellite
-  const availableCategories = orbitCategories.filter((orbitClass) => satellites.some((satellite) => satellite.category === orbitClass))
-  const activeCategory = availableCategories.includes(category) ? category : 'ALL'
-  const search = query.trim().toLowerCase()
-  const visibleSatellites = satellites.filter((satellite) =>
-    (activeCategory === 'ALL' || satellite.category === activeCategory) &&
-    `${satellite.name} ${satellite.norad_id}`.toLowerCase().includes(search),
-  )
-  const catalogMessage = catalogLoading ? 'Loading satellites…' : catalogError ||
-    (satellites.length === 0 ? 'No satellites are available from this source.' : visibleSatellites.length === 0 ? 'No satellites match this filter.' : '')
   const positionMessage = positionError || (position ? '' : 'Calculating position…')
   const orbitKey = `${selectedId}:${dataSource}`
   const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
@@ -544,10 +548,17 @@ export default function App() {
       try {
         const response = await fetch(`${API}/satellites?source=${dataSource}`)
         if (!response.ok) throw new Error(`Satellite catalogue returned ${response.status}`)
-        const data: Satellite[] = await response.json()
+        const data: CatalogueSatellite[] = await response.json()
         if (alive) {
           setSatellites(data)
           setCatalogError('')
+          const linkedId = pendingSharedId.current
+          if (linkedId !== undefined) {
+            if (!data.some((item) => item.id === linkedId)) {
+              setCatalogNotice(`Satellite NORAD ${linkedId} from the shared link is unavailable in this catalogue.`)
+            }
+            pendingSharedId.current = undefined
+          }
           setSelectedId((id) => data.length && !data.some((item) => item.id === id) ? data[0].id : id)
         }
       } catch {
@@ -752,16 +763,13 @@ export default function App() {
     </header>
     <section className="workspace">
       <aside className="sidebar left-panel">
-        <div className="panel-heading"><div><span className="eyebrow">SPACE OBJECTS</span><h2>Satellites <span className="count">{satellites.length.toString().padStart(2,'0')}</span></h2></div></div>
-        <label className="search"><Search size={16}/><input aria-label="Search by satellite name or NORAD ID" value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search name or NORAD ID..."/><kbd>{satellites.length}</kbd></label>
-        <div className="filter-row" role="group" aria-label="Orbit class">{['ALL', ...availableCategories].map((item) =>
-          <button key={item} className={`filter ${activeCategory === item ? 'active' : ''}`} aria-pressed={activeCategory === item} onClick={() => setCategory(item)}>
-            {item === 'ALL' ? 'All' : item} {item === 'ALL' && <span>{satellites.length}</span>}
-          </button>,
-        )}</div>
-        <div className="section-label">CATALOGUE <span>{visibleSatellites.length} / {satellites.length}</span></div>
-        <div className="satellite-list"><StatusMessage className="empty-list" message={catalogMessage} error={Boolean(catalogError)}/>{!catalogLoading&&visibleSatellites.map((satellite)=><button key={satellite.id} className={`sat-card ${selectedId===satellite.id?'selected':''}`} aria-pressed={selectedId===satellite.id} onClick={()=>setSelectedId(satellite.id)}><span className="sat-icon"><Satellite size={17}/></span><span className="sat-copy"><strong>{satellite.name}</strong><small>NORAD {satellite.norad_id} <i>·</i> {satellite.category}{satellite.is_demo&&<i>· SAMPLE</i>}{satellite.tle_stale&&<i className="stale-list-label">· STALE TLE</i>}</small></span>{selectedId===satellite.id&&<span className="signal"><Signal size={15}/></span>}</button>)}</div>
-        <div className="sidebar-bottom"><div className="data-status"><span className="status-icon"><Database size={15}/></span><div><b>ORBITAL DATA</b><small>{position ? `${position.tle_stale?'STALE TLE':position.is_demo?'SAMPLE TLE':'CELESTRAK TLE'} · ${position.tle_age_hours.toFixed(1)}h` : 'Connecting to orbital data'}</small></div><label className="source-select-wrap"><span className="sr-only">Orbital data source</span><select aria-label="Orbital data source" value={dataSource} onChange={(event)=>setDataSource(event.target.value as typeof dataSource)}><option value="auto">AUTO</option><option value="sample">SAMPLE</option><option value="celestrak">CELESTRAK</option></select></label><span className="status-dot"/></div><div className="source-note">Positions are predictions based on orbital elements, not live satellite telemetry.</div></div>
+        <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogNotice}
+          selectedId={selectedId} favoriteIds={favoriteIds} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
+        <div className="sidebar-bottom"><div className="data-status"><span className="status-icon"><Database size={15}/></span><div><b>ORBITAL DATA</b><small>{position ? `${position.tle_stale?'STALE TLE':position.is_demo?'SAMPLE TLE':'CELESTRAK TLE'} · ${position.tle_age_hours.toFixed(1)}h` : 'Connecting to orbital data'}</small></div><label className="source-select-wrap"><span className="sr-only">Orbital data source</span><select aria-label="Orbital data source" value={dataSource} onChange={(event)=>{
+          preferredSource.current = event.target.value as typeof dataSource
+          setDataSource(preferredSource.current)
+          setCatalogNotice('')
+        }}><option value="auto">AUTO</option><option value="sample">SAMPLE</option><option value="celestrak">CELESTRAK</option></select></label><span className="status-dot"/></div><div className="source-note">Positions are predictions based on orbital elements, not live satellite telemetry.</div></div>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={0} aria-label="Orbit map" aria-describedby="map-keyboard-help" onKeyDown={handleMapKeys}/>
         <p className="sr-only" id="map-keyboard-help">Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
@@ -794,7 +802,12 @@ export default function App() {
           {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => setRightTab(id)}><Icon size={17}/></button>)}
         </nav>
         <div role="tabpanel" id="panel-object" aria-labelledby="tab-object" hidden={rightTab !== 'object'} tabIndex={0}>{rightTab === 'object' && <>
-          <div className="detail-top"><span className="eyebrow">SELECTED OBJECT</span></div><div className="object-title"><div className="large-orbit"><Satellite size={24}/></div><div><h1>{position?.name??selectedSatellite?.name??'Satellite'} <span>({position?.satellite_id??selectedId})</span></h1><div className="object-sub"><span className="live-dot"/> {position?.tle_stale?'STALE TLE':position?.is_demo?'SAMPLE TLE':position&&position.tle_age_hours>24?'AGING TLE':'ORBITAL TRACKING'} <i>·</i> {selectedSatellite?.category??'SATELLITE'}</div></div></div>
+          <div className="detail-top">
+            <span className="eyebrow">SELECTED OBJECT</span>
+            {selectedSatellite && <SatelliteShare key={selectedId} name={satelliteDisplayName(selectedSatellite)}
+              satelliteId={selectedId} source={dataSource} currentTime={currentAnimationTime}/>}
+          </div>
+          <div className="object-title"><div className="large-orbit"><Satellite size={24}/></div><div><h1>{selectedSatellite ? satelliteDisplayName(selectedSatellite) : position?.name ?? 'Satellite'} <span>({selectedId})</span></h1><div className="object-sub"><span className="live-dot"/> {position?.tle_stale?'STALE TLE':position?.is_demo?'SAMPLE TLE':position&&position.tle_age_hours>24?'AGING TLE':'ORBITAL TRACKING'} <i>·</i> {selectedSatellite?.category??'SATELLITE'}</div></div></div>
           <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> MISSION & SPACECRAFT</span><span className="data-source-tag">ESA DISCOS</span></div><StatusMessage message={discosLoading ? 'Loading ESA metadata…' : discosError || (!discosMetadata?.available || !discosMetadata.metadata ? 'No ESA metadata record is available for this NORAD ID.' : '')} error={Boolean(discosError)}/>{!discosLoading && !discosError && discosMetadata?.available && discosMetadata.metadata && <><div className="metadata-grid"><div><small>MISSION</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>OBJECT TYPE</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>MASS</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>SHAPE</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>DIMENSIONS</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>LAUNCH</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>OPERATOR</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
           {selectedSatellite && <MissionSummary key={`${dataSource}:${selectedId}`} satelliteId={selectedId} dataSource={dataSource}/>}
           <div className="position-card"><div className="card-head"><span><LocateFixed size={14}/> PREDICTED POSITION</span><span className="live-text">● SGP4</span></div><StatusMessage message={positionMessage} error={Boolean(positionError)}/><div className="coords-grid"><div><small>LATITUDE</small><strong>{position?`${Math.abs(position.latitude).toFixed(4)}° ${position.latitude>=0?'N':'S'}`:'—'}</strong></div><div><small>LONGITUDE</small><strong>{position?`${Math.abs(position.longitude).toFixed(4)}° ${position.longitude>=0?'E':'W'}`:'—'}</strong></div></div><div className="position-foot"><span>ALTITUDE <b>{position?`${position.altitude_km.toFixed(1)} km`:'—'}</b></span><span>VELOCITY <b>{position?`${position.velocity_km_s.toFixed(2)} km/s`:'—'}</b></span></div></div>

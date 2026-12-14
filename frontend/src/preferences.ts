@@ -1,10 +1,11 @@
 const storageKey = 'sat-orbit.preferences'
 const previousBasemapKey = 'sat-orbit.basemap-style'
 
-type DataSource = 'auto' | 'sample' | 'celestrak'
+export type DataSource = 'auto' | 'sample' | 'celestrak'
 
 const defaults = {
   selectedId: 25544,
+  favoriteIds: [] as number[],
   dataSource: 'auto' as DataSource,
   follow: true,
   showGroundTrack: false,
@@ -33,12 +34,17 @@ export function loadPreferences(): Preferences {
     if (typeof selectedId === 'number' && Number.isSafeInteger(selectedId) && selectedId > 0) {
       preferences.selectedId = selectedId
     }
+    if (Array.isArray(values.favoriteIds)) {
+      preferences.favoriteIds = [...new Set(values.favoriteIds.filter((id): id is number =>
+        typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
+      ))]
+    }
     if (dataSource === 'auto' || dataSource === 'sample' || dataSource === 'celestrak') {
       preferences.dataSource = dataSource
     }
     for (const key of Object.keys(defaults) as (keyof Preferences)[]) {
       const value = values[key]
-      if (key !== 'selectedId' && key !== 'dataSource' && typeof value === 'boolean') {
+      if (key !== 'selectedId' && key !== 'dataSource' && key !== 'favoriteIds' && typeof value === 'boolean') {
         preferences[key] = value
       }
     }
