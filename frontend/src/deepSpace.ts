@@ -201,6 +201,8 @@ export class DeepSpaceScene {
       } else {
         this.lines.add({ positions: series.positions.map((km) => kmToCartesian(km)), width: 1, material: Material.fromType('Color', { color: colors.spacecraft.withAlpha(0.14) }) })
       }
+      // The selected spacecraft uses the same on-screen satellite icon as Earth satellites (see selectedWorldPosition).
+      if (selected) continue
       const marker = point(kmToCartesian(series.positions[0]), selected ? colors.selected : colors.spacecraft, selected ? 11 : 6, id)
       const name = label(spacecraft.name, marker.position, selected ? colors.selected : colors.spacecraft, id)
       // Spacecraft at a planet crowd its label; fade them out unless the camera is close.
@@ -259,6 +261,13 @@ export class DeepSpaceScene {
         path.upcoming.positions = upcoming.length > 1 ? upcoming : []
       }
     }
+  }
+
+  /** World (Earth-fixed, m) position of the selected spacecraft at `time`, after `update`. */
+  selectedWorldPosition(time: number, result: Cartesian3) {
+    const series = this.selectedPath?.series
+    const position = series && interpolateHelio(series, time)
+    return position ? Matrix4.multiplyByPoint(this.modelMatrix, kmToCartesian(position, result), result) : null
   }
 
   positionOf(id: number, time: number) {

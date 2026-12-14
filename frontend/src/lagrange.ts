@@ -220,6 +220,8 @@ export class LagrangeScene {
       } else {
         this.lines.add({ positions: series.positions.map((km) => kmToCartesian(km)), width: 1, material: Material.fromType('Color', { color: colors.spacecraft.withAlpha(0.28) }) })
       }
+      // The selected spacecraft uses the same on-screen satellite icon as Earth satellites (see selectedWorldPosition).
+      if (selected) continue
       const id = { lagrangeId: spacecraft.id }
       this.moving.push({
         id: spacecraft.id,
@@ -277,6 +279,13 @@ export class LagrangeScene {
         path.upcoming.positions = upcoming.length > 1 ? upcoming : []
       }
     }
+  }
+
+  /** World (Earth-fixed, m) position of the selected spacecraft at `time`, after `update`. */
+  selectedWorldPosition(time: number, result: Cartesian3) {
+    const series = this.selectedPath?.series
+    const position = series && interpolateSeries(series, time)
+    return position ? Matrix4.multiplyByPoint(this.modelMatrix, kmToCartesian(position, result), result) : null
   }
 
   /** Local (rotating-frame, km) position of a spacecraft or point at `time`. */

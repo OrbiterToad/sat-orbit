@@ -894,8 +894,13 @@ export default function App() {
       let message = ''
       let projected: Cartesian2 | undefined
       const far = Boolean(farTargetRef.current) || Boolean(farCameraRef.current?.engaged)
-      const satellite = far ? null : satellitePositionAt(point)
+      const target = farTargetRef.current
+      // Far spacecraft get the same satellite icon and label as Earth satellites.
+      const satellite = !far ? satellitePositionAt(point)
+        : target?.kind === 'spacecraft' ? lagrangeSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null
+          : target?.kind === 'deep' ? deepSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null : null
       if (satellite && scene.mode !== SceneMode.MORPHING) {
+        const farMarker = far
         projected = SceneTransforms.worldToWindowCoordinates(scene, satellite, windowPoint)
         const { clientWidth, clientHeight } = scene.canvas
         const outsideCanvas = !projected || projected.x < 0 || projected.y < 0 ||
@@ -909,7 +914,7 @@ export default function App() {
             Cartesian3.divideByScalar(sightline.direction, distance, sightline.direction)
             if (Cartesian3.dot(sightline.direction, camera.directionWC) <= 0) message = 'Selected satellite is off-screen.'
             const earth = IntersectionTests.rayEllipsoid(sightline, scene.globe.ellipsoid)
-            if (earth && earth.start < distance && earth.stop > 0) message = 'Selected satellite is behind Earth.'
+            if (earth && earth.start < distance && earth.stop > 0 && !farMarker) message = 'Selected satellite is behind Earth.'
           }
         }
       }
@@ -1374,7 +1379,7 @@ export default function App() {
         {globeReady && <>
           <div ref={satelliteMarker} className="spacecraft-marker" hidden aria-hidden="true">
             <span className="spacecraft-marker-icon"><Satellite size={14}/></span>
-            <span className="spacecraft-marker-label">{selectedSatellite ? satelliteDisplayName(selectedSatellite) : selectedPosition?.name}</span>
+            <span className="spacecraft-marker-label">{deepSpacecraft?.name ?? farSpacecraft?.name ?? (selectedSatellite ? satelliteDisplayName(selectedSatellite) : selectedPosition?.name)}</span>
           </div>
           {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
           {isLagrangeTarget(farTarget) && <div className="frame-label" role="status">Sun–Earth rotating view <span>Turns with the Sun–Earth line · the Sun lies beyond L1</span></div>}
