@@ -125,6 +125,8 @@ Updated: 2026-12-14
 - [ ] **Use my location** — Add a one-tap button that sets the observation point from the browser's location, with a clear message if permission is denied.
 - [x] **Where to look** — Show a small sky chart for each pass with its path across the sky, from the rise direction through the peak to the set direction.
 - [ ] **Work while the backend sleeps** — Calculate positions and orbits in the browser from cached orbital data, so the globe is useful right away while the backend wakes up.
+- [x] **Sharper star background** — Load 4096 px skybox faces cut from NASA's 16K Deep Star Maps 2020 in the background on desktop, keeping the lighter 2048 px set for first load and on phones.
+- [ ] **Star names** — Add a toggle that circles and labels the nearest and brightest stars for reference.
 
 ## Deferred
 
