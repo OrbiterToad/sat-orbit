@@ -41,7 +41,13 @@ jobs:
             echo "::error::Set VITE_API_BASE_URL to the public HTTPS backend URL ending in /api."
             exit 1
           fi
-          npm run build -- --base "${PAGES_BASE_PATH%/}/"
+          base_path="${PAGES_BASE_PATH%/}"
+          npm run build -- --base "$base_path/"
+          # The Cesium plugin copies assets into the URL base path inside dist.
+          if [[ -n "$base_path" ]]; then
+            mv "dist$base_path/cesium" dist/cesium
+          fi
+          test -s dist/cesium/Cesium.js
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: frontend/dist
