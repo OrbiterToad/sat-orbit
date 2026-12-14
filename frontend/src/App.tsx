@@ -10,6 +10,7 @@ import { readSatelliteLink, SatelliteShare, setSatelliteLinkParams } from './Sat
 import { SatelliteSwitcher } from './SatelliteSwitcher'
 import { satelliteDisplayName, type Satellite as CatalogueSatellite } from './satelliteSearch'
 import { formatLocalTime, SimulationTimePicker } from './SimulationTimePicker'
+import { SatelliteImage, type ImageResult } from './SatelliteImage'
 
 type Position = { satellite_id: number; name: string; category: string; timestamp: string; latitude: number; longitude: number; altitude_km: number; velocity_km_s: number; ecef_km: number[]; ground_ecef_km: number[]; tle_epoch: string; tle_age_hours: number; tle_stale: boolean; is_demo?: boolean; orbital_parameters: { inclination_deg: number; eccentricity?: number; orbital_period_minutes: number; apogee_altitude_km: number; perigee_altitude_km: number }; source: string }
 type DiscosMetadata = { norad_id: number; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null; mass_kg: number | null; shape: string | null; dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }; first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null }
@@ -20,7 +21,6 @@ type CatalogueFreshness = {
   last_synced_at: string | null
   partial: boolean
 }
-type ImageResult = { category: 'spacecraft' | 'direct_platform' | 'mission_related'; title: string; image_url: string; source: string; source_url: string; date_created?: string | null; credit?: string; note?: string; platform?: string; layer_id?: string; imagery_date?: string; message?: string }
 type SatelliteImages = {
   spacecraft_photos: { available: boolean; results: ImageResult[]; message: string | null; sources: string[] }
   satellite_imagery: { direct_products: ImageResult[]; mission_fallback: ImageResult[]; message: string | null; fallback_message: string | null }
@@ -114,16 +114,6 @@ function MissionSummary({ satelliteId, dataSource }: { satelliteId: number; data
       error={unavailable}
     />}
   </section>
-}
-
-function ImagePreview({ src, alt, href }: { src: string; alt: string; href?: string }) {
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const ready = status === 'ready'
-  const image = status !== 'error' && <img className="gibs-preview" hidden={!ready} src={src} alt={alt} onLoad={() => setStatus('ready')} onError={() => setStatus('error')}/>
-  return <>
-    <StatusMessage message={status === 'loading' ? 'Downloading image…' : status === 'error' ? 'Image could not be downloaded. Reload images to try again.' : undefined} error={status === 'error'}/>
-    {href ? <a className="spacecraft-image-link" hidden={!ready} href={href} target="_blank" rel="noreferrer">{image}</a> : image}
-  </>
 }
 
 async function fetchImageResult<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -1049,7 +1039,7 @@ export default function App() {
         </>}
       </div>
       <aside id="satellite-details" aria-label="Satellite details" tabIndex={-1}
-        className={`sidebar right-panel ${mobilePanel === 'details' ? 'mobile-panel-open' : ''}`}>
+        className={`sidebar right-panel ${rightTab === 'images' ? 'imagery-panel' : ''} ${mobilePanel === 'details' ? 'mobile-panel-open' : ''}`}>
         <div className="details-header">
           <nav className="detail-tabs" id="information-tabs" tabIndex={-1} role="tablist" aria-label="Information panels">
             {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => setRightTab(id)}><Icon size={17}/></button>)}
@@ -1104,38 +1094,16 @@ export default function App() {
               <div className="image-result">
                 <strong>IMAGES OF THIS SPACECRAFT</strong>
                 <StatusMessage message={imagesLoading ? 'Searching NASA and Wikimedia Commons…' : imagesError || (!satelliteImages?.spacecraft_photos.results.length ? satelliteImages?.spacecraft_photos.message || '' : '')} error={Boolean(imagesError)}/>
-                {satelliteImages?.spacecraft_photos.results.map((photo) => <div className="image-entry" key={photo.image_url}>
-                  <ImagePreview src={photo.image_url} alt={photo.title || 'Spacecraft photo'} href={photo.source_url}/>
-                  <div className="imagery-caption">
-                    <b>{photo.title}</b>
-                    <span>{photo.date_created ? photo.date_created.slice(0,10) : 'Date not supplied'} · {photo.credit || photo.source}</span>
-                    <span><a href={photo.source_url} target="_blank" rel="noreferrer">{photo.source}</a></span>
-                  </div>
-                </div>)}
+                {satelliteImages?.spacecraft_photos.results.map((photo) => <SatelliteImage key={photo.image_url} image={photo}/>)}
               </div>
               <div className="image-result">
                 <strong>IMAGES FROM THIS SATELLITE OR MISSION</strong>
-                {satelliteImages?.satellite_imagery.direct_products.length ? satelliteImages.satellite_imagery.direct_products.map((product) => <div className="image-entry" key={`${product.layer_id}-${product.imagery_date}`}>
-                  <ImagePreview src={product.image_url} alt={`${product.title} from ${product.platform}, ${product.imagery_date}`}/>
-                  <div className="imagery-caption">
-                    <b>{product.title}</b>
-                    <span>Direct platform product · {product.platform} · {product.imagery_date}</span>
-                    <span><a href={product.source_url} target="_blank" rel="noreferrer">{product.source}</a> · {product.layer_id}</span>
-                    {product.note && <p>{product.note}</p>}
-                  </div>
-                </div>) : <>
+                {satelliteImages?.satellite_imagery.direct_products.length ? satelliteImages.satellite_imagery.direct_products.map((product) =>
+                  <SatelliteImage key={product.image_url} image={product}/>) : <>
                   <p className="mission-image-note">{satelliteImages?.satellite_imagery.message || satelliteImages?.satellite_imagery.fallback_message}</p>
                   {satelliteImages?.satellite_imagery.mission_fallback.length ? <>
                     <div className="mission-fallback-label">MISSION-RELATED IMAGES · NOT VERIFIED AS SATELLITE-CAPTURED</div>
-                    {satelliteImages.satellite_imagery.mission_fallback.map((photo) => <div className="image-entry" key={photo.image_url}>
-                      <ImagePreview src={photo.image_url} alt={photo.title || 'Mission-related image'} href={photo.source_url}/>
-                      <div className="imagery-caption">
-                        <b>{photo.title}</b>
-                        <span>{photo.date_created ? photo.date_created.slice(0,10) : 'Date not supplied'} · {photo.credit || photo.source}</span>
-                        <span><a href={photo.source_url} target="_blank" rel="noreferrer">{photo.source}</a></span>
-                        {photo.note && <p>{photo.note}</p>}
-                      </div>
-                    </div>)}
+                    {satelliteImages.satellite_imagery.mission_fallback.map((photo) => <SatelliteImage key={photo.image_url} image={photo}/>)}
                   </> : <StatusMessage message={imagesLoading ? 'Checking direct and mission imagery…' : satelliteImages?.satellite_imagery.fallback_message || 'No direct or mission-related imagery was found.'} error={Boolean(imagesError)}/>}
                 </>}
               </div>

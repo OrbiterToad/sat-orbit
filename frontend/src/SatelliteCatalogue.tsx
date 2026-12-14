@@ -47,9 +47,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   }
 
   return <>
-    <div className="panel-heading">
-      <div><span className="eyebrow">SPACE OBJECTS</span><h2>Satellites <span className="count">{satellites.length.toString().padStart(2, '0')}</span></h2></div>
-    </div>
+    <h2 className="panel-heading">Satellites <span className="count">{satellites.length.toString().padStart(2, '0')}</span></h2>
     <form className="search" role="search" onSubmit={(event) => {
       event.preventDefault()
       if (!loading && query.trim() && visibleSatellites[0]) onSelect(visibleSatellites[0].id)

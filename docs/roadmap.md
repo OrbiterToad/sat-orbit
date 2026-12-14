@@ -44,7 +44,7 @@ Updated: 2026-12-14
 - [x] Prefer photos that clearly show the selected satellite. Skip images that only show its launch vehicle, and show an unavailable state when no suitable spacecraft photo is found.
 - [ ] **Browse by mission** — Add collections for weather, Earth observation, navigation, space stations, and telescopes. Let visitors hide rocket bodies and debris while browsing.
 - [x] **Clarify data freshness** — Show when the CelesTrak catalogue last synced alongside the age of the selected satellite’s orbital elements. Label cached data and sample mode clearly.
-- [ ] **Give imagery more room** — Show larger thumbnails with captions and source credits. Let users open a full-size image and return to the same satellite.
+- [x] **Give imagery more room** — Show larger thumbnails with captions and source credits. Let users open a full-size image and return to the same satellite.
 
 ### Orbit coverage and visualisation
 
@@ -116,7 +116,7 @@ Updated: 2026-12-14
 
 ## Suggested implementation order
 
-1. Give imagery more room and add mission collections to the catalogue.
+1. Add mission collections to the catalogue.
 2. Profile scrubbing and 300× playback, then improve track readability and map contrast.
 
 ## Notes
