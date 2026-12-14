@@ -99,7 +99,7 @@ Updated: 2026-12-14
 - [x] Show “Calculating orbital path…” while the orbit and ground-track data are pending. Clear the previous satellite’s path when selection changes.
 - [x] Show separate loading states for NASA spacecraft photos and Earth-observation previews, from lookup through image download. Give each image a clear unavailable or retry state.
 - [x] Make loading, empty and error states consistent for ESA metadata, observer locations, pass predictions and map imagery. Announce meaningful status changes for screen readers.
-- [ ] **Improve the first load** — Show the globe and selected satellite’s name as soon as they are available, then load the orbit and metadata as each request completes. Consider a short loading screen while the backend wakes up, with progress feedback and a retry if loading fails.
+- [x] **Improve the first load** — Show the globe and selected satellite’s name as soon as they are available, then load the orbit and metadata as each request completes. Show a short loading card while the backend wakes up, with progress feedback and a retry if loading fails.
 
 ### Observation and passes
 

@@ -8,7 +8,9 @@ import { UpcomingPasses, type PassPrediction } from './UpcomingPasses'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, SatelliteShare, setSatelliteLinkParams } from './SatelliteShare'
 import { SatelliteSwitcher } from './SatelliteSwitcher'
-import { missionCollections, orbitTagInfo, satelliteDisplayName, type OrbitTag, type Satellite as CatalogueSatellite } from './satelliteSearch'
+import { StartupStatus, type StartupStep } from './StartupStatus'
+import { loadLastSelection, saveLastSelection, useServerWakeUp } from './startup'
+import { featuredSatellites, missionCollections, orbitTagInfo, satelliteDisplayName, type OrbitTag, type Satellite as CatalogueSatellite } from './satelliteSearch'
 import { formatLocalTime, SimulationTimePicker } from './SimulationTimePicker'
 import { SatelliteImage, type ImageResult } from './SatelliteImage'
 import {
@@ -143,6 +145,11 @@ export default function App() {
   const [initialPreferences] = useState(loadPreferences)
   const [sharedSatellite] = useState(readSatelliteLink)
   const pendingSharedId = useRef(sharedSatellite?.id)
+  const [lastSelection] = useState(loadLastSelection)
+  const server = useServerWakeUp()
+  const serverEpoch = server.epoch
+  const [startupDismissed, setStartupDismissed] = useState(false)
+  const [startupSlow, setStartupSlow] = useState(false)
   const preferredSource = useRef(initialPreferences.dataSource)
   const globeEl = useRef<HTMLDivElement>(null)
   const retryGlobeButton = useRef<HTMLButtonElement>(null)
@@ -163,24 +170,24 @@ export default function App() {
   const countryLabelsLayerRef = useRef<ImageryLayer | null>(null)
   const [position, setPosition] = useState<Position | null>(null)
   const [discosMetadata, setDiscosMetadata] = useState<MetadataResponse | null>(null)
-  const [discosLoading, setDiscosLoading] = useState(true)
-  const [discosError, setDiscosError] = useState('')
+  const [rawDiscosLoading, setDiscosLoading] = useState(true)
+  const [rawDiscosError, setDiscosError] = useState('')
   const [satelliteImages, setSatelliteImages] = useState<SatelliteImages | null>(null)
   const [imagesLoading, setImagesLoading] = useState(false)
   const [imagesRequested, setImagesRequested] = useState(false)
   const [imagesError, setImagesError] = useState('')
   const [satellites, setSatellites] = useState<CatalogueSatellite[]>([])
   const [catalogueFreshness, setCatalogueFreshness] = useState<CatalogueFreshness | null>(null)
-  const [catalogLoading, setCatalogLoading] = useState(true)
-  const [catalogError, setCatalogError] = useState('')
+  const [rawCatalogLoading, setCatalogLoading] = useState(true)
+  const [rawCatalogError, setCatalogError] = useState('')
   const [selectedId, setSelectedId] = useState(sharedSatellite?.id ?? initialPreferences.selectedId)
   const [dataSource, setDataSource] = useState(sharedSatellite?.source ?? initialPreferences.dataSource)
   const [favoriteIds, setFavoriteIds] = useState(initialPreferences.favoriteIds)
   const [recentIds, setRecentIds] = useState(initialPreferences.recentIds)
   const [catalogNotice, setCatalogNotice] = useState('')
   const [groundStations, setGroundStations] = useState<GroundStation[]>([])
-  const [stationsLoading, setStationsLoading] = useState(true)
-  const [stationsError, setStationsError] = useState('')
+  const [rawStationsLoading, setStationsLoading] = useState(true)
+  const [rawStationsError, setStationsError] = useState('')
   const [stationActionError, setStationActionError] = useState('')
   const [activeGroundStation, setGroundStationId] = useState<number | ''>()
   const groundStationId = activeGroundStation ?? ''
@@ -194,8 +201,18 @@ export default function App() {
   const [passLoading, setPassLoading] = useState(false)
   const [passError, setPassError] = useState('')
   const [passRefresh, setPassRefresh] = useState(0)
-  const [positionError, setPositionError] = useState('')
-  const [orbitError, setOrbitError] = useState('')
+  const [rawPositionError, setPositionError] = useState('')
+  // Requests that fail while the server wakes up run again once it answers, so they read as still loading.
+  const serverWaiting = server.state === 'checking' || server.state === 'waking'
+  const catalogError = serverWaiting ? '' : rawCatalogError
+  const catalogLoading = rawCatalogLoading || (serverWaiting && Boolean(rawCatalogError))
+  const discosError = serverWaiting ? '' : rawDiscosError
+  const discosLoading = rawDiscosLoading || (serverWaiting && Boolean(rawDiscosError))
+  const stationsError = serverWaiting ? '' : rawStationsError
+  const stationsLoading = rawStationsLoading || (serverWaiting && Boolean(rawStationsError))
+  const positionError = serverWaiting ? '' : rawPositionError
+  const [rawOrbitError, setOrbitError] = useState('')
+  const orbitError = serverWaiting ? '' : rawOrbitError
   const [orbitTrack, setOrbitTrack] = useState<OrbitTrack | null>(null)
   const [follow, setFollow] = useState(initialPreferences.follow)
   const [showGroundTrack, setShowGroundTrack] = useState(initialPreferences.showGroundTrack)
@@ -328,6 +345,34 @@ export default function App() {
   const lastCatalogueSync = dataSource !== 'sample' ? catalogueFreshness?.last_synced_at : null
   const orbitKey = `${selectedId}:${dataSource}`
   const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
+  // Name the satellite before the catalogue or its position arrives.
+  const selectedName = selectedSatellite ? satelliteDisplayName(selectedSatellite) : featuredSatellites.get(selectedId)?.name ??
+    selectedPosition?.name ?? (lastSelection?.id === selectedId ? lastSelection.name : `NORAD ${selectedId}`)
+  const startupSteps: Record<'catalogue' | 'position' | 'orbit', StartupStep> = {
+    catalogue: catalogLoading ? 'loading' : catalogError && satellites.length === 0 ? 'failed' : 'done',
+    position: selectedPosition ? 'done' : positionError ? 'failed' : 'loading',
+    orbit: orbitTrack?.key === orbitKey ? 'done' : orbitError ? 'failed' : selectedPosition ? 'loading' : 'waiting',
+  }
+  const startupComplete = Object.values(startupSteps).every((step) => step === 'done')
+  const [startupFinished, setStartupFinished] = useState(false)
+  if (startupComplete && !startupFinished) setStartupFinished(true)
+  const startupFailed = server.state === 'unreachable' || Object.values(startupSteps).includes('failed')
+  const showStartup = !startupFinished && !startupDismissed && !farTarget &&
+    (startupSlow || startupFailed || server.state === 'waking')
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setStartupSlow(true), 2000)
+    return () => window.clearTimeout(id)
+  }, [])
+
+  useEffect(() => {
+    if (!selectedPosition) return
+    saveLastSelection({
+      id: selectedId, source: dataSource,
+      name: selectedSatellite ? satelliteDisplayName(selectedSatellite) : featuredSatellites.get(selectedId)?.name ?? selectedPosition.name,
+      periodMinutes: selectedPosition.orbital_parameters.orbital_period_minutes, category: selectedPosition.category,
+    })
+  }, [selectedId, dataSource, selectedSatellite, selectedPosition])
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
   const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
   const mapError = imageryProblem || (showCountryLabels ? countryLabelsError : '')
@@ -585,6 +630,8 @@ export default function App() {
 
   useEffect(() => {
     let alive = true
+    setStationsLoading(true)
+    setStationsError('')
     fetch(`${API}/groundstations`).then(async (response) => {
       if (!response.ok) throw new Error(`Ground station API returned ${response.status}`)
       return await response.json() as GroundStation[]
@@ -598,7 +645,7 @@ export default function App() {
     }).catch(() => { if (alive) setStationsError('Observer locations are unavailable.') })
       .finally(() => { if (alive) setStationsLoading(false) })
     return () => { alive = false }
-  }, [initialPreferences.groundStationId])
+  }, [initialPreferences.groundStationId, serverEpoch])
 
   useEffect(() => {
     let alive = true
@@ -610,7 +657,7 @@ export default function App() {
       return await response.json() as MetadataResponse
     }).then((data) => { if (alive) setDiscosMetadata(data) }).catch((e) => { if (alive) setDiscosError(e instanceof Error ? e.message : 'Unable to load ESA metadata.') }).finally(() => { if (alive) setDiscosLoading(false) })
     return () => { alive = false }
-  }, [selectedId])
+  }, [selectedId, serverEpoch])
 
   useEffect(() => {
     setImagesRequested(false)
@@ -739,7 +786,7 @@ export default function App() {
     loadCatalog()
     const id = window.setInterval(loadCatalog, 60 * 60 * 1000)
     return () => { controller.abort(); clearInterval(id) }
-  }, [dataSource])
+  }, [dataSource, serverEpoch])
 
   useEffect(() => {
     const viewer = viewerRef.current
@@ -785,7 +832,10 @@ export default function App() {
     let orbitRequestedAt: Date | undefined
     let positionPending = false
     let orbitPending = false
-    let orbitDetails: { period: number; category: string } | undefined
+    // The last session's orbit period lets the path load alongside the first position.
+    let orbitDetails: { period: number; category: string } | undefined =
+      lastSelection?.id === selectedId && lastSelection.source === dataSource && lastSelection.periodMinutes && lastSelection.category
+        ? { period: lastSelection.periodMinutes, category: lastSelection.category } : undefined
     let orbitWindow: { start: number; end: number } | undefined
 
     const refresh = (at: Date) => {
@@ -854,11 +904,11 @@ export default function App() {
 
     refreshTrackingRef.current = refresh
     return () => controller.abort()
-  }, [selectedId, dataSource, orbitKey])
+  }, [selectedId, dataSource, orbitKey, lastSelection, serverEpoch])
 
   useEffect(() => {
     refreshTrackingRef.current(simulationTime)
-  }, [selectedId, dataSource, timeBucket])
+  }, [selectedId, dataSource, timeBucket, serverEpoch])
 
   useEffect(() => {
     const viewer = viewerRef.current
@@ -956,7 +1006,7 @@ export default function App() {
     }
     void load()
     return () => { alive = false; window.clearTimeout(timer) }
-  }, [])
+  }, [serverEpoch])
 
   // Horizons data comes in 30-day blocks; the backend serves ±60 days around each block.
   const lagrangeBlock = Math.floor(simulationTime.getTime() / (30 * 86_400_000))
@@ -1047,7 +1097,7 @@ export default function App() {
     }
     void load()
     return () => { alive = false; window.clearTimeout(timer) }
-  }, [])
+  }, [serverEpoch])
 
   const deepActive = deepWanted || isDeepTarget(farTarget)
   const deepBlock = Math.floor(simulationTime.getTime() / (120 * 86_400_000))
@@ -1376,10 +1426,13 @@ export default function App() {
           <StatusMessage message={globeError || 'Starting the globe…'} error={Boolean(globeError)}/>
           {globeError && <button ref={retryGlobeButton} type="button" className="filter" onClick={retryGlobe}>Retry globe</button>}
         </div>}
+        {showStartup && <StartupStatus server={server.state} startedAt={server.startedAt} name={selectedName}
+          catalogue={startupSteps.catalogue} position={startupSteps.position} orbit={startupSteps.orbit}
+          onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
         {globeReady && <>
           <div ref={satelliteMarker} className="spacecraft-marker" hidden aria-hidden="true">
             <span className="spacecraft-marker-icon"><Satellite size={14}/></span>
-            <span className="spacecraft-marker-label">{deepSpacecraft?.name ?? farSpacecraft?.name ?? (selectedSatellite ? satelliteDisplayName(selectedSatellite) : selectedPosition?.name)}</span>
+            <span className="spacecraft-marker-label">{deepSpacecraft?.name ?? farSpacecraft?.name ?? selectedName}</span>
           </div>
           {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
           {isLagrangeTarget(farTarget) && <div className="frame-label" role="status">Sun–Earth rotating view <span>Turns with the Sun–Earth line · the Sun lies beyond L1</span></div>}
@@ -1455,7 +1508,7 @@ export default function App() {
           {(rightTab === 'object' || rightTab === 'images') && !farTarget && <>
             <div className="object-title">
               <div>
-                <h1>{selectedSatellite ? satelliteDisplayName(selectedSatellite) : selectedPosition?.name ?? 'Satellite'}</h1>
+                <h1>{selectedName}</h1>
                 <div className="object-sub">NORAD {selectedId} <i>·</i> {orbitalElements?.category ?? 'Satellite'}
                   {orbitalElements?.is_demo && <> <i>·</i> Sample TLE</>}
                   {orbitalElements?.tle_stale && <> <i>·</i> Stale TLE</>}
@@ -1512,7 +1565,7 @@ export default function App() {
             </div>
           </div>
           <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> Mission and spacecraft</span><span className="data-source-tag">ESA DISCOS</span></div><StatusMessage message={discosLoading ? 'Loading ESA metadata…' : discosError || (!discosMetadata?.available || !discosMetadata.metadata ? 'No ESA metadata record is available for this NORAD ID.' : '')} error={Boolean(discosError)}/>{!discosLoading && !discosError && discosMetadata?.available && discosMetadata.metadata && <><div className="metadata-grid"><div><small>Mission</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>Object type</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>Mass</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>Shape</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>Dimensions</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>Launch</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>Operator</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
-          {selectedSatellite && <MissionSummary key={`${dataSource}:${selectedId}`} satelliteId={selectedId} dataSource={dataSource}/>}
+          {selectedSatellite && <MissionSummary key={`${dataSource}:${selectedId}:${serverEpoch}`} satelliteId={selectedId} dataSource={dataSource}/>}
           {(selectedSatellite?.mission_collections?.length || selectedPosition) && <section className="orbit-types" aria-labelledby="orbit-types-heading">
             <h2 id="orbit-types-heading" className="section-label details-label">Mission and orbit type</h2>
             {selectedSatellite?.mission_collections?.length ? <p className="orbit-type-line"><b>{selectedSatellite.mission_collections.map((id) => missionCollections[id]).join(' · ')}</b> collection</p> : null}

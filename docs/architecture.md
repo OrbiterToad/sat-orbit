@@ -4,6 +4,10 @@ The frontend owns presentation, camera controls and user interaction. It calls t
 
 Docker Compose runs the API on port 8000 and the production-built frontend behind Nginx on port 5173. Nginx forwards `/api/` requests to the backend service. Ground stations and the latest TLE catalogue cache are stored on the mounted data volume. Historical TLE archives can be added later.
 
+## First load
+
+`index.html` paints a small loading screen and pings `/api/health` before the Cesium bundle (about 6 MB) finishes downloading; Cesium loads with `defer`, so it no longer blocks the first paint. The app reuses that ping and keeps checking until the API answers. While it waits, failed requests read as still loading, and a card over the globe shows the server, catalogue, position and orbit steps with a **Try again** action. When the server answers after a failure, the catalogue, position, orbit and metadata requests run again. The last selected satellite's name, orbit period and class are kept in local storage, so a returning visitor sees the name at once and the orbit request starts alongside the first position request.
+
 ## Data flow
 
 ```text
