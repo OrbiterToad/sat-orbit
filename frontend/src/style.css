@@ -94,7 +94,6 @@
 .full-image-frame{display:grid;place-items:center;min-height:100px;background:#070b12;border-radius:6px}
 .full-image-frame img{display:block;width:100%;height:min(65dvh,720px);object-fit:contain}
 .full-image-frame img[hidden]{display:none}
-@media(min-width:1121px){.right-panel.imagery-panel{width:clamp(378px,34vw,440px)}}
 .station-summary{align-items:center}
 .station-delete{width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid #3d2d31;border-radius:5px;background:#20171a;color:#f1a297;cursor:pointer}
 .station-delete:hover{background:#342125}
