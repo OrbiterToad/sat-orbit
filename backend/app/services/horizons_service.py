@@ -6,6 +6,7 @@ cooldown, as for CelesTrak. Every vector query is cached per object and settings
 
 import asyncio
 import hashlib
+import json
 import logging
 import os
 import re
@@ -25,6 +26,11 @@ MIN_REQUEST_INTERVAL_SECONDS = float(os.getenv("HORIZONS_MIN_REQUEST_INTERVAL_SE
 ERROR_COOLDOWN_SECONDS = int(os.getenv("HORIZONS_ERROR_COOLDOWN_SECONDS", "600"))
 CACHE_TTL_SECONDS = int(os.getenv("HORIZONS_CACHE_TTL_SECONDS", "86400"))
 CACHE_DIR = Path(os.getenv("DATA_DIR", "/data")) / "horizons"
+
+# Precomputed trajectories published by the weekly job; served before any live Horizons call.
+PRECOMPUTED_PATH = Path(os.getenv("FAR_TRAJECTORIES_PATH", str(Path(os.getenv("DATA_DIR", "/data")) / "far_trajectories.json")))
+PRECOMPUTED_URL = os.getenv("FAR_TRAJECTORIES_URL", "")
+PRECOMPUTED_MAX_AGE_SECONDS = int(os.getenv("FAR_TRAJECTORIES_MAX_AGE_SECONDS", str(8 * 86400)))
 
 GEOCENTRIC = "500@399"
 HELIOCENTRIC = "500@10"
@@ -179,6 +185,74 @@ def _vector_params(command: str, center: str, start: datetime, stop: datetime, s
     }
 
 
+_precomputed: dict | None = None
+_precomputed_checked = 0.0
+_precomputed_lock = asyncio.Lock()
+
+
+def series_key(command: str | int, center: str, ref_plane: str, step: str) -> str:
+    return f"{command}|{center}|{ref_plane}|{step}"
+
+
+def _parse_time(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def _bundle_age_seconds(bundle: dict) -> float:
+    return (datetime.now(timezone.utc) - _parse_time(bundle["generated_at"])).total_seconds()
+
+
+async def _precomputed_bundle() -> dict | None:
+    """Load the precomputed trajectory bundle from disk, or from FAR_TRAJECTORIES_URL when missing or old."""
+    global _precomputed, _precomputed_checked
+    async with _precomputed_lock:
+        if _precomputed and _bundle_age_seconds(_precomputed) < PRECOMPUTED_MAX_AGE_SECONDS:
+            return _precomputed
+        if time.monotonic() - _precomputed_checked < 600 and _precomputed_checked:
+            return _precomputed
+        _precomputed_checked = time.monotonic()
+        try:
+            bundle = json.loads(PRECOMPUTED_PATH.read_text(encoding="utf-8"))
+            if _bundle_age_seconds(bundle) < PRECOMPUTED_MAX_AGE_SECONDS:
+                _precomputed = bundle
+                return bundle
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        if PRECOMPUTED_URL:
+            try:
+                async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
+                    response = await client.get(PRECOMPUTED_URL)
+                    response.raise_for_status()
+                    bundle = response.json()
+                _bundle_age_seconds(bundle)
+                _precomputed = bundle
+                try:
+                    PRECOMPUTED_PATH.parent.mkdir(parents=True, exist_ok=True)
+                    PRECOMPUTED_PATH.write_text(json.dumps(bundle, separators=(",", ":")), encoding="utf-8")
+                except OSError:
+                    pass
+            except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+                logger.warning("Precomputed trajectories are unavailable: %r", exc)
+        return _precomputed
+
+
+def _from_bundle(bundle: dict, key: str, start: datetime, stop: datetime) -> dict | None:
+    series = bundle.get("series", {}).get(key)
+    if series is None:
+        if key in bundle.get("no_ephemeris", []) and _parse_time(bundle["window_start"]) <= start and stop <= _parse_time(bundle["window_stop"]):
+            raise NoEphemeris("Horizons has no ephemeris for this object in the precomputed window.")
+        return None
+    if not (_parse_time(series["start"]) <= start and stop <= _parse_time(series["stop"])):
+        return None
+    samples = [
+        {"t": row[0], "r": row[1:4], "v": row[4:7]}
+        for row in series["samples"] if start <= _parse_time(row[0]) <= stop
+    ]
+    if not samples:
+        return None
+    return {"fetched_at": bundle["generated_at"], "cache_stale": False, "precomputed": True, "samples": samples}
+
+
 async def get_vectors(
     command: str | int,
     start: datetime,
@@ -187,12 +261,18 @@ async def get_vectors(
     center: str = GEOCENTRIC,
     ref_plane: str = "FRAME",
     ttl_seconds: int = CACHE_TTL_SECONDS,
+    use_precomputed: bool = True,
 ) -> dict:
     """State vectors for any Horizons object, cached per object and settings.
 
     `ref_plane` FRAME gives ICRF equatorial axes; ECLIPTIC gives ecliptic J2000 axes.
     Returns {"fetched_at", "cache_stale", "samples": [{"t", "r", "v"}]}; positions in km, velocities in km/s.
     """
+    if use_precomputed:
+        bundle = await _precomputed_bundle()
+        hit = bundle and _from_bundle(bundle, series_key(command, center, ref_plane, step), start, stop)
+        if hit:
+            return hit
     params = _vector_params(str(command), center, start, stop, step, ref_plane)
     key = hashlib.sha256(repr(sorted(params.items())).encode()).hexdigest()[:24]
     path = CACHE_DIR / f"{str(command).replace('-', 'm')}_{key}.json"

@@ -205,13 +205,13 @@ async def lagrange_points(at: datetime | None = None):
 
 
 @app.get("/api/lagrange/spacecraft/{spacecraft_id}")
-async def lagrange_spacecraft_detail(spacecraft_id: int, at: datetime | None = None):
+async def lagrange_spacecraft_detail(spacecraft_id: int, at: datetime | None = None, window_at: datetime | None = None):
     registry, _ = await lagrange_service.get_registry()
     entry = lagrange_service.find_entry(registry, spacecraft_id)
     if not entry:
         raise HTTPException(404, "Spacecraft is not in the Lagrange registry.")
     try:
-        metrics = await lagrange_service.spacecraft_metrics(spacecraft_id, _utc(at))
+        metrics = await lagrange_service.spacecraft_metrics(spacecraft_id, _utc(at), _utc(window_at) if window_at else None)
     except NoEphemeris as exc:
         raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
     except HorizonsUnavailable as exc:
@@ -265,13 +265,13 @@ async def deep_space_spacecraft():
 
 
 @app.get("/api/deep-space/spacecraft/{spacecraft_id}")
-async def deep_space_spacecraft_detail(spacecraft_id: int, at: datetime | None = None):
+async def deep_space_spacecraft_detail(spacecraft_id: int, at: datetime | None = None, window_at: datetime | None = None):
     registry, _ = await lagrange_service.get_registry()
     entry = next((item for item in _deep_space_entries(registry) if item["id"] == spacecraft_id), None)
     if not entry:
         raise HTTPException(404, "Spacecraft is not classified as deep space.")
     try:
-        metrics = await deep_space_service.spacecraft_metrics(spacecraft_id, entry["classification"], _utc(at))
+        metrics = await deep_space_service.spacecraft_metrics(spacecraft_id, entry["classification"], _utc(at), _utc(window_at) if window_at else None)
     except NoEphemeris as exc:
         raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
     except HorizonsUnavailable as exc:

@@ -57,8 +57,8 @@ export function DeepSpaceHeader({ spacecraft, live }: { spacecraft: DeepSpacecra
   </>
 }
 
-export function DeepSpaceDetails({ spacecraft, live, time, fetchedAt, message }: {
-  spacecraft: DeepSpacecraft; live: DeepLive; time: Date; fetchedAt: string | null; message: string
+export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, message }: {
+  spacecraft: DeepSpacecraft; live: DeepLive; time: Date; windowAt: string; fetchedAt: string | null; message: string
 }) {
   const [detail, setDetail] = useState<Detail | null>(null)
   const [detailError, setDetailError] = useState('')
@@ -67,7 +67,7 @@ export function DeepSpaceDetails({ spacecraft, live, time, fetchedAt, message }:
   useEffect(() => {
     const controller = new AbortController()
     setDetailError('')
-    fetch(`${API}/deep-space/spacecraft/${spacecraft.id}?at=${day}T12:00:00Z`, { signal: controller.signal })
+    fetch(`${API}/deep-space/spacecraft/${spacecraft.id}?at=${day}T12:00:00Z&window_at=${windowAt}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(response.status === 503 ? 'JPL Horizons is temporarily unavailable.' : 'Spacecraft details are unavailable.')
         return await response.json() as Detail
@@ -75,7 +75,7 @@ export function DeepSpaceDetails({ spacecraft, live, time, fetchedAt, message }:
       .then((data) => { if (!controller.signal.aborted) setDetail(data) })
       .catch((error) => { if (!controller.signal.aborted) setDetailError(error instanceof Error ? error.message : 'Spacecraft details are unavailable.') })
     return () => controller.abort()
-  }, [spacecraft.id, day])
+  }, [spacecraft.id, day, windowAt])
 
   const metadata = detail?.discos?.metadata
   const orbit = detail?.metrics.planet_orbit

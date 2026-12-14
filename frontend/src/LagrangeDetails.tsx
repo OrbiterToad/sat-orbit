@@ -62,10 +62,11 @@ export function LagrangeHeader({ spacecraft, live }: { spacecraft: LagrangeSpace
   </>
 }
 
-export function LagrangeDetails({ spacecraft, live, time, fetchedAt, trajectoryError }: {
+export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, trajectoryError }: {
   spacecraft: LagrangeSpacecraft
   live: LagrangeLive
   time: Date
+  windowAt: string
   fetchedAt: string | null
   trajectoryError: string
 }) {
@@ -76,7 +77,7 @@ export function LagrangeDetails({ spacecraft, live, time, fetchedAt, trajectoryE
   useEffect(() => {
     const controller = new AbortController()
     setDetailError('')
-    fetch(`${API}/lagrange/spacecraft/${spacecraft.id}?at=${day}T12:00:00Z`, { signal: controller.signal })
+    fetch(`${API}/lagrange/spacecraft/${spacecraft.id}?at=${day}T12:00:00Z&window_at=${windowAt}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(response.status === 503 ? 'JPL Horizons is temporarily unavailable.' : 'Spacecraft details are unavailable.')
         return await response.json() as Detail
@@ -84,7 +85,7 @@ export function LagrangeDetails({ spacecraft, live, time, fetchedAt, trajectoryE
       .then((data) => { if (!controller.signal.aborted) setDetail(data) })
       .catch((error) => { if (!controller.signal.aborted) setDetailError(error instanceof Error ? error.message : 'Spacecraft details are unavailable.') })
     return () => controller.abort()
-  }, [spacecraft.id, day])
+  }, [spacecraft.id, day, windowAt])
 
   const metadata = detail?.discos?.metadata
   const unavailable = 'Not supplied by ESA'

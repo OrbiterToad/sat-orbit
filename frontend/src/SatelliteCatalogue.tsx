@@ -7,14 +7,14 @@ import {
 import { SearchMatch } from './SearchMatch'
 import { formatDistance, type FarTarget, type LagrangeList } from './lagrange'
 import { deepGroupLabel, formatAu, type DeepList } from './deepSpace'
-const orbitClasses = ['LEO', 'MEO', 'GEO', 'HEO']
+// L1, L2 and DS (deep space) sit with the Earth orbit classes, so one filter covers every region.
+const orbitClasses = ['LEO', 'MEO', 'GEO', 'HEO', 'L1', 'L2', 'DS']
+const orbitClassTitles: Record<string, string> = { L1: 'Sun–Earth L1', L2: 'Sun–Earth L2', DS: 'Deep space' }
 const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
 const isPayload = (satellite: Satellite) => !satellite.object_kind || satellite.object_kind === 'payload'
 const catalogueViews = ['All', 'Featured', 'Favorites'] as const
-const regions = { ALL: 'All regions', earth: 'Earth orbit', lagrange: 'Sun–Earth L1 / L2', deep: 'Deep space' } as const
-type Region = keyof typeof regions
-type FarRow = Satellite & { far: { target: FarTarget; region: 'lagrange' | 'deep'; label: string; detail: string } }
+type FarRow = Satellite & { far: { target: FarTarget; label: string; detail: string } }
 const isFar = (satellite: Satellite): satellite is FarRow => 'far' in satellite
 
 type CatalogueProps = {
@@ -43,24 +43,20 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const [category, setCategory] = useState('ALL')
   const [orbitTag, setOrbitTag] = useState<OrbitTag | 'ALL'>('ALL')
   const [mission, setMission] = useState<MissionCollection | 'ALL'>('ALL')
-  const [region, setRegion] = useState<Region>('ALL')
   // Far-away spacecraft share the list; they carry their Horizons ID (negative, so it never clashes with NORAD).
   const farRows: FarRow[] = [
     ...(lagrange?.spacecraft ?? []).map((item) => ({
       id: item.id, norad_id: item.id, name: item.name, category: item.classification, tle_epoch: '', tle_age_hours: 0, tle_stale: false,
-      far: { target: { kind: 'spacecraft', id: item.id } as FarTarget, region: 'lagrange' as const, label: `Sun–Earth ${item.classification}`,
+      far: { target: { kind: 'spacecraft', id: item.id } as FarTarget, label: `Sun–Earth ${item.classification}`,
         detail: item.reference_distance_km != null ? `${formatDistance(item.reference_distance_km)} from ${item.classification}` : '' },
     })),
     ...(deep?.spacecraft ?? []).map((item) => ({
-      id: item.id, norad_id: item.id, name: item.name, category: deepGroupLabel(item.classification), tle_epoch: '', tle_age_hours: 0, tle_stale: false,
-      far: { target: { kind: 'deep', id: item.id } as FarTarget, region: 'deep' as const, label: deepGroupLabel(item.classification),
+      id: item.id, norad_id: item.id, name: item.name, category: 'DS', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
+      far: { target: { kind: 'deep', id: item.id } as FarTarget, label: deepGroupLabel(item.classification),
         detail: item.distance_from_earth_km != null ? `${formatAu(item.distance_from_earth_km)} from Earth` : '' },
     })),
   ]
-  const earthOnly = region === 'lagrange' || region === 'deep'
   const searchInput = useRef<HTMLInputElement>(null)
-  const availableClasses = orbitClasses.filter((item) => satellites.some((satellite) => satellite.category === item))
-  const activeCategory = availableClasses.includes(category) ? category : 'ALL'
   const availableTags = orbitTags.filter((tag) => satellites.some((satellite) => satellite.orbit_tags?.includes(tag)))
   const activeTag = orbitTag !== 'ALL' && availableTags.includes(orbitTag) ? orbitTag : 'ALL'
   const availableMissions = missionIds.filter((id) => satellites.some((satellite) => satellite.mission_collections?.includes(id)))
@@ -68,11 +64,13 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const favorites = new Set(favoriteIds)
   // Rocket bodies and debris are always left out of the catalogue.
   const payloads = satellites.filter(isPayload)
-  const regionSatellites: Satellite[] = region === 'earth' ? payloads : region === 'lagrange' || region === 'deep'
-    ? farRows.filter((row) => row.far.region === region) : [...payloads, ...farRows]
+  const allRows: Satellite[] = [...payloads, ...farRows]
+  const availableClasses = orbitClasses.filter((item) => allRows.some((satellite) => satellite.category === item))
+  const activeCategory = availableClasses.includes(category) ? category : 'ALL'
+  const farCategory = activeCategory === 'L1' || activeCategory === 'L2' || activeCategory === 'DS'
   const scopedSatellites = view === 'Featured'
-    ? [...featuredSatellites.keys()].flatMap((id) => payloads.filter((satellite) => satellite.id === id))
-    : view === 'Favorites' ? regionSatellites.filter((satellite) => favorites.has(satellite.id)) : regionSatellites
+    ? [...featuredSatellites.keys()].flatMap((id) => allRows.filter((satellite) => satellite.id === id))
+    : view === 'Favorites' ? allRows.filter((satellite) => favorites.has(satellite.id)) : allRows
   const visibleSatellites = rankSatellites(
     scopedSatellites.filter((satellite) =>
       (activeCategory === 'ALL' || satellite.category === activeCategory) &&
@@ -80,10 +78,10 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       (activeMission === 'ALL' || Boolean(satellite.mission_collections?.includes(activeMission)))),
     query,
   )
-  const hasFilters = view !== 'All' || region !== 'ALL' || activeCategory !== 'ALL' || activeTag !== 'ALL' || activeMission !== 'ALL'
-  const farList = region === 'lagrange' ? lagrange : region === 'deep' ? deep : null
-  const farError = region === 'lagrange' ? lagrangeError : region === 'deep' ? deepError : ''
-  const farStatus = !earthOnly ? '' : farError || (!farList ? 'Loading far-away spacecraft…' : farList.status === 'discovering'
+  const hasFilters = view !== 'All' || activeCategory !== 'ALL' || activeTag !== 'ALL' || activeMission !== 'ALL'
+  const farList = activeCategory === 'DS' ? deep : farCategory ? lagrange : null
+  const farError = activeCategory === 'DS' ? deepError : farCategory ? lagrangeError : ''
+  const farStatus = !farCategory ? '' : farError || (!farList ? 'Loading far-away spacecraft…' : farList.status === 'discovering'
     ? `Discovering spacecraft in JPL Horizons…${farList.progress?.total ? ` ${farList.progress.checked} of ${farList.progress.total} checked.` : ''}` : '')
   const message = loading ? 'Loading satellites…' : error ||
     (satellites.length === 0 ? 'No satellites are available from this source.' :
@@ -96,7 +94,6 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     setCategory('ALL')
     setOrbitTag('ALL')
     setMission('ALL')
-    setRegion('ALL')
     searchInput.current?.focus()
   }
 
@@ -129,30 +126,25 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       {catalogueViews.map((item) => <button key={item} className="filter" aria-pressed={view === item}
         onClick={() => { setView(item); setCategory('ALL') }}>{item}</button>)}
     </div>
-    <label className="mission-select">
-      <span>Region</span>
-      <select value={region} onChange={(event) => setRegion(event.target.value as Region)}>
-        {(Object.keys(regions) as Region[]).map((id) => <option key={id} value={id}>{regions[id]}</option>)}
-      </select>
-    </label>
-    {!earthOnly && availableMissions.length > 0 && <label className="mission-select">
+    {availableMissions.length > 0 && <label className="mission-select">
       <span>Mission</span>
       <select value={activeMission} onChange={(event) => setMission(event.target.value as MissionCollection | 'ALL')}>
         <option value="ALL">All missions</option>
         {availableMissions.map((id) => <option key={id} value={id}>{missionCollections[id]}</option>)}
       </select>
     </label>}
-    {!earthOnly && <div className="catalogue-orbits">
+    <div className="catalogue-orbits">
       <div className="filter-row" role="group" aria-label="Orbit class">
         {['ALL', ...availableClasses].map((item) => <button key={item} className="filter"
-          aria-pressed={activeCategory === item} onClick={() => setCategory(item)}>{item === 'ALL' ? 'Any orbit' : item}</button>)}
+          aria-pressed={activeCategory === item} title={orbitClassTitles[item]} aria-label={orbitClassTitles[item] ? `${orbitClassTitles[item]} (${item})` : undefined}
+          onClick={() => setCategory(item)}>{item === 'ALL' ? 'Any orbit' : item}</button>)}
       </div>
       {availableTags.length > 0 && <div className="filter-row orbit-type-filters" role="group" aria-label="Orbit type">
         {availableTags.map((tag) => <button key={tag} className="filter" aria-pressed={activeTag === tag}
           title={orbitTagInfo[tag].label} aria-label={`${orbitTagInfo[tag].label} (${tag})`}
           onClick={() => setOrbitTag(activeTag === tag ? 'ALL' : tag)}>{tag}</button>)}
       </div>}
-    </div>}
+    </div>
     {hasFilters && <div className="active-filters" role="group" aria-label="Active search filters">
       {view !== 'All' && filterChip(view, () => setView('All'))}
       {activeMission !== 'ALL' && filterChip(missionCollections[activeMission], () => setMission('ALL'))}

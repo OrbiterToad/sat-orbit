@@ -1472,6 +1472,7 @@ export default function App() {
         </div>
         <div role="tabpanel" id="panel-object" aria-labelledby="tab-object" hidden={rightTab !== 'object'} tabIndex={0}>{rightTab === 'object' && isDeepTarget(farTarget) && <>
           {deepSpacecraft ? <DeepSpaceDetails key={deepSpacecraft.id} spacecraft={deepSpacecraft} live={deepLiveValues} time={simulationTime}
+            windowAt={new Date((deepBlock + 0.5) * 120 * 86_400_000).toISOString()}
             fetchedAt={deepTrajectory?.fetchedAt ?? null} message={deepMessage}/> : <>
             <section className="about-card">
               <h3>Sun-centred view</h3>
@@ -1483,6 +1484,7 @@ export default function App() {
           <button className="filter back-to-earth" onClick={() => setFarTarget(null)}>Back to {selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'Earth'}</button>
         </>}{rightTab === 'object' && isLagrangeTarget(farTarget) && <>
           {farSpacecraft ? <LagrangeDetails key={farSpacecraft.id} spacecraft={farSpacecraft} live={farLive} time={simulationTime}
+            windowAt={new Date((lagrangeBlock + 0.5) * 30 * 86_400_000).toISOString()}
             fetchedAt={farTrajectory?.fetchedAt ?? null} trajectoryError={farTrajectoryMessage}/> : <>
             <section className="about-card">
               <h3>Lagrange points</h3>

@@ -27,6 +27,10 @@ Trajectories are interpolated from Horizons, not propagated by sat-orbit: the th
 
 In the browser, all L1/L2 geometry is built once in rotating-frame metres. Every frame, Cesium's own Sun model (the same one that lights the globe) and its ICRF→Earth-fixed rotation give one matrix that orients the whole set. Selecting a spacecraft flies the camera out with a logarithmic zoom and keeps it attached to the rotating frame; selecting an Earth satellite flies back and returns to the Earth-fixed controls. Earth-only layers (orbit, ground track, observer marker) are hidden while the camera is out there. Only the selected spacecraft is drawn in the L1/L2 and Sun-centred views, so they stay uncluttered; Earth satellites, L1/L2 and deep-space spacecraft share one catalogue list with an optional Region filter.
 
+### Precomputed trajectories
+
+Horizons answers one query at a time in 1–3 seconds, so the weekly workflow also runs `python -m app.services.precompute_trajectories`. It fetches every L1/L2 spacecraft (hourly, about −100 to +130 days), every deep-space spacecraft and planet (daily, about ±500 days), the Sun, L1, L2 and the full planet orbits, and publishes them as `far_trajectories.json` on the `orbital-data` branch. The backend downloads that file from `FAR_TRAJECTORIES_URL` (and keeps a copy in its data directory) and slices requested windows from it before calling Horizons; only times outside the precomputed window, and planet-centred orbit states, go to Horizons live. The detail panels reuse the window the map already loaded, so opening a spacecraft costs no extra Horizons query.
+
 ### Deep-space spacecraft
 
 The same weekly discovery also classifies spacecraft beyond the Earth–Moon system: inside a planet's sphere of influence they become `planet-orbiter:<planet>`, otherwise `deep-space`. Trajectories, planet positions and full planet orbits come from Horizons in heliocentric ecliptic J2000 coordinates and are cached on the data volume (24 hours for spacecraft, 30 days for planets).

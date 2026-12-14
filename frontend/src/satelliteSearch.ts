@@ -31,9 +31,15 @@ export const featuredSatellites = new Map([
   [25544, { name: 'International Space Station', aliases: 'ISS' }],
   [20580, { name: 'Hubble Space Telescope', aliases: 'HST Hubble' }],
   [48274, { name: 'Tiangong Space Station', aliases: 'CSS Tianhe' }],
-  [25994, { name: 'Terra', aliases: 'EOS AM-1' }],
   [49260, { name: 'Landsat 9', aliases: 'Landsat' }],
+  [43873, { name: 'GPS III SV01', aliases: 'GPS BIII-1 Vespucci navigation' }],
   [41866, { name: 'GOES-16', aliases: 'GOES 16' }],
+  // Far-away spacecraft use their (negative) JPL Horizons IDs.
+  [-170, { name: 'James Webb Space Telescope', aliases: 'JWST Webb' }],
+  [-21, { name: 'SOHO', aliases: 'Solar and Heliospheric Observatory' }],
+  [-74, { name: 'Mars Reconnaissance Orbiter', aliases: 'MRO' }],
+  [-61, { name: 'Juno', aliases: 'Jupiter' }],
+  [-31, { name: 'Voyager 1', aliases: 'Voyager' }],
 ])
 
 export function satelliteDisplayName(satellite: Satellite) {

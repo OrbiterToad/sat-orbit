@@ -35,6 +35,7 @@ PLANETS = [
     {"key": "pluto", "name": "Pluto", "id": "9", "body": "999", "period_days": 90_560.0, "soi_km": 3_100_000, "gm": 869.6},
 ]
 PLANET_BY_KEY = {planet["key"]: planet for planet in PLANETS}
+ORBIT_START = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
 def _iso(value: datetime) -> str:
@@ -95,7 +96,7 @@ async def planets_trajectory(at: datetime) -> dict:
 
 async def planet_orbits() -> dict:
     """One full orbit per planet, ~360 samples each, so even Neptune's 165-year orbit stays light."""
-    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    start = ORBIT_START
     orbits = {}
     fetched_at = None
     for planet in PLANETS:
@@ -173,9 +174,10 @@ def distance_metrics(spacecraft_r: np.ndarray, spacecraft_v: np.ndarray, earth_r
     }
 
 
-async def spacecraft_metrics(spacecraft_id: int, classification: str, at: datetime) -> dict:
-    trajectory = await spacecraft_trajectory(spacecraft_id, at)
-    start, stop = window_for(at)
+async def spacecraft_metrics(spacecraft_id: int, classification: str, at: datetime, window_at: datetime | None = None) -> dict:
+    # Reuse the trajectory and planet windows the map already loaded (window_at), so they come from cache.
+    trajectory = await spacecraft_trajectory(spacecraft_id, window_at or at)
+    start, stop = window_for(window_at or at)
     earth = _series(await heliocentric("399", start, stop, "1 d", PLANET_CACHE_TTL_SECONDS))
     r = _interpolate(trajectory["times"], np.array(trajectory["positions_km"]), at)
     v = _interpolate(trajectory["times"], np.array(trajectory["velocities_km_s"]), at)

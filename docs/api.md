@@ -38,7 +38,7 @@ Each catalogue entry also includes:
 
 `GET /lagrange/spacecraft?class=L1|L2` lists registry entries classified `L1` or `L2` (both by default) with `id` (Horizons ID), `name`, `cospar_id`, `aliases`, `classification`, `reference_distance_km` (distance from the point at discovery) and `distance_from_earth_km`. The response also has `status` (`ready`, `discovering` while the first discovery runs, or `refreshing`), `discovered_at` and discovery `progress`.
 
-`GET /lagrange/spacecraft/{id}?at=...` returns the registry entry plus `metrics` at `at`: rotating-frame position, distance from Earth, L1 and L2, speed relative to Earth (non-rotating), and `orbit_extent_km` (x/y/z extent of the path around its nearest point over the window). `discos` holds ESA DISCOSweb metadata matched by COSPAR ID, or null with `discos_message` explaining why.
+`GET /lagrange/spacecraft/{id}?at=...&window_at=...` returns the registry entry plus `metrics` at `at`: rotating-frame position, distance from Earth, L1 and L2, speed relative to Earth (non-rotating), and `orbit_extent_km` (x/y/z extent of the path around its nearest point over the window). `discos` holds ESA DISCOSweb metadata matched by COSPAR ID, or null with `discos_message` explaining why.
 
 `GET /lagrange/spacecraft/{id}/trajectory?at=...` returns hourly `times`, `rotating_km` and `speed_km_s` over a day-aligned ±60-day window around `at` (`LAGRANGE_WINDOW_DAYS`), with `fetched_at` and `cache_stale`. The 72-hour `/orbit` cap does not apply. Positions are in the Sun–Earth rotating frame: origin at Earth's centre, x from the Sun towards Earth, z along Earth's orbit normal.
 
@@ -54,11 +54,13 @@ All positions here are heliocentric, ecliptic J2000, in km and km/s, from JPL Ho
 
 `GET /deep-space/spacecraft` lists registry entries classified `deep-space` or `planet-orbiter:<planet>` (a spacecraft inside that planet's sphere of influence at discovery, landers included), with the same fields and `status` as the L1/L2 list.
 
-`GET /deep-space/spacecraft/{id}?at=...` returns the entry plus `metrics`: distance from the Sun and from Earth (km and AU), one-way `light_time_seconds`, heliocentric speed and speed relative to Earth. For planet orbiters, `planet_orbit` holds the semi-major axis, eccentricity, inclination to the planet's equator and period from a planet-centred Horizons state, and `tags` contains `AO` for an areostationary Mars orbit. `discos` and `discos_message` work as for L1/L2.
+`GET /deep-space/spacecraft/{id}?at=...&window_at=...` returns the entry plus `metrics`: distance from the Sun and from Earth (km and AU), one-way `light_time_seconds`, heliocentric speed and speed relative to Earth. For planet orbiters, `planet_orbit` holds the semi-major axis, eccentricity, inclination to the planet's equator and period from a planet-centred Horizons state, and `tags` contains `AO` for an areostationary Mars orbit. `discos` and `discos_message` work as for L1/L2.
 
 `GET /deep-space/spacecraft/{id}/trajectory?at=...` returns daily `times`, `positions_km` and `velocities_km_s` over ±1 year around `at` (`DEEP_SPACE_WINDOW_DAYS`).
 
 `GET /deep-space/planets?at=...` returns daily samples for Mercury–Neptune and Pluto (outer planets as system barycentres) and Earth over the same window. `GET /deep-space/planets/orbits` returns one full orbit per planet, about 360 samples each, cached for 30 days.
+
+Both detail routes take an optional `window_at`: the `at` the client used for the trajectory request, so the metrics reuse that already-loaded window instead of querying Horizons again. Trajectory windows inside the published `far_trajectories.json` (`FAR_TRAJECTORIES_URL`) are served from it without calling Horizons.
 
 ## Ground stations
 
