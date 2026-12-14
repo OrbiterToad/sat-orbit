@@ -62,6 +62,8 @@ All positions here are heliocentric, ecliptic J2000, in km and km/s, from JPL Ho
 
 Both detail routes take an optional `window_at`: the `at` the client used for the trajectory request, so the metrics reuse that already-loaded window instead of querying Horizons again. Trajectory windows inside the published `far_trajectories.json` (`FAR_TRAJECTORIES_URL`) are served from it without calling Horizons.
 
+`GET /far/spacecraft/{id}/mission-summary` and `GET /far/spacecraft/{id}/images` work for any L1/L2 or deep-space registry entry, like their `/satellites/{id}/...` counterparts. The summary is matched on Wikidata by COSPAR ID. Images come from NASA and Wikimedia Commons by name; `direct_products` is always empty because NASA GIBS only holds Earth imagery.
+
 ## Ground stations
 
 `GET /groundstations` lists saved stations.

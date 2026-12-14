@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { Database, LocateFixed, Orbit } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { LocateFixed, Orbit } from 'lucide-react'
+import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
 import {
   distanceBetween, formatDistance, interpolateSeries, magnitude,
   type LagrangeClass, type LagrangeSpacecraft, type RotatingSeries,
@@ -7,18 +8,9 @@ import {
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 
-type DiscosEntry = {
-  available: boolean
-  fetched_at: string
-  cache_stale?: boolean
-  metadata: {
-    mission: string | null; object_class: string | null; mass_kg: number | null; shape: string | null
-    launch_epoch: string | null; operators: string[]; active: boolean | null
-  } | null
-}
 type Detail = {
   metrics: { orbit_extent_km: { x: number; y: number; z: number }; fetched_at: string; cache_stale: boolean }
-  discos: DiscosEntry | null
+  discos: MetadataResponse | null
   discos_message: string | null
 }
 
@@ -44,7 +36,7 @@ export function lagrangeLive(
   }
 }
 
-export function LagrangeHeader({ spacecraft, live }: { spacecraft: LagrangeSpacecraft; live: LagrangeLive }) {
+export function LagrangeHeader({ spacecraft, live, share }: { spacecraft: LagrangeSpacecraft; live: LagrangeLive; share?: ReactNode }) {
   const pointDistance = spacecraft.classification === 'L1' ? live?.distanceFromL1 : live?.distanceFromL2
   return <>
     <div className="object-title">
@@ -53,6 +45,7 @@ export function LagrangeHeader({ spacecraft, live }: { spacecraft: LagrangeSpace
         <div className="object-sub">Horizons {spacecraft.id} <i>·</i> Sun–Earth {spacecraft.classification}
           {spacecraft.cospar_id && <> <i>·</i> {spacecraft.cospar_id}</>}</div>
       </div>
+      {share}
     </div>
     <dl className="object-measurements">
       <div><dt>From Earth</dt><dd>{live ? formatDistance(live.distanceFromEarth) : '—'}</dd></div>
@@ -88,7 +81,6 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
   }, [spacecraft.id, day, windowAt])
 
   const metadata = detail?.discos?.metadata
-  const unavailable = 'Not supplied by ESA'
   const extent = detail?.metrics.orbit_extent_km
   const now = Date.now()
   return <>
@@ -100,19 +92,11 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
         <div><small>From L2</small><strong>{live?.distanceFromL2 != null ? formatDistance(live.distanceFromL2) : '—'}</strong></div>
       </div>
     </div>
-    <section className="tle-card data-card">
-      <div className="tle-heading"><span><Database size={13}/> Mission and spacecraft</span><span className="data-source-tag">ESA DISCOS</span></div>
-      {metadata ? <div className="metadata-grid">
-        <div><small>Mission</small><b>{metadata.mission || unavailable}</b></div>
-        <div><small>Object type</small><b>{metadata.object_class || unavailable}</b></div>
-        <div><small>Mass</small><b>{metadata.mass_kg != null ? `${metadata.mass_kg.toLocaleString()} kg` : unavailable}</b></div>
-        <div><small>Active</small><b>{metadata.active == null ? 'Unknown' : metadata.active ? 'Yes' : 'No'}</b></div>
-        {metadata.launch_epoch && <div><small>Launch</small><b>{new Date(metadata.launch_epoch).toISOString().slice(0, 10)}</b></div>}
-        {metadata.operators.length > 0 && <div className="metadata-wide"><small>Operator</small><b>{metadata.operators.join(' · ')}</b></div>}
-      </div> : <p className="status-message" role="status">{detailError || detail?.discos_message ||
-        (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}</p>}
-      <p className="lagrange-note">Active status: {metadata?.active == null ? 'unknown' : metadata.active ? 'active' : 'inactive'}. Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>
-    </section>
+    <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
+      message={detailError || detail?.discos_message ||
+        (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}
+      note={<p className="lagrange-note">Active status: {metadata?.active == null ? 'unknown' : metadata.active ? 'active' : 'inactive'}. Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
+    <MissionSummary url={`${API}/far/spacecraft/${spacecraft.id}/mission-summary`}/>
     <section aria-labelledby="lagrange-details-heading">
       <h2 id="lagrange-details-heading" className="section-label details-label">Calculated from Horizons</h2>
       <dl className="metric-grid">

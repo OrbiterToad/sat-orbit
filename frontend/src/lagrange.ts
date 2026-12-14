@@ -1,9 +1,9 @@
 import {
   Cartesian2, Cartesian3, Color, HeadingPitchRange, JulianDate, LabelCollection, LabelStyle, Material, Math as CesiumMath,
   Matrix3, Matrix4, PointPrimitiveCollection, PolylineCollection, Simon1994PlanetaryPositions, TimeInterval, Transforms,
-  type Camera, type Label, type PointPrimitive, type Polyline, type Scene,
+  type Camera, type Label, type PointPrimitive, type Scene,
 } from 'cesium'
-import { orbitColors } from './orbitPath'
+import { createFarPath, type FarPath } from './farPath'
 
 export type LagrangeClass = 'L1' | 'L2'
 export type LagrangeSpacecraft = {
@@ -144,7 +144,7 @@ export class LagrangeScene {
   private moving: { id: number; series: RotatingSeries; point: PointPrimitive; label: Label }[] = []
   private pointMarkers: { name: LagrangeClass; point: PointPrimitive; label: Label }[] = []
   private haloMarkers: { halo: HaloOrbit; point: PointPrimitive }[] = []
-  private selectedPath: { past: Polyline; upcoming: Polyline; series: RotatingSeries; split: number } | null = null
+  private selectedPath: { path: FarPath; series: RotatingSeries } | null = null
 
   constructor(private readonly scene: Scene) {
     for (const collection of [this.lines, this.markers, this.labels]) {
@@ -155,6 +155,7 @@ export class LagrangeScene {
 
   set show(value: boolean) {
     this.lines.show = this.markers.show = this.labels.show = value
+    if (this.selectedPath) this.selectedPath.path.show = value
   }
 
   get show() {
@@ -169,6 +170,7 @@ export class LagrangeScene {
     this.moving = []
     this.pointMarkers = []
     this.haloMarkers = []
+    this.selectedPath?.path.destroy()
     this.selectedPath = null
     const label = (text: string, position: Cartesian3, color: Color, id?: unknown) => this.labels.add({
       text, position, id, font: labelFont, fillColor: color, outlineColor: colors.outline, outlineWidth: 3,
@@ -208,15 +210,9 @@ export class LagrangeScene {
       if (!series?.positions.length) continue
       const selected = spacecraft.id === data.selectedId
       if (selected) {
-        const style = (color: string, dashed: boolean) => dashed
-          ? Material.fromType('PolylineDash', { color: Color.fromCssColorString(color), dashLength: 14 })
-          : Material.fromType('Color', { color: Color.fromCssColorString(color) })
-        this.selectedPath = {
-          past: this.lines.add({ positions: [], width: 2, material: style(orbitColors.past, true) }),
-          upcoming: this.lines.add({ positions: [], width: 2.5, material: style(orbitColors.upcoming, false) }),
-          series,
-          split: -1,
-        }
+        const path = createFarPath(this.scene, this.lines, series.times, (time) => interpolateSeries(series, time), this.modelMatrix)
+        path.show = this.show
+        this.selectedPath = { path, series }
       } else {
         this.lines.add({ positions: series.positions.map((km) => kmToCartesian(km)), width: 1, material: Material.fromType('Color', { color: colors.spacecraft.withAlpha(0.28) }) })
       }
@@ -261,24 +257,7 @@ export class LagrangeScene {
       const index = Math.min(halo.rotating_km.length - 1, Math.round(phase * (halo.rotating_km.length - 1)))
       point.position = kmToCartesian(halo.rotating_km[index])
     }
-    const path = this.selectedPath
-    if (path) {
-      const { times, positions } = path.series
-      let split = times.findIndex((sample) => sample > time)
-      if (split === -1) split = times.length
-      if (split !== path.split) {
-        path.split = split
-        const now = interpolateSeries(path.series, time)
-        const past = positions.slice(0, split).map((km) => kmToCartesian(km))
-        const upcoming = positions.slice(split).map((km) => kmToCartesian(km))
-        if (now) {
-          past.push(kmToCartesian(now))
-          upcoming.unshift(kmToCartesian(now))
-        }
-        path.past.positions = past.length > 1 ? past : []
-        path.upcoming.positions = upcoming.length > 1 ? upcoming : []
-      }
-    }
+    this.selectedPath?.path.update(time)
   }
 
   /** World (Earth-fixed, m) position of the selected spacecraft at `time`, after `update`. */
@@ -301,6 +280,7 @@ export class LagrangeScene {
   }
 
   destroy() {
+    this.selectedPath?.path.destroy()
     if (this.scene.isDestroyed()) return
     for (const collection of [this.lines, this.markers, this.labels]) this.scene.primitives.remove(collection)
   }
