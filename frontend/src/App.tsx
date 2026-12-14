@@ -244,7 +244,6 @@ export default function App() {
   const [darkBasemap, setDarkBasemap] = useState(initialPreferences.darkBasemap)
   const [showSatelliteImagery, setShowSatelliteImagery] = useState(initialPreferences.showSatelliteImagery)
   const [use2D, setUse2D] = useState(initialPreferences.use2D)
-  const [hideNonPayloads, setHideNonPayloads] = useState(initialPreferences.hideNonPayloads)
   const [globeAttempt, setGlobeAttempt] = useState(0)
   const [globeReady, setGlobeReady] = useState(false)
   const [globeError, setGlobeError] = useState('')
@@ -273,11 +272,11 @@ export default function App() {
   useEffect(() => {
     savePreferences({
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack, showStars, showSun, showMoon,
-      showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, showHalos, showPlanetOrbits, simulationSpeed: speed,
+      showCountryLabels, darkBasemap, showSatelliteImagery, use2D, showHalos, showPlanetOrbits, simulationSpeed: speed,
       groundStationId: activeGroundStation ?? initialPreferences.groundStationId,
     })
   }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, showStars, showSun, showMoon,
-    showCountryLabels, darkBasemap, showSatelliteImagery, use2D, hideNonPayloads, showHalos, showPlanetOrbits, speed, activeGroundStation, initialPreferences])
+    showCountryLabels, darkBasemap, showSatelliteImagery, use2D, showHalos, showPlanetOrbits, speed, activeGroundStation, initialPreferences])
 
   const selectSatellite = useCallback((id: number) => {
     const fromMobileCatalogue = window.matchMedia('(max-width: 879px)').matches &&
@@ -1365,7 +1364,6 @@ export default function App() {
         className={`sidebar left-panel ${mobilePanel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogNotice}
           selectedId={selectedId} favoriteIds={favoriteIds}
-          hideNonPayloads={hideNonPayloads} onHideNonPayloads={setHideNonPayloads}
           lagrange={lagrangeList} lagrangeError={lagrangeListError} farTarget={farTarget}
           deep={deepList} deepError={deepListError}
           onSelectFar={(target) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }} onSelect={selectSatellite} onFavorite={toggleFavorite}/>

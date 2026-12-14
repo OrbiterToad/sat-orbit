@@ -24,8 +24,6 @@ type CatalogueProps = {
   notice: string
   selectedId: number
   favoriteIds: number[]
-  hideNonPayloads: boolean
-  onHideNonPayloads: (hide: boolean) => void
   onSelect: (id: number) => void
   onFavorite: (id: number) => void
   lagrange: LagrangeList | null
@@ -37,7 +35,7 @@ type CatalogueProps = {
 }
 
 export const SatelliteCatalogue = memo(function SatelliteCatalogue({
-  satellites, loading, error, notice, selectedId, favoriteIds, hideNonPayloads, onHideNonPayloads, onSelect, onFavorite,
+  satellites, loading, error, notice, selectedId, favoriteIds, onSelect, onFavorite,
   lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar,
 }: CatalogueProps) {
   const [view, setView] = useState<(typeof catalogueViews)[number]>('All')
@@ -67,23 +65,22 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const activeTag = orbitTag !== 'ALL' && availableTags.includes(orbitTag) ? orbitTag : 'ALL'
   const availableMissions = missionIds.filter((id) => satellites.some((satellite) => satellite.mission_collections?.includes(id)))
   const activeMission = mission !== 'ALL' && availableMissions.includes(mission) ? mission : 'ALL'
-  const nonPayloadCount = satellites.filter((satellite) => !isPayload(satellite)).length
-  const hidingNonPayloads = hideNonPayloads && nonPayloadCount > 0
   const favorites = new Set(favoriteIds)
-  const regionSatellites: Satellite[] = region === 'earth' ? satellites : region === 'lagrange' || region === 'deep'
-    ? farRows.filter((row) => row.far.region === region) : [...satellites, ...farRows]
+  // Rocket bodies and debris are always left out of the catalogue.
+  const payloads = satellites.filter(isPayload)
+  const regionSatellites: Satellite[] = region === 'earth' ? payloads : region === 'lagrange' || region === 'deep'
+    ? farRows.filter((row) => row.far.region === region) : [...payloads, ...farRows]
   const scopedSatellites = view === 'Featured'
-    ? [...featuredSatellites.keys()].flatMap((id) => satellites.filter((satellite) => satellite.id === id))
+    ? [...featuredSatellites.keys()].flatMap((id) => payloads.filter((satellite) => satellite.id === id))
     : view === 'Favorites' ? regionSatellites.filter((satellite) => favorites.has(satellite.id)) : regionSatellites
   const visibleSatellites = rankSatellites(
     scopedSatellites.filter((satellite) =>
       (activeCategory === 'ALL' || satellite.category === activeCategory) &&
       (activeTag === 'ALL' || Boolean(satellite.orbit_tags?.includes(activeTag))) &&
-      (activeMission === 'ALL' || Boolean(satellite.mission_collections?.includes(activeMission))) &&
-      (!hidingNonPayloads || isPayload(satellite))),
+      (activeMission === 'ALL' || Boolean(satellite.mission_collections?.includes(activeMission)))),
     query,
   )
-  const hasFilters = view !== 'All' || region !== 'ALL' || activeCategory !== 'ALL' || activeTag !== 'ALL' || activeMission !== 'ALL' || hidingNonPayloads
+  const hasFilters = view !== 'All' || region !== 'ALL' || activeCategory !== 'ALL' || activeTag !== 'ALL' || activeMission !== 'ALL'
   const farList = region === 'lagrange' ? lagrange : region === 'deep' ? deep : null
   const farError = region === 'lagrange' ? lagrangeError : region === 'deep' ? deepError : ''
   const farStatus = !earthOnly ? '' : farError || (!farList ? 'Loading far-away spacecraft…' : farList.status === 'discovering'
@@ -100,7 +97,6 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     setOrbitTag('ALL')
     setMission('ALL')
     setRegion('ALL')
-    onHideNonPayloads(false)
     searchInput.current?.focus()
   }
 
@@ -112,7 +108,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   }
 
   return <>
-    <h2 className="panel-heading">Satellites <span className="count">{(satellites.length + farRows.length).toString().padStart(2, '0')}</span></h2>
+    <h2 className="panel-heading">Satellites <span className="count">{(payloads.length + farRows.length).toString().padStart(2, '0')}</span></h2>
     <form className="search" role="search" onSubmit={(event) => {
       event.preventDefault()
       const top = visibleSatellites[0]
@@ -157,16 +153,11 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
           onClick={() => setOrbitTag(activeTag === tag ? 'ALL' : tag)}>{tag}</button>)}
       </div>}
     </div>}
-    {!earthOnly && nonPayloadCount > 0 && <label className="hide-non-payloads">
-      <input type="checkbox" checked={hideNonPayloads} onChange={(event) => onHideNonPayloads(event.target.checked)}/>
-      Hide rocket bodies & debris <span>{nonPayloadCount}</span>
-    </label>}
     {hasFilters && <div className="active-filters" role="group" aria-label="Active search filters">
       {view !== 'All' && filterChip(view, () => setView('All'))}
       {activeMission !== 'ALL' && filterChip(missionCollections[activeMission], () => setMission('ALL'))}
       {activeCategory !== 'ALL' && filterChip(activeCategory, () => setCategory('ALL'))}
       {activeTag !== 'ALL' && filterChip(activeTag, () => setOrbitTag('ALL'))}
-      {hidingNonPayloads && !earthOnly && filterChip('No rocket bodies or debris', () => onHideNonPayloads(false))}
     </div>}
     <div className="section-label">Catalogue <span>{visibleSatellites.length} / {scopedSatellites.length}</span></div>
     {notice && <p className="status-message catalogue-notice" role="status">{notice}</p>}

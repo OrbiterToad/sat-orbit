@@ -220,7 +220,6 @@
 @media(prefers-reduced-motion:reduce){.globe *, .settings-modal *{animation-duration:0s;transition-duration:0s;scroll-behavior:auto}}
 .mission-select{display:flex;align-items:center;gap:8px;margin:10px 0 0;color:#8796a6;font:.75rem 'DM Mono';letter-spacing:.45px}.mission-select select{flex:1;min-width:0;min-height:34px;border:1px solid #26313e;border-radius:4px;background:#0d151f;color:#dce4ef;font:600 .8125rem 'DM Sans',sans-serif;padding:4px 6px;cursor:pointer}.mission-select select:hover{border-color:#526174}
 .catalogue-orbits{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:10px}.catalogue-orbits .filter-row{display:contents}.orbit-type-filters .filter:first-child{margin-left:6px}
-.hide-non-payloads{display:flex;align-items:center;gap:7px;margin:0 0 14px;color:#aab7c4;font:.8125rem 'DM Sans',sans-serif;cursor:pointer}.hide-non-payloads input{accent-color:#c8ea73;margin:0;width:15px;height:15px}.hide-non-payloads span{color:#78889a;font:.75rem 'DM Mono'}
 .orbit-tag{color:#cfe98a;border:1px solid #3d4a33;border-radius:3px;padding:0 3px;font:.6875rem 'DM Mono'}.object-kind-label{color:#8f9cab}
 .orbit-type-line{margin:0 0 7px;color:#8f9dad;font:.8125rem/1.5 'DM Sans'}.orbit-type-line b{color:#d1dce7;font-weight:500}
 .catalogue-mode{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin:0 0 12px}.catalogue-mode .filter{min-height:34px;padding:5px 4px}
@@ -230,4 +229,4 @@
 .about-card h3 svg{vertical-align:-2px;margin-right:4px}
 .frame-label{position:absolute;left:20px;top:100px;max-width:calc(100% - 40px);z-index:2;display:flex;flex-direction:column;gap:3px;padding:8px 11px;border:1px solid #26323e;border-radius:6px;background:#0b121cf2;color:#d8e6a8;font:600 .8125rem 'DM Sans',sans-serif}.frame-label span{color:#8796a6;font:.75rem 'DM Mono';font-weight:400}
 .far-label{color:#f2c16b}
-.mission-select+.mission-select{margin-top:8px}.mission-select select:focus-visible{outline-offset:1px}.mission-select+.active-filters,.mission-select+.section-label{margin-top:12px}.hide-non-payloads+.active-filters{margin-top:0}
+.mission-select+.mission-select{margin-top:8px}.mission-select select:focus-visible{outline-offset:1px}.mission-select+.active-filters,.mission-select+.section-label{margin-top:12px}

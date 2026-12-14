@@ -22,7 +22,6 @@ const defaults = {
   darkBasemap: false,
   showSatelliteImagery: false,
   use2D: false,
-  hideNonPayloads: false,
   showHalos: true,
   showPlanetOrbits: true,
 }
