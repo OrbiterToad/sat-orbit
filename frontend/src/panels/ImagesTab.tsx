@@ -1,0 +1,32 @@
+import { Globe2 } from 'lucide-react'
+import { SatelliteImage } from '../SatelliteImage'
+import { StatusMessage } from '../SpacecraftInfo'
+import type { SatelliteImageState } from '../data/useSatelliteImages'
+
+/** The Images tab: spacecraft photos and mission imagery, loaded on request. */
+export function ImagesTab({ images, helpText }: { images: SatelliteImageState; helpText: string }) {
+  const { satelliteImages, imagesLoading, imagesRequested, imagesError, loadImages } = images
+  return <section className="tle-card imagery-card">
+    <div className="tle-heading"><span><Globe2 size={13}/> Images</span><span className="data-source-tag">NASA · Wikimedia</span></div>
+    <p className="images-help">{helpText}</p>
+    <button className="load-images-button" onClick={loadImages} disabled={imagesLoading}><Globe2 size={14}/>{imagesLoading ? 'Loading images…' : imagesRequested ? 'Reload images' : 'Load images'}</button>
+    {imagesRequested && <div className="image-results">
+      <div className="image-result">
+        <strong>Spacecraft photos</strong>
+        <StatusMessage message={imagesLoading ? 'Searching NASA and Wikimedia Commons…' : imagesError || (!satelliteImages?.spacecraft_photos.results.length ? satelliteImages?.spacecraft_photos.message || '' : '')} error={Boolean(imagesError)}/>
+        {satelliteImages?.spacecraft_photos.results.map((photo) => <SatelliteImage key={photo.image_url} image={photo}/>)}
+      </div>
+      <div className="image-result">
+        <strong>Satellite and mission imagery</strong>
+        {satelliteImages?.satellite_imagery.direct_products.length ? satelliteImages.satellite_imagery.direct_products.map((product) =>
+          <SatelliteImage key={product.image_url} image={product}/>) : <>
+          <p className="mission-image-note">{satelliteImages?.satellite_imagery.message || satelliteImages?.satellite_imagery.fallback_message}</p>
+          {satelliteImages?.satellite_imagery.mission_fallback.length ? <>
+            <div className="mission-fallback-label">Mission-related images · Capture source unverified</div>
+            {satelliteImages.satellite_imagery.mission_fallback.map((photo) => <SatelliteImage key={photo.image_url} image={photo}/>)}
+          </> : <StatusMessage message={imagesLoading ? 'Checking direct and mission imagery…' : satelliteImages?.satellite_imagery.fallback_message || 'No direct or mission-related imagery was found.'} error={Boolean(imagesError)}/>}
+        </>}
+      </div>
+    </div>}
+  </section>
+}

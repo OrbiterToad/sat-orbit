@@ -1,0 +1,296 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArcGisMapServerImageryProvider, buildModuleUrl, Cartesian2, Cartesian3, Color, Credit, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import 'cesium/Build/Cesium/Widgets/widgets.css'
+import { API } from '../api'
+import { FarCamera, LagrangeScene, preloadEarthOrientation } from '../lagrange'
+import { DeepSpaceScene } from '../deepSpace'
+import type { DisplaySettings } from '../settings/useDisplaySettings'
+
+async function loadCartoKey() {
+  let key = import.meta.env.VITE_CARTO_API_KEY?.trim()
+  if (!key) {
+    try {
+      const response = await fetch(`${API}/map/config`)
+      if (response.ok) {
+        const config = await response.json() as { carto_api_key: string }
+        key = config.carto_api_key.trim()
+      }
+    } catch {
+      // The bundled tiles also work when the backend is offline.
+    }
+  }
+
+  return key
+}
+
+function createCartoBasemap(style: 'light' | 'dark', key: string) {
+  return new UrlTemplateImageryProvider({
+    url: `https://basemaps.cartocdn.com/rastertiles/${style}_nolabels/{z}/{x}/{y}.png?key=${encodeURIComponent(key)}`,
+    credit: new Credit('© OpenStreetMap contributors, © CARTO', true),
+  })
+}
+
+export const homeView = () => Cartesian3.fromDegrees(18, 22, 23_000_000)
+
+type GlobeOptions = {
+  settings: DisplaySettings
+  use2D: boolean
+  reducedMotion: boolean
+  /** A left click on the globe canvas. */
+  onClick: (viewer: Viewer, position: Cartesian2) => void
+  /** The globe failed to start or stopped rendering. */
+  onFailure: () => void
+}
+
+/**
+ * Creates the Cesium viewer with its basemaps, imagery layers and the far-space scenes,
+ * keeps the display settings applied, and tracks globe and map imagery failures.
+ */
+export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }: GlobeOptions) {
+  const { showStars, showSun, showMoon, showCountryLabels, darkBasemap, showSatelliteImagery } = settings
+  const handlers = useRef({ onClick, onFailure })
+  handlers.current = { onClick, onFailure }
+  const globeEl = useRef<HTMLDivElement>(null)
+  const retryGlobeButton = useRef<HTMLButtonElement>(null)
+  const restoreGlobeFocus = useRef(false)
+  const viewerRef = useRef<Viewer | null>(null)
+  const basemapLayersRef = useRef<{ light: ImageryLayer; dark: ImageryLayer } | null>(null)
+  const satelliteLayerRef = useRef<ImageryLayer | null>(null)
+  const countryLabelsLayerRef = useRef<ImageryLayer | null>(null)
+  const showCountryLabelsRef = useRef(showCountryLabels)
+  const farCameraRef = useRef<FarCamera | null>(null)
+  const lagrangeSceneRef = useRef<LagrangeScene | null>(null)
+  const deepSceneRef = useRef<DeepSpaceScene | null>(null)
+  const [countryLabelsError, setCountryLabelsError] = useState('')
+  const [countryLabelsReady, setCountryLabelsReady] = useState(false)
+  const [globeAttempt, setGlobeAttempt] = useState(0)
+  const [globeReady, setGlobeReady] = useState(false)
+  const [globeError, setGlobeError] = useState('')
+  const [imageryError, setImageryError] = useState('')
+  const [imageryReady, setImageryReady] = useState(false)
+  const [basemapReady, setBasemapReady] = useState(false)
+  const [basemapError, setBasemapError] = useState('')
+  const [tilesLoading, setTilesLoading] = useState(false)
+
+  useEffect(() => {
+    const container = globeEl.current
+    if (!container || globeError) return
+    Ion.defaultAccessToken = ''
+    let viewer: Viewer
+    try {
+      viewer = new Viewer(container, {
+        animation: false, timeline: false, baseLayerPicker: false, geocoder: false,
+        homeButton: false, sceneModePicker: false, navigationHelpButton: false,
+        fullscreenButton: false, infoBox: false, selectionIndicator: false,
+        skyBox: false, skyAtmosphere: false, baseLayer: false, showRenderLoopErrors: false,
+      })
+    } catch {
+      container.replaceChildren()
+      setGlobeReady(false)
+      setGlobeError('The globe could not start. WebGL may be unavailable in this browser.')
+      handlers.current.onFailure()
+      return
+    }
+
+    const failGlobe = (message: string) => {
+      viewer.useDefaultRenderLoop = false
+      handlers.current.onFailure()
+      setGlobeReady(false)
+      setGlobeError(message)
+    }
+    const onContextLost = () => failGlobe('The globe lost its WebGL connection.')
+    const canvas = viewer.scene.canvas
+    canvas.addEventListener('webglcontextlost', onContextLost)
+    const stopWatchingRender = viewer.scene.renderError.addEventListener(() => failGlobe('The globe stopped rendering.'))
+
+    const basemaps = loadCartoKey().then(async (key) => {
+      if (key) {
+        return { light: createCartoBasemap('light', key), dark: createCartoBasemap('dark', key), darkBrightness: 1 }
+      }
+      const provider = await TileMapServiceImageryProvider.fromUrl(buildModuleUrl('Assets/Textures/NaturalEarthII'), {
+        credit: new Credit('Natural Earth', true),
+      })
+      return { light: provider, dark: provider, darkBrightness: 0.5 }
+    })
+    const light = ImageryLayer.fromProviderAsync(basemaps.then((layers) => layers.light))
+    const dark: ImageryLayer = ImageryLayer.fromProviderAsync(basemaps.then((layers) => {
+      if (!dark.isDestroyed()) dark.brightness = layers.darkBrightness
+      return layers.dark
+    }), { show: false })
+    viewer.imageryLayers.add(light)
+    viewer.imageryLayers.add(dark)
+    basemapLayersRef.current = { light, dark }
+    viewer.scene.backgroundColor = Color.fromCssColorString('#070b12')
+    viewer.scene.globe.baseColor = Color.fromCssColorString('#111b29')
+    viewer.scene.globe.showGroundAtmosphere = false
+    viewer.scene.globe.enableLighting = true
+    viewer.scene.skyBox = new SkyBox({ sources: {
+      positiveX: new URL('../assets/skybox/px.webp', import.meta.url).href,
+      negativeX: new URL('../assets/skybox/mx.webp', import.meta.url).href,
+      positiveY: new URL('../assets/skybox/py.webp', import.meta.url).href,
+      negativeY: new URL('../assets/skybox/my.webp', import.meta.url).href,
+      positiveZ: new URL('../assets/skybox/pz.webp', import.meta.url).href,
+      negativeZ: new URL('../assets/skybox/mz.webp', import.meta.url).href,
+    } })
+    viewer.scene.sun = new Sun()
+    viewer.scene.moon = new Moon()
+    viewer.camera.setView({ destination: homeView() })
+    // Keep L1/L2 (~1.5 million km) and Voyager (~170 AU, ~2.6e13 m) inside the view frustum.
+    viewer.camera.frustum.far = 5e14
+    preloadEarthOrientation(viewer.scene)
+    lagrangeSceneRef.current = new LagrangeScene(viewer.scene)
+    deepSceneRef.current = new DeepSpaceScene(viewer.scene)
+    farCameraRef.current = new FarCamera(viewer.camera)
+    if (use2D) viewer.scene.morphTo2D(0)
+    const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
+    clickHandler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
+      handlers.current.onClick(viewer, event.position)
+    }, ScreenSpaceEventType.LEFT_CLICK)
+    viewerRef.current = viewer
+    setGlobeReady(true)
+    let cancelled = false
+    let tileLoadingDelay: number | undefined
+    const stopWatchingTiles = viewer.scene.globe.tileLoadProgressEvent.addEventListener((pending: number) => {
+      if (pending === 0) {
+        window.clearTimeout(tileLoadingDelay)
+        tileLoadingDelay = undefined
+        setTilesLoading(false)
+      } else if (tileLoadingDelay === undefined) {
+        tileLoadingDelay = window.setTimeout(() => setTilesLoading(true), 300)
+      }
+    })
+    const removeErrorListeners: (() => void)[] = []
+    void basemaps.then((layers) => {
+      if (cancelled) return
+      setBasemapReady(true)
+      for (const provider of new Set([layers.light, layers.dark])) {
+        removeErrorListeners.push(provider.errorEvent.addEventListener(() => setBasemapError('Some basemap tiles could not load.')))
+      }
+    }, () => { if (!cancelled) setBasemapError('Basemap imagery is unavailable.') })
+    ArcGisMapServerImageryProvider.fromUrl('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer').then((provider) => {
+      if (cancelled) return
+      removeErrorListeners.push(provider.errorEvent.addEventListener(() => setImageryError('Some satellite imagery tiles could not load.')))
+      const layer = new ImageryLayer(provider, { show: false })
+      viewer.imageryLayers.add(layer)
+      satelliteLayerRef.current = layer
+      setImageryReady(true)
+    }).catch(() => { if (!cancelled) setImageryError('Satellite imagery is currently unavailable.') })
+    ArcGisMapServerImageryProvider.fromUrl('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer', { enablePickFeatures: false }).then((provider) => {
+      if (cancelled) return
+      removeErrorListeners.push(provider.errorEvent.addEventListener(() => setCountryLabelsError('Some country label tiles could not load.')))
+      countryLabelsLayerRef.current = viewer.imageryLayers.addImageryProvider(provider)
+      countryLabelsLayerRef.current.show = showCountryLabelsRef.current
+      setCountryLabelsReady(true)
+      viewer.scene.requestRender()
+    }).catch(() => { if (!cancelled) setCountryLabelsError('Country labels are currently unavailable.') })
+    return () => {
+      cancelled = true
+      window.clearTimeout(tileLoadingDelay)
+      stopWatchingTiles()
+      stopWatchingRender()
+      canvas.removeEventListener('webglcontextlost', onContextLost)
+      for (const remove of removeErrorListeners) remove()
+      clickHandler.destroy()
+      lagrangeSceneRef.current?.destroy()
+      lagrangeSceneRef.current = null
+      deepSceneRef.current?.destroy()
+      deepSceneRef.current = null
+      farCameraRef.current = null
+      viewer.destroy()
+      viewerRef.current = null
+      basemapLayersRef.current = null
+      satelliteLayerRef.current = null
+      countryLabelsLayerRef.current = null
+    }
+    // The viewer is rebuilt only on a retry; the initial 2D mode is read once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [globeAttempt, globeError])
+
+  useEffect(() => {
+    const scene = viewerRef.current?.scene
+    if (!scene) return
+    if (scene.skyBox) scene.skyBox.show = showStars
+    if (scene.sun) scene.sun.show = showSun
+    if (scene.moon) scene.moon.show = showMoon
+    scene.requestRender()
+  }, [showStars, showSun, showMoon, globeAttempt])
+
+  useEffect(() => {
+    if (!restoreGlobeFocus.current) return
+    const target = globeReady ? globeEl.current : retryGlobeButton.current
+    if (target) {
+      target.focus({ preventScroll: true })
+      restoreGlobeFocus.current = false
+    }
+  }, [globeReady, globeError, globeAttempt])
+
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const layer = satelliteLayerRef.current
+    const satelliteImageryVisible = Boolean(layer && showSatelliteImagery)
+    if (layer) layer.show = satelliteImageryVisible
+    const basemap = basemapLayersRef.current
+    if (basemap) {
+      basemap.light.show = !satelliteImageryVisible && !darkBasemap
+      basemap.dark.show = !satelliteImageryVisible && darkBasemap
+    }
+    if (showCountryLabels && countryLabelsLayerRef.current) viewer.imageryLayers.raiseToTop(countryLabelsLayerRef.current)
+  }, [darkBasemap, showSatelliteImagery, showCountryLabels, imageryReady, globeAttempt])
+
+  useEffect(() => {
+    const scene = viewerRef.current?.scene
+    if (!scene) return
+    if (scene.mode === SceneMode.MORPHING) scene.completeMorph()
+    if (use2D && scene.mode !== SceneMode.SCENE2D) scene.morphTo2D(reducedMotion ? 0 : 1.2)
+    if (!use2D && scene.mode !== SceneMode.SCENE3D) scene.morphTo3D(reducedMotion ? 0 : 1.2)
+  }, [use2D, reducedMotion, globeAttempt])
+
+  useEffect(() => {
+    showCountryLabelsRef.current = showCountryLabels
+    const viewer = viewerRef.current
+    const layer = countryLabelsLayerRef.current
+    if (!viewer || !layer) return
+    layer.show = showCountryLabels
+    if (showCountryLabels) viewer.imageryLayers.raiseToTop(layer)
+    viewer.scene.requestRender()
+  }, [showCountryLabels])
+
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer || !reducedMotion) return
+    const controls = viewer.scene.screenSpaceCameraController
+    const { inertiaSpin, inertiaTranslate, inertiaZoom } = controls
+    controls.inertiaSpin = controls.inertiaTranslate = controls.inertiaZoom = 0
+    return () => {
+      if (!viewer.isDestroyed()) Object.assign(controls, { inertiaSpin, inertiaTranslate, inertiaZoom })
+    }
+  }, [reducedMotion, globeAttempt])
+
+  /** Rebuilds the viewer and its imagery after a failure. */
+  const retryGlobe = () => {
+    restoreGlobeFocus.current = true
+    setGlobeReady(false)
+    setGlobeError('')
+    setBasemapReady(false)
+    setBasemapError('')
+    setImageryReady(false)
+    setImageryError('')
+    setCountryLabelsReady(false)
+    setCountryLabelsError('')
+    setTilesLoading(false)
+    setGlobeAttempt((attempt) => attempt + 1)
+  }
+
+  const usingSatelliteImagery = showSatelliteImagery && imageryReady
+  const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
+  return {
+    globeEl, retryGlobeButton, viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef,
+    globeAttempt, globeReady, globeError, retryGlobe,
+    imageryError, imageryReady, tilesLoading, countryLabelsError, countryLabelsReady,
+    mapError: imageryProblem || (showCountryLabels ? countryLabelsError : ''),
+    mapLoading: !imageryProblem && (tilesLoading || (showSatelliteImagery ? !imageryReady : !basemapReady)),
+  }
+}
+
+export type Globe = ReturnType<typeof useGlobe>
