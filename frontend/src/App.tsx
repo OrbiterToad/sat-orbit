@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, CallbackPositionProperty, Cartesian2, Cartesian3, Cartographic, Color, ConstantPositionProperty, ConstantProperty, Credit, Entity, ImageryLayer, IntersectionTests, Ion, Moon, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { ArcGisMapServerImageryProvider, BoundingSphere, buildModuleUrl, Cartesian2, Cartesian3, Cartographic, Color, Credit, Entity, ImageryLayer, IntersectionTests, Ion, Moon, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import { Activity, Crosshair, Database, Globe2, Images, Info, Layers3, LocateFixed, MapPin, Maximize2, Minimize2, Orbit, Pause, Play, Radio, Satellite, Settings2, SkipBack, SkipForward, Sparkles, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
-import { createOrbitPath, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample } from './orbitPath'
+import { createDirectionArrow, createOrbitPath, directionArrowIndex, interpolateOrbitPosition, orbitColors, trajectoryRequest, type OrbitSample, type OrbitTrack } from './orbitPath'
 import { loadPreferences, savePreferences, simulationSpeeds } from './preferences'
 import { UpcomingPasses, type PassPrediction } from './UpcomingPasses'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
@@ -132,9 +132,9 @@ export default function App() {
   const restoreGlobeFocus = useRef(false)
   const imageRequestRef = useRef<AbortController | null>(null)
   const viewerRef = useRef<Viewer | null>(null)
-  const satelliteRef = useRef<Entity | null>(null)
+  const satelliteMarker = useRef<HTMLDivElement>(null)
   const refreshTrackingRef = useRef<(at: Date) => void>(() => {})
-  const orbitTrackRef = useRef<{ key: string; samples: OrbitSample[] } | null>(null)
+  const orbitTrackRef = useRef<OrbitTrack | null>(null)
   const animationAnchorRef = useRef({ time: Date.now(), wall: performance.now() })
   const playingRef = useRef(true)
   const speedRef = useRef(1)
@@ -179,9 +179,10 @@ export default function App() {
   const [passRefresh, setPassRefresh] = useState(0)
   const [positionError, setPositionError] = useState('')
   const [orbitError, setOrbitError] = useState('')
-  const [orbitTrack, setOrbitTrack] = useState<{ key: string; samples: OrbitSample[] } | null>(null)
+  const [orbitTrack, setOrbitTrack] = useState<OrbitTrack | null>(null)
   const [follow, setFollow] = useState(initialPreferences.follow)
   const [showGroundTrack, setShowGroundTrack] = useState(initialPreferences.showGroundTrack)
+  const showGroundTrackRef = useRef(showGroundTrack)
   const settingsDialog = useRef<HTMLDialogElement>(null)
   const mapPickButton = useRef<HTMLButtonElement>(null)
   const stationNameInput = useRef<HTMLInputElement>(null)
@@ -216,6 +217,7 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState(() => !reducedMotion && !sharedSatellite?.time)
   const [speed, setSpeed] = useState(initialPreferences.simulationSpeed)
   orbitTrackRef.current = orbitTrack
+  showGroundTrackRef.current = showGroundTrack
   playingRef.current = isPlaying && !reducedMotion
   speedRef.current = speed
   positionRef.current = position
@@ -279,26 +281,27 @@ export default function App() {
         catalogueFreshness ? catalogueStatusLabels[catalogueFreshness.status] : 'CelesTrak sync time unavailable'
   const lastCatalogueSync = dataSource !== 'sample' ? catalogueFreshness?.last_synced_at : null
   const orbitKey = `${selectedId}:${dataSource}`
+  const arrowIndex = orbitTrack?.key === orbitKey ? directionArrowIndex(orbitTrack.times, simulationTime.getTime()) : null
   const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
   const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
   const mapError = imageryProblem || (showCountryLabels ? countryLabelsError : '')
   const mapLoading = !imageryProblem && (tilesLoading || (showSatelliteImagery ? !imageryReady : !basemapReady))
-  const currentAnimationTime = () => {
-    const anchor = animationAnchorRef.current
-    const elapsed = isPlaying && !reducedMotion ? performance.now() - anchor.wall : 0
-    return new Date(anchor.time + elapsed * speed)
-  }
-  const animatedPosition = (fallback: Cartesian3) => new CallbackPositionProperty((_time, result) => {
+  const currentAnimationTimestamp = useCallback(() => {
     const anchor = animationAnchorRef.current
     const elapsed = playingRef.current ? performance.now() - anchor.wall : 0
-    const at = new Date(anchor.time + elapsed * speedRef.current)
+    return anchor.time + elapsed * speedRef.current
+  }, [])
+  const currentAnimationTime = () => new Date(currentAnimationTimestamp())
+  const satellitePositionAt = useCallback((result: Cartesian3) => {
     const track = orbitTrackRef.current
-    const interpolated = track?.key === orbitKey ? interpolateOrbitPosition(track.samples, at) : null
-    if (interpolated) return Cartesian3.clone(interpolated, result)
-    const latest = positionRef.current?.ecef_km
-    return latest ? Cartesian3.fromElements(latest[0] * 1000, latest[1] * 1000, latest[2] * 1000, result) : Cartesian3.clone(fallback, result)
-  }, false)
+    const interpolated = track?.key === orbitKey ? interpolateOrbitPosition(track, currentAnimationTimestamp(), result) : null
+    if (interpolated) return interpolated
+    const position = positionRef.current
+    if (position?.satellite_id !== selectedId) return null
+    const [x, y, z] = position.ecef_km
+    return Cartesian3.fromElements(x * 1000, y * 1000, z * 1000, result)
+  }, [currentAnimationTimestamp, orbitKey, selectedId])
 
 
   useEffect(() => {
@@ -450,7 +453,6 @@ export default function App() {
       clickHandler.destroy()
       viewer.destroy()
       viewerRef.current = null
-      satelliteRef.current = null
       stationMarkerRef.current = null
       basemapLayersRef.current = null
       satelliteLayerRef.current = null
@@ -679,41 +681,33 @@ export default function App() {
   useEffect(() => {
     const viewer = viewerRef.current
     if (!viewer || orbitTrack?.key !== orbitKey) return
-    const primitive = viewer.scene.primitives.add(createOrbitPath(orbitTrack.samples, simulationTime, showGroundTrack))
-    if (satelliteRef.current) satelliteRef.current.position = animatedPosition(Cartesian3.fromArray(orbitTrack.samples[0].ecef_km.map((km) => km * 1000)))
-    viewer.scene.requestRender()
+    const { scene } = viewer
+    const path = createOrbitPath(orbitTrack)
+    path.setTime(currentAnimationTimestamp())
+    path.ground.show = showGroundTrackRef.current
+    scene.primitives.add(path.orbit)
+    scene.primitives.add(path.ground)
+    const updatePath = scene.preRender.addEventListener(() => {
+      path.setTime(currentAnimationTimestamp())
+      path.ground.show = showGroundTrackRef.current
+    })
     return () => {
-      if (!viewer.isDestroyed()) viewer.scene.primitives.remove(primitive)
+      updatePath()
+      if (!viewer.isDestroyed()) {
+        scene.primitives.remove(path.orbit)
+        scene.primitives.remove(path.ground)
+      }
     }
-  }, [orbitTrack, orbitKey, simulationTime, showGroundTrack, globeAttempt])
+  }, [orbitTrack, orbitKey, currentAnimationTimestamp, globeAttempt])
 
   useEffect(() => {
     const viewer = viewerRef.current
-    if (!viewer) return
-    if (!selectedPosition) {
-      if (satelliteRef.current) viewer.entities.remove(satelliteRef.current)
-      satelliteRef.current = null
-      return
+    if (!viewer || orbitTrack?.key !== orbitKey || arrowIndex === null) return
+    const arrow = viewer.scene.primitives.add(createDirectionArrow(orbitTrack.samples, arrowIndex))
+    return () => {
+      if (!viewer.isDestroyed()) viewer.scene.primitives.remove(arrow)
     }
-    const { name, satellite_id } = selectedPosition
-    const label = `${name}  ·  ${satellite_id}`
-    let position = satelliteRef.current?.position
-    if (!(position instanceof CallbackPositionProperty)) {
-      const point = Cartesian3.fromArray(selectedPosition.ecef_km.map((km) => km * 1000))
-      position = orbitTrackRef.current?.key === orbitKey ? animatedPosition(point) : new ConstantPositionProperty(point)
-    }
-    if (!satelliteRef.current) {
-      satelliteRef.current = viewer.entities.add({
-        name, position,
-        point: { pixelSize: 11, color: Color.fromCssColorString('#e9ff70'), outlineColor: Color.fromCssColorString('#e9ff70').withAlpha(.28), outlineWidth: 12 },
-        label: { text: label, font: '600 15px DM Sans, sans-serif', fillColor: Color.WHITE, outlineColor: Color.fromCssColorString('#070b12'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian2(0, -24) },
-      })
-    } else {
-      if (satelliteRef.current.position !== position) satelliteRef.current.position = position
-      satelliteRef.current.name = name
-      if (satelliteRef.current.label) satelliteRef.current.label.text = new ConstantProperty(label)
-    }
-  }, [selectedPosition, orbitKey, globeAttempt])
+  }, [orbitTrack, orbitKey, arrowIndex, globeAttempt])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -729,6 +723,7 @@ export default function App() {
     let positionPending = false
     let orbitPending = false
     let orbitDetails: { period: number; category: string } | undefined
+    let orbitWindow: { start: number; end: number } | undefined
 
     const refresh = (at: Date) => {
       if (signal.aborted) return
@@ -736,7 +731,9 @@ export default function App() {
       if (!positionPending && positionRequestedAt?.getTime() !== at.getTime()) {
         void updatePosition(at)
       }
-      if (orbitDetails && !orbitPending && orbitRequestedAt?.getTime() !== at.getTime()) {
+      const time = at.getTime()
+      const needsOrbit = !orbitWindow || time < orbitWindow.start || time > orbitWindow.end
+      if (orbitDetails && needsOrbit && !orbitPending && orbitRequestedAt?.getTime() !== time) {
         void updateOrbit(at, orbitDetails)
       }
     }
@@ -770,8 +767,19 @@ export default function App() {
         if (!response.ok) throw new Error('Orbit request failed.')
         const data = await response.json() as { positions: OrbitSample[] }
         if (signal.aborted) return
-        if (data.positions.length < 2) throw new Error('Orbit response did not contain a path.')
-        setOrbitTrack({ key: orbitKey, samples: data.positions })
+        const times = data.positions.map((sample) => Date.parse(sample.timestamp))
+        if (times.length < 2 || times.some((time, index) => !Number.isFinite(time) || (index > 0 && time <= times[index - 1]))) {
+          throw new Error('Orbit response did not contain a valid path.')
+        }
+        const requestedTime = at.getTime()
+        const history = Math.max(0, requestedTime - times[0])
+        const ahead = Math.max(0, times[times.length - 1] - requestedTime)
+        // Recenter while the displayed track still covers the current time.
+        orbitWindow = {
+          start: requestedTime - history / 2,
+          end: requestedTime + Math.min(history * 0.75, ahead / 4),
+        }
+        setOrbitTrack({ key: orbitKey, samples: data.positions, times })
         setOrbitError('')
       } catch {
         if (!signal.aborted) setOrbitError('Orbital path is unavailable.')
@@ -813,21 +821,18 @@ export default function App() {
     setSatelliteVisibilityMessage('')
     const viewer = viewerRef.current
     if (!viewer) return
-    const { scene, camera, clock } = viewer
+    const { scene, camera } = viewer
     const point = new Cartesian3()
     const windowPoint = new Cartesian2()
     const sightline = new Ray()
     let lastCheck = -Infinity
     let lastMessage = ''
     return scene.postRender.addEventListener(() => {
-      const now = performance.now()
-      if (now - lastCheck < 150) return
-      lastCheck = now
-
       let message = ''
-      const satellite = satelliteRef.current?.position?.getValue(clock.currentTime, point)
+      let projected: Cartesian2 | undefined
+      const satellite = satellitePositionAt(point)
       if (satellite && scene.mode !== SceneMode.MORPHING) {
-        const projected = SceneTransforms.worldToWindowCoordinates(scene, satellite, windowPoint)
+        projected = SceneTransforms.worldToWindowCoordinates(scene, satellite, windowPoint)
         const { clientWidth, clientHeight } = scene.canvas
         const outsideCanvas = !projected || projected.x < 0 || projected.y < 0 ||
           projected.x > clientWidth || projected.y > clientHeight
@@ -844,20 +849,30 @@ export default function App() {
           }
         }
       }
+      const marker = satelliteMarker.current
+      if (marker) {
+        marker.hidden = !projected || Boolean(message)
+        if (projected && !message) {
+          marker.style.transform = `translate(${projected.x}px, ${projected.y}px)`
+        }
+      }
+      const now = performance.now()
+      if (now - lastCheck < 150) return
+      lastCheck = now
       if (message !== lastMessage) {
         lastMessage = message
         setSatelliteVisibilityMessage(message)
       }
     })
-  }, [orbitKey, globeAttempt, globeError])
+  }, [satellitePositionAt, globeAttempt, globeError])
 
   const findSatellite = () => {
     const viewer = viewerRef.current
     if (!viewer || !selectedPosition) return
-    const { scene, camera, clock } = viewer
+    const { scene, camera } = viewer
     if (scene.mode === SceneMode.MORPHING) scene.completeMorph()
-    const point = satelliteRef.current?.position?.getValue(clock.currentTime) ??
-      Cartesian3.fromArray(selectedPosition.ecef_km.map((km) => km * 1000))
+    const point = satellitePositionAt(new Cartesian3())
+    if (!point) return
     let destination = Cartesian3.multiplyByScalar(point, 2.4, new Cartesian3())
     if (scene.mode === SceneMode.SCENE2D) {
       const ellipsoid = scene.globe.ellipsoid
@@ -1000,8 +1015,12 @@ export default function App() {
           {globeError && <button ref={retryGlobeButton} type="button" className="filter" onClick={retryGlobe}>Retry globe</button>}
         </div>}
         {globeReady && <>
+          <div ref={satelliteMarker} className="spacecraft-marker" hidden aria-hidden="true">
+            <span className="spacecraft-marker-icon"><Satellite size={14}/></span>
+            <span className="spacecraft-marker-label">{selectedSatellite ? satelliteDisplayName(selectedSatellite) : selectedPosition?.name}</span>
+          </div>
           {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
-          {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> CLICK THE MAP OR PRESS ENTER TO PICK ITS CENTER</div>}
+          {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> Click the map or press Enter to pick its center</div>}
           <div className="map-toolbar" role="group" aria-label="Map controls">
             <div className="map-controls map-view-controls">
               <button type="button" aria-pressed={use2D} onClick={() => setUse2D(true)}>2D</button>
@@ -1017,11 +1036,12 @@ export default function App() {
             </div>
           </div>
           <div className="map-footer">
-            <div className="map-legend">
-              <span><i className="legend-dot"/> POSITION</span>
-              <span><i className="legend-line" style={{ backgroundColor: orbitColors.past }}/> PAST</span>
-              <span><i className="legend-line" style={{ backgroundColor: orbitColors.upcoming }}/> UPCOMING</span>
-              {groundStationId!==''&&<span><i className="station-dot"/> OBSERVER</span>}
+            <div className="map-legend" role="group" aria-label="Orbit legend">
+              <span><i className="legend-dot" aria-hidden="true"/> Satellite</span>
+              <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>
+              <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>
+              <span><span className="legend-arrow" aria-hidden="true">›</span> Direction of travel</span>
+              {groundStationId!==''&&<span><i className="station-dot" aria-hidden="true"/> Observer</span>}
               <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => setShowGroundTrack(!showGroundTrack)}>
                 <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> Ground track
               </button>
@@ -1073,7 +1093,7 @@ export default function App() {
               <div><small>Longitude</small><strong>{selectedPosition ? `${Math.abs(selectedPosition.longitude).toFixed(4)}° ${selectedPosition.longitude >= 0 ? 'E' : 'W'}` : '—'}</strong></div>
             </div>
           </div>
-          <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> MISSION & SPACECRAFT</span><span className="data-source-tag">ESA DISCOS</span></div><StatusMessage message={discosLoading ? 'Loading ESA metadata…' : discosError || (!discosMetadata?.available || !discosMetadata.metadata ? 'No ESA metadata record is available for this NORAD ID.' : '')} error={Boolean(discosError)}/>{!discosLoading && !discosError && discosMetadata?.available && discosMetadata.metadata && <><div className="metadata-grid"><div><small>MISSION</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>OBJECT TYPE</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>MASS</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>SHAPE</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>DIMENSIONS</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>LAUNCH</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>OPERATOR</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
+          <section className="tle-card data-card"><div className="tle-heading"><span><Database size={13}/> Mission and spacecraft</span><span className="data-source-tag">ESA DISCOS</span></div><StatusMessage message={discosLoading ? 'Loading ESA metadata…' : discosError || (!discosMetadata?.available || !discosMetadata.metadata ? 'No ESA metadata record is available for this NORAD ID.' : '')} error={Boolean(discosError)}/>{!discosLoading && !discosError && discosMetadata?.available && discosMetadata.metadata && <><div className="metadata-grid"><div><small>Mission</small><b>{discosMetadata.metadata.mission||'Not supplied by ESA'}</b></div><div><small>Object type</small><b>{discosMetadata.metadata.object_class||'Not supplied by ESA'}</b></div><div><small>Mass</small><b>{discosMetadata.metadata.mass_kg!=null?`${discosMetadata.metadata.mass_kg.toLocaleString()} kg`:'Not supplied by ESA'}</b></div><div><small>Shape</small><b>{discosMetadata.metadata.shape||'Not supplied by ESA'}</b></div><div className="metadata-wide"><small>Dimensions</small><b>{formatDimensions(discosMetadata.metadata.dimensions_m)}</b></div>{discosMetadata.metadata.launch_epoch&&<div><small>Launch</small><b>{new Date(discosMetadata.metadata.launch_epoch).toISOString().slice(0,10)}</b></div>}{discosMetadata.metadata.operators.length>0&&<div className="metadata-wide"><small>Operator</small><b>{discosMetadata.metadata.operators.join(' · ')}</b></div>}</div><div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {discosMetadata.cache_stale?'cached · last successful refresh ':'updated '}{formatUtc(discosMetadata.fetched_at)}</div></>}</section>
           {selectedSatellite && <MissionSummary key={`${dataSource}:${selectedId}`} satelliteId={selectedId} dataSource={dataSource}/>}
           <section aria-labelledby="orbital-details-heading">
             <h2 id="orbital-details-heading" className="section-label details-label">Orbital details</h2>
@@ -1087,22 +1107,22 @@ export default function App() {
         </>}</div>
         <div role="tabpanel" id="panel-images" aria-labelledby="tab-images" hidden={rightTab !== 'images'} tabIndex={0}>
           <section className="tle-card imagery-card">
-            <div className="tle-heading"><span><Globe2 size={13}/> IMAGES</span><span className="data-source-tag">NASA · WIKIMEDIA</span></div>
+            <div className="tle-heading"><span><Globe2 size={13}/> Images</span><span className="data-source-tag">NASA · Wikimedia</span></div>
             <p className="images-help">Browse spacecraft photos and imagery linked to this satellite or its mission.</p>
-            <button className="load-images-button" onClick={loadImages} disabled={imagesLoading}><Globe2 size={14}/>{imagesLoading ? 'LOADING IMAGES…' : imagesRequested ? 'RELOAD IMAGES' : 'LOAD IMAGES'}</button>
+            <button className="load-images-button" onClick={loadImages} disabled={imagesLoading}><Globe2 size={14}/>{imagesLoading ? 'Loading images…' : imagesRequested ? 'Reload images' : 'Load images'}</button>
             {imagesRequested && <div className="image-results">
               <div className="image-result">
-                <strong>IMAGES OF THIS SPACECRAFT</strong>
+                <strong>Spacecraft photos</strong>
                 <StatusMessage message={imagesLoading ? 'Searching NASA and Wikimedia Commons…' : imagesError || (!satelliteImages?.spacecraft_photos.results.length ? satelliteImages?.spacecraft_photos.message || '' : '')} error={Boolean(imagesError)}/>
                 {satelliteImages?.spacecraft_photos.results.map((photo) => <SatelliteImage key={photo.image_url} image={photo}/>)}
               </div>
               <div className="image-result">
-                <strong>IMAGES FROM THIS SATELLITE OR MISSION</strong>
+                <strong>Satellite and mission imagery</strong>
                 {satelliteImages?.satellite_imagery.direct_products.length ? satelliteImages.satellite_imagery.direct_products.map((product) =>
                   <SatelliteImage key={product.image_url} image={product}/>) : <>
                   <p className="mission-image-note">{satelliteImages?.satellite_imagery.message || satelliteImages?.satellite_imagery.fallback_message}</p>
                   {satelliteImages?.satellite_imagery.mission_fallback.length ? <>
-                    <div className="mission-fallback-label">MISSION-RELATED IMAGES · NOT VERIFIED AS SATELLITE-CAPTURED</div>
+                    <div className="mission-fallback-label">Mission-related images · Capture source unverified</div>
                     {satelliteImages.satellite_imagery.mission_fallback.map((photo) => <SatelliteImage key={photo.image_url} image={photo}/>)}
                   </> : <StatusMessage message={imagesLoading ? 'Checking direct and mission imagery…' : satelliteImages?.satellite_imagery.fallback_message || 'No direct or mission-related imagery was found.'} error={Boolean(imagesError)}/>}
                 </>}
@@ -1111,18 +1131,18 @@ export default function App() {
           </section>
         </div>
         <div role="tabpanel" id="panel-observation" aria-labelledby="tab-observation" hidden={rightTab !== 'observation'} tabIndex={0}>{rightTab === 'observation' && <>
-          <div className="detail-top"><span className="eyebrow">OBSERVATION POINT</span></div><h2 className="tab-heading">Ground stations</h2><p className="tab-description">Choose an observer location to calculate when {selectedSatellite?.name??'the selected satellite'} rises above the horizon.</p>
-          <button ref={mapPickButton} disabled={!globeReady} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;mapPickingRef.current=next;setPickingStationLocation(next);if(next)globeEl.current?.focus()}}><MapPin size={15}/>{pickingStationLocation?'CLICK THE GLOBE TO SET LOCATION':'PICK LOCATION ON MAP'}</button>
-          <div className="position-card observer-card"><label className="station-label">ACTIVE STATION<select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {station.latitude.toFixed(2)}°, {station.longitude.toFixed(2)}°</option>)}</select></label>
+          <h2 className="tab-heading">Ground stations</h2><p className="tab-description">Choose an observer location to calculate when {selectedSatellite?.name??'the selected satellite'} rises above the horizon.</p>
+          <button ref={mapPickButton} disabled={!globeReady} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;mapPickingRef.current=next;setPickingStationLocation(next);if(next)globeEl.current?.focus()}}><MapPin size={15}/>{pickingStationLocation?'Click the globe to set location':'Pick location on map'}</button>
+          <div className="position-card observer-card"><label className="station-label">Active station<select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {station.latitude.toFixed(2)}°, {station.longitude.toFixed(2)}°</option>)}</select></label>
             <StatusMessage message={stationsLoading ? 'Loading observer locations…' : stationsError || (groundStations.length === 0 ? 'No observer locations saved.' : '')} error={Boolean(stationsError)}/>
             {groundStationId!==''&&(()=>{const station=groundStations.find((item)=>item.id===groundStationId);return station?<div className="station-summary"><MapPin size={15}/><span><strong>{station.name}</strong><small>{station.latitude.toFixed(4)}°, {station.longitude.toFixed(4)}° · min elevation {station.min_elevation_deg}°</small></span><button className="station-delete" type="button" aria-label={`Delete ${station.name}`} title="Delete station" onClick={()=>deleteGroundStation(station.id)}><Trash2 size={15}/></button></div>:null})()}
-            <button className="station-add" onClick={()=>setShowStationForm(!showStationForm)}><LocateFixed size={13}/>{showStationForm?'CANCEL':'ADD GROUND STATION'}</button>
+            <button className="station-add" onClick={()=>setShowStationForm(!showStationForm)}><LocateFixed size={13}/>{showStationForm?'Cancel':'Add ground station'}</button>
           </div>
-          {showStationForm&&<form className="station-form" onSubmit={saveGroundStation}><label>Station name<input ref={stationNameInput} required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label><div className="station-coordinates"><label>Latitude<input required type="number" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/></label><label>Longitude<input required type="number" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/></label></div><button type="submit">SAVE STATION</button><StatusMessage message={stationActionError} error={Boolean(stationActionError)}/></form>}
+          {showStationForm&&<form className="station-form" onSubmit={saveGroundStation}><label>Station name<input ref={stationNameInput} required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label><div className="station-coordinates"><label>Latitude<input required type="number" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/></label><label>Longitude<input required type="number" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/></label></div><button type="submit">Save station</button><StatusMessage message={stationActionError} error={Boolean(stationActionError)}/></form>}
           <div className="next-pass pass-panel">
             <div className="pass-icon"><Radio size={16}/></div>
             <div className="pass-content">
-              <div className="pass-heading"><small>UPCOMING VISIBLE PASSES</small>
+              <div className="pass-heading"><small>Upcoming visible passes</small>
                 <button title="Refresh predictions" aria-label="Refresh predictions" disabled={groundStationId === '' || passLoading} onClick={() => setPassRefresh((value) => value + 1)}><Activity size={13}/></button>
               </div>
               <StatusMessage className="pass-result" message={passLoading ? 'Calculating upcoming passes…' : passError || (
@@ -1136,12 +1156,12 @@ export default function App() {
           {!showStationForm && <StatusMessage message={stationActionError} error={Boolean(stationActionError)}/>}
         </>}</div>
         <div role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden={rightTab !== 'about'} tabIndex={0}>{rightTab === 'about' && <>
-          <div className="detail-top"><span className="eyebrow">ABOUT SAT-ORBIT</span></div><h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">Satellite locations shown here are orbital predictions, not live GPS telemetry.</p>
+          <h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">Satellite locations shown here are orbital predictions, not live GPS telemetry.</p>
           <section className="tle-card">
             <div className="tle-heading">
-              <span><Layers3 size={14}/> ORBITAL ELEMENTS</span>
+              <span><Layers3 size={14}/> Orbital elements</span>
               {orbitalElements && <span className={`tle-age ${orbitalElements.tle_stale ? 'stale' : ''}`}>
-                {orbitalElements.tle_stale ? 'STALE · ' : ''}AGE {orbitalElements.tle_age_hours.toFixed(1)} H
+                {orbitalElements.tle_stale ? 'Stale · ' : ''}Age {orbitalElements.tle_age_hours.toFixed(1)} h
               </span>}
             </div>
             <p>{orbitalElements?.name ?? 'Selected satellite'}</p>
@@ -1155,7 +1175,7 @@ export default function App() {
             {catalogueFreshness?.partial && dataSource !== 'sample' && <p>Some configured CelesTrak groups are unavailable.</p>}
             {orbitalElements?.tle_stale && <p className="tle-warning">These orbital elements are stale. Predictions may be less accurate.</p>}
             {orbitalElements && <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
-              {orbitalElements.is_demo ? 'SATNOGS SAMPLE' : 'CELESTRAK'} <i/> SGP4
+              {orbitalElements.is_demo ? 'SatNOGS sample' : 'CelesTrak'} <i/> SGP4
             </div>}
             <label className="source-select-wrap">
               <span>Orbital data source</span>
@@ -1184,7 +1204,7 @@ export default function App() {
         onClick={() => setMobilePanel((current) => current === 'details' ? null : 'details')}>Satellite details</button>
     </nav>
     <footer className="timeline" id="simulation-controls" tabIndex={-1}>
-      <div className="time-info"><Activity size={16}/><span>SIM TIME</span><button className="time-step" title="Back one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-60_000));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={()=>{if(isPlaying)setSimulationTime(currentAnimationTime());setIsPlaying(!isPlaying)}}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title="Forward one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+60_000));setIsPlaying(false)}}><SkipForward size={12}/></button>
+      <div className="time-info"><Activity size={16}/><span>Simulation time</span><button className="time-step" title="Back one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-60_000));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={()=>{if(isPlaying)setSimulationTime(currentAnimationTime());setIsPlaying(!isPlaying)}}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title="Forward one minute" onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+60_000));setIsPlaying(false)}}><SkipForward size={12}/></button>
         <select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event) => {
           const nextSpeed = simulationSpeeds[event.currentTarget.selectedIndex]
           if (nextSpeed === undefined) return
@@ -1194,7 +1214,7 @@ export default function App() {
           {simulationSpeeds.map((value) => <option key={value} value={value}>{value}×</option>)}
         </select>
       </div>
-      <div className="timeline-track"><span className="tick-label start">− 30 MIN</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div>
+      <div className="timeline-track"><span className="tick-label start">−30 min</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div>
         <input className="timeline-slider" aria-label={scrubberAnchor === null
           ? 'Simulation time within 30 minutes of now'
           : 'Simulation time within 30 minutes of the chosen time'}
@@ -1202,7 +1222,7 @@ export default function App() {
             setSimulationTime(new Date((scrubberAnchor ?? Date.now()) + Number(event.target.value) * 1000))
             setIsPlaying(false)
           }}/>
-        <span className="tick-label end">+ 30 MIN</span>
+        <span className="tick-label end">+30 min</span>
       </div>
       <div className="timeline-actions">
         <SimulationTimePicker currentTime={currentAnimationTime} onJump={(time) => {
@@ -1224,7 +1244,7 @@ export default function App() {
       if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
         event.currentTarget.close()
       }
-    }}><header><div><span className="eyebrow">PREFERENCES</span><h2 id="settings-title">Settings</h2></div><button className="icon-button" aria-label="Close settings" onClick={() => settingsDialog.current?.close()}><X size={17}/></button></header><div className="settings-options">
+    }}><header><h2 id="settings-title">Settings</h2><button className="icon-button" aria-label="Close settings" onClick={() => settingsDialog.current?.close()}><X size={17}/></button></header><div className="settings-options">
       <label><span><strong>Dark basemap</strong><small>Use a dark map when satellite imagery is off.</small></span><input type="checkbox" checked={darkBasemap} onChange={(event)=>setDarkBasemap(event.target.checked)}/></label>
       <label><span><strong>Satellite imagery</strong><small>Use the ArcGIS World Imagery basemap.</small></span><input type="checkbox" checked={showSatelliteImagery} onChange={(event)=>setShowSatelliteImagery(event.target.checked)}/></label>
       <label><span><strong>Country labels</strong><small>Show country names and borders on the map.</small></span><input type="checkbox" checked={showCountryLabels} onChange={(event)=>setShowCountryLabels(event.target.checked)}/></label>

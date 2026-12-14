@@ -1,5 +1,5 @@
 import { memo, useRef, useState } from 'react'
-import { Satellite as SatelliteIcon, Search, Signal, Star, X } from 'lucide-react'
+import { Search, Star, X } from 'lucide-react'
 import { featuredSatellites, rankSatellites, satelliteDisplayName, type Satellite } from './satelliteSearch'
 import { SearchMatch } from './SearchMatch'
 const orbitClasses = ['LEO', 'MEO', 'GEO', 'HEO']
@@ -78,7 +78,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         searchInput.current?.focus()
       }}>{activeCategory}<X size={12} aria-hidden="true"/></button>}
     </div>}
-    <div className="section-label">CATALOGUE <span>{visibleSatellites.length} / {scopedSatellites.length}</span></div>
+    <div className="section-label">Catalogue <span>{visibleSatellites.length} / {scopedSatellites.length}</span></div>
     {notice && <p className="status-message catalogue-notice" role="status">{notice}</p>}
     <div className="satellite-list">
       <p className={`status-message empty-list ${error ? 'status-message-error' : ''}`} role="status">{message}</p>
@@ -90,15 +90,13 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         const favorite = favorites.has(satellite.id)
         return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
           <button className="sat-card" aria-pressed={selected} onClick={() => onSelect(satellite.id)}>
-            <span className="sat-icon"><SatelliteIcon size={17} aria-hidden="true"/></span>
-            <span className="sat-copy">
-              <strong title={name}><SearchMatch text={name} query={query}/></strong>
-              <small><SearchMatch text={`NORAD ${satellite.norad_id}`} query={query}/> <i>·</i> {satellite.category}
-                {satellite.is_demo && <i>· SAMPLE</i>}
-                {satellite.tle_stale && <i className="stale-list-label">· STALE TLE</i>}
-              </small>
-            </span>
-            {selected && <Signal size={14} className="signal" aria-hidden="true"/>}
+            <strong className="satellite-name" title={name}><SearchMatch text={name} query={query}/></strong>
+            <small className="satellite-row-details">
+              <span className="satellite-id"><SearchMatch text={`NORAD ${satellite.norad_id}`} query={query}/></span>
+              <span>{satellite.category}</span>
+              {satellite.is_demo && <span>Sample</span>}
+              {satellite.tle_stale && <span className="stale-list-label">Stale TLE</span>}
+            </small>
           </button>
           <button className="favorite-button" aria-label={`Favorite ${name}`} aria-pressed={favorite}
             title={favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => onFavorite(satellite.id)}>

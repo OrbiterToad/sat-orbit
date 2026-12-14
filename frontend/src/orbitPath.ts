@@ -1,26 +1,34 @@
-import { ArcType, Cartesian3, Color, GeometryInstance, PolylineColorAppearance, PolylineGeometry, Primitive } from 'cesium'
+import { ArcType, Cartesian3, Color, GeometryInstance, Material, PolylineGeometry, PolylineMaterialAppearance, Primitive } from 'cesium'
 
 export type OrbitSample = { timestamp: string; ecef_km: number[]; ground_ecef_km: number[] }
+export type OrbitTrack = { key: string; samples: OrbitSample[]; times: number[] }
 
-export const orbitColors = { past: '#9a69d4', upcoming: '#139cc7' }
-const pastColor = Color.fromCssColorString(orbitColors.past)
-const upcomingColor = Color.fromCssColorString(orbitColors.upcoming)
+export const orbitColors = { past: '#cca5f5', upcoming: '#54d7fa' }
 
-export function interpolateOrbitPosition(samples: OrbitSample[], at: Date) {
-  const time = at.getTime()
-  let right = samples.findIndex((sample) => Date.parse(sample.timestamp) >= time)
-  if (right < 0) return null
-  if (right === 0) return time === Date.parse(samples[0].timestamp) ? Cartesian3.fromArray(samples[0].ecef_km.map((km) => km * 1000)) : null
-  const before = samples[right - 1]
-  const after = samples[right]
-  const beforeTime = Date.parse(before.timestamp)
-  const afterTime = Date.parse(after.timestamp)
+function sampleAtOrAfter(times: number[], time: number) {
+  let low = 0
+  let high = times.length
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    if (times[middle] < time) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+
+export function interpolateOrbitPosition({ samples, times }: OrbitTrack, time: number, result: Cartesian3) {
+  if (time < times[0] || time > times[times.length - 1]) return null
+  const right = Math.max(1, sampleAtOrAfter(times, time))
+  const before = samples[right - 1].ecef_km
+  const after = samples[right].ecef_km
+  const beforeTime = times[right - 1]
+  const afterTime = times[right]
   const fraction = (time - beforeTime) / (afterTime - beforeTime)
-  if (fraction === 0) return Cartesian3.fromArray(before.ecef_km.map((km) => km * 1000))
-  return new Cartesian3(
-    (before.ecef_km[0] + (after.ecef_km[0] - before.ecef_km[0]) * fraction) * 1000,
-    (before.ecef_km[1] + (after.ecef_km[1] - before.ecef_km[1]) * fraction) * 1000,
-    (before.ecef_km[2] + (after.ecef_km[2] - before.ecef_km[2]) * fraction) * 1000,
+  return Cartesian3.fromElements(
+    (before[0] + (after[0] - before[0]) * fraction) * 1000,
+    (before[1] + (after[1] - before[1]) * fraction) * 1000,
+    (before[2] + (after[2] - before[2]) * fraction) * 1000,
+    result,
   )
 }
 
@@ -42,11 +50,14 @@ function smoothPositions(samples: OrbitSample[], field: 'ecef_km' | 'ground_ecef
   return output
 }
 
-function createDirectionArrow(samples: OrbitSample[], times: number[], current: number) {
+export function directionArrowIndex(times: number[], current: number) {
   const interval = times[1] - times[0]
   const target = current + Math.max(100_000, interval * 2)
-  const index = times.findIndex((time) => time >= target)
-  if (index < 1 || index >= samples.length - 1) return null
+  const index = sampleAtOrAfter(times, target)
+  return index >= 1 && index < times.length - 1 ? index : null
+}
+
+export function createDirectionArrow(samples: OrbitSample[], index: number) {
   const tip = Cartesian3.fromArray(samples[index].ecef_km.map((km) => km * 1000))
   const before = Cartesian3.fromArray(samples[index - 1].ecef_km.map((km) => km * 1000))
   const after = Cartesian3.fromArray(samples[index + 1].ecef_km.map((km) => km * 1000))
@@ -58,7 +69,11 @@ function createDirectionArrow(samples: OrbitSample[], times: number[], current: 
   const base = Cartesian3.subtract(tip, Cartesian3.multiplyByScalar(tangent, length, new Cartesian3()), new Cartesian3())
   const left = Cartesian3.add(base, Cartesian3.multiplyByScalar(side, halfWidth, new Cartesian3()), new Cartesian3())
   const right = Cartesian3.subtract(base, Cartesian3.multiplyByScalar(side, halfWidth, new Cartesian3()), new Cartesian3())
-  return [left, tip, right]
+  return polyline([left, tip, right], 3, Material.fromType('PolylineOutline', {
+    color: Color.fromCssColorString(orbitColors.upcoming),
+    outlineColor: Color.fromCssColorString('#111825'),
+    outlineWidth: 1,
+  }))
 }
 
 export function trajectoryRequest(at: Date, periodMinutes: number, orbitClass: string) {
@@ -74,62 +89,55 @@ export function trajectoryRequest(at: Date, periodMinutes: number, orbitClass: s
   return new URLSearchParams({ at: start.toISOString(), minutes: String(minutes), step_seconds: String(stepSeconds) })
 }
 
-export function createOrbitPath(samples: OrbitSample[], at: Date, showGroundTrack: boolean) {
-  const times = samples.map((sample) => Date.parse(sample.timestamp))
-  const first = times[0]
-  const last = times[times.length - 1]
-  const fadeDuration = (last - first) * 0.12
-  const transitionDuration = Math.max(60_000, (times[1] - first) * 2)
-  const current = at.getTime()
-  const colors = times.map((time) => {
-    const mix = Math.max(0, Math.min(1, (time - current) / transitionDuration + 0.5))
-    const opacity = Math.min(1, (time - first) / fadeDuration, (last - time) / fadeDuration)
-    const color = Color.lerp(pastColor, upcomingColor, mix, new Color())
-    color.alpha = opacity
-    return color
-  })
-  const pathColors = colors.slice(0, -1).flatMap((color, index) => Array.from({ length: 4 }, (_, part) => Color.lerp(color, colors[index + 1], part / 4, new Color())))
-  pathColors.push(colors[colors.length - 1])
-
-  const orbit = new GeometryInstance({
-    geometry: new PolylineGeometry({
-      positions: smoothPositions(samples, 'ecef_km'),
-      colors: pathColors,
-      colorsPerVertex: true,
-      width: 3,
-      arcType: ArcType.NONE,
-      vertexFormat: PolylineColorAppearance.VERTEX_FORMAT,
-    }),
-  })
-  const geometryInstances = [orbit]
-  const arrow = createDirectionArrow(samples, times, current)
-  if (arrow) geometryInstances.push(new GeometryInstance({
-    geometry: new PolylineGeometry({
-      positions: arrow,
-      colors: arrow.map(() => upcomingColor.withAlpha(0.68)),
-      colorsPerVertex: true,
-      width: 2,
-      arcType: ArcType.NONE,
-      vertexFormat: PolylineColorAppearance.VERTEX_FORMAT,
-    }),
-  }))
-  if (showGroundTrack) {
-    geometryInstances.push(new GeometryInstance({
-      geometry: new PolylineGeometry({
-        positions: smoothPositions(samples, 'ground_ecef_km'),
-        colors: pathColors,
-        colorsPerVertex: true,
-        width: 2,
-        arcType: ArcType.GEODESIC,
-        vertexFormat: PolylineColorAppearance.VERTEX_FORMAT,
-      }),
-    }))
-  }
-
+function polyline(positions: Cartesian3[], width: number, material: Material) {
   return new Primitive({
-    geometryInstances,
-    appearance: new PolylineColorAppearance({ translucent: true }),
+    geometryInstances: new GeometryInstance({
+      geometry: new PolylineGeometry({
+        positions, width, arcType: ArcType.NONE,
+        vertexFormat: PolylineMaterialAppearance.VERTEX_FORMAT,
+      }),
+    }),
+    appearance: new PolylineMaterialAppearance({ material }),
     asynchronous: false,
     allowPicking: false,
   })
+}
+
+export function createOrbitPath({ samples, times }: OrbitTrack) {
+  const first = times[0]
+  const duration = times[times.length - 1] - first
+  const material = new Material({
+    fabric: {
+      type: 'OrbitTrack',
+      uniforms: {
+        current: 0,
+        transition: Math.max(60_000, (times[1] - first) * 2) / duration,
+        pastColor: Color.fromCssColorString(orbitColors.past),
+        upcomingColor: Color.fromCssColorString(orbitColors.upcoming),
+      },
+      source: `
+        in float v_polylineAngle;
+        czm_material czm_getMaterial(czm_materialInput materialInput) {
+          czm_material material = czm_getDefaultMaterial(materialInput);
+          // Samples and spline subdivisions are uniformly spaced in time.
+          float time = materialInput.st.s;
+          float upcoming = smoothstep(-transition * 0.5, transition * 0.5, time - current);
+          float fade = min(smoothstep(0.0, 0.12, time), smoothstep(0.0, 0.12, 1.0 - time));
+          float alongLine = dot(gl_FragCoord.xy, vec2(cos(v_polylineAngle), sin(v_polylineAngle))) / czm_pixelRatio;
+          float dash = 1.0 - smoothstep(7.0, 8.0, mod(alongLine, 13.0));
+          float outline = smoothstep(0.26, 0.44, abs(materialInput.st.t - 0.5));
+          vec3 color = mix(pastColor.rgb, upcomingColor.rgb, upcoming);
+          material.emission = czm_gammaCorrect(mix(color, vec3(0.012, 0.02, 0.04), outline));
+          material.alpha = fade * mix(dash, 1.0, upcoming);
+          return material;
+        }
+      `,
+    },
+    translucent: true,
+  })
+  return {
+    orbit: polyline(smoothPositions(samples, 'ecef_km'), 4, material),
+    ground: polyline(smoothPositions(samples, 'ground_ecef_km'), 3, material),
+    setTime(time: number) { material.uniforms.current = (time - first) / duration },
+  }
 }
