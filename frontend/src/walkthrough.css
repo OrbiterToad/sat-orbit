@@ -1,0 +1,24 @@
+.walkthrough{position:fixed;inset:0;z-index:40;pointer-events:none}
+.walkthrough-backdrop{position:absolute;inset:0;background:#02060bb3}
+.walkthrough-spotlight{position:fixed;border:2px solid #d8fa68;border-radius:9px;box-shadow:0 0 0 9999px #02060b8c,0 0 18px #d8fa6855;transition:top .25s ease,left .25s ease,width .25s ease,height .25s ease}
+.walkthrough-card{position:fixed;width:min(340px,calc(100vw - 24px));pointer-events:auto;border:1px solid #3b4932;border-radius:10px;background:#0d151f;box-shadow:0 18px 60px #000a;padding:14px 16px 14px;color:#e7edf7;transition:top .25s ease,left .25s ease}
+.walkthrough-card header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.walkthrough-progress{display:inline-flex;align-items:center;gap:6px;color:#b8d57a;font:500 .75rem 'DM Mono',monospace;letter-spacing:.5px}
+.walkthrough-card h2{margin:8px 0 6px;font:600 1.1875rem 'Space Grotesk';outline:none}
+.walkthrough-card p{margin:0;color:#a5b1be;font:.9375rem/1.55 'DM Sans'}
+.walkthrough-dots{display:flex;gap:5px;margin-top:12px}
+.walkthrough-dots i{width:18px;height:3px;border-radius:2px;background:#2b3744}
+.walkthrough-dots i.done{background:#5f7340}
+.walkthrough-dots i.active{background:#d8fa68}
+.walkthrough-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+.walkthrough-nav{display:flex;gap:6px}
+.walkthrough-card button{display:inline-flex;align-items:center;gap:6px;min-height:34px;border-radius:6px;font:600 .8125rem 'DM Sans',sans-serif;cursor:pointer}
+.walkthrough-card button:hover{filter:brightness(1.16)}
+.walkthrough-card button:active{filter:brightness(.88)}
+.walkthrough-card button:focus-visible{outline:2px solid #d8fa68;outline-offset:2px}
+.walkthrough-close{justify-content:center;min-height:30px!important;width:30px;padding:0;border:1px solid transparent;background:transparent;color:#8493a2}
+.walkthrough-skip{padding:0 4px;border:0;background:transparent;color:#8d9bab;text-decoration:underline;text-underline-offset:3px}
+.walkthrough-back{padding:0 11px;border:1px solid #2b3744;background:#101822;color:#c7d3de}
+.walkthrough-next{padding:0 13px;border:1px solid #6d8645;background:#26351f;color:#e3f6a2}
+.walkthrough-replay{margin-top:10px;min-height:34px;padding:5px 12px}
+@media(prefers-reduced-motion:reduce){.walkthrough-spotlight,.walkthrough-card{transition:none}}
