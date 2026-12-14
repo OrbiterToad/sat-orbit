@@ -135,11 +135,24 @@ function polyline(positions: Cartesian3[], width: number, material: Material) {
 export function createOrbitPath({ samples, times }: OrbitTrack) {
   const first = times[0]
   const duration = times[times.length - 1] - first
+  // Dashes are laid out along the track itself (not in screen space), so they keep an even
+  // spacing while the globe rotates or zooms. About 90 dash periods per orbit circumference.
+  let lengthKm = 0
+  let radiusSum = 0
+  samples.forEach(({ ecef_km: [x, y, z] }, index) => {
+    radiusSum += Math.hypot(x, y, z)
+    if (index === 0) return
+    const [px, py, pz] = samples[index - 1].ecef_km
+    lengthKm += Math.hypot(x - px, y - py, z - pz)
+  })
+  const spacingKm = Math.max(120, (2 * Math.PI * radiusSum / samples.length) / 90)
+  const dashCount = Math.min(600, Math.max(20, Math.round(lengthKm / spacingKm)))
   const material = new Material({
     fabric: {
       type: 'OrbitTrack',
       uniforms: {
         current: 0,
+        dashCount,
         transition: Math.max(60_000, (times[1] - first) * 2) / duration,
         pastColor: Color.fromCssColorString(orbitColors.past),
         upcomingColor: Color.fromCssColorString(orbitColors.upcoming),
@@ -152,8 +165,9 @@ export function createOrbitPath({ samples, times }: OrbitTrack) {
           float time = materialInput.st.s;
           float upcoming = smoothstep(-transition * 0.5, transition * 0.5, time - current);
           float fade = min(smoothstep(0.0, 0.12, time), smoothstep(0.0, 0.12, 1.0 - time));
-          float alongLine = dot(gl_FragCoord.xy, vec2(cos(v_polylineAngle), sin(v_polylineAngle))) / czm_pixelRatio;
-          float dash = 1.0 - smoothstep(7.0, 8.0, mod(alongLine, 13.0));
+          float phase = fract(time * dashCount);
+          float edge = fwidth(time * dashCount);
+          float dash = 1.0 - smoothstep(0.55 - edge, 0.55 + edge, phase);
           float outline = smoothstep(0.26, 0.44, abs(materialInput.st.t - 0.5));
           vec3 color = mix(pastColor.rgb, upcomingColor.rgb, upcoming);
           material.emission = czm_gammaCorrect(mix(color, vec3(0.012, 0.02, 0.04), outline));
