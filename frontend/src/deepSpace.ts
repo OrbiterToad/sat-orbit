@@ -142,7 +142,7 @@ const kmToCartesian = (km: number[], result = new Cartesian3()) => Cartesian3.fr
 
 const planetColors: Record<string, string> = {
   mercury: '#b9b1a6', venus: '#e8cf9a', earth: '#6fb7ff', moon: '#d3d6db', mars: '#e08a6a', jupiter: '#d9b48c',
-  saturn: '#e6d29a', uranus: '#9fe0e6', neptune: '#7d9cf0', pluto: '#c4b4a4',
+  saturn: '#e6d29a', titan: '#d8a85e', uranus: '#9fe0e6', neptune: '#7d9cf0', pluto: '#c4b4a4',
 }
 const innerPlanets = new Set(['mercury', 'venus', 'earth', 'mars'])
 const colors = {
@@ -343,7 +343,8 @@ export class DeepSpaceScene {
       const radius = radii[key] ?? 0
       // The dot gives way to the globe as it grows past a few pixels; the label once the globe fills the view.
       // The Moon's dot and name would sit on Earth's from afar, so they fade out with distance.
-      const far = key === 'moon' ? moonAlpha : 1
+      // Titan's would sit on Saturn's until the camera is near Saturn.
+      const far = key === 'moon' ? moonAlpha : key === 'titan' ? smoothstep(3, 10, radii.saturn ?? 0) : 1
       const dot = (1 - smoothstep(2, 5, radius)) * far
       const name = (1 - smoothstep(30, 60, radius)) * far
       point.show = point.show && dot > 0.01

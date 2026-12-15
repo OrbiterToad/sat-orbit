@@ -34,6 +34,7 @@ PLANETS = [
     {"key": "moon", "name": "Moon", "id": "301", "body": "301", "period_days": 27.3217, "soi_km": 66_100, "gm": 4_902.80, "orbit": False, "flybys": False},
     {"key": "mars", "name": "Mars", "id": "499", "body": "499", "period_days": 686.980, "soi_km": 577_000, "gm": 42_828.37},
     {"key": "jupiter", "name": "Jupiter", "id": "5", "body": "599", "period_days": 4_332.59, "soi_km": 48_200_000, "gm": 126_686_531.9},
+    {"key": "titan", "name": "Titan", "id": "606", "body": "606", "period_days": 15.945, "soi_km": 43_300, "gm": 8_978.14, "orbit": False, "flybys": False},
     {"key": "saturn", "name": "Saturn", "id": "6", "body": "699", "period_days": 10_759.22, "soi_km": 54_800_000, "gm": 37_931_206.2},
     {"key": "uranus", "name": "Uranus", "id": "7", "body": "799", "period_days": 30_688.5, "soi_km": 51_800_000, "gm": 5_793_951.3},
     {"key": "neptune", "name": "Neptune", "id": "8", "body": "899", "period_days": 60_195.0, "soi_km": 86_800_000, "gm": 6_835_099.5},
