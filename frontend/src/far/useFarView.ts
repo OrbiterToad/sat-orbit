@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { Cartesian2, Cartesian3, Matrix3, SceneMode, type Viewer } from 'cesium'
 import { isDeepTarget, isLagrangeTarget, rotatingToFixed, type FarTarget } from '../lagrange'
 import { presetRanges } from '../deepSpace'
+import { planetName, planetViewRange, PLANET_BODIES } from './planetBodies'
 import { lagrangeLive } from '../LagrangeDetails'
 import { deepLive } from '../DeepSpaceDetails'
 import type { Globe } from '../map/useGlobe'
@@ -107,6 +108,7 @@ export function useFarView(options: FarViewOptions) {
         deepScene.update(time, distance)
         const frame = deepScene.frameAt(time)
         if (frame && updateCamera) farCamera.update(frame, () => target?.kind === 'deep' ? deepScene.positionOf(target.id, time)
+          : target?.kind === 'planet' ? deepScene.planetAt(target.planet, time)
           : target?.kind === 'preset' ? [0, 0, 0] : deepScene.earthAt(time))
       }
     })
@@ -141,9 +143,11 @@ export function useFarView(options: FarViewOptions) {
         farCamera.flyTo(position, range, { rotation, origin: Cartesian3.ZERO }, duration)
       } else if (isDeepTarget(farTarget)) {
         const frame = deepScene.frameAt(now)
-        const position = farTarget.kind === 'deep' ? deepScene.positionOf(farTarget.id, now) : [0, 0, 0]
+        const position = farTarget.kind === 'deep' ? deepScene.positionOf(farTarget.id, now)
+          : farTarget.kind === 'planet' ? deepScene.planetAt(farTarget.planet, now) : [0, 0, 0]
         if (!frame || !position) return
         const range = farTarget.kind === 'preset' ? presetRanges[farTarget.preset]
+          : farTarget.kind === 'planet' ? planetViewRange(farTarget.planet)
           : Math.min(2e14, Math.max(2e10, 0.35 * Math.hypot(...position) * 1000))
         frameKindRef.current = 'inertial'
         farCamera.flyTo(position, range, { rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration)
@@ -185,8 +189,9 @@ export function useFarView(options: FarViewOptions) {
 /** The L1/L2 or deep-space spacecraft under a click in a far view, if any. */
 export function pickFarTarget(viewer: Viewer, position: Cartesian2): FarTarget | null {
   const picked: unknown = viewer.scene.pick(position)
-  const pickedId = (picked as { id?: { lagrangeId?: number; deepId?: number } } | undefined)?.id
+  const pickedId = (picked as { id?: { lagrangeId?: number; deepId?: number; planet?: string } } | undefined)?.id
   if (typeof pickedId?.deepId === 'number') return { kind: 'deep', id: pickedId.deepId }
+  if (typeof pickedId?.planet === 'string' && pickedId.planet in PLANET_BODIES) return { kind: 'planet', planet: pickedId.planet }
   if (typeof pickedId?.lagrangeId === 'number') return { kind: 'spacecraft', id: pickedId.lagrangeId }
   return null
 }
@@ -201,7 +206,7 @@ export function describeFarSelection(farTarget: FarTarget | null, lagrange: Lagr
   const farTrajectory = farSpacecraft ? lagrange.lagrangeTrajectories.get(farSpacecraft.id) : undefined
   const farLive = farSpacecraft ? lagrangeLive(farTrajectory?.series, farTrajectory?.speeds, lagrange.lagrangePoints, simulationTime.getTime()) : null
   const farTrajectoryMessage = lagrange.lagrangeDataError || (farSpacecraft && farTrajectory && !farLive ? 'This time is outside the loaded Horizons window.' : '')
-  const deepViewTitle = farTarget?.kind === 'preset'
+  const deepViewTitle = farTarget?.kind === 'planet' ? planetName(farTarget.planet) : farTarget?.kind === 'preset'
     ? farTarget.preset === 'inner' ? 'Inner planets' : farTarget.preset === 'outer' ? 'Outer planets' : 'Heliosphere' : 'Deep space'
   const lagrangeViewTitle = farTarget?.kind === 'point' && farTarget.point !== 'both' ? `Sun–Earth ${farTarget.point}` : 'Sun–Earth L1 and L2'
   return {

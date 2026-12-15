@@ -4,6 +4,7 @@ import {
   type Label, type PointPrimitive, type Polyline, type Scene,
 } from 'cesium'
 import { createFarPath, type FarPath } from './farPath'
+import { PlanetBodies } from './far/planetBodies'
 import type { CameraFrame } from './lagrange'
 
 export const AU_KM = 149_597_870.7
@@ -135,6 +136,8 @@ export class DeepSpaceScene {
   private data: DeepSceneData = { list: [], trajectories: new Map(), planets: {}, orbits: {}, selectedId: null, showPlanetOrbits: true }
   private orbitLines: { key: string; line: Polyline; color: Color }[] = []
   private moving: { series: HelioSeries; point: PointPrimitive; label: Label }[] = []
+  private planetMarkers: { key: string; point: PointPrimitive; label: Label; color: Color }[] = []
+  private readonly bodies: PlanetBodies
   private selectedPath: { path: FarPath; series: HelioSeries } | null = null
 
   constructor(private readonly scene: Scene) {
@@ -142,10 +145,12 @@ export class DeepSpaceScene {
       collection.show = false
       scene.primitives.add(collection)
     }
+    this.bodies = new PlanetBodies(scene)
   }
 
   set show(value: boolean) {
     this.lines.show = this.markers.show = this.labels.show = value
+    this.bodies.show = value
     if (this.selectedPath) this.selectedPath.path.show = value
   }
 
@@ -156,6 +161,7 @@ export class DeepSpaceScene {
     this.labels.removeAll()
     this.orbitLines = []
     this.moving = []
+    this.planetMarkers = []
     this.selectedPath?.path.destroy()
     this.selectedPath = null
     const label = (text: string, position: Cartesian3, color: Color, id?: unknown) => this.labels.add({
@@ -181,11 +187,10 @@ export class DeepSpaceScene {
       const color = Color.fromCssColorString(planetColors[key] ?? '#9aa7b5')
       const start = planet.series.positions[0]
       if (!start) continue
-      this.moving.push({
-        series: planet.series,
-        point: point(kmToCartesian(start), color, 7),
-        label: label(planet.name, kmToCartesian(start), color),
-      })
+      const marker = point(kmToCartesian(start), color, 7, { planet: key })
+      const name = label(planet.name, kmToCartesian(start), color, { planet: key })
+      this.moving.push({ series: planet.series, point: marker, label: name })
+      this.planetMarkers.push({ key, point: marker, label: name, color })
     }
     // Only the selected spacecraft is drawn; the others would clutter the view.
     for (const spacecraft of data.list.filter((item) => item.id === data.selectedId)) {
@@ -213,8 +218,7 @@ export class DeepSpaceScene {
 
   /** Earth's heliocentric position (km) at `time`, from the loaded planet samples. */
   earthAt(time: number) {
-    const earth = this.data.planets.earth
-    return earth ? interpolateHelio(earth.series, time) : null
+    return this.planetAt('earth', time)
   }
 
   /** Compute the inertial frame for `time`; null until Earth's ephemeris is loaded. */
@@ -243,6 +247,27 @@ export class DeepSpaceScene {
       marker.label.position = marker.point.position
     }
     this.selectedPath?.path.update(time)
+    // Close up, each planet's dot hands over to its 3D globe.
+    const positions = Object.fromEntries(this.planetMarkers.map(({ key }) => [key, this.planetAt(key, time)]))
+    const radii = this.bodies.update(time, frame.rotation, frame.origin, positions)
+    for (const { key, point, label, color } of this.planetMarkers) {
+      const radius = radii[key] ?? 0
+      // The dot gives way to the globe as it grows past a few pixels; the label once the globe fills the view.
+      const dot = 1 - smoothstep(2, 5, radius)
+      const name = 1 - smoothstep(30, 60, radius)
+      point.show = point.show && dot > 0.01
+      label.show = label.show && name > 0.01
+      point.color = color.withAlpha(dot)
+      point.outlineColor = colors.outline.withAlpha(dot)
+      label.fillColor = color.withAlpha(name)
+      label.outlineColor = colors.outline.withAlpha(name)
+    }
+  }
+
+  /** A planet's heliocentric position (km) at `time`, from the loaded planet samples. */
+  planetAt(key: string, time: number) {
+    const planet = this.data.planets[key]
+    return planet ? interpolateHelio(planet.series, time) : null
   }
 
   /** World (Earth-fixed, m) position of the selected spacecraft at `time`, after `update`. */
@@ -259,6 +284,7 @@ export class DeepSpaceScene {
 
   destroy() {
     this.selectedPath?.path.destroy()
+    this.bodies.destroy()
     if (this.scene.isDestroyed()) return
     for (const collection of [this.lines, this.markers, this.labels]) this.scene.primitives.remove(collection)
   }

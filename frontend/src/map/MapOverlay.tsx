@@ -2,6 +2,7 @@ import type { RefObject } from 'react'
 import { Crosshair, LocateFixed, MapPin, Satellite, ZoomIn, ZoomOut } from 'lucide-react'
 import { orbitColors } from '../orbitPath'
 import { isLagrangeTarget, type FarTarget } from '../lagrange'
+import { PlanetPicker } from './PlanetPicker'
 import type { DeepPreset } from '../deepSpace'
 import type { Position } from '../api'
 import { StatusMessage } from '../SpacecraftInfo'
@@ -75,6 +76,7 @@ export function MapOverlay(props: MapOverlayProps) {
           onClick={() => onFarTarget({ kind: 'preset', preset })}>{preset === 'inner' ? 'Inner planets' : preset === 'outer' ? 'Outer planets' : 'Heliosphere'}</button>)}
         {farView && <button type="button" onClick={onGoHome}>Earth</button>}
       </div>
+      {inertialView && <PlanetPicker farTarget={farTarget} onFarTarget={onFarTarget}/>}
       <div className="map-controls">
         <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button>
         <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button>

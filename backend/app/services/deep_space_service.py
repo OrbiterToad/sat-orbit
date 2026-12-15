@@ -21,8 +21,9 @@ AO_PERIOD_TOLERANCE_SECONDS = float(os.getenv("AO_PERIOD_TOLERANCE_SECONDS", "60
 AO_MAX_ECCENTRICITY = float(os.getenv("AO_MAX_ECCENTRICITY", "0.01"))
 AO_MAX_INCLINATION_DEG = float(os.getenv("AO_MAX_INCLINATION_DEG", "1"))
 
-# Heliocentric markers use system barycentres for the outer planets; planet-centred orbit
-# queries use the planet body. Spheres of influence (km) and GM (km³/s²) are standard values.
+# Heliocentric markers use system barycentres for Jupiter to Neptune (within ~300 km of the planet's
+# centre); planet-centred orbit queries use the planet body. Pluto uses its body centre: the Pluto–Charon
+# barycentre lies ~2,100 km from Pluto, outside the planet, which the 3D globe would show. Spheres of influence (km) and GM (km³/s²) are standard values.
 PLANETS = [
     {"key": "mercury", "name": "Mercury", "id": "199", "body": "199", "period_days": 87.969, "soi_km": 112_000, "gm": 22_031.87},
     {"key": "venus", "name": "Venus", "id": "299", "body": "299", "period_days": 224.701, "soi_km": 616_000, "gm": 324_858.59},
@@ -32,7 +33,7 @@ PLANETS = [
     {"key": "saturn", "name": "Saturn", "id": "6", "body": "699", "period_days": 10_759.22, "soi_km": 54_800_000, "gm": 37_931_206.2},
     {"key": "uranus", "name": "Uranus", "id": "7", "body": "799", "period_days": 30_688.5, "soi_km": 51_800_000, "gm": 5_793_951.3},
     {"key": "neptune", "name": "Neptune", "id": "8", "body": "899", "period_days": 60_195.0, "soi_km": 86_800_000, "gm": 6_835_099.5},
-    {"key": "pluto", "name": "Pluto", "id": "9", "body": "999", "period_days": 90_560.0, "soi_km": 3_100_000, "gm": 869.6},
+    {"key": "pluto", "name": "Pluto", "id": "999", "body": "999", "period_days": 90_560.0, "soi_km": 3_100_000, "gm": 869.6},
 ]
 PLANET_BY_KEY = {planet["key"]: planet for planet in PLANETS}
 ORBIT_START = datetime(2026, 1, 1, tzinfo=timezone.utc)
