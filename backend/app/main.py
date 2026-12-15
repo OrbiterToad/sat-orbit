@@ -16,7 +16,7 @@ from app.services.gibs_service import get_gibs_imagery
 from app.services.satellite_images_service import get_satellite_images
 from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
-from app.services import deep_space_service, lagrange_service
+from app.services import deep_space_service, lagrange_service, surface_craft
 from app.services.cr3bp_service import get_halo
 from app.services.discos_service import get_discos_metadata_by_cospar
 from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
@@ -260,7 +260,7 @@ def _deep_space_entries(registry: dict | None) -> list[dict]:
     if not registry:
         return []
     return [
-        entry for entry in registry["spacecraft"]
+        {**entry, "surface": surface_craft.surface_kind(entry)} for entry in registry["spacecraft"]
         if (entry.get("classification") == "deep-space" or str(entry.get("classification", "")).startswith("planet-orbiter:"))
         and not entry.get("excluded") and entry["id"] not in lagrange_service.EXCLUDE_IDS
     ]
@@ -279,7 +279,9 @@ async def deep_space_spacecraft_detail(spacecraft_id: int, at: datetime | None =
     if not entry:
         raise HTTPException(404, "Spacecraft is not classified as deep space.")
     try:
-        metrics = await deep_space_service.spacecraft_metrics(spacecraft_id, entry["classification"], _utc(at), _utc(window_at) if window_at else None)
+        metrics = await deep_space_service.spacecraft_metrics(
+            spacecraft_id, entry["classification"], _utc(at), _utc(window_at) if window_at else None, entry["surface"],
+        )
     except NoEphemeris as exc:
         raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
     except HorizonsUnavailable as exc:
@@ -310,7 +312,10 @@ async def deep_space_trajectory(spacecraft_id: int, at: datetime | None = None):
 
 @app.get("/api/deep-space/spacecraft/{spacecraft_id}/local-trajectory")
 async def deep_space_local_trajectory(spacecraft_id: int, at: datetime | None = None):
-    """A planet orbiter's path relative to its planet's centre, sampled finely enough to follow its orbit."""
+    """A planet orbiter's path relative to its planet's centre, sampled finely enough to follow its orbit.
+
+    For a rover or lander this is its fixed spot on the planet instead (see surface_position).
+    """
     registry, _ = await lagrange_service.get_registry()
     entry = next((item for item in _deep_space_entries(registry) if item["id"] == spacecraft_id), None)
     if not entry or not entry["classification"].startswith("planet-orbiter:"):
@@ -319,6 +324,8 @@ async def deep_space_local_trajectory(spacecraft_id: int, at: datetime | None = 
     if planet not in deep_space_service.PLANET_BY_KEY:
         raise HTTPException(404, "Spacecraft is not orbiting a known planet.")
     try:
+        if entry["surface"] and planet in surface_craft.ROTATION:
+            return await deep_space_service.surface_position(spacecraft_id, planet, entry["surface"], _utc(at))
         return await deep_space_service.local_trajectory(spacecraft_id, planet, _utc(at))
     except NoEphemeris as exc:
         raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc

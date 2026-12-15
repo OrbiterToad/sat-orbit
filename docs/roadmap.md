@@ -130,6 +130,7 @@ Updated: 2026-12-15
 - [x] **3D planets** — Show Mercury to Pluto as true-size, Sun-lit, textured globes in the Sun-centred view, with axial tilt, spin and Saturn's rings. Each planet's dot hands over to its globe when you fly close; a **Go to planet** picker and `far=planet:<name>` links fly to each one.
 - [x] **Planets tab** — A tab to pick a planet and see its facts, live distances and the spacecraft orbiting it or nearby.
 - [x] **Simulate planet orbiters properly** — Load planet-centred trajectories at a fine time step for spacecraft orbiting a planet, so they circle the 3D planets correctly.
+- [x] **Rovers and landers on other planets** — Spirit, Curiosity, InSight and the others sit still on their 3D planet with their own rover or lander icon, no orbit track. A new **RV** catalogue filter lists them, the details show their site and speed over the ground, and the Planets tab lists them apart from orbiters. Known craft are listed by COSPAR ID; anything within 50 km of a planet's surface also counts as a lander.
 - [ ] **Finer steps during flybys** — Switch cruise spacecraft to a finer time step while they pass close to a planet, so flybys curve correctly.
 - [x] **Star names** — A **Star names** setting circles and names the brightest stars (blue) and the nearest stars (amber) with their distance in light-years, over the star background in 3D.
 

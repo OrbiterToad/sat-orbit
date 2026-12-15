@@ -6,6 +6,7 @@ import {
   type DeepSpacecraft, type HelioSeries,
 } from './deepSpace'
 import { formatDistance } from './lagrange'
+import { SurfaceIcon, surfaceLabel } from './far/SurfaceIcons'
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -13,8 +14,11 @@ type PlanetOrbit = {
   planet: string; semi_major_axis_km: number | null; eccentricity: number; inclination_deg: number | null
   period_seconds: number | null; bound: boolean; tags: string[]
 }
+type SurfaceSite = {
+  kind: 'rover' | 'lander'; planet: string; latitude_deg: number; longitude_deg: number; altitude_km: number; ground_speed_km_h: number
+}
 type Detail = {
-  metrics: { planet_orbit: PlanetOrbit | null }
+  metrics: { planet_orbit: PlanetOrbit | null; surface?: SurfaceSite | null }
   discos: MetadataResponse | null
   discos_message: string | null
 }
@@ -40,6 +44,11 @@ export function deepLive(series: HelioSeries | undefined, earth: HelioSeries | u
   }
 }
 
+const formatLatitude = (deg: number) => `${Math.abs(deg).toFixed(2)}° ${deg < 0 ? 'S' : 'N'}`
+// Planetocentric east longitude (0–360°), shown as east or west of the prime meridian.
+const formatLongitude = (deg: number) => deg > 180 ? `${(360 - deg).toFixed(2)}° W` : `${deg.toFixed(2)}° E`
+const formatGroundSpeed = (kmh: number) => kmh < 0.05 ? '0 km/h' : kmh < 10 ? `${(kmh * 1000).toFixed(0)} m/h` : `${kmh.toFixed(1)} km/h`
+
 const formatBoth = (km: number) => km >= 0.05 * AU_KM ? `${formatAu(km)} · ${formatDistance(km)}` : formatDistance(km)
 const formatUtc = (value: string) => `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))} UTC`
 
@@ -47,7 +56,7 @@ export function DeepSpaceHeader({ spacecraft, live, share }: { spacecraft: DeepS
   return <>
     <div className="object-title"><div>
       <h1>{spacecraft.name}</h1>
-      <div className="object-sub">Horizons {spacecraft.id} <i>·</i> {deepGroupLabel(spacecraft.classification)}
+      <div className="object-sub">Horizons {spacecraft.id} <i>·</i> {deepGroupLabel(spacecraft.classification, spacecraft.surface)}
         {spacecraft.cospar_id && <> <i>·</i> {spacecraft.cospar_id}</>}</div>
     </div>{share}</div>
     <dl className="object-measurements">
@@ -80,6 +89,7 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
 
   const metadata = detail?.discos?.metadata
   const orbit = detail?.metrics.planet_orbit
+  const site = detail?.metrics.surface
   return <>
     <div className="position-card">
       <div className="card-head"><span><LocateFixed size={14}/> Ephemeris position</span><span className="live-text">Horizons</span></div>
@@ -89,6 +99,17 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
         <div><small>Light time</small><strong>{live ? formatLightTime(live.lightSeconds) : '—'}</strong></div>
       </div>
     </div>
+    {site && <section aria-labelledby="surface-site-heading">
+      <h2 id="surface-site-heading" className="section-label details-label surface-heading">
+        <SurfaceIcon kind={site.kind} size={14}/> {surfaceLabel(site.kind)} on {site.planet}
+      </h2>
+      <dl className="metric-grid">
+        <div className="metric"><dt>Latitude</dt><dd>{formatLatitude(site.latitude_deg)}</dd><dd>North or south of {site.planet}’s equator.</dd></div>
+        <div className="metric"><dt>Longitude</dt><dd>{formatLongitude(site.longitude_deg)}</dd><dd>East or west of {site.planet}’s prime meridian.</dd></div>
+        <div className="metric"><dt>Ground speed</dt><dd>{formatGroundSpeed(site.ground_speed_km_h)}</dd><dd>Speed relative to {site.planet}’s surface. Horizons gives most rovers and landers a fixed site.</dd></div>
+        <div className="metric"><dt>Height</dt><dd>{`${site.altitude_km.toFixed(1)} km`}</dd><dd>Above or below {site.planet}’s mean radius.</dd></div>
+      </dl>
+    </section>}
     {orbit && <section aria-labelledby="planet-orbit-heading">
       <h2 id="planet-orbit-heading" className="section-label details-label">Orbit around {orbit.planet}</h2>
       {orbit.tags.includes('AO') && <p className="orbit-type-line"><span className="orbit-tag">AO</span> <b>Areostationary.</b> One orbit per Mars day over Mars’ equator, so it hangs over one spot.</p>}

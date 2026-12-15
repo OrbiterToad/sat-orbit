@@ -162,6 +162,17 @@ function bodyToIcrf(data: PlanetBody, time: number, result: Matrix3) {
   return Matrix3.multiply(result, scratchSpin, result)
 }
 
+const scratchSite = new Matrix3()
+
+/** A body-fixed offset (km) from a planet's centre, as an ecliptic J2000 offset at `time`, such as a rover's site. */
+export function bodyFixedToEcliptic(key: string, time: number, km: number[]) {
+  const data = PLANET_BODIES[key]
+  if (!data) return null
+  Matrix3.multiply(equatorialToEcliptic, bodyToIcrf(data, time, scratchSite), scratchSite)
+  const result = Matrix3.multiplyByVector(scratchSite, Cartesian3.fromArray(km), new Cartesian3())
+  return [result.x, result.y, result.z]
+}
+
 export class PlanetBodies {
   private readonly bodies: Body[] = []
   private visible = false

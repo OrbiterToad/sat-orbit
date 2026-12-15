@@ -353,8 +353,12 @@ export class FarCamera {
     return toLocal(frame, toWorld(this.frame, this.focus, scratchWorld))
   }
 
-  /** Start a flight from the current camera to `target` (frame km), ending at `range` metres. */
-  flyTo(target: number[], range: number, frame: CameraFrame, duration: number, releaseAtEnd = false) {
+  /**
+   * Start a flight from the current camera to `target` (frame km), ending at `range` metres. `view`, a
+   * direction in frame axes, ends the flight looking from that side, such as straight down onto a rover.
+   */
+  flyTo(target: number[], range: number, frame: CameraFrame, duration: number, releaseAtEnd = false, view?: number[]) {
+    const end = view ? headingPitchOf(Cartesian3.fromArray(view)) : null
     const from = this.focusIn(frame)
     this.setTransform(from, frame, false)
     const start = headingPitchOf(this.camera.position)
@@ -366,8 +370,8 @@ export class FarCamera {
       from,
       // Zoom out far enough to see both ends, travel, then zoom in.
       logRange: [Math.log(startRange), Math.log(Math.max(startRange, range, travel * 1.6)), Math.log(range)],
-      heading: [start.heading, releaseAtEnd ? start.heading : 0],
-      pitch: [start.pitch, CesiumMath.toRadians(releaseAtEnd ? -90 : -62)],
+      heading: [start.heading, end ? end.heading : releaseAtEnd ? start.heading : 0],
+      pitch: [start.pitch, end ? end.pitch : CesiumMath.toRadians(releaseAtEnd ? -90 : -62)],
       release: releaseAtEnd,
     }
     this.active = true

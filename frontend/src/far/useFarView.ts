@@ -154,7 +154,9 @@ export function useFarView(options: FarViewOptions) {
           : farTarget.kind === 'deep' && deepScene.localViewRange(farTarget.id) ? deepScene.localViewRange(farTarget.id)!
           : Math.min(2e14, Math.max(2e10, 0.35 * Math.hypot(...position) * 1000))
         frameKindRef.current = 'inertial'
-        farCamera.flyTo(position, range, { rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration)
+        // Rovers and landers are seen from straight above their site, so the planet never hides them.
+        const view = farTarget.kind === 'deep' ? deepScene.surfaceView(farTarget.id, now) ?? undefined : undefined
+        farCamera.flyTo(position, range, { rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration, false, view)
       } else if (previousFarTarget.current && farCamera.engaged) {
         if (frameKindRef.current === 'rotating') {
           farCamera.flyHome({ rotation: rotatingToFixed(now, new Matrix3()), origin: Cartesian3.ZERO }, duration)

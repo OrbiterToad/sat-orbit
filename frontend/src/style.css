@@ -224,7 +224,7 @@
 .lagrange-note{color:#8593a3!important;font-size:.75rem!important;margin:10px 0 0!important}.lagrange-buttons{display:flex;flex-wrap:wrap;gap:5px}.back-to-earth{margin-top:14px;width:100%;min-height:36px}
 .about-card h3 svg{vertical-align:-2px;margin-right:4px}
 .frame-label{position:absolute;left:20px;top:100px;max-width:calc(100% - 40px);z-index:2;display:flex;flex-direction:column;gap:3px;padding:8px 11px;border:1px solid #26323e;border-radius:6px;background:#0b121cf2;color:#d8e6a8;font:600 .8125rem 'DM Sans',sans-serif}.frame-label span{color:#8796a6;font:.75rem 'DM Mono';font-weight:400}
-.far-label{color:#f2c16b}
+.far-label{color:#f2c16b;display:inline-flex;align-items:center;gap:4px}
 .mission-select+.mission-select{margin-top:8px}.mission-select select:focus-visible{outline-offset:1px}.mission-select+.active-filters,.mission-select+.section-label{margin-top:12px}
 .startup-status{position:absolute;z-index:3;top:20px;left:20px;width:min(360px,calc(100% - 32px));padding:14px 15px 13px;border:1px solid #2d3a47;border-radius:8px;background:#0b121cf5;box-shadow:0 14px 40px #0008;color:#dce5ee}
 .startup-status header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
@@ -293,3 +293,5 @@
 @media (max-width:760px){.station-form input{font-size:16px}}
 .planet-list{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px}.planet-summary h3{display:flex;align-items:center;gap:7px}.planet-summary h3 svg{color:#b8d87b}
 .planet-spacecraft{list-style:none;margin:0 0 8px;padding:0;border:1px solid #222d39;border-radius:6px;overflow:hidden}.planet-spacecraft li+li{border-top:1px solid #222d39}.planet-spacecraft button{width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:0;background:transparent;color:#dce4ef;text-align:left;cursor:pointer}.planet-spacecraft button:hover{background:#131d27}.planet-spacecraft span{display:flex;flex-direction:column;gap:3px;min-width:0}.planet-spacecraft strong{font:500 .875rem 'DM Sans';overflow-wrap:anywhere}.planet-spacecraft small{font:.75rem 'DM Mono';color:#8493a2}.planet-spacecraft svg{color:#738294;flex:none}
+.surface-heading{display:flex;align-items:center;gap:6px}
+.planet-spacecraft button>span:not(.planet-spacecraft-icon){flex:1}.planet-spacecraft .planet-spacecraft-icon{flex:none;color:#f2c16b}.planet-spacecraft .planet-spacecraft-icon svg{color:#f2c16b}

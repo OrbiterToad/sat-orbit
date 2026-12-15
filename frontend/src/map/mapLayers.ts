@@ -104,6 +104,8 @@ export function useSpacecraftMarker(globe: Globe, satellitePositionAt: (result: 
             if (Cartesian3.dot(sightline.direction, camera.directionWC) <= 0) message = 'Selected satellite is off-screen.'
             const earth = IntersectionTests.rayEllipsoid(sightline, scene.globe.ellipsoid)
             if (earth && earth.start < distance && earth.stop > 0 && !farMarker) message = 'Selected satellite is behind Earth.'
+            const planet = target?.kind === 'deep' ? deepSceneRef.current?.hiddenBehindPlanet(sightline.origin, currentAnimationTimestamp()) : null
+            if (planet && !message) message = `Selected spacecraft is behind ${planet}.`
           }
         }
       }

@@ -1,6 +1,7 @@
 import { ChevronRight, Orbit } from 'lucide-react'
+import { formatAu, formatLightTime, type DeepSpacecraft } from '../deepSpace'
+import { SurfaceIcon, surfaceLabel } from '../far/SurfaceIcons'
 import { deepLive } from '../DeepSpaceDetails'
-import { formatAu, formatLightTime } from '../deepSpace'
 import { formatDistance, type FarTarget } from '../lagrange'
 import { PLANET_BODIES, planetName } from '../far/planetBodies'
 import { PLANET_FACTS, formatMass, formatRotation, formatYear } from '../far/planetFacts'
@@ -38,8 +39,19 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft }: {
   const series = deep.deepPlanets[planet]?.series
   const live = deepLive(series, deep.deepPlanets.earth?.series, simulationTime.getTime())
   const loaded = Object.keys(deep.deepPlanets).length > 0
-  const spacecraft = (deep.deepList?.spacecraft ?? []).filter((item) => item.classification === `planet-orbiter:${planet}`)
+  const atPlanet = (deep.deepList?.spacecraft ?? []).filter((item) => item.classification === `planet-orbiter:${planet}`)
     .sort((a, b) => a.name.localeCompare(b.name))
+  const spacecraft = atPlanet.filter((item) => !item.surface)
+  const surface = atPlanet.filter((item) => item.surface)
+  const list = (items: DeepSpacecraft[]) => <ul className="planet-spacecraft">
+    {items.map((item) => <li key={item.id}><button type="button" onClick={() => onSelectSpacecraft(item.id)}>
+      {item.surface && <span className="planet-spacecraft-icon"><SurfaceIcon kind={item.surface} size={16}/></span>}
+      <span><strong>{item.name}</strong><small>
+        {item.surface ? `${surfaceLabel(item.surface)} · ` : ''}Horizons {item.id}{item.cospar_id ? ` · ${item.cospar_id}` : ''}
+      </small></span>
+      <ChevronRight size={15} aria-hidden="true"/>
+    </button></li>)}
+  </ul>
 
   return <>
     <section className="about-card planet-summary">
@@ -76,14 +88,14 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft }: {
       <h3 id="planet-spacecraft-heading" className="section-label details-label">Spacecraft at {name} <span>{deep.deepList ? spacecraft.length : ''}</span></h3>
       {deep.deepListError ? <p className="error-message">{deep.deepListError}</p>
         : !deep.deepList ? <p className="data-empty">Loading spacecraft…</p>
-        : spacecraft.length === 0 ? <p className="data-empty">No tracked spacecraft are orbiting or near {name} right now.</p>
-        : <ul className="planet-spacecraft">
-          {spacecraft.map((item) => <li key={item.id}><button type="button" onClick={() => onSelectSpacecraft(item.id)}>
-            <span><strong>{item.name}</strong><small>Horizons {item.id}{item.cospar_id ? ` · ${item.cospar_id}` : ''}</small></span>
-            <ChevronRight size={15} aria-hidden="true"/>
-          </button></li>)}
-        </ul>}
+        : spacecraft.length === 0 ? <p className="data-empty">No tracked spacecraft are orbiting {name} right now.</p>
+        : list(spacecraft)}
       <p className="metadata-credit">Spacecraft inside {name}’s sphere of influence, from the JPL Horizons registry.</p>
     </section>
+    {surface.length > 0 && <section aria-labelledby="planet-surface-heading">
+      <h3 id="planet-surface-heading" className="section-label details-label">Rovers and landers on {name} <span>{surface.length}</span></h3>
+      {list(surface)}
+      <p className="metadata-credit">Their sites come from JPL Horizons. Most are no longer active.</p>
+    </section>}
   </>
 }

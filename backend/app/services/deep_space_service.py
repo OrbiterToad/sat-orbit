@@ -10,7 +10,7 @@ from math import acos, degrees, pi, sqrt
 
 import numpy as np
 
-from app.services import horizons_service
+from app.services import horizons_service, surface_craft
 
 AU_KM = 149_597_870.7
 LIGHT_KM_S = 299_792.458
@@ -48,13 +48,14 @@ def window_for(at: datetime) -> tuple[datetime, datetime]:
     return day - timedelta(days=WINDOW_DAYS), day + timedelta(days=WINDOW_DAYS)
 
 
-def classify_planet_orbiter(spacecraft_geocentric_km: np.ndarray, planets_geocentric_km: dict[str, np.ndarray]) -> str | None:
-    """Return "planet-orbiter:<planet>" when the spacecraft is inside a planet's sphere of influence."""
+def planet_distance(spacecraft_geocentric_km: np.ndarray, planets_geocentric_km: dict[str, np.ndarray]) -> tuple[str, float] | None:
+    """The planet whose sphere of influence holds the spacecraft, and the distance to its centre (km)."""
     for key, position in planets_geocentric_km.items():
         if key == "earth":
             continue
-        if np.linalg.norm(spacecraft_geocentric_km - position) <= PLANET_BY_KEY[key]["soi_km"]:
-            return f"planet-orbiter:{key}"
+        distance = float(np.linalg.norm(spacecraft_geocentric_km - position))
+        if distance <= PLANET_BY_KEY[key]["soi_km"]:
+            return key, distance
     return None
 
 
@@ -176,7 +177,19 @@ def distance_metrics(spacecraft_r: np.ndarray, spacecraft_v: np.ndarray, earth_r
     }
 
 
-async def spacecraft_metrics(spacecraft_id: int, classification: str, at: datetime, window_at: datetime | None = None) -> dict:
+async def surface_state(spacecraft_id: int, planet_key: str, at: datetime) -> dict:
+    """Where a rover or lander is on its planet: latitude, longitude and speed over the ground."""
+    planet = PLANET_BY_KEY[planet_key]
+    hour = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    vectors = await horizons_service.get_vectors(spacecraft_id, hour, hour + timedelta(minutes=1), "1 m", center=f"500@{planet['body']}")
+    state = vectors["samples"][0]
+    sample_time = datetime.fromisoformat(state["t"].replace("Z", "+00:00"))
+    site = surface_craft.surface_site(planet_key, sample_time, np.array(state["r"]), np.array(state["v"]))
+    return {"planet": planet["name"], "at": state["t"], **site}
+
+
+async def spacecraft_metrics(spacecraft_id: int, classification: str, at: datetime, window_at: datetime | None = None,
+                             surface: str | None = None) -> dict:
     # Reuse the trajectory and planet windows the map already loaded (window_at), so they come from cache.
     trajectory = await spacecraft_trajectory(spacecraft_id, window_at or at)
     start, stop = window_for(window_at or at)
@@ -191,7 +204,13 @@ async def spacecraft_metrics(spacecraft_id: int, classification: str, at: dateti
         "fetched_at": trajectory["fetched_at"],
         "cache_stale": trajectory["cache_stale"],
         "planet_orbit": None,
+        "surface": None,
     }
+    if surface and classification.startswith("planet-orbiter:"):
+        planet_key = classification.split(":", 1)[1]
+        if planet_key in surface_craft.ROTATION:
+            result["surface"] = {"kind": surface, **await surface_state(spacecraft_id, planet_key, at)}
+        return result
     if classification.startswith("planet-orbiter:"):
         planet = PLANET_BY_KEY.get(classification.split(":", 1)[1])
         if planet:
@@ -243,4 +262,26 @@ async def local_trajectory(spacecraft_id: int, planet_key: str, at: datetime) ->
         "fetched_at": vectors["fetched_at"],
         "cache_stale": vectors["cache_stale"],
         **_series(vectors),
+    }
+
+
+async def surface_position(spacecraft_id: int, planet_key: str, kind: str, at: datetime) -> dict:
+    """A rover or lander's fixed spot on its planet (body-fixed km), instead of a path.
+
+    The frontend turns the spot with the planet's rotation model, so the craft rides on the 3D globe.
+    The spot is good for 30 days either side; rovers move only metres a day.
+    """
+    state = await surface_state(spacecraft_id, planet_key, at)
+    day = at.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    return {
+        "id": spacecraft_id,
+        "planet": planet_key,
+        "surface": kind,
+        "start": _iso(day - timedelta(days=30)),
+        "end": _iso(day + timedelta(days=30)),
+        "body_fixed_km": state["body_fixed_km"],
+        "latitude_deg": state["latitude_deg"],
+        "longitude_deg": state["longitude_deg"],
+        "frame": f"{planet_key}-body-fixed-iau",
+        "source": "JPL Horizons ephemeris",
     }
