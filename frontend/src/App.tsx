@@ -13,6 +13,7 @@ import { StatusMessage } from './SpacecraftInfo'
 import { TopBar } from './TopBar'
 import { useSimulationClock } from './timeline/useSimulationClock'
 import { Timeline } from './timeline/Timeline'
+import { useCesiumClock } from './timeline/useCesiumClock'
 import { useDisplaySettings } from './settings/useDisplaySettings'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { useGlobe } from './map/useGlobe'
@@ -111,6 +112,7 @@ export default function App() {
   const marker = useSpacecraftMarker(globe, tracking.satellitePositionAt, currentAnimationTimestamp, farTargetRef)
   const lagrange = useLagrangeData(serverEpoch, farTarget, simulationTime)
   const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime)
+  useCesiumClock(globe, currentAnimationTimestamp)
   const { autoInertial, goHome } = useFarView({
     globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
     lagrange, deep, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showMoon: settings.showMoon,
@@ -308,7 +310,7 @@ export default function App() {
           }}/>}/>
       <MobileSheetBar sheet={sheet} summary={sheetSummary(selection, farTarget, far)}/>
     </section>
-    <Timeline clock={clock}/>
+    <Timeline clock={clock} solarSystem={farTarget?.kind === 'preset' || (autoInertial && !farTarget)}/>
     <SettingsDialog ref={settingsDialog} settings={settings} status={globe}/>
     <PassAlertToasts/>
     <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}
