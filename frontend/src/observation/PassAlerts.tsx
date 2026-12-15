@@ -48,6 +48,7 @@ export function PassAlertActions({ pass, context, leadMinutes }: { pass: PassPre
     }
     const system = await requestNotifications()
     addPassAlert(alert)
+    if (Date.parse(pass.rise_time) - leadMinutes * 60_000 <= Date.now()) return setNote(`This pass rises in under ${leadMinutes} min.`)
     setNote(system
       ? `Reminder set ${leadMinutes} min before rise. Keep this tab open.`
       : `Reminder set in this tab only${typeof Notification !== 'undefined' && Notification.permission === 'denied' ? ' (notifications are blocked)' : ''}. Keep it open, or add the pass to your calendar.`)
