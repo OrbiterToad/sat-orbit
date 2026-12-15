@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { API } from '../api'
+import { withFriendlyNames } from './farNames'
 import { isDeepTarget, type FarTarget } from '../lagrange'
 import {
   toFlybys, toHelioSeries, toLocalOrbit, type FlybysResponse,
@@ -30,7 +31,7 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
         if (!response.ok) throw new Error(String(response.status))
         const data = await response.json() as DeepList
         if (!alive) return
-        setDeepList(data)
+        setDeepList({ ...data, spacecraft: withFriendlyNames(data.spacecraft) })
         setDeepListError('')
         if (data.status !== 'ready') timer = window.setTimeout(load, 20_000)
       } catch {

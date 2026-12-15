@@ -38,7 +38,7 @@ export function AboutTab({ selection, catalogue, onDataSource, onShowWalkthrough
           {orbitalElements.tle_stale ? 'Stale · ' : ''}Age {orbitalElements.tle_age_hours.toFixed(1)} h
         </span>}
       </div>
-      <p>{orbitalElements?.name ?? 'Selected satellite'}</p>
+      <p className="tle-epoch">Name in the TLE <b>{orbitalElements?.name ?? '—'}</b></p>
       <p className="tle-epoch">TLE epoch <b>{orbitalElements ? formatUtc(orbitalElements.tle_epoch) : '—'}</b></p>
       {lastCatalogueSync && <p className="tle-epoch">
         Latest CelesTrak group sync <b><time dateTime={lastCatalogueSync}>{formatUtc(lastCatalogueSync)}</time></b>

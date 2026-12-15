@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { LocateFixed, Orbit } from 'lucide-react'
 import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
+import { missionStatusText } from './far/missionStatus'
 import {
   distanceBetween, formatDistance, interpolateSeries, magnitude,
   type LagrangeClass, type LagrangeSpacecraft, type RotatingSeries,
@@ -97,7 +98,7 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
     <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
       message={detailError || detail?.discos_message ||
         (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}
-      note={<p className="lagrange-note">Active status: {metadata?.active == null ? 'unknown' : metadata.active ? 'active' : 'inactive'}. Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
+      note={<p className="lagrange-note">{missionStatusText(spacecraft.id, metadata?.active)} Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
     <MissionSummary url={`${API}/far/spacecraft/${spacecraft.id}/mission-summary`}/>
     <section aria-labelledby="lagrange-details-heading">
       <h2 id="lagrange-details-heading" className="section-label details-label">Calculated from Horizons</h2>

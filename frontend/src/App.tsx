@@ -293,7 +293,7 @@ export default function App() {
           : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}/>}
         planets={<PlanetsTab farTarget={farTarget} onFarTarget={setFarTarget} deep={deep} simulationTime={simulationTime}
           onSelectSpacecraft={(id) => { setFarTarget({ kind: 'deep', id }); setRightTab('object') }}/>}
-        observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedSatellite?.name} globeReady={globeReady}
+        observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedName} globeReady={globeReady}
           onStartPicking={() => globeEl.current?.focus()} simulationTime={simulationTime}/>}
         about={<AboutTab selection={selection} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}
           onDataSource={(source) => {

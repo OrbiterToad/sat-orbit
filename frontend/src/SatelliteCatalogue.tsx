@@ -51,12 +51,12 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   // Far-away spacecraft share the list; they carry their Horizons ID (negative, so it never clashes with NORAD).
   const farRows: FarRow[] = [
     ...(lagrange?.spacecraft ?? []).map((item) => ({
-      id: item.id, norad_id: item.id, name: item.name, category: item.classification, tle_epoch: '', tle_age_hours: 0, tle_stale: false,
+      id: item.id, norad_id: item.id, name: item.name, aliases: item.aliases, category: item.classification, tle_epoch: '', tle_age_hours: 0, tle_stale: false,
       far: { target: { kind: 'spacecraft', id: item.id } as FarTarget, label: `Sun–Earth ${item.classification}`,
         detail: item.reference_distance_km != null ? `${formatDistance(item.reference_distance_km)} from ${item.classification}` : '' },
     })),
     ...(deep?.spacecraft ?? []).map((item) => ({
-      id: item.id, norad_id: item.id, name: item.name, category: item.surface ? 'RV' : 'DS', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
+      id: item.id, norad_id: item.id, name: item.name, aliases: item.aliases, category: item.surface ? 'RV' : 'DS', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
       far: { target: { kind: 'deep', id: item.id } as FarTarget, surface: item.surface,
         label: deepGroupLabel(item.classification, item.surface),
         detail: item.distance_from_earth_km != null
