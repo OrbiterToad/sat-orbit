@@ -133,6 +133,7 @@ Updated: 2026-12-15
 - [x] **Rovers and landers on other planets** — Spirit, Curiosity, InSight and the others sit still on their 3D planet with their own rover or lander icon, no orbit track. A new **RV** catalogue filter lists them, the details show their site and speed over the ground, and the Planets tab lists them apart from orbiters. Known craft are listed by COSPAR ID; anything within 50 km of a planet's surface also counts as a lander.
 - [ ] **Finer steps during flybys** — Switch cruise spacecraft to a finer time step while they pass close to a planet, so flybys curve correctly.
 - [x] **Star names** — A **Star names** setting circles and names the brightest stars (blue) and the nearest stars (amber) with their distance in light-years, over the star background in 3D.
+- [x] **Star details on click** — Click or tap a circled star (or its name) to open a card with its designation, constellation, spectral type and colour, distance, brightness, coordinates, a short note, where it is in the sky from your observer location, and links to Wikipedia and SIMBAD. Facts are bundled with the app, so no new API is needed.
 
 ## Deferred
 
