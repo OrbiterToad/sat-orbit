@@ -13,7 +13,7 @@ from app.services.orbital_engine import position_at, orbit_at, orbital_parameter
 from app.services.orbital_engine import passes_for_station
 from app.services.discos_service import get_discos_metadata
 from app.services.gibs_service import get_gibs_imagery
-from app.services.satellite_images_service import get_satellite_images
+from app.services.satellite_images_service import get_satellite_images, site_aliases
 from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
 from app.services import deep_space_service, far_distances, lagrange_service, surface_craft
@@ -376,6 +376,18 @@ async def far_spacecraft_images(spacecraft_id: int):
         return await get_satellite_images(spacecraft_id, entry["name"].strip(), "horizons", None, direct_imagery=False)
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(502, "Spacecraft images are temporarily unavailable.") from exc
+
+
+@app.get("/api/far/sites/images")
+async def landing_site_images(name: str = Query(min_length=2, max_length=48, pattern=r"^[\w ’'().-]+$")):
+    """Photos of a lander or rover at a fixed landing site (the frontend's site list), from NASA and Wikimedia Commons."""
+    aliases = site_aliases(name)
+    if not aliases:
+        raise HTTPException(422, "Landing site name is empty.")
+    try:
+        return await get_satellite_images(0, name, "site", None, direct_imagery=False, aliases=aliases)
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        raise HTTPException(502, "Landing site images are temporarily unavailable.") from exc
 
 
 @app.get("/api/deep-space/planets")

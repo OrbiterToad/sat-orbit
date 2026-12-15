@@ -189,7 +189,7 @@ Things that are alike should look and work alike. Found by comparing Earth satel
 - [ ] **Map marker matches the catalogue icon** — MMX has a rocket in the list but the satellite glyph on the map.
 - [ ] **Clearer orbit filter** — The row mixes orbit classes with rovers (RV), SSO/PO look like the other chips but act as separate toggles, and planet orbiters ("At Mars") sit under DS. Group into Earth orbit, Lagrange, Deep space, At a planet, On a surface, with SSO/PO styled as their own set.
 - [ ] **Same font on the phone bottom bar** — An Earth satellite's fact uses the normal font ("414 km · 7.67 km/s"), a far craft's uses monospace; it also rounds 413.5 km to 414 km.
-- [ ] **Images tab for landing sites** — Shows the ISS's photos ("These are for International Space Station").
+- [x] **Images tab for landing sites** — Showed the ISS's photos; now searches NASA and Wikimedia Commons for the lander or rover itself.
 - [x] **About tab for far craft and sites** — Explain JPL Horizons ephemerides for far spacecraft and the published landing coordinates for sites, in place of TLEs, SGP4 and the ground track.
 - [ ] **Pass message for objects on other planets** — The Observation tab calls Perseverance "the Perseverance and Ingenuity view" and a "far spacecraft". Say passes aren't predicted for objects on other planets.
 - [ ] **Time badge after picking a site** — Once, picking Perseverance switched the badge to "Viewing simulated time" while the clock was at now. Seen once; reproduce first.

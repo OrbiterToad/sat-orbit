@@ -32,6 +32,7 @@ import { useLagrangeData } from './far/useLagrangeData'
 import { useDeepSpaceData } from './far/useDeepSpaceData'
 import { describeFarSelection, pickFarTarget, useFarView } from './far/useFarView'
 import { selectedFarDetail } from './far/farRowDetail'
+import { siteById } from './far/surfaceSites'
 import { DetailsPanel, type DetailTab, type SelectedSatellite } from './panels/DetailsPanel'
 import { PlanetsTab } from './panels/PlanetsTab'
 import { ObjectHeader } from './panels/ObjectHeader'
@@ -84,7 +85,8 @@ export default function App() {
   const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId })
   const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime })
   const discos = useDiscosMetadata(selectedId, serverEpoch, serverWaiting)
-  const images = useSatelliteImages({ selectedId, dataSource, farImageId, imageryDate: clock.imageryDate })
+  const imageSiteName = farTarget?.kind === 'site' ? siteById(farTarget.site)?.name ?? null : null
+  const images = useSatelliteImages({ selectedId, dataSource, farImageId, siteName: imageSiteName, imageryDate: clock.imageryDate })
   const globe = useGlobe({
     settings, use2D, reducedMotion,
     onClick: (viewer, position) => {
@@ -294,7 +296,7 @@ export default function App() {
         header={<ObjectHeader selection={selection} farTarget={farTarget} far={far} currentTime={currentAnimationTime}/>}
         object={<ObjectTab selection={selection} farTarget={farTarget} onFarTarget={setFarTarget} far={far} lagrange={lagrange} deep={deep}
           simulationTime={simulationTime} positionError={positionError} discos={discos} serverEpoch={serverEpoch}/>}
-        images={<ImagesTab images={images} helpText={farTarget && farImageId == null
+        images={<ImagesTab images={images} helpText={imageSiteName ? `Browse photos of ${imageSiteName} and its mission.` : farTarget && farImageId == null
           ? `Pick a spacecraft to see its images. These are for ${selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'the selected satellite'}.`
           : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}/>}
         planets={<PlanetsTab farTarget={farTarget} onFarTarget={(target) => { setFarTarget(target); setMobilePanel(null) }} deep={deep} simulationTime={simulationTime}
