@@ -1,7 +1,8 @@
 import { Layers3, Sparkles } from 'lucide-react'
 import type { CatalogueFreshness } from '../api'
 import type { DataSource } from '../preferences'
-import { formatUtc, StatusMessage } from '../SpacecraftInfo'
+import { StatusMessage } from '../SpacecraftInfo'
+import { LocalTime } from '../LocalTime'
 import type { Catalogue } from '../data/useCatalogue'
 import type { SelectedSatellite } from './DetailsPanel'
 import type { FarSelection } from '../far/useFarView'
@@ -47,9 +48,9 @@ export function AboutTab({ selection, farTarget, far, catalogue, onDataSource, o
         </span>}
       </div>
       <p className="tle-epoch">Name in the TLE <b>{orbitalElements?.name ?? '—'}</b></p>
-      <p className="tle-epoch">TLE epoch <b>{orbitalElements ? formatUtc(orbitalElements.tle_epoch) : '—'}</b></p>
+      <p className="tle-epoch">TLE epoch <b>{orbitalElements ? <LocalTime value={orbitalElements.tle_epoch}/> : '—'}</b></p>
       {lastCatalogueSync && <p className="tle-epoch">
-        Latest CelesTrak group sync <b><time dateTime={lastCatalogueSync}>{formatUtc(lastCatalogueSync)}</time></b>
+        Latest CelesTrak group sync <b><LocalTime value={lastCatalogueSync}/></b>
       </p>}
       <StatusMessage message={catalogueStatus}/>
       {catalogError && satellites.length > 0 && <p>Catalogue refresh failed. Showing the last loaded catalogue.</p>}

@@ -7,7 +7,9 @@ import {
 import { SearchMatch } from './SearchMatch'
 import type { FarTarget, LagrangeList } from './lagrange'
 import { deepGroupLabel, type DeepList, type SurfaceKind } from './deepSpace'
-import { SurfaceIcon, surfaceLabel } from './far/SurfaceIcons'
+import { surfaceLabel } from './far/SurfaceIcons'
+import { CatalogueIcon, catalogueIconKind } from './catalogue/CatalogueIcon'
+import './catalogue/catalogue-icon.css'
 import { SURFACE_SITES, siteId } from './far/surfaceSites'
 import { planetName } from './far/planetBodies'
 import { deepRowDetail, lagrangeRowDetail } from './far/farRowDetail'
@@ -21,7 +23,7 @@ const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
 const isPayload = (satellite: Satellite) => !satellite.object_kind || satellite.object_kind === 'payload'
 const catalogueViews = ['All', 'Featured', 'Favorites'] as const
-type FarRow = Satellite & { far: { target: FarTarget; label: string; detail: string; surface?: SurfaceKind | null; site?: boolean } }
+type FarRow = Satellite & { far: { target: FarTarget; label: string; detail: string; surface?: SurfaceKind | null; site?: boolean; planet?: boolean } }
 const isFar = (satellite: Satellite): satellite is FarRow => 'far' in satellite
 
 type CatalogueProps = {
@@ -63,7 +65,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     })),
     ...(deep?.spacecraft ?? []).map((item) => ({
       id: item.id, norad_id: item.id, name: item.name, aliases: item.aliases, category: item.surface ? 'RV' : 'DS', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
-      far: { target: { kind: 'deep', id: item.id } as FarTarget, surface: item.surface,
+      far: { target: { kind: 'deep', id: item.id } as FarTarget, surface: item.surface, planet: item.classification !== 'deep-space',
         label: deepGroupLabel(item.classification, item.surface),
         detail: item.distance_from_earth_km != null ? deepRowDetail(item.distance_from_earth_km) : '' },
     })),
@@ -201,12 +203,11 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
             : farTarget?.kind === target.kind && 'id' in farTarget && 'id' in target && farTarget.id === target.id
           return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
             <button className="sat-card" aria-pressed={selected} onClick={() => onSelectFar(target)}>
+              <CatalogueIcon kind={catalogueIconKind(satellite, satellite.far)}/>
               <strong className="satellite-name" title={satellite.name}><SearchMatch text={satellite.name} query={query}/></strong>
               <small className="satellite-row-details">
                 <span className="satellite-id">{satellite.far.site ? 'Landing site' : `Horizons ${satellite.id}`}</span>
-                <span className="far-label">
-                  {satellite.far.surface && <SurfaceIcon kind={satellite.far.surface} size={12}/>}{satellite.far.label}
-                </span>
+                <span className="far-label">{satellite.far.label}</span>
                 {satellite.far.detail && <span>{satellite.far.detail}</span>}
               </small>
             </button>
@@ -217,6 +218,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         const selected = !farTarget && selectedId === satellite.id
         return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
           <button className="sat-card" aria-pressed={selected} onClick={() => onSelect(satellite.id)}>
+            <CatalogueIcon kind={catalogueIconKind(satellite)}/>
             <strong className="satellite-name" title={name}><SearchMatch text={name} query={query}/></strong>
             <small className="satellite-row-details">
               <span className="satellite-id"><SearchMatch text={`NORAD ${satellite.norad_id}`} query={query}/></span>

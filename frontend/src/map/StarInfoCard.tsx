@@ -1,3 +1,4 @@
+import { formatNumber, formatNumberUpTo } from '../format'
 import { useEffect } from 'react'
 import { ExternalLink, Sparkles, X } from 'lucide-react'
 import type { GroundStation } from '../api'
@@ -36,8 +37,8 @@ function skyLine(star: ReferenceStar, station: GroundStation, time: Date) {
 /** When the light seen now left the star, from its distance. */
 function lightLeft(distanceLy: number, time: Date) {
   const year = Math.round(time.getUTCFullYear() - distanceLy)
-  if (distanceLy < 20) return `Its light left it ${distanceLy.toLocaleString('en', { maximumFractionDigits: distanceLy < 10 ? 2 : 1 })} years ago.`
-  return year > 0 ? `Its light left it around the year ${year}.` : `Its light left it around ${(-year + 1).toLocaleString('en')} BC.`
+  if (distanceLy < 20) return `Its light left it ${formatNumberUpTo(distanceLy, distanceLy < 10 ? 2 : 1)} years ago.`
+  return year > 0 ? `Its light left it around the year ${year}.` : `Its light left it around ${formatNumber(-year + 1)} BC.`
 }
 
 function formatRa([h, m, s]: ReferenceStar['ra']) {

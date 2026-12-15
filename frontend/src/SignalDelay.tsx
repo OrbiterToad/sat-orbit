@@ -1,4 +1,5 @@
 import { RadioTower } from 'lucide-react'
+import { formatLocalWithUtc } from './format'
 
 /** Speed of light in vacuum, km/s. */
 export const LIGHT_KM_S = 299_792.458
@@ -17,10 +18,9 @@ export function formatSignalDelay(seconds: number) {
 
 const formatArrival = (sentAt: Date, seconds: number, withSeconds: boolean) => {
   const arrival = new Date(sentAt.getTime() + seconds * 1000)
-  const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: withSeconds ? '2-digit' : undefined, timeZone: 'UTC' }).format(arrival)
-  const days = Math.round((Date.UTC(arrival.getUTCFullYear(), arrival.getUTCMonth(), arrival.getUTCDate())
-    - Date.UTC(sentAt.getUTCFullYear(), sentAt.getUTCMonth(), sentAt.getUTCDate())) / 86_400_000)
-  return `${clock} UTC${days === 1 ? ' the next day' : days > 1 ? ` ${days} days later` : ''}`
+  const clock = formatLocalWithUtc(arrival, withSeconds ? 'time-seconds' : 'time')
+  const days = Math.round((new Date(arrival).setHours(0, 0, 0, 0) - new Date(sentAt).setHours(0, 0, 0, 0)) / 86_400_000)
+  return `${clock}${days === 1 ? ' the next day' : days > 1 ? ` ${days} days later` : ''}`
 }
 
 /** One-way and round-trip radio delay between Earth and a spacecraft, following the simulation clock. */
