@@ -1,6 +1,6 @@
 {
  "version": 2,
- "discovered_at": "2026-12-14T20:01:00Z",
+ "discovered_at": "2026-12-15T16:26:00Z",
  "spacecraft": [
   {
    "id": -2,
@@ -41,8 +41,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "L1",
-   "reference_distance_km": 211399.3,
-   "distance_from_earth_km": 1648190.7
+   "reference_distance_km": 219914.7,
+   "distance_from_earth_km": 1646989.2
   },
   {
    "id": -9,
@@ -51,8 +51,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 10287273.7,
-   "distance_from_earth_km": 10287273.7
+   "reference_distance_km": 10533549.5,
+   "distance_from_earth_km": 10533549.5
   },
   {
    "id": -10,
@@ -61,8 +61,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 10005889.3,
-   "distance_from_earth_km": 10005889.3
+   "reference_distance_km": 10257778.9,
+   "distance_from_earth_km": 10257778.9
   },
   {
    "id": -12,
@@ -103,8 +103,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "L1",
-   "reference_distance_km": 566414.7,
-   "distance_from_earth_km": 1383315.4
+   "reference_distance_km": 576087.6,
+   "distance_from_earth_km": 1390415.2
   },
   {
    "id": -23,
@@ -113,8 +113,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 21161731976.0,
-   "distance_from_earth_km": 21161731976.0
+   "reference_distance_km": 21162718117.7,
+   "distance_from_earth_km": 21162718117.7
   },
   {
    "id": -24,
@@ -123,8 +123,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 17849251479.2,
-   "distance_from_earth_km": 17849251479.2
+   "reference_distance_km": 17850849312.5,
+   "distance_from_earth_km": 17850849312.5
   },
   {
    "id": -25,
@@ -141,8 +141,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 74392215.4,
-   "distance_from_earth_km": 74392215.4
+   "reference_distance_km": 74919286.0,
+   "distance_from_earth_km": 74919286.0
   },
   {
    "id": -29,
@@ -175,8 +175,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 25947530205.2,
-   "distance_from_earth_km": 25947530205.2
+   "reference_distance_km": 25948567519.2,
+   "distance_from_earth_km": 25948567519.2
   },
   {
    "id": -32,
@@ -185,8 +185,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 21753874751.8,
-   "distance_from_earth_km": 21753874751.8
+   "reference_distance_km": 21755778793.9,
+   "distance_from_earth_km": 21755778793.9
   },
   {
    "id": -33,
@@ -203,8 +203,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 98868826.0,
-   "distance_from_earth_km": 98868826.0
+   "reference_distance_km": 99108539.9,
+   "distance_from_earth_km": 99108539.9
   },
   {
    "id": -39,
@@ -229,8 +229,8 @@
    "aliases": "MEX",
    "excluded": false,
    "classification": "planet-orbiter:mars",
-   "reference_distance_km": 158116409.6,
-   "distance_from_earth_km": 158116409.6
+   "reference_distance_km": 157020689.0,
+   "distance_from_earth_km": 157020689.0
   },
   {
    "id": -43,
@@ -239,8 +239,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "L1",
-   "reference_distance_km": 163814.7,
-   "distance_from_earth_km": 1409309.3
+   "reference_distance_km": 159970.4,
+   "distance_from_earth_km": 1407044.7
   },
   {
    "id": -47,
@@ -257,8 +257,8 @@
    "aliases": "HST",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 6839.9,
-   "distance_from_earth_km": 6839.9
+   "reference_distance_km": 6839.8,
+   "distance_from_earth_km": 6839.8
   },
   {
    "id": -49,
@@ -267,8 +267,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 914084492.7,
-   "distance_from_earth_km": 914084492.7
+   "reference_distance_km": 913300843.8,
+   "distance_from_earth_km": 913300843.8
   },
   {
    "id": -47900,
@@ -285,8 +285,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "planet-orbiter:mars",
-   "reference_distance_km": 158117882.7,
-   "distance_from_earth_km": 158117882.7
+   "reference_distance_km": 157024740.6,
+   "distance_from_earth_km": 157024740.6
   },
   {
    "id": -530,
@@ -303,8 +303,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 329407296.1,
-   "distance_from_earth_km": 329407296.1
+   "reference_distance_km": 330267737.8,
+   "distance_from_earth_km": 330267737.8
   },
   {
    "id": -61,
@@ -313,8 +313,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "planet-orbiter:jupiter",
-   "reference_distance_km": 721186552.9,
-   "distance_from_earth_km": 721186552.9
+   "reference_distance_km": 719728754.5,
+   "distance_from_earth_km": 719728754.5
   },
   {
    "id": -62,
@@ -323,8 +323,8 @@
    "aliases": "Emirates Hope",
    "excluded": false,
    "classification": "planet-orbiter:mars",
-   "reference_distance_km": 158162079.9,
-   "distance_from_earth_km": 158162079.9
+   "reference_distance_km": 157019622.6,
+   "distance_from_earth_km": 157019622.6
   },
   {
    "id": -64,
@@ -333,8 +333,8 @@
    "aliases": "OSIRIS-APX ORX APEX",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 68216731.0,
-   "distance_from_earth_km": 68216731.0
+   "reference_distance_km": 67552301.6,
+   "distance_from_earth_km": 67552301.6
   },
   {
    "id": -65,
@@ -367,8 +367,8 @@
    "aliases": "MRO",
    "excluded": false,
    "classification": "planet-orbiter:mars",
-   "reference_distance_km": 158119324.4,
-   "distance_from_earth_km": 158119324.4
+   "reference_distance_km": 157020303.2,
+   "distance_from_earth_km": 157020303.2
   },
   {
    "id": -75,
@@ -384,9 +384,10 @@
    "cospar_id": "2011-070A",
    "aliases": "Curiosity MSL",
    "excluded": false,
+   "surface": "lander",
    "classification": "planet-orbiter:mars",
-   "reference_distance_km": 158121125.8,
-   "distance_from_earth_km": 158121125.8
+   "reference_distance_km": 157020660.3,
+   "distance_from_earth_km": 157020660.3
   },
   {
    "id": -74900,
@@ -411,8 +412,8 @@
    "aliases": "Triana",
    "excluded": false,
    "classification": "L1",
-   "reference_distance_km": 151000.6,
-   "distance_from_earth_km": 1380752.2
+   "reference_distance_km": 155563.8,
+   "distance_from_earth_km": 1380491.1
   },
   {
    "id": -79,
@@ -421,8 +422,8 @@
    "aliases": "SST SIRTF",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 299154969.0,
-   "distance_from_earth_km": 299154969.0
+   "reference_distance_km": 299172118.3,
+   "distance_from_earth_km": 299172118.3
   },
   {
    "id": -82,
@@ -446,9 +447,9 @@
    "cospar_id": "2009-031A",
    "aliases": "",
    "excluded": false,
-   "classification": "earth-moon",
-   "reference_distance_km": 399841.9,
-   "distance_from_earth_km": 399841.9
+   "classification": "planet-orbiter:moon",
+   "reference_distance_km": 398616.1,
+   "distance_from_earth_km": 398616.1
   },
   {
    "id": -86,
@@ -465,8 +466,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 185641615.6,
-   "distance_from_earth_km": 185641615.6
+   "reference_distance_km": 185331788.9,
+   "distance_from_earth_km": 185331788.9
   },
   {
    "id": -92,
@@ -475,8 +476,8 @@
    "aliases": "Advanced Explorer",
    "excluded": false,
    "classification": "L1",
-   "reference_distance_km": 175966.9,
-   "distance_from_earth_km": 1542032.9
+   "reference_distance_km": 169384.9,
+   "distance_from_earth_km": 1542085.7
   },
   {
    "id": -93,
@@ -493,8 +494,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 362587.6,
-   "distance_from_earth_km": 362587.6
+   "reference_distance_km": 368816.5,
+   "distance_from_earth_km": 368816.5
   },
   {
    "id": -96,
@@ -503,8 +504,8 @@
    "aliases": "SPP PSP",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 204695758.3,
-   "distance_from_earth_km": 204695758.3
+   "reference_distance_km": 206769018.4,
+   "distance_from_earth_km": 206769018.4
   },
   {
    "id": -98,
@@ -513,8 +514,8 @@
    "aliases": "NH New_Horizons",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 10050350324.7,
-   "distance_from_earth_km": 10050350324.7
+   "reference_distance_km": 10052281545.9,
+   "distance_from_earth_km": 10052281545.9
   },
   {
    "id": -101,
@@ -539,8 +540,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "planet-orbiter:mercury",
-   "reference_distance_km": 208181161.1,
-   "distance_from_earth_km": 208181161.1
+   "reference_distance_km": 209141707.9,
+   "distance_from_earth_km": 209141707.9
   },
   {
    "id": -125,
@@ -565,8 +566,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 185641638.8,
-   "distance_from_earth_km": 185641638.8
+   "reference_distance_km": 185331817.5,
+   "distance_from_earth_km": 185331817.5
   },
   {
    "id": -140,
@@ -583,8 +584,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "planet-orbiter:mars",
-   "reference_distance_km": 158119056.2,
-   "distance_from_earth_km": 158119056.2
+   "reference_distance_km": 157024093.7,
+   "distance_from_earth_km": 157024093.7
   },
   {
    "id": -144,
@@ -593,8 +594,8 @@
    "aliases": "Solo",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 87644053.4,
-   "distance_from_earth_km": 87644053.4
+   "reference_distance_km": 87612814.5,
+   "distance_from_earth_km": 87612814.5
   },
   {
    "id": -150,
@@ -611,8 +612,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 83993.6,
-   "distance_from_earth_km": 83993.6
+   "reference_distance_km": 99201.0,
+   "distance_from_earth_km": 99201.0
   },
   {
    "id": -152,
@@ -620,9 +621,9 @@
    "cospar_id": "2019-042A",
    "aliases": "CH2 CH-2",
    "excluded": false,
-   "classification": "earth-moon",
-   "reference_distance_km": 399359.5,
-   "distance_from_earth_km": 399359.5
+   "classification": "planet-orbiter:moon",
+   "reference_distance_km": 398572.1,
+   "distance_from_earth_km": 398572.1
   },
   {
    "id": -153,
@@ -638,9 +639,9 @@
    "cospar_id": "2022-094A",
    "aliases": "KPLO",
    "excluded": false,
-   "classification": "earth-moon",
-   "reference_distance_km": 400966.5,
-   "distance_from_earth_km": 400966.5
+   "classification": "planet-orbiter:moon",
+   "reference_distance_km": 396484.3,
+   "distance_from_earth_km": 396484.3
   },
   {
    "id": -159,
@@ -649,8 +650,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 11053949.9,
-   "distance_from_earth_km": 11053949.9
+   "reference_distance_km": 11920151.2,
+   "distance_from_earth_km": 11920151.2
   },
   {
    "id": -163,
@@ -667,8 +668,8 @@
    "aliases": "LFL",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 199868868.1,
-   "distance_from_earth_km": 199868868.1
+   "reference_distance_km": 200065461.1,
+   "distance_from_earth_km": 200065461.1
   },
   {
    "id": -165,
@@ -701,8 +702,8 @@
    "aliases": "JWST",
    "excluded": false,
    "classification": "L2",
-   "reference_distance_km": 402434.6,
-   "distance_from_earth_km": 1700129.3
+   "reference_distance_km": 404573.5,
+   "distance_from_earth_km": 1700657.0
   },
   {
    "id": -176,
@@ -711,8 +712,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 285358874.8,
-   "distance_from_earth_km": 285358874.8
+   "reference_distance_km": 285391098.7,
+   "distance_from_earth_km": 285391098.7
   },
   {
    "id": -177,
@@ -752,9 +753,10 @@
    "cospar_id": "2018-042A",
    "aliases": "",
    "excluded": false,
+   "surface": "lander",
    "classification": "planet-orbiter:mars",
-   "reference_distance_km": 158120831.6,
-   "distance_from_earth_km": 158120831.6
+   "reference_distance_km": 157020367.6,
+   "distance_from_earth_km": 157020367.6
   },
   {
    "id": -192,
@@ -762,9 +764,9 @@
    "cospar_id": "2007-004B",
    "aliases": "ARTEMIS-P1",
    "excluded": false,
-   "classification": "earth-moon",
-   "reference_distance_km": 412780.7,
-   "distance_from_earth_km": 412780.7
+   "classification": "planet-orbiter:moon",
+   "reference_distance_km": 403667.2,
+   "distance_from_earth_km": 403667.2
   },
   {
    "id": -193,
@@ -772,9 +774,9 @@
    "cospar_id": "2007-004C",
    "aliases": "ARTEMIS-P2",
    "excluded": false,
-   "classification": "earth-moon",
-   "reference_distance_km": 386683.1,
-   "distance_from_earth_km": 386683.1
+   "classification": "planet-orbiter:moon",
+   "reference_distance_km": 390114.4,
+   "distance_from_earth_km": 390114.4
   },
   {
    "id": -198,
@@ -783,8 +785,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 149556.8,
-   "distance_from_earth_km": 149556.8
+   "reference_distance_km": 129563.2,
+   "distance_from_earth_km": 129563.2
   },
   {
    "id": -202,
@@ -801,8 +803,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 257246698.0,
-   "distance_from_earth_km": 257246698.0
+   "reference_distance_km": 256364703.9,
+   "distance_from_earth_km": 256364703.9
   },
   {
    "id": -204,
@@ -843,8 +845,8 @@
    "aliases": "RST Nancy Grace",
    "excluded": false,
    "classification": "L2",
-   "reference_distance_km": 397370.2,
-   "distance_from_earth_km": 1200778.0
+   "reference_distance_km": 408401.7,
+   "distance_from_earth_km": 1206151.4
   },
   {
    "id": -226,
@@ -861,8 +863,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 269390228.2,
-   "distance_from_earth_km": 269390228.2
+   "reference_distance_km": 269421783.3,
+   "distance_from_earth_km": 269421783.3
   },
   {
    "id": -231,
@@ -871,8 +873,8 @@
    "aliases": "SOLAR-1",
    "excluded": false,
    "classification": "L1",
-   "reference_distance_km": 235841.6,
-   "distance_from_earth_km": 1392392.2
+   "reference_distance_km": 230570.4,
+   "distance_from_earth_km": 1389592.1
   },
   {
    "id": -234,
@@ -881,8 +883,8 @@
    "aliases": "AHEAD",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 172700069.8,
-   "distance_from_earth_km": 172700069.8
+   "reference_distance_km": 172719782.9,
+   "distance_from_earth_km": 172719782.9
   },
   {
    "id": -235,
@@ -915,8 +917,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 13677615.1,
-   "distance_from_earth_km": 13677615.1
+   "reference_distance_km": 13862438.4,
+   "distance_from_earth_km": 13862438.4
   },
   {
    "id": -240,
@@ -933,8 +935,8 @@
    "aliases": "LTB",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 120687993.4,
-   "distance_from_earth_km": 120687993.4
+   "reference_distance_km": 120881021.5,
+   "distance_from_earth_km": 120881021.5
   },
   {
    "id": -248,
@@ -950,9 +952,10 @@
    "cospar_id": "2003-032A",
    "aliases": "MER-B MER-1",
    "excluded": false,
+   "surface": "lander",
    "classification": "planet-orbiter:mars",
-   "reference_distance_km": 158116652.9,
-   "distance_from_earth_km": 158116652.9
+   "reference_distance_km": 157021987.3,
+   "distance_from_earth_km": 157021987.3
   },
   {
    "id": -254,
@@ -960,9 +963,10 @@
    "cospar_id": "2003-027A",
    "aliases": "MER-A MER-2",
    "excluded": false,
+   "surface": "lander",
    "classification": "planet-orbiter:mars",
-   "reference_distance_km": 158122610.0,
-   "distance_from_earth_km": 158122610.0
+   "reference_distance_km": 157022854.7,
+   "distance_from_earth_km": 157022854.7
   },
   {
    "id": -255,
@@ -971,8 +975,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 210976510.7,
-   "distance_from_earth_km": 210976510.7
+   "reference_distance_km": 210074830.1,
+   "distance_from_earth_km": 210074830.1
   },
   {
    "id": -344,
@@ -989,8 +993,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 52111153.7,
-   "distance_from_earth_km": 52111153.7
+   "reference_distance_km": 51838102.1,
+   "distance_from_earth_km": 51838102.1
   },
   {
    "id": -489,
@@ -999,8 +1003,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 36803839.4,
-   "distance_from_earth_km": 36803839.4
+   "reference_distance_km": 36775560.2,
+   "distance_from_earth_km": 36775560.2
   },
   {
    "id": -490,
@@ -1009,8 +1013,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 41818864.2,
-   "distance_from_earth_km": 41818864.2
+   "reference_distance_km": 42798866.8,
+   "distance_from_earth_km": 42798866.8
   },
   {
    "id": -557,
@@ -1027,8 +1031,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 224336829.1,
-   "distance_from_earth_km": 224336829.1
+   "reference_distance_km": 223124395.8,
+   "distance_from_earth_km": 223124395.8
   },
   {
    "id": -640,
@@ -1045,8 +1049,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "L2",
-   "reference_distance_km": 576177.8,
-   "distance_from_earth_km": 1678917.2
+   "reference_distance_km": 566926.1,
+   "distance_from_earth_km": 1681278.8
   },
   {
    "id": -760,
@@ -1087,8 +1091,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 28714072.5,
-   "distance_from_earth_km": 28714072.5
+   "reference_distance_km": 28939657.8,
+   "distance_from_earth_km": 28939657.8
   },
   {
    "id": -64090,
@@ -1105,8 +1109,8 @@
    "aliases": "BIOS",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 105762213.9,
-   "distance_from_earth_km": 105762213.9
+   "reference_distance_km": 105804401.6,
+   "distance_from_earth_km": 105804401.6
   },
   {
    "id": -78000,
@@ -1187,8 +1191,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 9152.9,
-   "distance_from_earth_km": 9152.9
+   "reference_distance_km": 9174.0,
+   "distance_from_earth_km": 9174.0
   },
   {
    "id": -102770,
@@ -1197,8 +1201,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 118981.9,
-   "distance_from_earth_km": 118981.9
+   "reference_distance_km": 63706.8,
+   "distance_from_earth_km": 63706.8
   },
   {
    "id": -106197,
@@ -1215,8 +1219,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 38292.0,
-   "distance_from_earth_km": 38292.0
+   "reference_distance_km": 36712.5,
+   "distance_from_earth_km": 36712.5
   },
   {
    "id": -108366,
@@ -1225,8 +1229,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42124.6,
-   "distance_from_earth_km": 42124.6
+   "reference_distance_km": 42136.5,
+   "distance_from_earth_km": 42136.5
   },
   {
    "id": -108820,
@@ -1235,8 +1239,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 12308.5,
-   "distance_from_earth_km": 12308.5
+   "reference_distance_km": 12225.0,
+   "distance_from_earth_km": 12225.0
   },
   {
    "id": -110637,
@@ -1245,8 +1249,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 47597.9,
-   "distance_from_earth_km": 47597.9
+   "reference_distance_km": 47844.8,
+   "distance_from_earth_km": 47844.8
   },
   {
    "id": -111353,
@@ -1255,8 +1259,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42618.4,
-   "distance_from_earth_km": 42618.4
+   "reference_distance_km": 42592.4,
+   "distance_from_earth_km": 42592.4
   },
   {
    "id": -112065,
@@ -1265,8 +1269,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42300.2,
-   "distance_from_earth_km": 42300.2
+   "reference_distance_km": 42278.5,
+   "distance_from_earth_km": 42278.5
   },
   {
    "id": -112472,
@@ -1275,8 +1279,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42149.4,
-   "distance_from_earth_km": 42149.4
+   "reference_distance_km": 42169.7,
+   "distance_from_earth_km": 42169.7
   },
   {
    "id": -113269,
@@ -1285,8 +1289,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42531.5,
-   "distance_from_earth_km": 42531.5
+   "reference_distance_km": 42455.4,
+   "distance_from_earth_km": 42455.4
   },
   {
    "id": -113631,
@@ -1295,8 +1299,8 @@
    "aliases": "RCA-SATCOM-5",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42159.2,
-   "distance_from_earth_km": 42159.2
+   "reference_distance_km": 42171.5,
+   "distance_from_earth_km": 42171.5
   },
   {
    "id": -113901,
@@ -1313,8 +1317,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42141.5,
-   "distance_from_earth_km": 42141.5
+   "reference_distance_km": 42150.1,
+   "distance_from_earth_km": 42150.1
   },
   {
    "id": -115993,
@@ -1323,8 +1327,8 @@
    "aliases": "OPTUS-A1",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42319.4,
-   "distance_from_earth_km": 42319.4
+   "reference_distance_km": 42325.4,
+   "distance_from_earth_km": 42325.4
   },
   {
    "id": -116275,
@@ -1333,8 +1337,8 @@
    "aliases": "OPTUS-A2",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42235.5,
-   "distance_from_earth_km": 42235.5
+   "reference_distance_km": 42261.0,
+   "distance_from_earth_km": 42261.0
   },
   {
    "id": -116292,
@@ -1343,8 +1347,8 @@
    "aliases": "SL-8_RB",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7374.5,
-   "distance_from_earth_km": 7374.5
+   "reference_distance_km": 7327.4,
+   "distance_from_earth_km": 7327.4
   },
   {
    "id": -116609,
@@ -1361,8 +1365,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7867.9,
-   "distance_from_earth_km": 7867.9
+   "reference_distance_km": 7862.1,
+   "distance_from_earth_km": 7862.1
   },
   {
    "id": -119548,
@@ -1371,8 +1375,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 41981.3,
-   "distance_from_earth_km": 41981.3
+   "reference_distance_km": 42053.0,
+   "distance_from_earth_km": 42053.0
   },
   {
    "id": -119751,
@@ -1381,8 +1385,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 25543.0,
-   "distance_from_earth_km": 25543.0
+   "reference_distance_km": 25481.1,
+   "distance_from_earth_km": 25481.1
   },
   {
    "id": -120026,
@@ -1391,8 +1395,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 25457.1,
-   "distance_from_earth_km": 25457.1
+   "reference_distance_km": 25506.2,
+   "distance_from_earth_km": 25506.2
   },
   {
    "id": -120452,
@@ -1401,8 +1405,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 27603.6,
-   "distance_from_earth_km": 27603.6
+   "reference_distance_km": 27558.2,
+   "distance_from_earth_km": 27558.2
   },
   {
    "id": -122087,
@@ -1411,8 +1415,8 @@
    "aliases": "OPTUS-B1",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42489.2,
-   "distance_from_earth_km": 42489.2
+   "reference_distance_km": 42491.6,
+   "distance_from_earth_km": 42491.6
   },
   {
    "id": -122195,
@@ -1421,8 +1425,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 12005.5,
-   "distance_from_earth_km": 12005.5
+   "reference_distance_km": 12315.5,
+   "distance_from_earth_km": 12315.5
   },
   {
    "id": -122911,
@@ -1431,8 +1435,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42114.9,
-   "distance_from_earth_km": 42114.9
+   "reference_distance_km": 42123.9,
+   "distance_from_earth_km": 42123.9
   },
   {
    "id": -122927,
@@ -1441,8 +1445,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42162.7,
-   "distance_from_earth_km": 42162.7
+   "reference_distance_km": 42144.0,
+   "distance_from_earth_km": 42144.0
   },
   {
    "id": -123051,
@@ -1451,8 +1455,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42564.7,
-   "distance_from_earth_km": 42564.7
+   "reference_distance_km": 42562.3,
+   "distance_from_earth_km": 42562.3
   },
   {
    "id": -123227,
@@ -1461,8 +1465,8 @@
    "aliases": "OPTUS-B3",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42603.5,
-   "distance_from_earth_km": 42603.5
+   "reference_distance_km": 42600.1,
+   "distance_from_earth_km": 42600.1
   },
   {
    "id": -123553,
@@ -1471,8 +1475,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42626.4,
-   "distance_from_earth_km": 42626.4
+   "reference_distance_km": 42611.4,
+   "distance_from_earth_km": 42611.4
   },
   {
    "id": -123581,
@@ -1481,8 +1485,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42555.6,
-   "distance_from_earth_km": 42555.6
+   "reference_distance_km": 42567.6,
+   "distance_from_earth_km": 42567.6
   },
   {
    "id": -123754,
@@ -1491,8 +1495,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42551.1,
-   "distance_from_earth_km": 42551.1
+   "reference_distance_km": 42536.6,
+   "distance_from_earth_km": 42536.6
   },
   {
    "id": -123846,
@@ -1501,8 +1505,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42522.0,
-   "distance_from_earth_km": 42522.0
+   "reference_distance_km": 42600.7,
+   "distance_from_earth_km": 42600.7
   },
   {
    "id": -124313,
@@ -1511,8 +1515,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42197.8,
-   "distance_from_earth_km": 42197.8
+   "reference_distance_km": 42188.9,
+   "distance_from_earth_km": 42188.9
   },
   {
    "id": -124720,
@@ -1521,8 +1525,8 @@
    "aliases": "Muses-B Haruka VSOP",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 24074.8,
-   "distance_from_earth_km": 24074.8
+   "reference_distance_km": 27081.0,
+   "distance_from_earth_km": 27081.0
   },
   {
    "id": -124786,
@@ -1531,8 +1535,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42548.8,
-   "distance_from_earth_km": 42548.8
+   "reference_distance_km": 42419.8,
+   "distance_from_earth_km": 42419.8
   },
   {
    "id": -125126,
@@ -1541,8 +1545,8 @@
    "aliases": "Asisat-3 PAS-22",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42236.0,
-   "distance_from_earth_km": 42236.0
+   "reference_distance_km": 42361.8,
+   "distance_from_earth_km": 42361.8
   },
   {
    "id": -125544,
@@ -1551,8 +1555,8 @@
    "aliases": "ISS",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 6788.9,
-   "distance_from_earth_km": 6788.9
+   "reference_distance_km": 6799.4,
+   "distance_from_earth_km": 6799.4
   },
   {
    "id": -125789,
@@ -1561,8 +1565,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7092.9,
-   "distance_from_earth_km": 7092.9
+   "reference_distance_km": 7164.5,
+   "distance_from_earth_km": 7164.5
   },
   {
    "id": -125989,
@@ -1571,8 +1575,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 36351.2,
-   "distance_from_earth_km": 36351.2
+   "reference_distance_km": 95744.9,
+   "distance_from_earth_km": 95744.9
   },
   {
    "id": -125994,
@@ -1581,8 +1585,8 @@
    "aliases": "EOS-1",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7070.5,
-   "distance_from_earth_km": 7070.5
+   "reference_distance_km": 7057.1,
+   "distance_from_earth_km": 7057.1
   },
   {
    "id": -126352,
@@ -1591,8 +1595,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42539.2,
-   "distance_from_earth_km": 42539.2
+   "reference_distance_km": 42534.0,
+   "distance_from_earth_km": 42534.0
   },
   {
    "id": -126402,
@@ -1601,8 +1605,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42608.1,
-   "distance_from_earth_km": 42608.1
+   "reference_distance_km": 42596.1,
+   "distance_from_earth_km": 42596.1
   },
   {
    "id": -126407,
@@ -1611,8 +1615,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 26567.5,
-   "distance_from_earth_km": 26567.5
+   "reference_distance_km": 26275.5,
+   "distance_from_earth_km": 26275.5
   },
   {
    "id": -126410,
@@ -1637,8 +1641,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7044.5,
-   "distance_from_earth_km": 7044.5
+   "reference_distance_km": 7044.0,
+   "distance_from_earth_km": 7044.0
   },
   {
    "id": -126639,
@@ -1647,8 +1651,8 @@
    "aliases": "GE-8",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42489.3,
-   "distance_from_earth_km": 42489.3
+   "reference_distance_km": 42457.9,
+   "distance_from_earth_km": 42457.9
   },
   {
    "id": -126824,
@@ -1657,8 +1661,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42572.0,
-   "distance_from_earth_km": 42572.0
+   "reference_distance_km": 42570.5,
+   "distance_from_earth_km": 42570.5
   },
   {
    "id": -126871,
@@ -1667,8 +1671,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42482.0,
-   "distance_from_earth_km": 42482.0
+   "reference_distance_km": 42513.7,
+   "distance_from_earth_km": 42513.7
   },
   {
    "id": -127391,
@@ -1685,8 +1689,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7067.5,
-   "distance_from_earth_km": 7067.5
+   "reference_distance_km": 7062.7,
+   "distance_from_earth_km": 7062.7
   },
   {
    "id": -127509,
@@ -1695,8 +1699,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42871.2,
-   "distance_from_earth_km": 42871.2
+   "reference_distance_km": 42894.3,
+   "distance_from_earth_km": 42894.3
   },
   {
    "id": -127783,
@@ -1704,7 +1708,9 @@
    "cospar_id": "2003-017A",
    "aliases": "",
    "excluded": false,
-   "classification": "no-current-data"
+   "classification": "earth-moon",
+   "reference_distance_km": 7043.8,
+   "distance_from_earth_km": 7043.8
   },
   {
    "id": -128376,
@@ -1713,8 +1719,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7065.0,
-   "distance_from_earth_km": 7065.0
+   "reference_distance_km": 7074.0,
+   "distance_from_earth_km": 7074.0
   },
   {
    "id": -128378,
@@ -1723,8 +1729,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42152.5,
-   "distance_from_earth_km": 42152.5
+   "reference_distance_km": 42152.6,
+   "distance_from_earth_km": 42152.6
   },
   {
    "id": -128485,
@@ -1741,8 +1747,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42160.6,
-   "distance_from_earth_km": 42160.6
+   "reference_distance_km": 42161.9,
+   "distance_from_earth_km": 42161.9
   },
   {
    "id": -128884,
@@ -1751,8 +1757,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42615.5,
-   "distance_from_earth_km": 42615.5
+   "reference_distance_km": 42563.2,
+   "distance_from_earth_km": 42563.2
   },
   {
    "id": -128912,
@@ -1761,8 +1767,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42157.1,
-   "distance_from_earth_km": 42157.1
+   "reference_distance_km": 42156.0,
+   "distance_from_earth_km": 42156.0
   },
   {
    "id": -129107,
@@ -1771,8 +1777,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 6975.9,
-   "distance_from_earth_km": 6975.9
+   "reference_distance_km": 6993.1,
+   "distance_from_earth_km": 6993.1
   },
   {
    "id": -129494,
@@ -1781,8 +1787,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42483.9,
-   "distance_from_earth_km": 42483.9
+   "reference_distance_km": 42527.1,
+   "distance_from_earth_km": 42527.1
   },
   {
    "id": -129520,
@@ -1791,8 +1797,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42568.0,
-   "distance_from_earth_km": 42568.0
+   "reference_distance_km": 42555.5,
+   "distance_from_earth_km": 42555.5
   },
   {
    "id": -132487,
@@ -1801,8 +1807,8 @@
    "aliases": "Thor-2R",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42168.8,
-   "distance_from_earth_km": 42168.8
+   "reference_distance_km": 42160.4,
+   "distance_from_earth_km": 42160.4
   },
   {
    "id": -132763,
@@ -1811,8 +1817,8 @@
    "aliases": "Echostar G1 DBSD",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42155.9,
-   "distance_from_earth_km": 42155.9
+   "reference_distance_km": 42154.5,
+   "distance_from_earth_km": 42154.5
   },
   {
    "id": -133105,
@@ -1821,8 +1827,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7687.6,
-   "distance_from_earth_km": 7687.6
+   "reference_distance_km": 7687.8,
+   "distance_from_earth_km": 7687.8
   },
   {
    "id": -133207,
@@ -1831,8 +1837,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42155.1,
-   "distance_from_earth_km": 42155.1
+   "reference_distance_km": 42155.5,
+   "distance_from_earth_km": 42155.5
   },
   {
    "id": -134381,
@@ -1849,8 +1855,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42172.9,
-   "distance_from_earth_km": 42172.9
+   "reference_distance_km": 42161.8,
+   "distance_from_earth_km": 42161.8
   },
   {
    "id": -136032,
@@ -1859,8 +1865,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42169.9,
-   "distance_from_earth_km": 42169.9
+   "reference_distance_km": 42165.4,
+   "distance_from_earth_km": 42165.4
   },
   {
    "id": -136395,
@@ -1869,8 +1875,8 @@
    "aliases": "SDO",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42165.6,
-   "distance_from_earth_km": 42165.6
+   "reference_distance_km": 42159.9,
+   "distance_from_earth_km": 42159.9
   },
   {
    "id": -136499,
@@ -1879,8 +1885,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42156.5,
-   "distance_from_earth_km": 42156.5
+   "reference_distance_km": 42156.7,
+   "distance_from_earth_km": 42156.7
   },
   {
    "id": -137218,
@@ -1889,8 +1895,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42155.5,
-   "distance_from_earth_km": 42155.5
+   "reference_distance_km": 42152.8,
+   "distance_from_earth_km": 42152.8
   },
   {
    "id": -137820,
@@ -1907,8 +1913,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 27944.5,
-   "distance_from_earth_km": 27944.5
+   "reference_distance_km": 27896.7,
+   "distance_from_earth_km": 27896.7
   },
   {
    "id": -138358,
@@ -1917,8 +1923,8 @@
    "aliases": "SMEX-11",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 6906.1,
-   "distance_from_earth_km": 6906.1
+   "reference_distance_km": 6910.5,
+   "distance_from_earth_km": 6910.5
   },
   {
    "id": -138551,
@@ -1927,8 +1933,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42155.7,
-   "distance_from_earth_km": 42155.7
+   "reference_distance_km": 42156.8,
+   "distance_from_earth_km": 42156.8
   },
   {
    "id": -138552,
@@ -1937,8 +1943,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42169.8,
-   "distance_from_earth_km": 42169.8
+   "reference_distance_km": 42164.3,
+   "distance_from_earth_km": 42164.3
   },
   {
    "id": -138833,
@@ -1947,8 +1953,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 26208.0,
-   "distance_from_earth_km": 26208.0
+   "reference_distance_km": 27006.7,
+   "distance_from_earth_km": 27006.7
   },
   {
    "id": -139089,
@@ -1957,8 +1963,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7149.4,
-   "distance_from_earth_km": 7149.4
+   "reference_distance_km": 7134.6,
+   "distance_from_earth_km": 7134.6
   },
   {
    "id": -139166,
@@ -1967,8 +1973,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 26419.4,
-   "distance_from_earth_km": 26419.4
+   "reference_distance_km": 26249.0,
+   "distance_from_earth_km": 26249.0
   },
   {
    "id": -139459,
@@ -1985,8 +1991,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 109991769.7,
-   "distance_from_earth_km": 109991769.7
+   "reference_distance_km": 110268763.8,
+   "distance_from_earth_km": 110268763.8
   },
   {
    "id": -140059,
@@ -1995,8 +2001,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7075.3,
-   "distance_from_earth_km": 7075.3
+   "reference_distance_km": 7085.3,
+   "distance_from_earth_km": 7085.3
   },
   {
    "id": -140267,
@@ -2005,8 +2011,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42163.2,
-   "distance_from_earth_km": 42163.2
+   "reference_distance_km": 42164.7,
+   "distance_from_earth_km": 42164.7
   },
   {
    "id": -140376,
@@ -2015,8 +2021,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7065.2,
-   "distance_from_earth_km": 7065.2
+   "reference_distance_km": 7064.5,
+   "distance_from_earth_km": 7064.5
   },
   {
    "id": -140482,
@@ -2025,8 +2031,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 96979.2,
-   "distance_from_earth_km": 96979.2
+   "reference_distance_km": 167944.0,
+   "distance_from_earth_km": 167944.0
   },
   {
    "id": -140483,
@@ -2035,8 +2041,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 96989.6,
-   "distance_from_earth_km": 96989.6
+   "reference_distance_km": 167940.9,
+   "distance_from_earth_km": 167940.9
   },
   {
    "id": -140484,
@@ -2045,8 +2051,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 96971.0,
-   "distance_from_earth_km": 96971.0
+   "reference_distance_km": 167949.4,
+   "distance_from_earth_km": 167949.4
   },
   {
    "id": -140485,
@@ -2055,8 +2061,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 96971.4,
-   "distance_from_earth_km": 96971.4
+   "reference_distance_km": 167950.2,
+   "distance_from_earth_km": 167950.2
   },
   {
    "id": -140663,
@@ -2065,8 +2071,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42165.3,
-   "distance_from_earth_km": 42165.3
+   "reference_distance_km": 42163.2,
+   "distance_from_earth_km": 42163.2
   },
   {
    "id": -140732,
@@ -2075,8 +2081,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42163.5,
-   "distance_from_earth_km": 42163.5
+   "reference_distance_km": 42168.8,
+   "distance_from_earth_km": 42168.8
   },
   {
    "id": -140947,
@@ -2085,8 +2091,8 @@
    "aliases": "MORELOS-3",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 33365.1,
-   "distance_from_earth_km": 33365.1
+   "reference_distance_km": 11024.6,
+   "distance_from_earth_km": 11024.6
   },
   {
    "id": -141043,
@@ -2103,8 +2109,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7688.1,
-   "distance_from_earth_km": 7688.1
+   "reference_distance_km": 7688.8,
+   "distance_from_earth_km": 7688.8
   },
   {
    "id": -141748,
@@ -2113,8 +2119,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42224.6,
-   "distance_from_earth_km": 42224.6
+   "reference_distance_km": 42129.8,
+   "distance_from_earth_km": 42129.8
   },
   {
    "id": -141836,
@@ -2123,8 +2129,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42166.2,
-   "distance_from_earth_km": 42166.2
+   "reference_distance_km": 42169.0,
+   "distance_from_earth_km": 42169.0
   },
   {
    "id": -141866,
@@ -2133,8 +2139,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42152.5,
-   "distance_from_earth_km": 42152.5
+   "reference_distance_km": 42155.6,
+   "distance_from_earth_km": 42155.6
   },
   {
    "id": -143205,
@@ -2143,8 +2149,8 @@
    "aliases": "Tesla Starman",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 141163201.5,
-   "distance_from_earth_km": 141163201.5
+   "reference_distance_km": 141610861.2,
+   "distance_from_earth_km": 141610861.2
   },
   {
    "id": -143226,
@@ -2153,8 +2159,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42158.6,
-   "distance_from_earth_km": 42158.6
+   "reference_distance_km": 42160.5,
+   "distance_from_earth_km": 42160.5
   },
   {
    "id": -143241,
@@ -2163,8 +2169,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 41428.7,
-   "distance_from_earth_km": 41428.7
+   "reference_distance_km": 41679.0,
+   "distance_from_earth_km": 41679.0
   },
   {
    "id": -143846,
@@ -2181,8 +2187,8 @@
    "aliases": "Tiangong",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 6769.6,
-   "distance_from_earth_km": 6769.6
+   "reference_distance_km": 6758.7,
+   "distance_from_earth_km": 6758.7
   },
   {
    "id": -148841,
@@ -2199,8 +2205,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 38935808.1,
-   "distance_from_earth_km": 38935808.1
+   "reference_distance_km": 38890655.7,
+   "distance_from_earth_km": 38890655.7
   },
   {
    "id": -151850,
@@ -2209,8 +2215,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42164.0,
-   "distance_from_earth_km": 42164.0
+   "reference_distance_km": 42164.6,
+   "distance_from_earth_km": 42164.6
   },
   {
    "id": -159588,
@@ -2219,8 +2225,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7277.4,
-   "distance_from_earth_km": 7277.4
+   "reference_distance_km": 7234.7,
+   "distance_from_earth_km": 7234.7
   },
   {
    "id": -160133,
@@ -2229,8 +2235,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 42160.4,
-   "distance_from_earth_km": 42160.4
+   "reference_distance_km": 42162.1,
+   "distance_from_earth_km": 42162.1
   },
   {
    "id": -163182,
@@ -2239,8 +2245,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7035.5,
-   "distance_from_earth_km": 7035.5
+   "reference_distance_km": 7020.3,
+   "distance_from_earth_km": 7020.3
   },
   {
    "id": -165053,
@@ -2249,8 +2255,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 7136.0,
-   "distance_from_earth_km": 7136.0
+   "reference_distance_km": 7134.9,
+   "distance_from_earth_km": 7134.9
   },
   {
    "id": -168540,
@@ -2267,8 +2273,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "earth-moon",
-   "reference_distance_km": 65558.5,
-   "distance_from_earth_km": 65558.5
+   "reference_distance_km": 124513.6,
+   "distance_from_earth_km": 124513.6
   },
   {
    "id": -169792,
@@ -2285,8 +2291,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 5652961.0,
-   "distance_from_earth_km": 5652961.0
+   "reference_distance_km": 5721270.1,
+   "distance_from_earth_km": 5721270.1
   },
   {
    "id": -10001001,
@@ -2319,8 +2325,8 @@
    "aliases": "",
    "excluded": false,
    "classification": "deep-space",
-   "reference_distance_km": 30739405.0,
-   "distance_from_earth_km": 30739405.0
+   "reference_distance_km": 30718335.4,
+   "distance_from_earth_km": 30718335.4
   }
  ]
 }
