@@ -1,0 +1,89 @@
+import { ChevronRight, Orbit } from 'lucide-react'
+import { deepLive } from '../DeepSpaceDetails'
+import { formatAu, formatLightTime } from '../deepSpace'
+import { formatDistance, type FarTarget } from '../lagrange'
+import { PLANET_BODIES, planetName } from '../far/planetBodies'
+import { PLANET_FACTS, formatMass, formatRotation, formatYear } from '../far/planetFacts'
+import type { DeepSpaceData } from '../far/useDeepSpaceData'
+
+/** Pick a planet to fly to it and see its facts, live distances and the spacecraft orbiting it. */
+export function PlanetsTab({ farTarget, onFarTarget, onSelectSpacecraft, deep, simulationTime }: {
+  farTarget: FarTarget | null
+  onFarTarget: (target: FarTarget) => void
+  onSelectSpacecraft: (id: number) => void
+  deep: DeepSpaceData
+  simulationTime: Date
+}) {
+  const selected = farTarget?.kind === 'planet' ? farTarget.planet : null
+  return <>
+    <h2 className="tab-heading">Planets</h2>
+    <p className="tab-description">Pick a planet to fly to it and see its facts and the spacecraft orbiting it.</p>
+    <div className="planet-list" role="group" aria-label="Planets">
+      {Object.keys(PLANET_BODIES).map((key) => <button key={key} type="button" className="filter" aria-pressed={selected === key}
+        onClick={() => onFarTarget({ kind: 'planet', planet: key })}>{planetName(key)}</button>)}
+    </div>
+    {selected ? <PlanetDetails planet={selected} deep={deep} simulationTime={simulationTime} onSelectSpacecraft={onSelectSpacecraft}/>
+      : <p className="data-empty">No planet selected.</p>}
+  </>
+}
+
+function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft }: {
+  planet: string
+  deep: DeepSpaceData
+  simulationTime: Date
+  onSelectSpacecraft: (id: number) => void
+}) {
+  const facts = PLANET_FACTS[planet]
+  const name = planetName(planet)
+  const series = deep.deepPlanets[planet]?.series
+  const live = deepLive(series, deep.deepPlanets.earth?.series, simulationTime.getTime())
+  const loaded = Object.keys(deep.deepPlanets).length > 0
+  const spacecraft = (deep.deepList?.spacecraft ?? []).filter((item) => item.classification === `planet-orbiter:${planet}`)
+    .sort((a, b) => a.name.localeCompare(b.name))
+
+  return <>
+    <section className="about-card planet-summary">
+      <h3><Orbit size={14}/> {name}</h3>
+      <p>{facts.summary}</p>
+    </section>
+    <section aria-labelledby="planet-live-heading">
+      <h3 id="planet-live-heading" className="section-label details-label">Now, from JPL Horizons</h3>
+      {deep.deepDataError ? <p className="error-message">{deep.deepDataError}</p>
+        : !loaded ? <p className="data-empty">Loading planet positions…</p>
+        : !live ? <p className="data-empty">This time is outside the loaded Horizons window.</p>
+        : <dl className="metric-grid">
+          <div className="metric"><dt>From Sun</dt><dd>{formatAu(live.fromSun)}</dd><dd>{formatDistance(live.fromSun)} from the Sun’s centre.</dd></div>
+          <div className="metric"><dt>From Earth</dt><dd>{formatAu(live.fromEarth)}</dd><dd>{formatDistance(live.fromEarth)} from Earth’s centre.</dd></div>
+          <div className="metric"><dt>Light time</dt><dd>{formatLightTime(live.lightSeconds).replace('light-', '')}</dd><dd>How long its light takes to reach Earth.</dd></div>
+          <div className="metric"><dt>Orbital speed</dt><dd>{live.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(1)} km/s` : '—'}</dd><dd>Speed around the Sun.</dd></div>
+        </dl>}
+    </section>
+    <section aria-labelledby="planet-facts-heading">
+      <h3 id="planet-facts-heading" className="section-label details-label">Facts</h3>
+      <dl className="metric-grid">
+        <div className="metric"><dt>Diameter</dt><dd>{facts.diameterKm.toLocaleString('en-US')} km</dd><dd>At the equator.</dd></div>
+        <div className="metric"><dt>Mass</dt><dd>{formatMass(facts.mass)}</dd><dd>Earth is 5.97 × 10²⁴ kg.</dd></div>
+        <div className="metric"><dt>Gravity</dt><dd>{facts.gravity} m/s²</dd><dd>At the surface or cloud tops.</dd></div>
+        <div className="metric"><dt>Day</dt><dd>{formatRotation(facts.rotationHours)}</dd><dd>One turn relative to the stars.</dd></div>
+        <div className="metric"><dt>Year</dt><dd>{formatYear(facts.yearDays)}</dd><dd>One orbit around the Sun.</dd></div>
+        <div className="metric"><dt>Axial tilt</dt><dd>{facts.tiltDeg}°</dd><dd>Over 90° means it spins backwards.</dd></div>
+        <div className="metric"><dt>Known moons</dt><dd>{facts.moons}</dd><dd>Confirmed, as of 2025.</dd></div>
+        <div className="metric"><dt>Mean temperature</dt><dd>{facts.meanTempC} °C</dd><dd>At the surface or cloud tops.</dd></div>
+      </dl>
+      <p className="metadata-credit"><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noreferrer">NASA Planetary Fact Sheet</a></p>
+    </section>
+    <section aria-labelledby="planet-spacecraft-heading">
+      <h3 id="planet-spacecraft-heading" className="section-label details-label">Spacecraft at {name} <span>{deep.deepList ? spacecraft.length : ''}</span></h3>
+      {deep.deepListError ? <p className="error-message">{deep.deepListError}</p>
+        : !deep.deepList ? <p className="data-empty">Loading spacecraft…</p>
+        : spacecraft.length === 0 ? <p className="data-empty">No tracked spacecraft are orbiting or near {name} right now.</p>
+        : <ul className="planet-spacecraft">
+          {spacecraft.map((item) => <li key={item.id}><button type="button" onClick={() => onSelectSpacecraft(item.id)}>
+            <span><strong>{item.name}</strong><small>Horizons {item.id}{item.cospar_id ? ` · ${item.cospar_id}` : ''}</small></span>
+            <ChevronRight size={15} aria-hidden="true"/>
+          </button></li>)}
+        </ul>}
+      <p className="metadata-credit">Spacecraft inside {name}’s sphere of influence, from the JPL Horizons registry.</p>
+    </section>
+  </>
+}
