@@ -155,7 +155,7 @@ export function useFarView(options: FarViewOptions) {
         if (!frame || !position) return
         const range = farTarget.kind === 'preset' ? presetRanges[farTarget.preset]
           : farTarget.kind === 'planet' ? planetViewRange(farTarget.planet)
-          : farTarget.kind === 'deep' && deepScene.localViewRange(farTarget.id) ? deepScene.localViewRange(farTarget.id)!
+          : farTarget.kind === 'deep' && deepScene.localViewRange(farTarget.id, now) ? deepScene.localViewRange(farTarget.id, now)!
           : Math.min(2e14, Math.max(2e10, 0.35 * Math.hypot(...position) * 1000))
         frameKindRef.current = 'inertial'
         // Rovers and landers are seen from straight above their site, so the planet never hides them.

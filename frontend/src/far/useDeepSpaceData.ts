@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { API } from '../api'
 import { isDeepTarget, type FarTarget } from '../lagrange'
 import {
-  toHelioSeries, toLocalOrbit,
+  toFlybys, toHelioSeries, toLocalOrbit, type FlybysResponse,
   type DeepList, type LocalOrbit, type LocalTrajectoryResponse, type DeepTrajectoryResponse, type HelioSeries, type PlanetOrbitsResponse, type PlanetsResponse,
 } from '../deepSpace'
 
@@ -119,9 +119,35 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   /** True while a planet orbiter's fine samples are still loading for the first time. */
   const deepLocalPending = Boolean(orbiterPlanet) && !localLoaded && deepLocalFailed !== deepSelectedId
 
+  // Cruise spacecraft get fine planet-centred samples for close passes by planets, per 120-day block.
+  const [flybys, setFlybys] = useState<{ id: number; block: number; list: LocalOrbit[] } | null>(null)
+  const cruising = deepList?.spacecraft.find((item) => item.id === deepSelectedId)?.classification === 'deep-space'
+  useEffect(() => {
+    if (deepSelectedId === null || !cruising || (flybys?.id === deepSelectedId && flybys.block === deepBlock)) return
+    const controller = new AbortController()
+    const id = deepSelectedId
+    const block = deepBlock
+    const at = new Date((block + 0.5) * 120 * 86_400_000).toISOString()
+    void (async () => {
+      try {
+        const response = await fetch(`${API}/deep-space/spacecraft/${id}/flybys?at=${at}`, { signal: controller.signal })
+        if (!response.ok) throw new Error(String(response.status))
+        const data = await response.json() as FlybysResponse
+        if (!controller.signal.aborted) setFlybys({ id, block, list: toFlybys(data) })
+      } catch {
+        // Without flyby samples the daily path is still shown.
+        if (!controller.signal.aborted) setFlybys({ id, block, list: [] })
+      }
+    })()
+    return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepSelectedId, cruising, deepBlock, serverEpoch])
+  // During a pass the spacecraft is drawn around the planet, like a planet orbiter.
+  const flyby = flybys?.id === deepSelectedId ? flybys.list.find((item) => now >= item.start && now <= item.end) ?? null : null
+
   return {
     setDeepWanted, deepList, deepListError, deepTrajectories, deepPlanets, planetOrbits, deepDataError, deepBlock, deepSelectedId,
-    deepLocal: localLoaded, deepLocalPending,
+    deepLocal: localLoaded ?? flyby, deepLocalPending,
   }
 }
 

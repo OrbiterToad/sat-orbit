@@ -55,6 +55,8 @@ export const planetName = (key: string) => `${key.charAt(0).toUpperCase()}${key.
 
 /** Camera range (m) that frames a planet, with its rings, when flying to it. */
 export function planetViewRange(key: string) {
+  // Earth is the Cesium globe, not one of these bodies; flybys of it still need a sensible range.
+  if (key === 'earth') return 6371 * 4 * 1000
   const body = PLANET_BODIES[key]
   if (!body) return 2e10
   return Math.max(body.radii[0] * 4, (body.ring?.outer ?? 0) * 2.8) * 1000
