@@ -5,6 +5,7 @@ import {
 } from 'cesium'
 import { createFarPath, type FarPath } from './farPath'
 import { PlanetBodies, planetViewRange } from './far/planetBodies'
+import { orbitLine } from './far/orbitLine'
 import type { CameraFrame } from './lagrange'
 
 export const AU_KM = 149_597_870.7
@@ -155,7 +156,7 @@ export class DeepSpaceScene {
   private readonly frame: CameraFrame = { rotation: new Matrix3(), origin: new Cartesian3() }
   private readonly modelMatrix = new Matrix4()
   private data: DeepSceneData = { list: [], trajectories: new Map(), planets: {}, orbits: {}, selectedId: null, local: null, showPlanetOrbits: true }
-  private orbitLines: { key: string; line: Polyline; color: Color }[] = []
+  private orbitLines: { key: string; line: Polyline; color: Color; samples: number[][]; builtAt: number | null }[] = []
   private moving: { series: HelioSeries; point: PointPrimitive; label: Label }[] = []
   private planetMarkers: { key: string; point: PointPrimitive; label: Label; color: Color }[] = []
   private readonly bodies: PlanetBodies
@@ -204,9 +205,9 @@ export class DeepSpaceScene {
     if (data.showPlanetOrbits) {
       for (const [key, orbit] of Object.entries(data.orbits)) {
         const color = Color.fromCssColorString(planetColors[key] ?? '#9aa7b5')
-        const positions = orbit.positions_km.map((km) => kmToCartesian(km))
-        positions.push(positions[0])
-        this.orbitLines.push({ key, color, line: this.lines.add({ positions, width: 1, material: Material.fromType('Color', { color: color.withAlpha(0) }) }) })
+        const positions = [...orbit.positions_km, orbit.positions_km[0]].map((km) => kmToCartesian(km))
+        const line = this.lines.add({ positions, width: 1, material: Material.fromType('Color', { color: color.withAlpha(0) }) })
+        this.orbitLines.push({ key, color, line, samples: orbit.positions_km, builtAt: null })
       }
     }
     for (const [key, planet] of Object.entries(data.planets)) {
@@ -265,10 +266,15 @@ export class DeepSpaceScene {
     // Close up, each planet's dot hands over to its 3D globe.
     const positions = Object.fromEntries(this.planetMarkers.map(({ key }) => [key, this.planetAt(key, time)]))
     const radii = this.bodies.update(time, frame.rotation, frame.origin, positions)
-    for (const { key, line, color } of this.orbitLines) {
-      // The orbit is drawn as ~360 straight chords, which pass up to ~9,000 km (Mars) from the true path, so
-      // close to a planet the line would miss its globe. Fade it out once the globe is clearly visible.
-      const near = 1 - smoothstep(6, 15, radii[key] ?? 0)
+    for (const orbit of this.orbitLines) {
+      const { key, line, color } = orbit
+      // Redraw the stretch near the planet from its own samples (see orbitLine) as the time moves on.
+      if (orbit.builtAt === null || Math.abs(time - orbit.builtAt) > 86_400_000) {
+        line.positions = orbitLine(key, orbit.samples, this.data.planets[key]?.series, time).map((km) => kmToCartesian(km))
+        orbit.builtAt = time
+      }
+      // Very close up the hourly line still shows its corners, and the globe says where the planet is.
+      const near = 1 - smoothstep(30, 80, radii[key] ?? 0)
       const alpha = (innerPlanets.has(key) ? inner : outer) * 0.45 * near
       line.show = alpha > 0.01
       line.material.uniforms.color = color.withAlpha(alpha)
