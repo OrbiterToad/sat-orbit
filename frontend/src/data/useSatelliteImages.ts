@@ -8,11 +8,13 @@ async function fetchImageResult<T>(url: string, signal: AbortSignal): Promise<T>
 }
 
 /** Spacecraft photos and imagery, loaded only on request and reset when the selection changes. */
-export function useSatelliteImages({ selectedId, dataSource, farImageId, imageryDate }: {
+export function useSatelliteImages({ selectedId, dataSource, farImageId, siteName, imageryDate }: {
   selectedId: number
   dataSource: string
   /** A far spacecraft whose images replace the Earth satellite's. */
   farImageId: number | null
+  /** A landing site (lander or rover) whose images replace the Earth satellite's. */
+  siteName: string | null
   imageryDate: string
 }) {
   const imageRequestRef = useRef<AbortController | null>(null)
@@ -27,7 +29,7 @@ export function useSatelliteImages({ selectedId, dataSource, farImageId, imagery
     setImagesLoading(false)
     setImagesError('')
     return () => imageRequestRef.current?.abort()
-  }, [selectedId, dataSource, farImageId])
+  }, [selectedId, dataSource, farImageId, siteName])
 
   const loadImages = () => {
     imageRequestRef.current?.abort()
@@ -39,7 +41,9 @@ export function useSatelliteImages({ selectedId, dataSource, farImageId, imagery
     setImagesError('')
     setSatelliteImages(null)
     const at = encodeURIComponent(`${imageryDate}T23:59:59Z`)
-    const url = farImageId != null ? `${API}/far/spacecraft/${farImageId}/images` : `${API}/satellites/${selectedId}/images?source=${dataSource}&at=${at}`
+    const url = siteName != null ? `${API}/far/sites/images?name=${encodeURIComponent(siteName)}`
+      : farImageId != null ? `${API}/far/spacecraft/${farImageId}/images`
+        : `${API}/satellites/${selectedId}/images?source=${dataSource}&at=${at}`
     void fetchImageResult<SatelliteImages>(url, signal)
       .then((result) => { if (!signal.aborted) setSatelliteImages(result) })
       .catch(() => { if (!signal.aborted) setImagesError('Image sources are unavailable. Reload images to try again.') })
