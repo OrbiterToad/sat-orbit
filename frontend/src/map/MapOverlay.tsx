@@ -53,13 +53,12 @@ export function MapOverlay(props: MapOverlayProps) {
   const { mapError, mapLoading } = globe
   const viewer = () => globe.viewerRef.current
   return <>
-    <div ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
+    <div key={markerLabel} ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
       <span className="spacecraft-marker-icon"><Satellite size={14}/></span>
       <span className="spacecraft-marker-label">{markerLabel}</span>
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
     {isLagrangeTarget(farTarget) && <div className="frame-label" role="status">Sun–Earth rotating view <span>Turns with the Sun–Earth line · the Sun lies beyond L1</span></div>}
-    {inertialView && <div className="frame-label" role="status">Sun-centred view <span>Fixed to the stars · real distances, markers enlarged</span></div>}
     {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> Click the map or press Enter to pick its center</div>}
     <div className="map-toolbar" role="group" aria-label="Map controls">
       <div className="map-controls map-view-controls">
@@ -106,7 +105,7 @@ export function MapOverlay(props: MapOverlayProps) {
         </div>
         <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
       </div>
-      <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
+      <div className="coordinates">{position ? `${Math.abs(position.latitude).toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
     </div>
   </>
 }
