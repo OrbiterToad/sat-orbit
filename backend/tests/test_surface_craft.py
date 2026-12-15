@@ -34,3 +34,15 @@ def test_fixed_site_has_zero_ground_speed_and_round_trips():
     assert abs(result["latitude_deg"] + 14.57) < 1e-3
     assert abs(result["longitude_deg"] - 175.47) < 1e-3
     assert result["ground_speed_km_h"] < 1e-3
+
+
+def test_mars_pole_and_prime_meridian_match_horizons():
+    """Live check 2026-12-15: Horizons' Spirit site came out 1.6° too far east with the 2015 constant terms and
+    UTC days. With IAU 2009 Mars and TDB days it lands on the published landing site, 175.4785° E."""
+    from math import asin, atan2, degrees
+
+    at = datetime(2000, 1, 1, 12, tzinfo=timezone.utc)
+    z = surface_craft.body_to_icrf("mars", at)[:, 2]
+    assert abs(degrees(asin(z[2])) - 52.8865) < 0.01
+    assert abs(degrees(atan2(z[1], z[0])) % 360 - 317.68143) < 0.01
+    assert surface_craft.TDB_MINUS_UTC_SECONDS == 69.184
