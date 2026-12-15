@@ -6,15 +6,19 @@ import {
 } from './satelliteSearch'
 import { SearchMatch } from './SearchMatch'
 import { formatDistance, type FarTarget, type LagrangeList } from './lagrange'
-import { deepGroupLabel, formatAu, type DeepList } from './deepSpace'
-// L1, L2 and DS (deep space) sit with the Earth orbit classes, so one filter covers every region.
-const orbitClasses = ['LEO', 'MEO', 'GEO', 'HEO', 'L1', 'L2', 'DS']
-const orbitClassTitles: Record<string, string> = { L1: 'Sun–Earth L1', L2: 'Sun–Earth L2', DS: 'Deep space' }
+import { deepGroupLabel, formatAu, type DeepList, type SurfaceKind } from './deepSpace'
+import { SurfaceIcon } from './far/SurfaceIcons'
+// L1, L2, DS (deep space) and RV (rovers and landers on other planets) sit with the Earth orbit classes,
+// so one filter covers every region.
+const orbitClasses = ['LEO', 'MEO', 'GEO', 'HEO', 'L1', 'L2', 'DS', 'RV']
+const orbitClassTitles: Record<string, string> = {
+  L1: 'Sun–Earth L1', L2: 'Sun–Earth L2', DS: 'Deep space', RV: 'Rovers and landers on other planets',
+}
 const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
 const isPayload = (satellite: Satellite) => !satellite.object_kind || satellite.object_kind === 'payload'
 const catalogueViews = ['All', 'Featured', 'Favorites'] as const
-type FarRow = Satellite & { far: { target: FarTarget; label: string; detail: string } }
+type FarRow = Satellite & { far: { target: FarTarget; label: string; detail: string; surface?: SurfaceKind | null } }
 const isFar = (satellite: Satellite): satellite is FarRow => 'far' in satellite
 
 type CatalogueProps = {
@@ -51,8 +55,9 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         detail: item.reference_distance_km != null ? `${formatDistance(item.reference_distance_km)} from ${item.classification}` : '' },
     })),
     ...(deep?.spacecraft ?? []).map((item) => ({
-      id: item.id, norad_id: item.id, name: item.name, category: 'DS', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
-      far: { target: { kind: 'deep', id: item.id } as FarTarget, label: deepGroupLabel(item.classification),
+      id: item.id, norad_id: item.id, name: item.name, category: item.surface ? 'RV' : 'DS', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
+      far: { target: { kind: 'deep', id: item.id } as FarTarget, surface: item.surface,
+        label: deepGroupLabel(item.classification, item.surface),
         detail: item.distance_from_earth_km != null ? `${formatAu(item.distance_from_earth_km)} from Earth` : '' },
     })),
   ]
@@ -67,7 +72,8 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const allRows: Satellite[] = [...payloads, ...farRows]
   const availableClasses = orbitClasses.filter((item) => allRows.some((satellite) => satellite.category === item))
   const activeCategory = availableClasses.includes(category) ? category : 'ALL'
-  const farCategory = activeCategory === 'L1' || activeCategory === 'L2' || activeCategory === 'DS'
+  const deepCategory = activeCategory === 'DS' || activeCategory === 'RV'
+  const farCategory = activeCategory === 'L1' || activeCategory === 'L2' || deepCategory
   const scopedSatellites = view === 'Featured'
     ? [...featuredSatellites.keys()].flatMap((id) => allRows.filter((satellite) => satellite.id === id))
     : view === 'Favorites' ? allRows.filter((satellite) => favorites.has(satellite.id)) : allRows
@@ -79,8 +85,8 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     query,
   )
   const hasFilters = view !== 'All' || activeCategory !== 'ALL' || activeTag !== 'ALL' || activeMission !== 'ALL'
-  const farList = activeCategory === 'DS' ? deep : farCategory ? lagrange : null
-  const farError = activeCategory === 'DS' ? deepError : farCategory ? lagrangeError : ''
+  const farList = deepCategory ? deep : farCategory ? lagrange : null
+  const farError = deepCategory ? deepError : farCategory ? lagrangeError : ''
   const farStatus = !farCategory ? '' : farError || (!farList ? 'Loading far-away spacecraft…' : farList.status === 'discovering'
     ? `Discovering spacecraft in JPL Horizons…${farList.progress?.total ? ` ${farList.progress.checked} of ${farList.progress.total} checked.` : ''}` : '')
   const message = loading ? 'Loading satellites…' : error ||
@@ -166,7 +172,9 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
               <strong className="satellite-name" title={satellite.name}><SearchMatch text={satellite.name} query={query}/></strong>
               <small className="satellite-row-details">
                 <span className="satellite-id">Horizons {satellite.id}</span>
-                <span className="far-label">{satellite.far.label}</span>
+                <span className="far-label">
+                  {satellite.far.surface && <SurfaceIcon kind={satellite.far.surface} size={12}/>}{satellite.far.label}
+                </span>
                 {satellite.far.detail && <span>{satellite.far.detail}</span>}
               </small>
             </button>

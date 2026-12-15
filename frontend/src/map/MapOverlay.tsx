@@ -1,4 +1,6 @@
 import type { RefObject } from 'react'
+import type { SurfaceKind } from '../deepSpace'
+import { SurfaceIcon } from '../far/SurfaceIcons'
 import { Crosshair, LocateFixed, MapPin, Satellite, ZoomIn, ZoomOut } from 'lucide-react'
 import { orbitColors } from '../orbitPath'
 import { isLagrangeTarget, type FarTarget } from '../lagrange'
@@ -12,6 +14,8 @@ import { stationColors, stationPinImage } from './stationMarkers'
 type MapOverlayProps = {
   globe: Globe
   markerRef: RefObject<HTMLDivElement>
+  /** Rovers and landers get their own marker icon. */
+  markerSurface?: SurfaceKind | null
   markerLabel: string
   pickingStationLocation: boolean
   farTarget: FarTarget | null
@@ -47,7 +51,7 @@ type MapOverlayProps = {
 /** Everything drawn over the globe once it is running: the spacecraft marker, map toolbar, legend and map status. */
 export function MapOverlay(props: MapOverlayProps) {
   const {
-    globe, markerRef, markerLabel, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
+    globe, markerRef, markerSurface, markerLabel, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
     use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap,
     orbitMessage, orbitError, position,
@@ -56,7 +60,7 @@ export function MapOverlay(props: MapOverlayProps) {
   const viewer = () => globe.viewerRef.current
   return <>
     <div key={markerLabel} ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
-      <span className="spacecraft-marker-icon"><Satellite size={14}/></span>
+      <span className="spacecraft-marker-icon">{markerSurface ? <SurfaceIcon kind={markerSurface} size={14}/> : <Satellite size={14}/>}</span>
       <span className="spacecraft-marker-label">{markerLabel}</span>
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}

@@ -263,7 +263,7 @@ export default function App() {
           onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
         {!showStartup && selectionLoading && <SelectionLoading key={selectionLoading.key} name={selectionLoading.name}
           steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
-        {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker}
+        {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerSurface={far.deepSpacecraft?.surface}
           markerLabel={far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? selectedName}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}
           inertialView={inertialView} farView={farView} autoInertial={autoInertial}

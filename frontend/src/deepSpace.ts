@@ -4,7 +4,7 @@ import {
   type Label, type PointPrimitive, type Polyline, type Scene,
 } from 'cesium'
 import { createFarPath, type FarPath } from './farPath'
-import { PlanetBodies, planetViewRange } from './far/planetBodies'
+import { PLANET_BODIES, PlanetBodies, bodyFixedToEcliptic, planetName, planetViewRange } from './far/planetBodies'
 import { orbitLine } from './far/orbitLine'
 import type { CameraFrame } from './lagrange'
 
@@ -18,7 +18,10 @@ export type DeepSpacecraft = {
   aliases: string
   classification: string
   distance_from_earth_km?: number
+  /** Set for rovers and landers, which sit on their planet's surface rather than orbit it. */
+  surface?: SurfaceKind | null
 }
+export type SurfaceKind = 'rover' | 'lander'
 export type DeepList = {
   status: 'ready' | 'discovering' | 'refreshing'
   discovered_at: string | null
@@ -27,17 +30,30 @@ export type DeepList = {
 }
 type SeriesResponse = { times: string[]; positions_km: number[][]; velocities_km_s: number[][] }
 export type DeepTrajectoryResponse = SeriesResponse & { id: number; fetched_at: string; cache_stale: boolean }
-export type LocalTrajectoryResponse = SeriesResponse & {
+type OrbitTrajectoryResponse = SeriesResponse & {
   id: number; planet: string; start: string; end: string; step_seconds: number; period_seconds: number | null
   fetched_at: string; cache_stale: boolean
 }
-/** A planet orbiter's path relative to its planet's centre (ecliptic J2000, km), finely sampled. */
-export type LocalOrbit = { id: number; planet: string; series: HelioSeries; periodSeconds: number | null; start: number; end: number }
+/** A rover or lander's fixed spot on its planet, in body-fixed km (x towards the prime meridian, z north). */
+type SurfaceResponse = { id: number; planet: string; surface: SurfaceKind; start: string; end: string; body_fixed_km: number[] }
+export type LocalTrajectoryResponse = OrbitTrajectoryResponse | SurfaceResponse
+/**
+ * A planet orbiter's path relative to its planet's centre (ecliptic J2000, km), finely sampled;
+ * or, for a rover or lander, its body-fixed site, which turns with the planet.
+ */
+export type LocalOrbit = {
+  id: number; planet: string; series: HelioSeries; periodSeconds: number | null; start: number; end: number; site: number[] | null
+}
 
-export const toLocalOrbit = (data: LocalTrajectoryResponse): LocalOrbit => ({
-  id: data.id, planet: data.planet, series: toHelioSeries(data), periodSeconds: data.period_seconds,
-  start: Date.parse(data.start), end: Date.parse(data.end),
-})
+export const toLocalOrbit = (data: LocalTrajectoryResponse): LocalOrbit => 'body_fixed_km' in data
+  ? {
+    id: data.id, planet: data.planet, series: { times: [], positions: [], velocities: [] }, periodSeconds: null,
+    start: Date.parse(data.start), end: Date.parse(data.end), site: data.body_fixed_km,
+  }
+  : {
+    id: data.id, planet: data.planet, series: toHelioSeries(data), periodSeconds: data.period_seconds,
+    start: Date.parse(data.start), end: Date.parse(data.end), site: null,
+  }
 
 export type PlanetsResponse = { fetched_at: string; planets: Record<string, SeriesResponse & { name: string }> }
 export type PlanetOrbitsResponse = { orbits: Record<string, { name: string; positions_km: number[][] }> }
@@ -106,6 +122,10 @@ export function inertialFrame(time: number, earthKm: number[], result: CameraFra
 
 const scratchPlanet = new Cartesian3()
 const scratchTranslation = new Matrix4()
+const scratchCenter = new Cartesian3()
+const scratchCraft = new Cartesian3()
+const scratchDirection = new Cartesian3()
+const scratchOffset = new Cartesian3()
 const kmToCartesian = (km: number[], result = new Cartesian3()) => Cartesian3.fromElements(km[0] * 1000, km[1] * 1000, km[2] * 1000, result)
 
 const planetColors: Record<string, string> = {
@@ -226,7 +246,8 @@ export class DeepSpaceScene {
       const selected = spacecraft.id === data.selectedId
       const id = { deepId: spacecraft.id }
       // A planet orbiter's path is drawn around its planet instead, from the fine local samples (see update).
-      if (selected && this.localOrbit) continue
+      // Rovers and landers have no path: they sit still on the turning planet.
+      if (selected && (this.localOrbit || spacecraft.surface)) continue
       if (selected) {
         const path = createFarPath(this.scene, this.lines, series.times, (time) => interpolateHelio(series, time), this.modelMatrix)
         path.show = this.lines.show
@@ -311,7 +332,7 @@ export class DeepSpaceScene {
   /** Moves the planet orbiter's path with its planet and redraws it around the current time when needed. */
   private updateLocalPath(time: number) {
     const orbit = this.localOrbit
-    if (!orbit) return
+    if (!orbit || orbit.site) return
     const planet = this.planetAt(orbit.planet, time)
     if (!planet) return
     Matrix4.multiply(this.modelMatrix, Matrix4.fromTranslation(kmToCartesian(planet, scratchPlanet), scratchTranslation), this.localMatrix)
@@ -335,8 +356,38 @@ export class DeepSpaceScene {
   /** Camera range (m) that frames the selected planet orbiter's whole orbit, or null when not loaded. */
   localViewRange(id: number) {
     if (this.localOrbit?.id !== id) return null
+    if (this.localOrbit.site) return planetViewRange(this.localOrbit.planet) * 0.9
     const farthest = Math.max(...this.localOrbit.series.positions.map(([x, y, z]) => Math.hypot(x, y, z)))
     return Math.max(planetViewRange(this.localOrbit.planet) * 1.2, 3 * farthest * 1000)
+  }
+
+  /** For a rover or lander, the outward direction of its site (ecliptic axes), to look down on it from above. */
+  surfaceView(id: number, time: number) {
+    const orbit = this.localOrbit
+    return orbit?.id === id && orbit.site ? bodyFixedToEcliptic(orbit.planet, time, orbit.site) : null
+  }
+
+  /** The planet's name when it hides the selected planet orbiter, rover or lander from `camera` (world m). */
+  hiddenBehindPlanet(camera: Cartesian3, time: number) {
+    const orbit = this.localOrbit
+    const body = orbit && PLANET_BODIES[orbit.planet]
+    const planet = orbit && this.planetAt(orbit.planet, time)
+    const craft = orbit && this.positionOf(orbit.id, time)
+    if (!orbit || !body || !planet || !craft) return null
+    const center = Matrix4.multiplyByPoint(this.modelMatrix, kmToCartesian(planet, scratchCenter), scratchCenter)
+    const target = Matrix4.multiplyByPoint(this.modelMatrix, kmToCartesian(craft, scratchCraft), scratchCraft)
+    // Slightly inside the polar radius, so a craft on the surface doesn't hide itself.
+    const radius = body.radii[1] * 1000 * 0.98
+    const direction = Cartesian3.subtract(target, camera, scratchDirection)
+    const length = Cartesian3.magnitude(direction)
+    if (!length) return null
+    Cartesian3.divideByScalar(direction, length, direction)
+    const offset = Cartesian3.subtract(camera, center, scratchOffset)
+    const b = Cartesian3.dot(offset, direction)
+    const disc = b * b - (Cartesian3.magnitudeSquared(offset) - radius * radius)
+    if (disc < 0) return null
+    const near = -b - Math.sqrt(disc)
+    return near > 0 && near < length ? planetName(orbit.planet) : null
   }
 
   /** World (Earth-fixed, m) position of the selected spacecraft at `time`, after `update`. */
@@ -345,12 +396,15 @@ export class DeepSpaceScene {
     return position ? Matrix4.multiplyByPoint(this.modelMatrix, kmToCartesian(position, result), result) : null
   }
 
-  /** Heliocentric position (km): its planet plus the fine local samples for a planet orbiter, else the daily samples. */
+  /**
+   * Heliocentric position (km): its planet plus the fine local samples for a planet orbiter, or plus its
+   * turning surface site for a rover or lander, else the daily samples.
+   */
   positionOf(id: number, time: number) {
     const orbit = this.localOrbit
     if (orbit?.id === id) {
       const planet = this.planetAt(orbit.planet, time)
-      const local = interpolateHelio(orbit.series, time)
+      const local = orbit.site ? bodyFixedToEcliptic(orbit.planet, time, orbit.site) : interpolateHelio(orbit.series, time)
       if (planet && local) return [planet[0] + local[0], planet[1] + local[1], planet[2] + local[2]]
     }
     const series = this.data.trajectories.get(id)
@@ -383,8 +437,9 @@ export function formatLightTime(seconds: number) {
   return `${(seconds / 60).toFixed(1)} light-minutes`
 }
 
-export function deepGroupLabel(classification: string) {
+export function deepGroupLabel(classification: string, surface?: SurfaceKind | null) {
   if (classification === 'deep-space') return 'Deep space'
   const planet = classification.split(':')[1] ?? ''
-  return `At ${planet.charAt(0).toUpperCase()}${planet.slice(1)}`
+  const name = `${planet.charAt(0).toUpperCase()}${planet.slice(1)}`
+  return surface ? `${surface === 'rover' ? 'Rover' : 'Lander'} on ${name}` : `At ${name}`
 }
