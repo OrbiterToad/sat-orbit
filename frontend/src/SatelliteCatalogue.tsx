@@ -5,10 +5,10 @@ import {
   type MissionCollection, type OrbitTag, type Satellite,
 } from './satelliteSearch'
 import { SearchMatch } from './SearchMatch'
-import { formatDistance, type FarTarget, type LagrangeList } from './lagrange'
-import { deepGroupLabel, formatAu, type DeepList, type SurfaceKind } from './deepSpace'
+import type { FarTarget, LagrangeList } from './lagrange'
+import { deepGroupLabel, type DeepList, type SurfaceKind } from './deepSpace'
 import { SurfaceIcon } from './far/SurfaceIcons'
-import { formatSignalDelay, signalSeconds } from './SignalDelay'
+import { deepRowDetail, lagrangeRowDetail } from './far/farRowDetail'
 // L1, L2, DS (deep space) and RV (rovers and landers on other planets) sit with the Earth orbit classes,
 // so one filter covers every region.
 const orbitClasses = ['LEO', 'MEO', 'GEO', 'HEO', 'L1', 'L2', 'DS', 'RV']
@@ -37,11 +37,13 @@ type CatalogueProps = {
   deep: DeepList | null
   deepError: string
   onSelectFar: (target: FarTarget) => void
+  /** Live distance line for the selected far spacecraft, matching its details panel. */
+  selectedFarDetail?: string
 }
 
 export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   satellites, loading, error, notice, selectedId, favoriteIds, onSelect, onFavorite,
-  lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar,
+  lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar, selectedFarDetail,
 }: CatalogueProps) {
   const [view, setView] = useState<(typeof catalogueViews)[number]>('All')
   const [query, setQuery] = useState('')
@@ -53,16 +55,16 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     ...(lagrange?.spacecraft ?? []).map((item) => ({
       id: item.id, norad_id: item.id, name: item.name, category: item.classification, tle_epoch: '', tle_age_hours: 0, tle_stale: false,
       far: { target: { kind: 'spacecraft', id: item.id } as FarTarget, label: `Sun–Earth ${item.classification}`,
-        detail: item.reference_distance_km != null ? `${formatDistance(item.reference_distance_km)} from ${item.classification}` : '' },
+        detail: item.reference_distance_km != null ? lagrangeRowDetail(item.reference_distance_km, item.classification) : '' },
     })),
     ...(deep?.spacecraft ?? []).map((item) => ({
       id: item.id, norad_id: item.id, name: item.name, category: item.surface ? 'RV' : 'DS', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
       far: { target: { kind: 'deep', id: item.id } as FarTarget, surface: item.surface,
         label: deepGroupLabel(item.classification, item.surface),
-        detail: item.distance_from_earth_km != null
-          ? `${formatAu(item.distance_from_earth_km)} · signal ${formatSignalDelay(signalSeconds(item.distance_from_earth_km))}` : '' },
+        detail: item.distance_from_earth_km != null ? deepRowDetail(item.distance_from_earth_km) : '' },
     })),
-  ]
+  ].map((row) => selectedFarDetail && farTarget && 'id' in farTarget && farTarget.kind === row.far.target.kind && farTarget.id === row.id
+    ? { ...row, far: { ...row.far, detail: selectedFarDetail } } : row)
   const searchInput = useRef<HTMLInputElement>(null)
   const availableTags = orbitTags.filter((tag) => satellites.some((satellite) => satellite.orbit_tags?.includes(tag)))
   const activeTag = orbitTag !== 'ALL' && availableTags.includes(orbitTag) ? orbitTag : 'ALL'
