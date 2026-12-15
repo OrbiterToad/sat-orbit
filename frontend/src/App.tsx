@@ -37,6 +37,7 @@ import { ImagesTab } from './panels/ImagesTab'
 import { ObservationTab } from './panels/ObservationTab'
 import { PassAlertToasts } from './observation/PassAlerts'
 import { AboutTab } from './panels/AboutTab'
+import { SheetHandle } from './panels/SheetHandle'
 
 export default function App() {
   const [initialPreferences] = useState(loadPreferences)
@@ -64,6 +65,8 @@ export default function App() {
   const [rightTab, setRightTab] = useState<DetailTab>('object')
   const [globeOnly, setGlobeOnly] = useState(false)
   const [mobilePanel, setMobilePanel] = useState<'catalogue' | 'details' | null>(null)
+  const [sheetFull, setSheetFull] = useState(false)
+  const sheetHandle = (label: string) => <SheetHandle full={sheetFull} onFull={setSheetFull} onClose={() => setMobilePanel(null)} label={label}/>
   const [walkthroughOpen, setWalkthroughOpen] = useState(() => !walkthroughSeen())
   const [farTarget, setFarTarget] = useState<FarTarget | null>(() => sharedSatellite?.far ?? null)
   const [farFlight, setFarFlight] = useState(0)
@@ -238,7 +241,8 @@ export default function App() {
       onOpenSettings={() => settingsDialog.current?.showModal()}/>
     <section className="workspace">
       <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
-        className={`sidebar left-panel ${mobilePanel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
+        className={`sidebar left-panel ${mobilePanel === 'catalogue' ? 'mobile-panel-open' : ''} ${sheetFull ? 'sheet-full' : ''}`}>
+        {sheetHandle('catalogue')}
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogue.catalogNotice}
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
@@ -280,6 +284,7 @@ export default function App() {
           orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}
       </div>
       <DetailsPanel rightTab={rightTab} onTabChange={setRightTab} mobileOpen={mobilePanel === 'details'}
+        mobileFull={sheetFull} handle={sheetHandle('details')}
         header={<ObjectHeader selection={selection} farTarget={farTarget} far={far} currentTime={currentAnimationTime}/>}
         object={<ObjectTab selection={selection} farTarget={farTarget} onFarTarget={setFarTarget} far={far} lagrange={lagrange} deep={deep}
           simulationTime={simulationTime} positionError={positionError} discos={discos} serverEpoch={serverEpoch}/>}

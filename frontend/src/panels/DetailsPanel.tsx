@@ -25,10 +25,12 @@ export type SelectedSatellite = {
 }
 
 /** The right-hand panel: icon tabs, the pinned object header and the five tab panels. */
-export function DetailsPanel({ rightTab, onTabChange, mobileOpen, header, object, images, planets, observation, about }: {
+export function DetailsPanel({ rightTab, onTabChange, mobileOpen, mobileFull, handle, header, object, images, planets, observation, about }: {
   rightTab: DetailTab
   onTabChange: (tab: DetailTab) => void
   mobileOpen: boolean
+  mobileFull: boolean
+  handle: ReactNode
   /** Shown above the Selected object and Images tabs. */
   header: ReactNode
   object: ReactNode
@@ -52,7 +54,8 @@ export function DetailsPanel({ rightTab, onTabChange, mobileOpen, header, object
   }
 
   return <aside id="satellite-details" aria-label="Satellite details" tabIndex={-1}
-    className={`sidebar right-panel ${rightTab === 'images' ? 'imagery-panel' : ''} ${mobileOpen ? 'mobile-panel-open' : ''}`}>
+    className={`sidebar right-panel ${rightTab === 'images' ? 'imagery-panel' : ''} ${mobileOpen ? 'mobile-panel-open' : ''} ${mobileFull ? 'sheet-full' : ''}`}>
+    {handle}
     <div className="details-header">
       <nav className="detail-tabs" id="information-tabs" tabIndex={-1} role="tablist" aria-label="Information panels">
         {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => onTabChange(id)}><Icon size={17}/></button>)}
