@@ -8,6 +8,7 @@ import type { SelectedSatellite } from './DetailsPanel'
 import type { FarSelection } from '../far/useFarView'
 import type { FarTarget } from '../lagrange'
 import { FarSourceCard } from './FarSource'
+import { FarAboutCards, farAboutIntro } from './FarAbout'
 
 const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
   sample: 'Sample mode · Fixed SatNOGS elements',
@@ -38,7 +39,7 @@ export function AboutTab({ selection, farTarget, far, catalogue, onDataSource, o
   const lastCatalogueSync = dataSource !== 'sample' ? catalogueFreshness?.last_synced_at : null
   return <>
     <h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">{farTarget
-      ? 'Far spacecraft positions shown here come from JPL Horizons ephemerides, not live telemetry.'
+      ? farAboutIntro(far)
       : 'Satellite locations shown here are orbital predictions, not live GPS telemetry.'}</p>
     {farTarget ? <FarSourceCard farTarget={farTarget} far={far}/> : <section className="tle-card">
       <div className="tle-heading">
@@ -69,9 +70,11 @@ export function AboutTab({ selection, farTarget, far, catalogue, onDataSource, o
         </select>
       </label>
     </section>}
+    {farTarget ? <FarAboutCards far={far}/> : <>
     <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
     <section className="about-card"><h3>Marker scale and prediction limits</h3><p>The marker is sized for visibility on your screen. Its size and glow don’t represent the spacecraft’s dimensions or the uncertainty of its position. The ground track shows where the predicted path passes over Earth.</p><p>A TLE describes an orbit at a reference time called its epoch. Predictions tend to become less reliable farther from that time, and a maneuver after the epoch can shift the actual path. The app shows the TLE’s age and flags old elements. See <a href="https://ssd.jpl.nasa.gov/horizons/manual.html" target="_blank" rel="noreferrer">NASA JPL’s prediction guidance</a>.</p></section>
     <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Mission summaries come from Wikipedia. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> and <a href="https://commons.wikimedia.org/" target="_blank" rel="noreferrer">Wikimedia Commons</a> provide spacecraft and mission photos. NASA GIBS provides Earth-observation products for supported platforms. Image results load only when requested; TLE positions remain SGP4 predictions.</p></section>
+    </>}
     <section className="about-card"><h3>Map data</h3><p>The globe is drawn with <a href="https://cesium.com/platform/cesiumjs/" target="_blank" rel="noreferrer">CesiumJS</a>. Basemap © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, © <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>; offline fallback imagery from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>. Planet textures © <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a>, based on NASA mission data, used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> (resized and converted to WebP). Planet rotation follows the IAU WGCCRE 2015 report. Satellite imagery and country labels: Esri, Maxar, Earthstar Geographics, and the GIS User Community, via <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" target="_blank" rel="noreferrer">Esri World Imagery</a>.</p></section>
     <section className="about-card"><h3>New here?</h3><p>Take the quick tour of finding a satellite, moving around the globe and controlling time.</p>
       <button type="button" className="filter walkthrough-replay" onClick={onShowWalkthrough}>Show the walkthrough</button></section>
