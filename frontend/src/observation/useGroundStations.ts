@@ -75,6 +75,14 @@ export function useGroundStations({ initialStationId }: {
     setPickingStationLocation(picking)
   }
 
+  /** Saves a new observer location in this browser and makes it the active one. */
+  const addStation = ({ name, latitude, longitude }: { name: string; latitude: number; longitude: number }) => {
+    const station: GroundStation = { id: Math.max(0, ...groundStations.map((item) => item.id)) + 1, name: name.slice(0, 80), latitude, longitude, altitude_m: 0, min_elevation_deg: 10 }
+    updateStations([...groundStations, station].sort((a, b) => a.name.localeCompare(b.name)))
+    setGroundStationId(station.id)
+    return station
+  }
+
   const saveGroundStation = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setStationActionError('')
@@ -83,9 +91,8 @@ export function useGroundStations({ initialStationId }: {
       setStationActionError('Enter a name, a latitude from -90 to 90 and a longitude from -180 to 180.')
       return
     }
-    const station: GroundStation = { id: Math.max(0, ...groundStations.map((item) => item.id)) + 1, name: name.slice(0, 80), latitude, longitude, altitude_m: 0, min_elevation_deg: 10 }
-    updateStations([...groundStations, station].sort((a, b) => a.name.localeCompare(b.name)))
-    setGroundStationId(station.id); setStationName(''); setStationLatitude(''); setStationLongitude(''); setShowStationForm(false)
+    addStation({ name, latitude, longitude })
+    setStationName(''); setStationLatitude(''); setStationLongitude(''); setShowStationForm(false)
   }
 
   const deleteGroundStation = (stationId: number) => {
@@ -101,7 +108,7 @@ export function useGroundStations({ initialStationId }: {
     groundStations, activeGroundStation, activeStation, groundStationId, setGroundStationId, stationsLoading, stationsError, stationActionError,
     showStationForm, setShowStationForm, stationName, setStationName, stationLatitude, setStationLatitude, stationLongitude, setStationLongitude,
     pickingStationLocation, mapPickingRef, setPicking, pickStation, mapPickButton, stationNameInput,
-    saveGroundStation, deleteGroundStation,
+    addStation, saveGroundStation, deleteGroundStation,
   }
 }
 
