@@ -10,6 +10,7 @@ Guidance for coding agents (and humans) working in this repository. It describes
 
 ## Merging
 
+- When the work is complete and the required checks pass, explicitly recommend merging the PR in your final update. If the PR still needs work or verification, say what remains.
 - When the maintainer says "merge", merge the PR yourself with a **squash merge into `master`**. No need to ask again.
 
 ## Roadmap and issues

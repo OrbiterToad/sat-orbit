@@ -3,6 +3,7 @@ import { loadPreferences, savePreferences } from './preferences'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, setSatelliteLinkParams } from './SatelliteShare'
 import { StartupStatus, type StartupStep } from './StartupStatus'
+import { SelectionLoading, farLoadingSteps, satelliteLoadingSteps } from './SelectionLoading'
 import { loadLastSelection, saveLastSelection, useServerWakeUp } from './startup'
 import { featuredSatellites, satelliteDisplayName } from './satelliteSearch'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from './lagrange'
@@ -164,6 +165,17 @@ export default function App() {
   const showStartup = !startupFinished && !startupDismissed && !farTarget &&
     (startupSlow || startupFailed || server.state === 'waking')
 
+  // After the first load, picking another satellite or spacecraft shows its own short progress card.
+  const farLoadingName = far.deepSpacecraft?.name ?? far.farSpacecraft?.name
+  const selectionLoading = farTarget
+    ? farLoadingName && { key: JSON.stringify(farTarget), name: farLoadingName, steps: far.deepSpacecraft
+      ? farLoadingSteps(far.deepTrajectory?.window === String(deep.deepBlock), Boolean(deep.deepDataError))
+      : farLoadingSteps(far.farTrajectory?.window === String(lagrange.lagrangeBlock), Boolean(lagrange.lagrangeDataError)) }
+    : (startupFinished || startupDismissed) && { key: `${dataSource}:${selectedId}`, name: selectedName, steps: satelliteLoadingSteps({
+      positionReady: Boolean(selectedPosition), positionFailed: Boolean(positionError),
+      orbitReady: orbitTrack?.key === orbitKey, orbitFailed: Boolean(orbitError), detailsLoading: discos.discosLoading,
+    }) }
+
   useEffect(() => {
     const id = window.setTimeout(() => setStartupSlow(true), 2000)
     return () => window.clearTimeout(id)
@@ -247,6 +259,8 @@ export default function App() {
         {showStartup && <StartupStatus server={server.state} startedAt={server.startedAt} name={selectedName}
           catalogue={startupSteps.catalogue} position={startupSteps.position} orbit={startupSteps.orbit}
           onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
+        {!showStartup && selectionLoading && <SelectionLoading key={selectionLoading.key} name={selectionLoading.name}
+          steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
         {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker}
           markerLabel={far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? selectedName}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}

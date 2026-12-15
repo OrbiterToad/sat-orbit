@@ -101,7 +101,7 @@
 .status-message{margin:8px 0;color:#a5b1be;font:0.875rem/1.5 'DM Sans',sans-serif}
 .status-message-error{color:#f2a091}
 .status-message:empty{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.map-footer{position:absolute;inset:auto 19px 36px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'status coordinates' 'legend legend';align-items:center;gap:8px 12px;pointer-events:none}
+.map-footer{position:absolute;inset:auto 19px 10px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'status status' 'legend coordinates';align-items:end;gap:8px 12px;pointer-events:none}
 .map-status{grid-area:status}
 .map-footer{z-index:2}
 .map-legend{width:fit-content;padding:5px 8px;border:1px solid #324252;border-radius:5px;background:#0b121cf2;color:#e0e8f1}
@@ -117,10 +117,8 @@
 .globe-status button,.map-imagery-status button{background:#101822;color:#dce4ec;min-height:32px}
 .map-imagery-status{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
 .map-imagery-status button{pointer-events:auto}
-@media(max-width:1120px){
-  .map-footer{grid-template-areas:'status status' 'coordinates coordinates' 'legend legend'}
-  .coordinates{justify-self:start;align-self:center;text-align:left}
-}
+/* The map credits live in the About tab, so Cesium's own logo and credit bar are hidden. */
+.cesium-viewer-bottom{display:none}
 .map-status .status-message:not(:empty){display:table;margin:4px 0;padding:3px 7px;border-radius:3px;background:#0b111aeb}
 .pass-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pass-toolbar label{display:grid;gap:4px;min-width:0;color:#aab8c6;font-size:.75rem}
@@ -197,7 +195,7 @@
   .left-panel .panel-heading{margin-bottom:9px}
   .catalogue-orbits{margin-bottom:8px}
   .map-toolbar{right:10px;top:10px}
-  .map-footer{inset:auto 10px 36px;gap:4px 8px}
+  .map-footer{inset:auto 10px 8px;gap:4px 8px}
   .map-legend{gap:4px 7px;font-size:.6875rem}
 
   .timeline{height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:6px 8px max(8px,env(safe-area-inset-bottom))}
@@ -249,3 +247,25 @@
 .startup-retry{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin-top:12px;background:#101822;color:#dce4ec}
 @media(max-width:879px){.startup-status{top:96px;left:16px}}
 @media(prefers-reduced-motion:reduce){.startup-spinner{animation:none}.startup-progress span{transition:none}}
+.pass-sky{margin:8px 0 0;display:grid;grid-template-columns:104px 1fr;align-items:center;gap:10px}
+.pass-sky svg{width:104px;height:104px;display:block;overflow:visible}
+.pass-sky text{fill:#8796a6;font:8px 'DM Mono',monospace}
+.pass-sky .pass-sky-north{fill:#d9ef91}
+.pass-sky-horizon{fill:#0d151e;stroke:#3a4757;stroke-width:1}
+.pass-sky-ring{fill:none;stroke:#26313d;stroke-width:.75}
+.pass-sky-path{fill:none;stroke:#d8fa68;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pass-sky-arrow{fill:#d8fa68}
+.pass-sky-rise{fill:#0d151e;stroke:#d8fa68;stroke-width:1.5}
+.pass-sky-peak{fill:#d8fa68}
+.pass-sky-now{fill:#fff;stroke:#d8fa68;stroke-width:1.5}
+.pass-sky figcaption{display:grid;gap:3px;color:#aab8c6;font:.75rem/1.45 'DM Sans',sans-serif}
+.pass-sky figcaption b{color:#e7edf7;font-weight:600}
+.pass-sky-live{color:#d9ef91}
+.selection-loading{position:absolute;z-index:3;top:20px;left:20px;width:min(280px,calc(100% - 32px));padding:11px 13px 12px;border:1px solid #2d3a47;border-radius:8px;background:#0b121cf0;box-shadow:0 10px 30px #0007;color:#dce5ee;pointer-events:none}
+.selection-loading-head{display:flex;align-items:center;gap:8px;margin-bottom:9px;font:600 .875rem/1.35 'Space Grotesk',sans-serif;color:#eef3f8}
+.selection-loading-head svg{flex:none;color:#d8fa68}
+.selection-loading-head strong{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.selection-loading-count{flex:none;color:#7d8b9b;font:.75rem/1 'DM Mono',monospace;font-variant-numeric:tabular-nums}
+.selection-loading ol{display:flex;flex-wrap:wrap;gap:4px 12px;margin:9px 0 0;padding:0;list-style:none}
+.selection-loading .startup-step svg{width:13px}
+@media(max-width:879px){.selection-loading{top:96px;left:16px}.selection-loading~.frame-label{visibility:hidden}}
