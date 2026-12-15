@@ -25,13 +25,14 @@ export function PlanetsTab({ farTarget, onFarTarget, onSelectSpacecraft, deep, s
       {Object.keys(PLANET_BODIES).map((key) => <button key={key} type="button" className="filter" aria-pressed={selected === key}
         onClick={() => onFarTarget({ kind: 'planet', planet: key })}>{planetName(key)}</button>)}
     </div>
-    {selected ? <PlanetDetails planet={selected} deep={deep} simulationTime={simulationTime} onSelectSpacecraft={onSelectSpacecraft}/>
+    {selected ? <PlanetDetails planet={selected} deep={deep} simulationTime={simulationTime} onSelectSpacecraft={onSelectSpacecraft} onFarTarget={onFarTarget}/>
       : <p className="data-empty">No planet selected.</p>}
   </>
 }
 
-function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft }: {
+function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFarTarget }: {
   planet: string
+  onFarTarget: (target: FarTarget) => void
   deep: DeepSpaceData
   simulationTime: Date
   onSelectSpacecraft: (id: number) => void
@@ -99,7 +100,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft }: {
         : list(spacecraft)}
       <p className="metadata-credit">Spacecraft inside {name}’s sphere of influence, from the JPL Horizons registry.</p>
     </section>
-    <SurfaceSites body={planet} name={name}/>
+    <SurfaceSites body={planet} name={name} onSelect={onFarTarget}/>
     {surface.length > 0 && <section aria-labelledby="planet-surface-heading">
       <h3 id="planet-surface-heading" className="section-label details-label">Rovers and landers on {name} <span>{surface.length}</span></h3>
       {list(surface)}
