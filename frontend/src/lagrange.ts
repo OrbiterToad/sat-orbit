@@ -46,10 +46,12 @@ export type FarTarget =
   | { kind: 'deep'; id: number }
   | { kind: 'preset'; preset: 'inner' | 'outer' | 'heliosphere' }
   | { kind: 'planet'; planet: string }
+  /** A lander or rover at a fixed landing site (see far/surfaceSites), by its siteId. */
+  | { kind: 'site'; site: string }
 export const isLagrangeTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'spacecraft' | 'point' }> =>
   target?.kind === 'spacecraft' || target?.kind === 'point'
-export const isDeepTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'deep' | 'preset' | 'planet' }> =>
-  target?.kind === 'deep' || target?.kind === 'preset' || target?.kind === 'planet'
+export const isDeepTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'deep' | 'preset' | 'planet' | 'site' }> =>
+  target?.kind === 'deep' || target?.kind === 'preset' || target?.kind === 'planet' || target?.kind === 'site'
 
 /** A time series in the Sun–Earth rotating frame, prepared for interpolation. */
 export type RotatingSeries = { times: number[]; positions: number[][] }

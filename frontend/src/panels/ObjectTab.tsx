@@ -10,6 +10,7 @@ import type { LagrangeData } from '../far/useLagrangeData'
 import type { DeepSpaceData } from '../far/useDeepSpaceData'
 import type { DiscosMetadata } from '../data/useDiscosMetadata'
 import type { SelectedSatellite } from './DetailsPanel'
+import { SurfaceSiteDetails } from './SurfaceSites'
 
 function formatSolarTime(hours: number) {
   const minutes = Math.round(hours * 60) % 1440
@@ -33,9 +34,9 @@ export function ObjectTab(props: {
   const backToEarth = <button className="filter back-to-earth" onClick={() => onFarTarget(null)}>Back to {selection.selectedSatellite ? satelliteDisplayName(selection.selectedSatellite) : 'Earth'}</button>
 
   if (isDeepTarget(farTarget)) {
-    const { deepSpacecraft, deepLiveValues, deepTrajectory, deepMessage } = far
+    const { deepSpacecraft, deepLiveValues, deepTrajectory, deepMessage, surfaceSite } = far
     return <>
-      {deepSpacecraft ? <DeepSpaceDetails key={deepSpacecraft.id} spacecraft={deepSpacecraft} live={deepLiveValues} time={simulationTime}
+      {surfaceSite ? <SurfaceSiteDetails site={surfaceSite}/> : deepSpacecraft ? <DeepSpaceDetails key={deepSpacecraft.id} spacecraft={deepSpacecraft} live={deepLiveValues} time={simulationTime}
         windowAt={new Date((deep.deepBlock + 0.5) * 120 * 86_400_000).toISOString()}
         fetchedAt={deepTrajectory?.fetchedAt ?? null} message={deepMessage}/> : <>
         <section className="about-card">
