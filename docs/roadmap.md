@@ -125,7 +125,6 @@ Updated: 2026-12-15
 - [x] **Use my location** — Add a one-tap button that sets the observation point from the browser's location, with a clear message if permission is denied.
 - [x] **Show loading progress for a picked satellite** — When a satellite or far spacecraft is picked but its data hasn't arrived yet, show a small card over the globe with a progress bar and the steps still loading (position, orbital path, spacecraft details, or the JPL Horizons trajectory). Skip the card when data arrives quickly, and don't bring it back for routine refreshes.
 - [x] **Where to look** — Show a small sky chart for each pass with its path across the sky, from the rise direction through the peak to the set direction.
-- [ ] **Work while the backend sleeps** — Calculate positions and orbits in the browser from cached orbital data, so the globe is useful right away while the backend wakes up.
 - [x] **Sharper star background** — Load 4096 px skybox faces cut from NASA's 16K Deep Star Maps 2020 in the background on desktop, keeping the lighter 2048 px set for first load and on phones.
 - [x] **3D planets** — Show Mercury to Pluto as true-size, Sun-lit, textured globes in the Sun-centred view, with axial tilt, spin and Saturn's rings. Each planet's dot hands over to its globe when you fly close; a **Go to planet** picker and `far=planet:<name>` links fly to each one.
 - [x] **Planets tab** — A tab to pick a planet and see its facts, live distances and the spacecraft orbiting it or nearby.
@@ -160,6 +159,7 @@ Found by clicking through the live site on desktop and phone. Highest priority f
 ## Deferred
 
 - [ ] Automated test coverage — deferred at the user’s request; do not add or run tests until requested.
+- [ ] **Work while the backend sleeps** — Dropped at the user’s request (2026-12-15). Was: calculate positions and orbits in the browser from cached orbital data while the backend wakes up.
 
 ## Suggested implementation order
 
