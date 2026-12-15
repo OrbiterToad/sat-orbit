@@ -123,8 +123,11 @@ Updated: 2026-12-14
 - [x] **Link previews for shared satellites** — Add a page description and Open Graph/social preview tags so shared links show a title, summary and image in chat apps. The preview is site-wide for now; per-satellite previews would need server-rendered pages.
 - [x] **Split up `App.tsx`** — Move the map, timeline and side panels into their own modules so parallel PRs touch less shared code.
 - [ ] **Use my location** — Add a one-tap button that sets the observation point from the browser's location, with a clear message if permission is denied.
-- [ ] **Where to look** — Show a small sky chart for each pass with its path across the sky, from the rise direction through the peak to the set direction.
+- [x] **Show loading progress for a picked satellite** — When a satellite or far spacecraft is picked but its data hasn't arrived yet, show a small card over the globe with a progress bar and the steps still loading (position, orbital path, spacecraft details, or the JPL Horizons trajectory). Skip the card when data arrives quickly, and don't bring it back for routine refreshes.
+- [x] **Where to look** — Show a small sky chart for each pass with its path across the sky, from the rise direction through the peak to the set direction.
 - [ ] **Work while the backend sleeps** — Calculate positions and orbits in the browser from cached orbital data, so the globe is useful right away while the backend wakes up.
+- [x] **Sharper star background** — Load 4096 px skybox faces cut from NASA's 16K Deep Star Maps 2020 in the background on desktop, keeping the lighter 2048 px set for first load and on phones.
+- [ ] **Star names** — Add a toggle that circles and labels the nearest and brightest stars for reference.
 
 ## Deferred
 

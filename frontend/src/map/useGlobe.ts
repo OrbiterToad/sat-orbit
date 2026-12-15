@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArcGisMapServerImageryProvider, buildModuleUrl, Cartesian2, Cartesian3, Color, Credit, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { ArcGisMapServerImageryProvider, buildModuleUrl, Cartesian2, Cartesian3, Color, Credit, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { API } from '../api'
 import { FarCamera, LagrangeScene, preloadEarthOrientation } from '../lagrange'
 import { DeepSpaceScene } from '../deepSpace'
+import { installStarSkyBox } from './starSkyBox'
 import type { DisplaySettings } from '../settings/useDisplaySettings'
 
 async function loadCartoKey() {
@@ -124,14 +125,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
     viewer.scene.globe.baseColor = Color.fromCssColorString('#111b29')
     viewer.scene.globe.showGroundAtmosphere = false
     viewer.scene.globe.enableLighting = true
-    viewer.scene.skyBox = new SkyBox({ sources: {
-      positiveX: new URL('../assets/skybox/px.webp', import.meta.url).href,
-      negativeX: new URL('../assets/skybox/mx.webp', import.meta.url).href,
-      positiveY: new URL('../assets/skybox/py.webp', import.meta.url).href,
-      negativeY: new URL('../assets/skybox/my.webp', import.meta.url).href,
-      positiveZ: new URL('../assets/skybox/pz.webp', import.meta.url).href,
-      negativeZ: new URL('../assets/skybox/mz.webp', import.meta.url).href,
-    } })
+    const removeStarSkyBox = installStarSkyBox(viewer.scene)
     viewer.scene.sun = new Sun()
     viewer.scene.moon = new Moon()
     viewer.camera.setView({ destination: homeView() })
@@ -191,6 +185,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
       canvas.removeEventListener('webglcontextlost', onContextLost)
       for (const remove of removeErrorListeners) remove()
       clickHandler.destroy()
+      removeStarSkyBox()
       lagrangeSceneRef.current?.destroy()
       lagrangeSceneRef.current = null
       deepSceneRef.current?.destroy()
