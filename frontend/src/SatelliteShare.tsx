@@ -2,28 +2,31 @@ import { useRef, useState } from 'react'
 import { Copy, Link2, X } from 'lucide-react'
 import type { DataSource } from './preferences'
 import type { FarTarget } from './lagrange'
+import { PLANET_BODIES } from './far/planetBodies'
 
 const presets = ['inner', 'outer', 'heliosphere'] as const
 const points = ['L1', 'L2', 'both'] as const
 
-/** `far` link parameter: `lagrange:<Horizons id>`, `deep:<Horizons id>`, `point:L1|L2|both` or `preset:inner|outer|heliosphere`. */
+/** `far` link parameter: `lagrange:<Horizons id>`, `deep:<Horizons id>`, `point:L1|L2|both`, `preset:inner|outer|heliosphere` or `planet:<name>`. */
 export function formatFarParam(target: FarTarget): string {
   switch (target.kind) {
     case 'spacecraft': return `lagrange:${target.id}`
     case 'deep': return `deep:${target.id}`
     case 'point': return `point:${target.point}`
     case 'preset': return `preset:${target.preset}`
+    case 'planet': return `planet:${target.planet}`
   }
 }
 
 export function parseFarParam(value: string | null): FarTarget | null {
-  const match = value?.match(/^(lagrange|deep|point|preset):(-?\d{1,9}|[A-Za-z0-9]{2,12})$/)
+  const match = value?.match(/^(lagrange|deep|point|preset|planet):(-?\d{1,9}|[A-Za-z0-9]{2,12})$/)
   if (!match) return null
   const [, kind, raw] = match
   if (kind === 'lagrange' || kind === 'deep') {
     if (!/^-?\d+$/.test(raw)) return null
     return kind === 'deep' ? { kind: 'deep', id: Number(raw) } : { kind: 'spacecraft', id: Number(raw) }
   }
+  if (kind === 'planet') return raw in PLANET_BODIES ? { kind: 'planet', planet: raw } : null
   if (kind === 'point') return (points as readonly string[]).includes(raw) ? { kind: 'point', point: raw as typeof points[number] } : null
   return (presets as readonly string[]).includes(raw) ? { kind: 'preset', preset: raw as typeof presets[number] } : null
 }
