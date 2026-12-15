@@ -30,7 +30,16 @@ export function ObservationTab({ stations, passes, satelliteName, globeReady, on
       {groundStationId!==''&&(()=>{const station=groundStations.find((item)=>item.id===groundStationId);return station?<div className="station-summary"><MapPin size={15}/><span><strong>{station.name}</strong><small>{station.latitude.toFixed(4)}°, {station.longitude.toFixed(4)}° · min elevation {station.min_elevation_deg}°</small></span><button className="station-delete" type="button" aria-label={`Delete ${station.name}`} title="Delete station" onClick={()=>deleteGroundStation(station.id)}><Trash2 size={15}/></button></div>:null})()}
       <button className="station-add" onClick={()=>setShowStationForm(!showStationForm)}><LocateFixed size={13}/>{showStationForm?'Cancel':'Add ground station'}</button>
     </div>
-    {showStationForm&&<form className="station-form" onSubmit={saveGroundStation}><label>Station name<input ref={stationNameInput} required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label><div className="station-coordinates"><label>Latitude<input required type="number" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/></label><label>Longitude<input required type="number" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/></label></div><button type="submit">Save station</button><StatusMessage message={stationActionError} error={Boolean(stationActionError)}/></form>}
+    {showStationForm&&<form className="station-form" onSubmit={saveGroundStation} aria-labelledby="station-form-title">
+      <div className="station-form-heading"><strong id="station-form-title">New ground station</strong><small>Type coordinates in decimal degrees, or use “Pick location on map” to fill them in.</small></div>
+      <label>Station name<input ref={stationNameInput} required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label>
+      <div className="station-coordinates">
+        <label>Latitude<span className="coordinate-input"><input required type="number" inputMode="decimal" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/><span aria-hidden="true">°</span></span><small>−90 to 90, north is +</small></label>
+        <label>Longitude<span className="coordinate-input"><input required type="number" inputMode="decimal" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/><span aria-hidden="true">°</span></span><small>−180 to 180, east is +</small></label>
+      </div>
+      <div className="station-form-actions"><button type="button" className="station-form-cancel" onClick={()=>setShowStationForm(false)}>Cancel</button><button type="submit">Save station</button></div>
+      <StatusMessage message={stationActionError} error={Boolean(stationActionError)}/>
+    </form>}
     <div className="next-pass pass-panel">
       <div className="pass-icon"><Radio size={16}/></div>
       <div className="pass-content">
