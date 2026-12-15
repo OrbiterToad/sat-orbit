@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { API } from '../api'
 import { isDeepTarget, type FarTarget } from '../lagrange'
 import {
-  toHelioSeries,
-  type DeepList, type DeepTrajectoryResponse, type HelioSeries, type PlanetOrbitsResponse, type PlanetsResponse,
+  toHelioSeries, toLocalOrbit,
+  type DeepList, type LocalOrbit, type LocalTrajectoryResponse, type DeepTrajectoryResponse, type HelioSeries, type PlanetOrbitsResponse, type PlanetsResponse,
 } from '../deepSpace'
 
 /**
@@ -75,14 +75,9 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
         const ids = deepSelectedId === null ? [] : [deepSelectedId]
         for (const id of ids) {
           if (deepTrajectories.get(id)?.window === windowKey) continue
-          try {
-            const trajectory = await getJson<DeepTrajectoryResponse>(`${API}/deep-space/spacecraft/${id}/trajectory?at=${at}`)
-            if (signal.aborted) return
-            setDeepTrajectories((current) => new Map(current).set(id, { series: toHelioSeries(trajectory), fetchedAt: trajectory.fetched_at, window: windowKey }))
-          } catch (error) {
-            if (signal.aborted) return
-            if (error instanceof Error && error.message === '503') throw error
-          }
+          const trajectory = await getJson<DeepTrajectoryResponse>(`${API}/deep-space/spacecraft/${id}/trajectory?at=${at}`)
+          if (signal.aborted) return
+          setDeepTrajectories((current) => new Map(current).set(id, { series: toHelioSeries(trajectory), fetchedAt: trajectory.fetched_at, window: windowKey }))
         }
       } catch {
         if (!signal.aborted) setDeepDataError('JPL Horizons data is temporarily unavailable.')
@@ -94,7 +89,40 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deepActive, deepSelectedId, deepSpacecraftIds, deepBlock])
 
-  return { setDeepWanted, deepList, deepListError, deepTrajectories, deepPlanets, planetOrbits, deepDataError, deepBlock, deepSelectedId }
+  // Planet orbiters also get fine planet-centred samples, refetched as the time nears either end of the window.
+  const [deepLocal, setDeepLocal] = useState<LocalOrbit | null>(null)
+  const [deepLocalFailed, setDeepLocalFailed] = useState<number | null>(null)
+  const orbiterPlanet = deepList?.spacecraft.find((item) => item.id === deepSelectedId)?.classification.match(/^planet-orbiter:(\w+)$/)?.[1] ?? null
+  const now = simulationTime.getTime()
+  const localLoaded = deepLocal?.id === deepSelectedId ? deepLocal : null
+  const margin = localLoaded ? (localLoaded.end - localLoaded.start) * 0.1 : 0
+  const localFresh = Boolean(localLoaded && now >= localLoaded.start + margin && now <= localLoaded.end - margin)
+  useEffect(() => {
+    if (deepSelectedId === null || !orbiterPlanet || localFresh) return
+    const controller = new AbortController()
+    const id = deepSelectedId
+    void (async () => {
+      try {
+        const response = await fetch(`${API}/deep-space/spacecraft/${id}/local-trajectory?at=${new Date(now).toISOString()}`, { signal: controller.signal })
+        if (!response.ok) throw new Error(String(response.status))
+        const data = await response.json() as LocalTrajectoryResponse
+        if (!controller.signal.aborted) setDeepLocal(toLocalOrbit(data))
+      } catch {
+        // Without fine samples the daily heliocentric path is still shown.
+        if (!controller.signal.aborted) setDeepLocalFailed(id)
+      }
+    })()
+    return () => controller.abort()
+    // The current time is read when a fetch is needed; localFresh says when that is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepSelectedId, orbiterPlanet, localFresh, serverEpoch])
+  /** True while a planet orbiter's fine samples are still loading for the first time. */
+  const deepLocalPending = Boolean(orbiterPlanet) && !localLoaded && deepLocalFailed !== deepSelectedId
+
+  return {
+    setDeepWanted, deepList, deepListError, deepTrajectories, deepPlanets, planetOrbits, deepDataError, deepBlock, deepSelectedId,
+    deepLocal: localLoaded, deepLocalPending,
+  }
 }
 
 export type DeepSpaceData = ReturnType<typeof useDeepSpaceData>

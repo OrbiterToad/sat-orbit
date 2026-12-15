@@ -3,6 +3,7 @@ import { loadPreferences, savePreferences } from './preferences'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, setSatelliteLinkParams } from './SatelliteShare'
 import { StartupStatus, type StartupStep } from './StartupStatus'
+import { SelectionLoading, farLoadingSteps, satelliteLoadingSteps } from './SelectionLoading'
 import { loadLastSelection, saveLastSelection, useServerWakeUp } from './startup'
 import { featuredSatellites, satelliteDisplayName } from './satelliteSearch'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from './lagrange'
@@ -14,7 +15,8 @@ import { Timeline } from './timeline/Timeline'
 import { useDisplaySettings } from './settings/useDisplaySettings'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { useGlobe } from './map/useGlobe'
-import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker, useStationMarker } from './map/mapLayers'
+import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker } from './map/mapLayers'
+import { useStationMarkers } from './map/stationMarkers'
 import { handleMapKeys } from './map/mapKeys'
 import { MapOverlay } from './map/MapOverlay'
 import { useCatalogue } from './data/useCatalogue'
@@ -27,6 +29,7 @@ import { useLagrangeData } from './far/useLagrangeData'
 import { useDeepSpaceData } from './far/useDeepSpaceData'
 import { describeFarSelection, pickFarTarget, useFarView } from './far/useFarView'
 import { DetailsPanel, type DetailTab, type SelectedSatellite } from './panels/DetailsPanel'
+import { PlanetsTab } from './panels/PlanetsTab'
 import { ObjectHeader } from './panels/ObjectHeader'
 import { ObjectTab } from './panels/ObjectTab'
 import { ImagesTab } from './panels/ImagesTab'
@@ -70,8 +73,8 @@ export default function App() {
 
   const catalogue = useCatalogue({ dataSource, serverEpoch, serverWaiting, pendingSharedId, setSelectedId })
   const { satellites, catalogLoading, catalogError, setCatalogNotice } = catalogue
-  const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId, serverEpoch, serverWaiting })
-  const passes = usePassPredictions({ selectedId, groundStationId: stations.groundStationId, dataSource, simulationTime })
+  const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId })
+  const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime })
   const discos = useDiscosMetadata(selectedId, serverEpoch, serverWaiting)
   const images = useSatelliteImages({ selectedId, dataSource, farImageId, imageryDate: clock.imageryDate })
   const globe = useGlobe({
@@ -90,7 +93,7 @@ export default function App() {
     },
   })
   const { globeEl, globeReady, globeError } = globe
-  useStationMarker(globe, stations.groundStations, stations.groundStationId, farTarget)
+  useStationMarkers(globe, stations.groundStations, stations.groundStationId, farTarget)
   const tracking = useSatelliteTracking({
     selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, currentAnimationTimestamp,
   })
@@ -163,6 +166,17 @@ export default function App() {
   const startupFailed = server.state === 'unreachable' || Object.values(startupSteps).includes('failed')
   const showStartup = !startupFinished && !startupDismissed && !farTarget &&
     (startupSlow || startupFailed || server.state === 'waking')
+
+  // After the first load, picking another satellite or spacecraft shows its own short progress card.
+  const farLoadingName = far.deepSpacecraft?.name ?? far.farSpacecraft?.name
+  const selectionLoading = farTarget
+    ? farLoadingName && { key: JSON.stringify(farTarget), name: farLoadingName, steps: far.deepSpacecraft
+      ? farLoadingSteps(far.deepTrajectory?.window === String(deep.deepBlock), Boolean(deep.deepDataError))
+      : farLoadingSteps(far.farTrajectory?.window === String(lagrange.lagrangeBlock), Boolean(lagrange.lagrangeDataError)) }
+    : (startupFinished || startupDismissed) && { key: `${dataSource}:${selectedId}`, name: selectedName, steps: satelliteLoadingSteps({
+      positionReady: Boolean(selectedPosition), positionFailed: Boolean(positionError),
+      orbitReady: orbitTrack?.key === orbitKey, orbitFailed: Boolean(orbitError), detailsLoading: discos.discosLoading,
+    }) }
 
   useEffect(() => {
     const id = window.setTimeout(() => setStartupSlow(true), 2000)
@@ -247,6 +261,8 @@ export default function App() {
         {showStartup && <StartupStatus server={server.state} startedAt={server.startedAt} name={selectedName}
           catalogue={startupSteps.catalogue} position={startupSteps.position} orbit={startupSteps.orbit}
           onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
+        {!showStartup && selectionLoading && <SelectionLoading key={selectionLoading.key} name={selectionLoading.name}
+          steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
         {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker}
           markerLabel={far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? selectedName}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}
@@ -255,7 +271,7 @@ export default function App() {
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
           hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={() => setFarFlight((value) => value + 1)}
           onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos}
-          showObserver={stations.groundStationId !== ''} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
+          showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe}
           orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}
       </div>
@@ -266,6 +282,8 @@ export default function App() {
         images={<ImagesTab images={images} helpText={farTarget && farImageId == null
           ? `Pick a spacecraft to see its images. These are for ${selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'the selected satellite'}.`
           : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}/>}
+        planets={<PlanetsTab farTarget={farTarget} onFarTarget={setFarTarget} deep={deep} simulationTime={simulationTime}
+          onSelectSpacecraft={(id) => { setFarTarget({ kind: 'deep', id }); setRightTab('object') }}/>}
         observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedSatellite?.name} globeReady={globeReady}
           onStartPicking={() => globeEl.current?.focus()} simulationTime={simulationTime}/>}
         about={<AboutTab selection={selection} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}

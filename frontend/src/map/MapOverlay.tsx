@@ -2,10 +2,12 @@ import type { RefObject } from 'react'
 import { Crosshair, LocateFixed, MapPin, Satellite, ZoomIn, ZoomOut } from 'lucide-react'
 import { orbitColors } from '../orbitPath'
 import { isLagrangeTarget, type FarTarget } from '../lagrange'
+import { PlanetPicker } from './PlanetPicker'
 import type { DeepPreset } from '../deepSpace'
 import type { Position } from '../api'
 import { StatusMessage } from '../SpacecraftInfo'
 import { homeView, type Globe } from './useGlobe'
+import { stationColors, stationPinImage } from './stationMarkers'
 
 type MapOverlayProps = {
   globe: Globe
@@ -53,13 +55,12 @@ export function MapOverlay(props: MapOverlayProps) {
   const { mapError, mapLoading } = globe
   const viewer = () => globe.viewerRef.current
   return <>
-    <div ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
+    <div key={markerLabel} ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
       <span className="spacecraft-marker-icon"><Satellite size={14}/></span>
       <span className="spacecraft-marker-label">{markerLabel}</span>
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
     {isLagrangeTarget(farTarget) && <div className="frame-label" role="status">Sun–Earth rotating view <span>Turns with the Sun–Earth line · the Sun lies beyond L1</span></div>}
-    {inertialView && <div className="frame-label" role="status">Sun-centred view <span>Fixed to the stars · real distances, markers enlarged</span></div>}
     {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> Click the map or press Enter to pick its center</div>}
     <div className="map-toolbar" role="group" aria-label="Map controls">
       <div className="map-controls map-view-controls">
@@ -75,6 +76,7 @@ export function MapOverlay(props: MapOverlayProps) {
           onClick={() => onFarTarget({ kind: 'preset', preset })}>{preset === 'inner' ? 'Inner planets' : preset === 'outer' ? 'Outer planets' : 'Heliosphere'}</button>)}
         {farView && <button type="button" onClick={onGoHome}>Earth</button>}
       </div>
+      {inertialView && <PlanetPicker farTarget={farTarget} onFarTarget={onFarTarget}/>}
       <div className="map-controls">
         <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button>
         <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button>
@@ -93,7 +95,7 @@ export function MapOverlay(props: MapOverlayProps) {
         {(!farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep') && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
         {inertialView && showPlanetOrbits && <span><i className="legend-line" aria-hidden="true" style={{ color: '#9aa7b5' }}/> Planet orbit</span>}
         {isLagrangeTarget(farTarget) && showHalos && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: '#b5bfcb' }}/> Simulated halo</span>}
-        {showObserver&&<span><i className="station-dot" aria-hidden="true"/> Observer</span>}
+        {showObserver&&!farView&&<span><img className="legend-station" src={stationPinImage(stationColors.active)} alt="" aria-hidden="true"/> Ground station</span>}
         {!farView && <button className={`ground-track-toggle ${showGroundTrack?'active':''}`} aria-pressed={showGroundTrack} onClick={() => onShowGroundTrack(!showGroundTrack)}>
           <i className="ground-line" style={{ background: `linear-gradient(90deg, ${orbitColors.past}, ${orbitColors.upcoming})` }}/> Ground track
         </button>}
@@ -106,7 +108,7 @@ export function MapOverlay(props: MapOverlayProps) {
         </div>
         <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
       </div>
-      <div className="coordinates">{position ? `${position.latitude.toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
+      <div className="coordinates">{position ? `${Math.abs(position.latitude).toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
     </div>
   </>
 }

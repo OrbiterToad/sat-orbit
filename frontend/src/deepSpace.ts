@@ -4,6 +4,7 @@ import {
   type Label, type PointPrimitive, type Polyline, type Scene,
 } from 'cesium'
 import { createFarPath, type FarPath } from './farPath'
+import { PlanetBodies, planetViewRange } from './far/planetBodies'
 import type { CameraFrame } from './lagrange'
 
 export const AU_KM = 149_597_870.7
@@ -25,6 +26,18 @@ export type DeepList = {
 }
 type SeriesResponse = { times: string[]; positions_km: number[][]; velocities_km_s: number[][] }
 export type DeepTrajectoryResponse = SeriesResponse & { id: number; fetched_at: string; cache_stale: boolean }
+export type LocalTrajectoryResponse = SeriesResponse & {
+  id: number; planet: string; start: string; end: string; step_seconds: number; period_seconds: number | null
+  fetched_at: string; cache_stale: boolean
+}
+/** A planet orbiter's path relative to its planet's centre (ecliptic J2000, km), finely sampled. */
+export type LocalOrbit = { id: number; planet: string; series: HelioSeries; periodSeconds: number | null; start: number; end: number }
+
+export const toLocalOrbit = (data: LocalTrajectoryResponse): LocalOrbit => ({
+  id: data.id, planet: data.planet, series: toHelioSeries(data), periodSeconds: data.period_seconds,
+  start: Date.parse(data.start), end: Date.parse(data.end),
+})
+
 export type PlanetsResponse = { fetched_at: string; planets: Record<string, SeriesResponse & { name: string }> }
 export type PlanetOrbitsResponse = { orbits: Record<string, { name: string; positions_km: number[][] }> }
 export type DeepPreset = 'inner' | 'outer' | 'heliosphere'
@@ -90,6 +103,8 @@ export function inertialFrame(time: number, earthKm: number[], result: CameraFra
   return result
 }
 
+const scratchPlanet = new Cartesian3()
+const scratchTranslation = new Matrix4()
 const kmToCartesian = (km: number[], result = new Cartesian3()) => Cartesian3.fromElements(km[0] * 1000, km[1] * 1000, km[2] * 1000, result)
 
 const planetColors: Record<string, string> = {
@@ -118,6 +133,8 @@ type DeepSceneData = {
   planets: Record<string, { name: string; series: HelioSeries }>
   orbits: Record<string, { name: string; positions_km: number[][] }>
   selectedId: number | null
+  /** Fine planet-centred samples for the selected spacecraft, when it orbits a planet. */
+  local: LocalOrbit | null
   showPlanetOrbits: boolean
 }
 
@@ -128,25 +145,35 @@ type DeepSceneData = {
  */
 export class DeepSpaceScene {
   private readonly lines = new PolylineCollection()
+  /** The selected planet orbiter's path, in planet-centred metres, carried along with its planet. */
+  private readonly localLines = new PolylineCollection()
+  private readonly localMatrix = new Matrix4()
+  private localOrbit: LocalOrbit | null = null
+  private localPath: { path: FarPath; center: number } | null = null
   private readonly markers = new PointPrimitiveCollection()
   private readonly labels = new LabelCollection()
   private readonly frame: CameraFrame = { rotation: new Matrix3(), origin: new Cartesian3() }
   private readonly modelMatrix = new Matrix4()
-  private data: DeepSceneData = { list: [], trajectories: new Map(), planets: {}, orbits: {}, selectedId: null, showPlanetOrbits: true }
+  private data: DeepSceneData = { list: [], trajectories: new Map(), planets: {}, orbits: {}, selectedId: null, local: null, showPlanetOrbits: true }
   private orbitLines: { key: string; line: Polyline; color: Color }[] = []
   private moving: { series: HelioSeries; point: PointPrimitive; label: Label }[] = []
+  private planetMarkers: { key: string; point: PointPrimitive; label: Label; color: Color }[] = []
+  private readonly bodies: PlanetBodies
   private selectedPath: { path: FarPath; series: HelioSeries } | null = null
 
   constructor(private readonly scene: Scene) {
-    for (const collection of [this.lines, this.markers, this.labels]) {
+    for (const collection of [this.lines, this.localLines, this.markers, this.labels]) {
       collection.show = false
       scene.primitives.add(collection)
     }
+    this.bodies = new PlanetBodies(scene)
   }
 
   set show(value: boolean) {
-    this.lines.show = this.markers.show = this.labels.show = value
+    this.lines.show = this.localLines.show = this.markers.show = this.labels.show = value
+    this.bodies.show = value
     if (this.selectedPath) this.selectedPath.path.show = value
+    if (this.localPath) this.localPath.path.show = value
   }
 
   setData(data: DeepSceneData) {
@@ -156,8 +183,13 @@ export class DeepSpaceScene {
     this.labels.removeAll()
     this.orbitLines = []
     this.moving = []
+    this.planetMarkers = []
     this.selectedPath?.path.destroy()
     this.selectedPath = null
+    this.localPath?.path.destroy()
+    this.localPath = null
+    this.localLines.removeAll()
+    this.localOrbit = data.local && data.local.id === data.selectedId ? data.local : null
     const label = (text: string, position: Cartesian3, color: Color, id?: unknown) => this.labels.add({
       text, position, id, font: labelFont, fillColor: color, outlineColor: colors.outline, outlineWidth: 3,
       style: LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cartesian2(10, -10), disableDepthTestDistance: Number.POSITIVE_INFINITY,
@@ -181,11 +213,10 @@ export class DeepSpaceScene {
       const color = Color.fromCssColorString(planetColors[key] ?? '#9aa7b5')
       const start = planet.series.positions[0]
       if (!start) continue
-      this.moving.push({
-        series: planet.series,
-        point: point(kmToCartesian(start), color, 7),
-        label: label(planet.name, kmToCartesian(start), color),
-      })
+      const marker = point(kmToCartesian(start), color, 7, { planet: key })
+      const name = label(planet.name, kmToCartesian(start), color, { planet: key })
+      this.moving.push({ series: planet.series, point: marker, label: name })
+      this.planetMarkers.push({ key, point: marker, label: name, color })
     }
     // Only the selected spacecraft is drawn; the others would clutter the view.
     for (const spacecraft of data.list.filter((item) => item.id === data.selectedId)) {
@@ -193,6 +224,8 @@ export class DeepSpaceScene {
       if (!series?.positions.length) continue
       const selected = spacecraft.id === data.selectedId
       const id = { deepId: spacecraft.id }
+      // A planet orbiter's path is drawn around its planet instead, from the fine local samples (see update).
+      if (selected && this.localOrbit) continue
       if (selected) {
         const path = createFarPath(this.scene, this.lines, series.times, (time) => interpolateHelio(series, time), this.modelMatrix)
         path.show = this.lines.show
@@ -213,8 +246,7 @@ export class DeepSpaceScene {
 
   /** Earth's heliocentric position (km) at `time`, from the loaded planet samples. */
   earthAt(time: number) {
-    const earth = this.data.planets.earth
-    return earth ? interpolateHelio(earth.series, time) : null
+    return this.planetAt('earth', time)
   }
 
   /** Compute the inertial frame for `time`; null until Earth's ephemeris is loaded. */
@@ -230,8 +262,14 @@ export class DeepSpaceScene {
     this.lines.modelMatrix = this.markers.modelMatrix = this.labels.modelMatrix = this.modelMatrix
     const inner = smoothstep(innerFade[0], innerFade[1], cameraDistance)
     const outer = smoothstep(outerFade[0], outerFade[1], cameraDistance)
+    // Close up, each planet's dot hands over to its 3D globe.
+    const positions = Object.fromEntries(this.planetMarkers.map(({ key }) => [key, this.planetAt(key, time)]))
+    const radii = this.bodies.update(time, frame.rotation, frame.origin, positions)
     for (const { key, line, color } of this.orbitLines) {
-      const alpha = (innerPlanets.has(key) ? inner : outer) * 0.45
+      // The orbit is drawn as ~360 straight chords, which pass up to ~9,000 km (Mars) from the true path, so
+      // close to a planet the line would miss its globe. Fade it out once the globe is clearly visible.
+      const near = 1 - smoothstep(6, 15, radii[key] ?? 0)
+      const alpha = (innerPlanets.has(key) ? inner : outer) * 0.45 * near
       line.show = alpha > 0.01
       line.material.uniforms.color = color.withAlpha(alpha)
     }
@@ -243,24 +281,82 @@ export class DeepSpaceScene {
       marker.label.position = marker.point.position
     }
     this.selectedPath?.path.update(time)
+    this.updateLocalPath(time)
+    for (const { key, point, label, color } of this.planetMarkers) {
+      const radius = radii[key] ?? 0
+      // The dot gives way to the globe as it grows past a few pixels; the label once the globe fills the view.
+      const dot = 1 - smoothstep(2, 5, radius)
+      const name = 1 - smoothstep(30, 60, radius)
+      point.show = point.show && dot > 0.01
+      label.show = label.show && name > 0.01
+      point.color = color.withAlpha(dot)
+      point.outlineColor = colors.outline.withAlpha(dot)
+      label.fillColor = color.withAlpha(name)
+      label.outlineColor = colors.outline.withAlpha(name)
+    }
+  }
+
+  /** A planet's heliocentric position (km) at `time`, from the loaded planet samples. */
+  planetAt(key: string, time: number) {
+    const planet = this.data.planets[key]
+    return planet ? interpolateHelio(planet.series, time) : null
+  }
+
+  /** Moves the planet orbiter's path with its planet and redraws it around the current time when needed. */
+  private updateLocalPath(time: number) {
+    const orbit = this.localOrbit
+    if (!orbit) return
+    const planet = this.planetAt(orbit.planet, time)
+    if (!planet) return
+    Matrix4.multiply(this.modelMatrix, Matrix4.fromTranslation(kmToCartesian(planet, scratchPlanet), scratchTranslation), this.localMatrix)
+    this.localLines.modelMatrix = this.localMatrix
+    // Show one orbit back and one ahead; redraw once the time has moved half an orbit from the drawn centre.
+    const span = Math.min(30 * 86_400, orbit.periodSeconds ?? 86_400) * 1000
+    if (!this.localPath || Math.abs(time - this.localPath.center) > span / 2) {
+      this.localPath?.path.destroy()
+      this.localPath = null
+      this.localLines.removeAll()
+      const times = orbit.series.times.filter((sample) => sample >= time - span && sample <= time + span)
+      if (times.length >= 2) {
+        const path = createFarPath(this.scene, this.localLines, times, (sample) => interpolateHelio(orbit.series, sample), this.localMatrix)
+        path.show = this.localLines.show
+        this.localPath = { path, center: time }
+      }
+    }
+    this.localPath?.path.update(time)
+  }
+
+  /** Camera range (m) that frames the selected planet orbiter's whole orbit, or null when not loaded. */
+  localViewRange(id: number) {
+    if (this.localOrbit?.id !== id) return null
+    const farthest = Math.max(...this.localOrbit.series.positions.map(([x, y, z]) => Math.hypot(x, y, z)))
+    return Math.max(planetViewRange(this.localOrbit.planet) * 1.2, 3 * farthest * 1000)
   }
 
   /** World (Earth-fixed, m) position of the selected spacecraft at `time`, after `update`. */
   selectedWorldPosition(time: number, result: Cartesian3) {
-    const series = this.selectedPath?.series
-    const position = series && interpolateHelio(series, time)
+    const position = this.data.selectedId === null ? null : this.positionOf(this.data.selectedId, time)
     return position ? Matrix4.multiplyByPoint(this.modelMatrix, kmToCartesian(position, result), result) : null
   }
 
+  /** Heliocentric position (km): its planet plus the fine local samples for a planet orbiter, else the daily samples. */
   positionOf(id: number, time: number) {
+    const orbit = this.localOrbit
+    if (orbit?.id === id) {
+      const planet = this.planetAt(orbit.planet, time)
+      const local = interpolateHelio(orbit.series, time)
+      if (planet && local) return [planet[0] + local[0], planet[1] + local[1], planet[2] + local[2]]
+    }
     const series = this.data.trajectories.get(id)
     return series ? interpolateHelio(series, time) : null
   }
 
   destroy() {
     this.selectedPath?.path.destroy()
+    this.localPath?.path.destroy()
+    this.bodies.destroy()
     if (this.scene.isDestroyed()) return
-    for (const collection of [this.lines, this.markers, this.labels]) this.scene.primitives.remove(collection)
+    for (const collection of [this.lines, this.localLines, this.markers, this.labels]) this.scene.primitives.remove(collection)
   }
 }
 

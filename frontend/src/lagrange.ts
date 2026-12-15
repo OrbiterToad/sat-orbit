@@ -45,10 +45,11 @@ export type FarTarget =
   | { kind: 'point'; point: LagrangeClass | 'both' }
   | { kind: 'deep'; id: number }
   | { kind: 'preset'; preset: 'inner' | 'outer' | 'heliosphere' }
+  | { kind: 'planet'; planet: string }
 export const isLagrangeTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'spacecraft' | 'point' }> =>
   target?.kind === 'spacecraft' || target?.kind === 'point'
-export const isDeepTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'deep' | 'preset' }> =>
-  target?.kind === 'deep' || target?.kind === 'preset'
+export const isDeepTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'deep' | 'preset' | 'planet' }> =>
+  target?.kind === 'deep' || target?.kind === 'preset' || target?.kind === 'planet'
 
 /** A time series in the Sun–Earth rotating frame, prepared for interpolation. */
 export type RotatingSeries = { times: number[]; positions: number[][] }
@@ -314,6 +315,12 @@ function toLocal(frame: CameraFrame, world: Cartesian3) {
   return [local.x / 1000, local.y / 1000, local.z / 1000]
 }
 
+/** Quintic easing joins overlapping camera moves with continuous speed and acceleration. */
+function easeFlight(progress: number, start: number, end: number) {
+  const t = CesiumMath.clamp((progress - start) / (end - start), 0, 1)
+  return t ** 3 * (10 + t * (-15 + 6 * t))
+}
+
 /**
  * Keeps the camera attached to a non-Earth-fixed frame (Sun–Earth rotating, or Sun-centred inertial)
  * around a moving focus. Flights zoom out, cross, then zoom in, interpolating range logarithmically
@@ -321,8 +328,8 @@ function toLocal(frame: CameraFrame, world: Cartesian3) {
  */
 export class FarCamera {
   private flight: {
-    start: number; duration: number; from: number[]; to: () => number[] | null
-    range: [number, number, number]; heading: [number, number]; pitch: [number, number]; release: boolean
+    start: number; duration: number; from: number[]
+    logRange: [number, number, number]; heading: [number, number]; pitch: [number, number]; release: boolean
   } | null = null
   private focus: number[] = [0, 0, 0]
   private frame: CameraFrame | null = null
@@ -347,20 +354,18 @@ export class FarCamera {
   }
 
   /** Start a flight from the current camera to `target` (frame km), ending at `range` metres. */
-  flyTo(target: () => number[] | null, range: number, frame: CameraFrame, duration: number, releaseAtEnd = false) {
+  flyTo(target: number[], range: number, frame: CameraFrame, duration: number, releaseAtEnd = false) {
     const from = this.focusIn(frame)
     this.setTransform(from, frame, false)
     const start = headingPitchOf(this.camera.position)
-    const to = target() ?? from
-    const travel = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * 1000
+    const travel = Math.hypot(target[0] - from[0], target[1] - from[1], target[2] - from[2]) * 1000
     const startRange = Math.max(1, start.range)
     this.flight = {
       start: performance.now(),
       duration,
       from,
-      to: target,
       // Zoom out far enough to see both ends, travel, then zoom in.
-      range: [startRange, Math.max(startRange, range, travel * 1.6), range],
+      logRange: [Math.log(startRange), Math.log(Math.max(startRange, range, travel * 1.6)), Math.log(range)],
       heading: [start.heading, releaseAtEnd ? start.heading : 0],
       pitch: [start.pitch, CesiumMath.toRadians(releaseAtEnd ? -90 : -62)],
       release: releaseAtEnd,
@@ -372,7 +377,7 @@ export class FarCamera {
   flyHome(frame: CameraFrame, duration: number) {
     if (!this.active) return
     const earth = toLocal(frame, Cartesian3.ZERO)
-    this.flyTo(() => earth, 25_000_000, frame, duration, true)
+    this.flyTo(earth, 25_000_000, frame, duration, true)
   }
 
   /** Attach to `frame` around `focus` without moving the camera (used when zooming far out). */
@@ -386,24 +391,19 @@ export class FarCamera {
   update(frame: CameraFrame, target: () => number[] | null) {
     if (!this.active) return false
     const { flight, camera } = this
+    const focusAtTime = target()
     if (flight) {
       const progress = flight.duration <= 0 ? 1 : Math.min(1, (performance.now() - flight.start) / flight.duration)
-      const ease = (value: number) => value < 0.5 ? 4 * value ** 3 : 1 - (-2 * value + 2) ** 3 / 2
-      const to = flight.to() ?? flight.from
-      const split = 0.45
-      const [r0, rMid, r1] = flight.range.map(Math.log)
-      let focus: number[]
-      let logRange: number
-      if (progress < split) {
-        const phase = ease(progress / split)
-        focus = flight.from
-        logRange = r0 + (rMid - r0) * phase
-      } else {
-        const phase = ease((progress - split) / (1 - split))
-        focus = flight.from.map((value, axis) => value + (to[axis] - value) * phase)
-        logRange = rMid + (r1 - rMid) * phase
-      }
-      const overall = ease(progress)
+      if (!focusAtTime) return true
+      // Start panning as the pullback eases to a stop. Finish centering before narrowing the view.
+      const centeredAt = 0.64
+      const pullback = easeFlight(progress, 0, 0.45)
+      const pan = easeFlight(progress, 0.34, centeredAt)
+      const approach = easeFlight(progress, centeredAt, 1)
+      const [r0, rMid, r1] = flight.logRange
+      const logRange = r0 + (rMid - r0) * pullback + (r1 - rMid) * approach
+      const focus = pan === 1 ? focusAtTime : flight.from.map((value, axis) => CesiumMath.lerp(value, focusAtTime[axis], pan))
+      const overall = easeFlight(progress, 0, 1)
       const headingDelta = CesiumMath.negativePiToPi(flight.heading[1] - flight.heading[0])
       const heading = flight.heading[0] + headingDelta * overall
       const pitch = flight.pitch[0] + (flight.pitch[1] - flight.pitch[0]) * overall
@@ -420,8 +420,7 @@ export class FarCamera {
       }
       return true
     }
-    const focus = target()
-    this.setTransform(focus ?? this.focus, frame, true)
+    this.setTransform(focusAtTime ?? this.focus, frame, true)
     return true
   }
 

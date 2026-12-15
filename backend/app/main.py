@@ -7,8 +7,6 @@ from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 
-from app.api.groundstations import router as groundstations_router
-from app.services.groundstation_service import get_groundstation
 from app.services.tle_service import get_catalog_with_freshness, get_tle, group_membership
 from app.services.orbit_classification import mission_collections
 from app.services.orbital_engine import position_at, orbit_at, orbital_parameters
@@ -35,7 +33,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.include_router(groundstations_router)
 
 
 @app.on_event("startup")
@@ -163,19 +160,21 @@ async def satellite_orbit(satellite_id: int, at: datetime | None = None, minutes
         raise HTTPException(503, "Orbital elements are temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}/passes")
-async def satellite_passes(satellite_id: int, groundstation_id: int, at: datetime | None = None, hours: int = 24, step_seconds: int = 60, source: Literal["auto", "sample", "celestrak"] = "auto"):
+async def satellite_passes(satellite_id: int,
+                           latitude: float = Query(ge=-90, le=90), longitude: float = Query(ge=-180, le=180),
+                           altitude_m: float = Query(0, ge=-500, le=9000), min_elevation_deg: float = Query(10, ge=0, le=90),
+                           at: datetime | None = None, hours: int = 24, step_seconds: int = 60, source: Literal["auto", "sample", "celestrak"] = "auto"):
     if hours < 1 or hours > 48 or step_seconds < 10 or step_seconds > 300:
         raise HTTPException(422, "hours must be 1–48 and step_seconds 10–300.")
-    station = get_groundstation(groundstation_id)
-    if not station:
-        raise HTTPException(404, "Ground station not found.")
+    # Observer locations live only in the visitor's browser and are sent with each request, never stored.
+    station = {"latitude": latitude, "longitude": longitude, "altitude_m": altitude_m, "min_elevation_deg": min_elevation_deg}
     start = at or datetime.now(timezone.utc)
     if start.tzinfo is None:
         start = start.replace(tzinfo=timezone.utc)
     start = start.astimezone(timezone.utc)
     try:
         passes = passes_for_station(await get_tle(satellite_id, source), station, start, hours, step_seconds)
-        return {"satellite_id": satellite_id, "groundstation": station, "start_time": start.isoformat().replace("+00:00", "Z"), "hours": hours, "minimum_elevation_deg": station["min_elevation_deg"], "passes": passes}
+        return {"satellite_id": satellite_id, "observer": station, "start_time": start.isoformat().replace("+00:00", "Z"), "hours": hours, "minimum_elevation_deg": station["min_elevation_deg"], "passes": passes}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
@@ -303,6 +302,24 @@ async def deep_space_spacecraft_detail(spacecraft_id: int, at: datetime | None =
 async def deep_space_trajectory(spacecraft_id: int, at: datetime | None = None):
     try:
         return await deep_space_service.spacecraft_trajectory(spacecraft_id, _utc(at))
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
+    except HorizonsUnavailable as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
+
+
+@app.get("/api/deep-space/spacecraft/{spacecraft_id}/local-trajectory")
+async def deep_space_local_trajectory(spacecraft_id: int, at: datetime | None = None):
+    """A planet orbiter's path relative to its planet's centre, sampled finely enough to follow its orbit."""
+    registry, _ = await lagrange_service.get_registry()
+    entry = next((item for item in _deep_space_entries(registry) if item["id"] == spacecraft_id), None)
+    if not entry or not entry["classification"].startswith("planet-orbiter:"):
+        raise HTTPException(404, "Spacecraft is not orbiting a planet.")
+    planet = entry["classification"].split(":", 1)[1]
+    if planet not in deep_space_service.PLANET_BY_KEY:
+        raise HTTPException(404, "Spacecraft is not orbiting a known planet.")
+    try:
+        return await deep_space_service.local_trajectory(spacecraft_id, planet, _utc(at))
     except NoEphemeris as exc:
         raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
     except HorizonsUnavailable as exc:

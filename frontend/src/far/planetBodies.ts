@@ -1,0 +1,283 @@
+import {
+  BoundingSphere, Cartesian3, ComponentDatatype, EllipsoidGeometry, Geometry, GeometryAttribute, GeometryInstance,
+  Material, MaterialAppearance, Math as CesiumMath, Matrix3, Matrix4, PerspectiveFrustum, Primitive, PrimitiveType,
+  type Scene,
+} from 'cesium'
+
+/**
+ * True-size, textured, Sun-lit 3D planets for the Sun-centred view.
+ *
+ * Each planet is a Cesium primitive whose model matrix places it at its heliocentric position and turns it
+ * with the IAU rotation model (pole direction and prime meridian), so axial tilt and spin follow the
+ * simulation clock. Planets are drawn only once they would be more than about a pixel across, and their
+ * textures load the first time they are drawn. Earth is the Cesium globe itself and is not drawn here.
+ *
+ * Textures: Solar System Scope (https://www.solarsystemscope.com/textures/), CC BY 4.0, built from NASA data.
+ * Rotation: IAU WGCCRE 2015 report (Archinal et al. 2018), constant and linear terms only.
+ */
+
+type PlanetBody = {
+  /** Equatorial and polar radius in km. */
+  radii: [number, number]
+  /** North pole right ascension and declination (ICRF, degrees). */
+  pole: [number, number]
+  /** Prime meridian W = w0 + rate · days since J2000 (degrees). */
+  w0: number
+  rate: number
+  texture: string | null
+  /** Plain colour for bodies without a texture map. */
+  tint?: string
+  ring?: { inner: number; outer: number; texture: string }
+}
+
+const sharp = (name: string) => new URL(`../assets/planets/${name}.webp`, import.meta.url).href
+const light = (name: string) => new URL(`../assets/planets/1k/${name}.webp`, import.meta.url).href
+
+export const PLANET_BODIES: Record<string, PlanetBody> = {
+  mercury: { radii: [2440.53, 2438.26], pole: [281.0103, 61.4155], w0: 329.5988, rate: 6.1385108, texture: 'mercury' },
+  venus: { radii: [6051.8, 6051.8], pole: [272.76, 67.16], w0: 160.2, rate: -1.4813688, texture: 'venus' },
+  mars: { radii: [3396.19, 3376.2], pole: [317.269202, 54.432516], w0: 176.049863, rate: 350.891982443297, texture: 'mars' },
+  jupiter: { radii: [71492, 66854], pole: [268.056595, 64.495303], w0: 284.95, rate: 870.536, texture: 'jupiter' },
+  saturn: {
+    radii: [60268, 54364], pole: [40.589, 83.537], w0: 38.9, rate: 810.7939024, texture: 'saturn',
+    ring: { inner: 74_500, outer: 140_220, texture: new URL('../assets/planets/saturn-ring.webp', import.meta.url).href },
+  },
+  uranus: { radii: [25559, 24973], pole: [257.311, -15.175], w0: 203.81, rate: -501.1600928, texture: 'uranus' },
+  neptune: { radii: [24764, 24341], pole: [299.36, 43.46], w0: 249.978, rate: 541.1397757, texture: 'neptune' },
+  pluto: { radii: [1188.3, 1188.3], pole: [132.993, -6.163], w0: 302.695, rate: 56.3625225, texture: null, tint: '#c8b39a' },
+}
+
+export const planetName = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`
+
+/** Camera range (m) that frames a planet, with its rings, when flying to it. */
+export function planetViewRange(key: string) {
+  const body = PLANET_BODIES[key]
+  if (!body) return 2e10
+  return Math.max(body.radii[0] * 4, (body.ring?.outer ?? 0) * 2.8) * 1000
+}
+
+const J2000 = Date.UTC(2000, 0, 1, 12)
+const obliquity = CesiumMath.toRadians(23.43928)
+// Equatorial (ICRF) → ecliptic J2000, the frame the planet positions use.
+const equatorialToEcliptic = Matrix3.fromRotationX(-obliquity)
+
+function useSharpTextures() {
+  if (!window.matchMedia('(pointer: fine)').matches) return false
+  if (Math.min(window.screen.width, window.screen.height) < 700) return false
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  return !connection?.saveData
+}
+
+function tintTexture(color: string) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 4
+  const context = canvas.getContext('2d')
+  if (context) {
+    context.fillStyle = color
+    context.fillRect(0, 0, 4, 4)
+  }
+  return canvas.toDataURL()
+}
+
+// Day side from the Sun's direction, a soft terminator and a faint night side.
+const surfaceSource = `
+czm_material czm_getMaterial(czm_materialInput materialInput) {
+  czm_material material = czm_getDefaultMaterial(materialInput);
+  vec3 sunEC = normalize(czm_viewRotation * sunDirectionWC);
+  float cosine = dot(normalize(materialInput.normalEC), sunEC);
+  float lit = 0.025 + 0.975 * smoothstep(-0.04, 0.22, cosine) * (0.35 + 0.65 * clamp(cosine, 0.0, 1.0));
+  material.diffuse = texture(image, materialInput.st).rgb * lit;
+  return material;
+}`
+
+// Rings: radial transparency strip, dimmed on the side facing away from the Sun.
+const ringSource = `
+czm_material czm_getMaterial(czm_materialInput materialInput) {
+  czm_material material = czm_getDefaultMaterial(materialInput);
+  vec4 ring = texture(image, vec2(materialInput.st.s, 0.5));
+  vec3 sunEC = normalize(czm_viewRotation * sunDirectionWC);
+  vec3 normalEC = normalize(materialInput.normalEC);
+  bool sunSide = dot(normalEC, sunEC) * dot(normalEC, normalize(materialInput.positionToEyeEC)) > 0.0;
+  material.diffuse = ring.rgb * (sunSide ? 0.95 : 0.45);
+  material.alpha = ring.a * opacity;
+  return material;
+}`
+
+/** A flat annulus in the planet's equatorial plane (metres), with s running from the inner to the outer edge. */
+function ringGeometry(inner: number, outer: number, segments = 256) {
+  const positions = new Float64Array((segments + 1) * 2 * 3)
+  const normals = new Float32Array((segments + 1) * 2 * 3)
+  const st = new Float32Array((segments + 1) * 2 * 2)
+  const indices = new Uint16Array(segments * 6)
+  for (let i = 0; i <= segments; i++) {
+    const angle = (i / segments) * Math.PI * 2
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    positions.set([inner * cos, inner * sin, 0, outer * cos, outer * sin, 0], i * 6)
+    normals.set([0, 0, 1, 0, 0, 1], i * 6)
+    st.set([0, i / segments, 1, i / segments], i * 4)
+    if (i < segments) {
+      const a = i * 2
+      indices.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], i * 6)
+    }
+  }
+  return new Geometry({
+    attributes: {
+      position: new GeometryAttribute({ componentDatatype: ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: positions }),
+      normal: new GeometryAttribute({ componentDatatype: ComponentDatatype.FLOAT, componentsPerAttribute: 3, values: normals }),
+      st: new GeometryAttribute({ componentDatatype: ComponentDatatype.FLOAT, componentsPerAttribute: 2, values: st }),
+    } as unknown as ConstructorParameters<typeof Geometry>[0]['attributes'],
+    indices,
+    primitiveType: PrimitiveType.TRIANGLES,
+    boundingSphere: new BoundingSphere(Cartesian3.ZERO, outer),
+  })
+}
+
+type Body = {
+  key: string
+  data: PlanetBody
+  globe: Primitive
+  ring: Primitive | null
+  materials: Material[]
+  matrix: Matrix4
+}
+
+const scratchRotation = new Matrix3()
+const scratchSpin = new Matrix3()
+const scratchOrientation = new Matrix3()
+const scratchTilt = new Matrix3()
+const scratchNode = new Matrix3()
+const scratchPosition = new Cartesian3()
+const scratchSun = new Cartesian3()
+
+/** Body-fixed → ICRF rotation from the IAU pole and prime meridian at `time`. */
+function bodyToIcrf(data: PlanetBody, time: number, result: Matrix3) {
+  const days = (time - J2000) / 86_400_000
+  const [ra, dec] = data.pole
+  const w = CesiumMath.toRadians((data.w0 + data.rate * days) % 360)
+  Matrix3.fromRotationZ(CesiumMath.toRadians(ra + 90), scratchNode)
+  Matrix3.fromRotationX(CesiumMath.toRadians(90 - dec), scratchTilt)
+  Matrix3.fromRotationZ(w, scratchSpin)
+  Matrix3.multiply(scratchNode, scratchTilt, result)
+  return Matrix3.multiply(result, scratchSpin, result)
+}
+
+export class PlanetBodies {
+  private readonly bodies: Body[] = []
+  private visible = false
+  private readonly sharp = useSharpTextures()
+
+  constructor(private readonly scene: Scene) {
+    for (const [key, data] of Object.entries(PLANET_BODIES)) {
+      const image = data.texture ? (this.sharp ? sharp(data.texture) : light(data.texture)) : tintTexture(data.tint ?? '#999999')
+      const surface = new Material({
+        fabric: { type: `PlanetSurface-${key}`, uniforms: { image, sunDirectionWC: new Cartesian3(1, 0, 0) }, source: surfaceSource },
+        translucent: false,
+      })
+      const [equatorial, polar] = data.radii
+      const globe = new Primitive({
+        geometryInstances: new GeometryInstance({
+          geometry: new EllipsoidGeometry({
+            radii: new Cartesian3(equatorial * 1000, equatorial * 1000, polar * 1000),
+            vertexFormat: MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat,
+            stackPartitions: 48,
+            slicePartitions: 96,
+          }),
+        }),
+        appearance: new MaterialAppearance({ material: surface, flat: true, materialSupport: MaterialAppearance.MaterialSupport.TEXTURED, closed: true }),
+        asynchronous: false,
+        allowPicking: false,
+        show: false,
+      })
+      scene.primitives.add(globe)
+      const materials = [surface]
+      let ring: Primitive | null = null
+      if (data.ring) {
+        const ringMaterial = new Material({
+          fabric: { type: `PlanetRing-${key}`, uniforms: { image: data.ring.texture, sunDirectionWC: new Cartesian3(1, 0, 0), opacity: 1 }, source: ringSource },
+          translucent: true,
+        })
+        materials.push(ringMaterial)
+        ring = new Primitive({
+          geometryInstances: new GeometryInstance({ geometry: ringGeometry(data.ring.inner * 1000, data.ring.outer * 1000) }),
+          appearance: new MaterialAppearance({
+            material: ringMaterial, flat: true, translucent: true, closed: false, faceForward: false,
+            materialSupport: MaterialAppearance.MaterialSupport.TEXTURED,
+            // Seen from both sides; translucent, so it doesn't write depth.
+            renderState: { cull: { enabled: false }, depthMask: false },
+          }),
+          asynchronous: false,
+          allowPicking: false,
+          show: false,
+        })
+        scene.primitives.add(ring)
+      }
+      this.bodies.push({ key, data, globe, ring, materials, matrix: new Matrix4() })
+    }
+  }
+
+  set show(value: boolean) {
+    this.visible = value
+    if (value) return
+    for (const body of this.bodies) {
+      body.globe.show = false
+      if (body.ring) body.ring.show = false
+    }
+  }
+
+  /**
+   * Places the planets for `time`. `rotation`/`origin` map heliocentric ecliptic metres to Cesium's world;
+   * `positions` holds each planet's heliocentric position in km. Returns each planet's on-screen radius in
+   * pixels, so its dot marker can give way to the globe.
+   */
+  update(time: number, rotation: Matrix3, origin: Cartesian3, positions: Record<string, number[] | null>) {
+    const radii: Record<string, number> = {}
+    const camera = this.scene.camera
+    const frustum = camera.frustum
+    const fovy = frustum instanceof PerspectiveFrustum && frustum.fovy ? frustum.fovy : CesiumMath.toRadians(60)
+    const pixelsPerRadian = this.scene.canvas.clientHeight / 2 / Math.tan(fovy / 2)
+    for (const body of this.bodies) {
+      const km = positions[body.key]
+      if (!km || !this.visible) {
+        body.globe.show = false
+        if (body.ring) body.ring.show = false
+        radii[body.key] = 0
+        continue
+      }
+      // World position: rotation · p + origin.
+      const world = Matrix3.multiplyByVector(rotation, Cartesian3.fromElements(km[0] * 1000, km[1] * 1000, km[2] * 1000, scratchPosition), scratchPosition)
+      Cartesian3.add(world, origin, world)
+      const distance = Math.max(1, Cartesian3.distance(world, camera.positionWC))
+      const outer = (body.data.ring?.outer ?? body.data.radii[0]) * 1000
+      const radiusPx = (body.data.radii[0] * 1000 / distance) * pixelsPerRadian
+      const extentPx = (outer / distance) * pixelsPerRadian
+      radii[body.key] = radiusPx
+      const drawn = extentPx > 0.75
+      body.globe.show = drawn
+      if (body.ring) body.ring.show = drawn
+      if (!drawn) continue
+
+      // Orientation: world ← ecliptic (rotation) ← ICRF ← body-fixed.
+      Matrix3.multiply(rotation, equatorialToEcliptic, scratchRotation)
+      Matrix3.multiply(scratchRotation, bodyToIcrf(body.data, time, scratchOrientation), scratchRotation)
+      Matrix4.fromRotationTranslation(scratchRotation, world, body.matrix)
+      body.globe.modelMatrix = body.matrix
+      if (body.ring) body.ring.modelMatrix = body.matrix
+
+      // The Sun sits at the heliocentric origin, which is `origin` in world coordinates.
+      const sun = Cartesian3.normalize(Cartesian3.subtract(origin, world, scratchSun), scratchSun)
+      const opacity = CesiumMath.clamp((extentPx - 0.75) / 1.5, 0, 1)
+      for (const material of body.materials) material.uniforms.sunDirectionWC = Cartesian3.clone(sun, material.uniforms.sunDirectionWC)
+      if (body.ring) body.materials[1].uniforms.opacity = opacity
+    }
+    return radii
+  }
+
+  destroy() {
+    if (this.scene.isDestroyed()) return
+    for (const body of this.bodies) {
+      this.scene.primitives.remove(body.globe)
+      if (body.ring) this.scene.primitives.remove(body.ring)
+    }
+  }
+}

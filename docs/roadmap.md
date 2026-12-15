@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-14
+Updated: 2026-12-15
 
 ## Completed foundation
 
@@ -10,7 +10,7 @@ Updated: 2026-12-14
 - [x] **4. Orbit visualisation (0.4)** — Predicted orbit, surface ground track, altitude, speed and TLE-derived orbital elements.
 - [x] **5. Satellite catalogue and search (0.5)** — CelesTrak catalogue, cached data, name/NORAD search, orbit category filters and details.
 - [x] **6. Time simulation (0.6)** — Playback, speed controls, time stepping and a UTC time scrubber.
-- [x] **7. Ground stations and passes (0.7)** — Persistent observer locations, elevation masks and pass windows with peak elevation and azimuth.
+- [x] **7. Ground stations and passes (0.7)** — Observer locations saved in the browser, elevation masks and pass windows with peak elevation and azimuth.
 - [x] **8. Runtime hardening** — Health checks, failure handling, performance work and deployment guidance.
 
 ## Current implementation step
@@ -117,14 +117,21 @@ Updated: 2026-12-14
 
 ## Next up
 
-- [ ] **Keep saved ground stations private** — Store saved observer locations in browser local storage instead of the shared backend database, so visitors can't see or delete each other's locations and they survive backend redeploys.
+- [x] **Keep saved ground stations private** — Store saved observer locations in browser local storage instead of the shared backend database, so visitors can't see or delete each other's locations and they survive backend redeploys.
 - [ ] **Pass alerts** — Let visitors get a reminder before an upcoming pass, for example a browser notification a few minutes ahead or a calendar (.ics) download.
-- [ ] **Icon for ground locations** — Mark saved observer locations on the globe with a clear ground-station icon.
+- [x] **Icon for ground locations** — Mark saved observer locations on the globe with a clear ground-station icon.
 - [x] **Link previews for shared satellites** — Add a page description and Open Graph/social preview tags so shared links show a title, summary and image in chat apps. The preview is site-wide for now; per-satellite previews would need server-rendered pages.
 - [x] **Split up `App.tsx`** — Move the map, timeline and side panels into their own modules so parallel PRs touch less shared code.
-- [ ] **Use my location** — Add a one-tap button that sets the observation point from the browser's location, with a clear message if permission is denied.
+- [x] **Use my location** — Add a one-tap button that sets the observation point from the browser's location, with a clear message if permission is denied.
+- [x] **Show loading progress for a picked satellite** — When a satellite or far spacecraft is picked but its data hasn't arrived yet, show a small card over the globe with a progress bar and the steps still loading (position, orbital path, spacecraft details, or the JPL Horizons trajectory). Skip the card when data arrives quickly, and don't bring it back for routine refreshes.
 - [x] **Where to look** — Show a small sky chart for each pass with its path across the sky, from the rise direction through the peak to the set direction.
 - [ ] **Work while the backend sleeps** — Calculate positions and orbits in the browser from cached orbital data, so the globe is useful right away while the backend wakes up.
+- [x] **Sharper star background** — Load 4096 px skybox faces cut from NASA's 16K Deep Star Maps 2020 in the background on desktop, keeping the lighter 2048 px set for first load and on phones.
+- [x] **3D planets** — Show Mercury to Pluto as true-size, Sun-lit, textured globes in the Sun-centred view, with axial tilt, spin and Saturn's rings. Each planet's dot hands over to its globe when you fly close; a **Go to planet** picker and `far=planet:<name>` links fly to each one.
+- [x] **Planets tab** — A tab to pick a planet and see its facts, live distances and the spacecraft orbiting it or nearby.
+- [x] **Simulate planet orbiters properly** — Load planet-centred trajectories at a fine time step for spacecraft orbiting a planet, so they circle the 3D planets correctly.
+- [ ] **Finer steps during flybys** — Switch cruise spacecraft to a finer time step while they pass close to a planet, so flybys curve correctly.
+- [ ] **Star names** — Add a toggle that circles and labels the nearest and brightest stars for reference.
 
 ## Deferred
 

@@ -25,8 +25,8 @@ export function ObjectHeader({ selection, farTarget, far, currentTime }: {
       ? <DeepSpaceHeader spacecraft={deepSpacecraft} live={deepLiveValues} share={farShare(deepSpacecraft.name)}/>
       : <div className="object-title"><div>
         <h1>{deepViewTitle}</h1>
-        <div className="object-sub">Sun-centred view</div>
-      </div>{farTarget.kind === 'preset' && farShare(deepViewTitle)}</div>)}
+        <div className="object-sub">{farTarget.kind === 'planet' ? 'Planet' : 'Sun-centred view'}</div>
+      </div>{(farTarget.kind === 'preset' || farTarget.kind === 'planet') && farShare(deepViewTitle)}</div>)}
     {isLagrangeTarget(farTarget) && (farSpacecraft
       ? <LagrangeHeader spacecraft={farSpacecraft} live={farLive} share={farShare(farSpacecraft.name)}/>
       : <div className="object-title"><div>
