@@ -5,6 +5,7 @@ import {
   distanceBetween, formatDistance, interpolateSeries, magnitude,
   type LagrangeClass, type LagrangeSpacecraft, type RotatingSeries,
 } from './lagrange'
+import { SignalDelaySection, formatSignalDelay, signalSeconds } from './SignalDelay'
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -49,7 +50,7 @@ export function LagrangeHeader({ spacecraft, live, share }: { spacecraft: Lagran
     </div>
     <dl className="object-measurements">
       <div><dt>From Earth</dt><dd>{live ? formatDistance(live.distanceFromEarth) : '—'}</dd></div>
-      <div><dt>Speed</dt><dd>{live?.speed != null ? `${live.speed.toFixed(2)} km/s` : '—'}</dd></div>
+      <div><dt>Signal delay</dt><dd>{live ? formatSignalDelay(signalSeconds(live.distanceFromEarth)) : '—'}</dd></div>
       <div><dt>From {spacecraft.classification}</dt><dd>{pointDistance != null ? formatDistance(pointDistance) : '—'}</dd></div>
     </dl>
   </>
@@ -92,6 +93,7 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
         <div><small>From L2</small><strong>{live?.distanceFromL2 != null ? formatDistance(live.distanceFromL2) : '—'}</strong></div>
       </div>
     </div>
+    <SignalDelaySection name={spacecraft.name} seconds={live ? signalSeconds(live.distanceFromEarth) : null} time={time}/>
     <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
       message={detailError || detail?.discos_message ||
         (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}
