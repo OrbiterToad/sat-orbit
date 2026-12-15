@@ -6,6 +6,8 @@ import {
 import { createFarPath, type FarPath } from './farPath'
 import { PLANET_BODIES, PlanetBodies, bodyFixedToEcliptic, planetName, planetViewRange } from './far/planetBodies'
 import { orbitLine } from './far/orbitLine'
+import { SurfaceSiteMarkers } from './far/surfaceSiteMarkers'
+import { SURFACE_SITES } from './far/surfaceSites'
 import type { CameraFrame } from './lagrange'
 
 export const AU_KM = 149_597_870.7
@@ -139,7 +141,7 @@ const scratchOffset = new Cartesian3()
 const kmToCartesian = (km: number[], result = new Cartesian3()) => Cartesian3.fromElements(km[0] * 1000, km[1] * 1000, km[2] * 1000, result)
 
 const planetColors: Record<string, string> = {
-  mercury: '#b9b1a6', venus: '#e8cf9a', earth: '#6fb7ff', mars: '#e08a6a', jupiter: '#d9b48c',
+  mercury: '#b9b1a6', venus: '#e8cf9a', earth: '#6fb7ff', moon: '#d3d6db', mars: '#e08a6a', jupiter: '#d9b48c',
   saturn: '#e6d29a', uranus: '#9fe0e6', neptune: '#7d9cf0', pluto: '#c4b4a4',
 }
 const innerPlanets = new Set(['mercury', 'venus', 'earth', 'mars'])
@@ -152,6 +154,10 @@ const colors = {
 const labelFont = '500 13px DM Sans, sans-serif'
 // Planet orbits fade in with the camera's distance from Earth (metres): inner from ~0.05 AU, outer from ~0.5 AU.
 const innerFade = [0.03 * AU_KM * 1000, 0.08 * AU_KM * 1000]
+// The Moon's dot, name and orbit around Earth fade out as the camera leaves the Earth–Moon system (metres from Earth).
+const moonFade = [4e9, 1.2e10]
+const MOON_ORBIT_HALF_SPAN_MS = 14 * 86_400_000
+const MOON_ORBIT_STEP_MS = 3 * 3_600_000
 const outerFade = [0.3 * AU_KM * 1000, 0.8 * AU_KM * 1000]
 const smoothstep = (edge0: number, edge1: number, value: number) => {
   const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)))
@@ -190,19 +196,28 @@ export class DeepSpaceScene {
   private moving: { series: HelioSeries; point: PointPrimitive; label: Label }[] = []
   private planetMarkers: { key: string; point: PointPrimitive; label: Label; color: Color }[] = []
   private readonly bodies: PlanetBodies
+  /** Fixed landing sites, one marker layer per body that has any. */
+  private readonly siteMarkers: SurfaceSiteMarkers[]
+  /** The Moon's path around Earth over about one orbit, in Earth-centred metres, carried along with Earth. */
+  private readonly moonLines = new PolylineCollection()
+  private readonly moonMatrix = new Matrix4()
+  private moonOrbit: { line: Polyline; builtAt: number } | null = null
   private selectedPath: { path: FarPath; series: HelioSeries } | null = null
 
   constructor(private readonly scene: Scene) {
-    for (const collection of [this.lines, this.localLines, this.markers, this.labels]) {
+    for (const collection of [this.lines, this.localLines, this.moonLines, this.markers, this.labels]) {
       collection.show = false
       scene.primitives.add(collection)
     }
     this.bodies = new PlanetBodies(scene)
+    this.siteMarkers = [...new Set(SURFACE_SITES.map((site) => site.body))].filter((body) => PLANET_BODIES[body])
+      .map((body) => new SurfaceSiteMarkers(scene, body, PLANET_BODIES[body].radii[0]))
   }
 
   set show(value: boolean) {
-    this.lines.show = this.localLines.show = this.markers.show = this.labels.show = value
+    this.lines.show = this.localLines.show = this.moonLines.show = this.markers.show = this.labels.show = value
     this.bodies.show = value
+    for (const markers of this.siteMarkers) markers.show = value
     if (this.selectedPath) this.selectedPath.path.show = value
     if (this.localPath) this.localPath.path.show = value
   }
@@ -220,6 +235,8 @@ export class DeepSpaceScene {
     this.localPath?.path.destroy()
     this.localPath = null
     this.localLines.removeAll()
+    this.moonLines.removeAll()
+    this.moonOrbit = null
     this.localOrbit = data.local && data.local.id === data.selectedId ? data.local : null
     const label = (text: string, position: Cartesian3, color: Color, id?: unknown) => this.labels.add({
       text, position, id, font: labelFont, fillColor: color, outlineColor: colors.outline, outlineWidth: 3,
@@ -319,11 +336,16 @@ export class DeepSpaceScene {
     }
     this.selectedPath?.path.update(time)
     this.updateLocalPath(time)
+    const moonAlpha = 1 - smoothstep(moonFade[0], moonFade[1], cameraDistance)
+    this.updateMoonOrbit(time, moonAlpha * (1 - smoothstep(30, 80, radii.moon ?? 0)))
+    for (const markers of this.siteMarkers) markers.update(this.bodies.bodyMatrix(markers.body), radii[markers.body] ?? 0)
     for (const { key, point, label, color } of this.planetMarkers) {
       const radius = radii[key] ?? 0
       // The dot gives way to the globe as it grows past a few pixels; the label once the globe fills the view.
-      const dot = 1 - smoothstep(2, 5, radius)
-      const name = 1 - smoothstep(30, 60, radius)
+      // The Moon's dot and name would sit on Earth's from afar, so they fade out with distance.
+      const far = key === 'moon' ? moonAlpha : 1
+      const dot = (1 - smoothstep(2, 5, radius)) * far
+      const name = (1 - smoothstep(30, 60, radius)) * far
       point.show = point.show && dot > 0.01
       label.show = label.show && name > 0.01
       point.color = color.withAlpha(dot)
@@ -337,6 +359,36 @@ export class DeepSpaceScene {
   planetAt(key: string, time: number) {
     const planet = this.data.planets[key]
     return planet ? interpolateHelio(planet.series, time) : null
+  }
+
+  /**
+   * The Moon's orbit around Earth: its Earth-centred positions from 14 days back to 14 days ahead, moved with
+   * Earth. Redrawn every few hours of simulation time, since the orbit itself slowly turns.
+   */
+  private updateMoonOrbit(time: number, alpha: number) {
+    const moon = this.data.planets.moon?.series
+    const earth = this.data.planets.earth?.series
+    const earthNow = earth && interpolateHelio(earth, time)
+    if (!moon || !earth || !earthNow || alpha <= 0.01 || !this.data.showPlanetOrbits) {
+      if (this.moonOrbit) this.moonOrbit.line.show = false
+      return
+    }
+    Matrix4.multiply(this.modelMatrix, Matrix4.fromTranslation(kmToCartesian(earthNow, scratchPlanet), scratchTranslation), this.moonMatrix)
+    this.moonLines.modelMatrix = this.moonMatrix
+    if (!this.moonOrbit || Math.abs(time - this.moonOrbit.builtAt) > MOON_ORBIT_STEP_MS) {
+      const positions: Cartesian3[] = []
+      for (let sample = time - MOON_ORBIT_HALF_SPAN_MS; sample <= time + MOON_ORBIT_HALF_SPAN_MS; sample += MOON_ORBIT_STEP_MS) {
+        const m = interpolateHelio(moon, sample)
+        const e = interpolateHelio(earth, sample)
+        if (m && e) positions.push(kmToCartesian([m[0] - e[0], m[1] - e[1], m[2] - e[2]]))
+      }
+      if (positions.length < 2) return
+      if (this.moonOrbit) this.moonOrbit.line.positions = positions
+      else this.moonOrbit = { line: this.moonLines.add({ positions, width: 1, material: Material.fromType('Color', { color: Color.WHITE }) }), builtAt: time }
+      this.moonOrbit.builtAt = time
+    }
+    this.moonOrbit.line.show = true
+    this.moonOrbit.line.material.uniforms.color = Color.fromCssColorString(planetColors.moon).withAlpha(0.45 * alpha)
   }
 
   /** Moves the planet orbiter's path with its planet and redraws it around the current time when needed. */
@@ -433,8 +485,9 @@ export class DeepSpaceScene {
     this.selectedPath?.path.destroy()
     this.localPath?.path.destroy()
     this.bodies.destroy()
+    for (const markers of this.siteMarkers) markers.destroy()
     if (this.scene.isDestroyed()) return
-    for (const collection of [this.lines, this.localLines, this.markers, this.labels]) this.scene.primitives.remove(collection)
+    for (const collection of [this.lines, this.localLines, this.moonLines, this.markers, this.labels]) this.scene.primitives.remove(collection)
   }
 }
 

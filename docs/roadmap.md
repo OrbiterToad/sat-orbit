@@ -135,6 +135,7 @@ Updated: 2026-12-15
 - [x] **Star names** — A **Star names** setting circles and names the brightest stars (blue) and the nearest stars (amber) with their distance in light-years, over the star background in 3D.
 - [x] **Signal delay to Earth** — Deep-space, L1/L2 and planet-orbiting spacecraft and rovers show the live one-way and round-trip radio delay to Earth ("Voyager 1: 24 h 3 min"), following the simulation clock, with when a command sent now would arrive. The Planets tab and the deep-space catalogue rows show it too.
 - [x] **Star details on click** — Click or tap a circled star (or its name) to open a card with its designation, constellation, spectral type and colour, distance, brightness, coordinates, a short note, where it is in the sky from your observer location, and links to Wikipedia and SIMBAD. Facts are bundled with the app, so no new API is needed.
+- [x] **Moon missions** — A true-size, textured 3D Moon at its real position, turned with the IAU model so it always shows Earth the same face, with its orbit around Earth and a Moon entry in **Go to planet** and the Planets tab. Lunar orbiters (LRO, Chandrayaan-2, Danuri, ARTEMIS P1 and P2) are classified as orbiting the Moon and use the fine planet-centred paths. 23 landers and rovers, Apollo 11–17 in gold, sit at their published landing coordinates as markers on the Moon and in a list (shared `far/surfaceSites.ts` format for fixed landing sites).
 
 ## Deferred
 

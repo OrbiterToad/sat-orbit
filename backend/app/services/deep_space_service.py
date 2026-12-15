@@ -24,10 +24,14 @@ AO_MAX_INCLINATION_DEG = float(os.getenv("AO_MAX_INCLINATION_DEG", "1"))
 # Heliocentric markers use system barycentres for Jupiter to Neptune (within ~300 km of the planet's
 # centre); planet-centred orbit queries use the planet body. Pluto uses its body centre: the Pluto–Charon
 # barycentre lies ~2,100 km from Pluto, outside the planet, which the 3D globe would show. Spheres of influence (km) and GM (km³/s²) are standard values.
+# The Moon is listed like a planet so lunar orbiters reuse the planet-centred paths; it has no orbit line around
+# the Sun (orbit: False), since the frontend draws its orbit around Earth instead, and no flyby passes of its own
+# (flybys: False), since any pass near the Moon is already inside Earth's flyby window.
 PLANETS = [
     {"key": "mercury", "name": "Mercury", "id": "199", "body": "199", "period_days": 87.969, "soi_km": 112_000, "gm": 22_031.87},
     {"key": "venus", "name": "Venus", "id": "299", "body": "299", "period_days": 224.701, "soi_km": 616_000, "gm": 324_858.59},
     {"key": "earth", "name": "Earth", "id": "399", "body": "399", "period_days": 365.256, "soi_km": 924_000, "gm": 398_600.44},
+    {"key": "moon", "name": "Moon", "id": "301", "body": "301", "period_days": 27.3217, "soi_km": 66_100, "gm": 4_902.80, "orbit": False, "flybys": False},
     {"key": "mars", "name": "Mars", "id": "499", "body": "499", "period_days": 686.980, "soi_km": 577_000, "gm": 42_828.37},
     {"key": "jupiter", "name": "Jupiter", "id": "5", "body": "599", "period_days": 4_332.59, "soi_km": 48_200_000, "gm": 126_686_531.9},
     {"key": "saturn", "name": "Saturn", "id": "6", "body": "699", "period_days": 10_759.22, "soi_km": 54_800_000, "gm": 37_931_206.2},
@@ -102,6 +106,8 @@ async def planet_orbits() -> dict:
     orbits = {}
     fetched_at = None
     for planet in PLANETS:
+        if not planet.get("orbit", True):
+            continue
         stop = start + timedelta(days=planet["period_days"])
         # Pluto's body ephemeris doesn't span a whole 248-year orbit, so its orbit line uses the barycentre.
         vectors = await heliocentric(planet.get("orbit_id", planet["id"]), start, stop, "360", PLANET_CACHE_TTL_SECONDS)
@@ -339,6 +345,8 @@ async def flybys(spacecraft_id: int, at: datetime) -> dict:
     positions = np.array(trajectory["positions_km"])
     passes = []
     for planet in PLANETS:
+        if not planet.get("flybys", True):
+            continue
         series = _series(await heliocentric(planet["id"], start, stop, "1 d", PLANET_CACHE_TTL_SECONDS))
         by_time = dict(zip(series["times"], np.array(series["positions_km"])))
         for first, last in flyby_windows(times, positions, by_time, flyby_threshold_km(planet)):
