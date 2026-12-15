@@ -101,7 +101,7 @@
 .status-message{margin:8px 0;color:#a5b1be;font:0.875rem/1.5 'DM Sans',sans-serif}
 .status-message-error{color:#f2a091}
 .status-message:empty{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.map-footer{position:absolute;inset:auto 19px 36px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'status coordinates' 'legend legend';align-items:center;gap:8px 12px;pointer-events:none}
+.map-footer{position:absolute;inset:auto 19px 10px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'status status' 'legend coordinates';align-items:end;gap:8px 12px;pointer-events:none}
 .map-status{grid-area:status}
 .map-footer{z-index:2}
 .map-legend{width:fit-content;padding:5px 8px;border:1px solid #324252;border-radius:5px;background:#0b121cf2;color:#e0e8f1}
@@ -117,10 +117,8 @@
 .globe-status button,.map-imagery-status button{background:#101822;color:#dce4ec;min-height:32px}
 .map-imagery-status{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
 .map-imagery-status button{pointer-events:auto}
-@media(max-width:1120px){
-  .map-footer{grid-template-areas:'status status' 'coordinates coordinates' 'legend legend'}
-  .coordinates{justify-self:start;align-self:center;text-align:left}
-}
+/* The map credits live in the About tab, so Cesium's own logo and credit bar are hidden. */
+.cesium-viewer-bottom{display:none}
 .map-status .status-message:not(:empty){display:table;margin:4px 0;padding:3px 7px;border-radius:3px;background:#0b111aeb}
 .pass-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pass-toolbar label{display:grid;gap:4px;min-width:0;color:#aab8c6;font-size:.75rem}
@@ -197,7 +195,7 @@
   .left-panel .panel-heading{margin-bottom:9px}
   .catalogue-orbits{margin-bottom:8px}
   .map-toolbar{right:10px;top:10px}
-  .map-footer{inset:auto 10px 36px;gap:4px 8px}
+  .map-footer{inset:auto 10px 8px;gap:4px 8px}
   .map-legend{gap:4px 7px;font-size:.6875rem}
 
   .timeline{height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:6px 8px max(8px,env(safe-area-inset-bottom))}
