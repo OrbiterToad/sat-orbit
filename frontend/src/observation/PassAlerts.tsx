@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { Bell, BellRing, CalendarPlus, X } from 'lucide-react'
+import type { PassPrediction } from '../UpcomingPasses'
+import {
+  addPassAlert, alertId, dismissFiredAlert, downloadPassCalendar, leadChoices, loadLeadMinutes, removePassAlert,
+  requestNotifications, saveLeadMinutes, usePassAlerts, type PassAlert,
+} from './passAlerts'
+
+export type PassAlertContext = { satelliteName: string; stationName: string }
+
+/** The "Remind me" lead-time picker shown in the pass toolbar. */
+export function useLeadMinutes() {
+  const [leadMinutes, setLead] = useState(loadLeadMinutes)
+  const setLeadMinutes = (minutes: number) => {
+    setLead(minutes)
+    saveLeadMinutes(minutes)
+  }
+  return [leadMinutes, setLeadMinutes] as const
+}
+
+export function LeadTimeSelect({ value, onChange }: { value: number; onChange: (minutes: number) => void }) {
+  return <label>Remind me<select value={value} onChange={(event) => onChange(Number(event.target.value))}>
+    {leadChoices.map((minutes) => <option key={minutes} value={minutes}>{minutes} min before</option>)}
+  </select></label>
+}
+
+/** Reminder and calendar buttons for one pass. Reminders run on real time, not simulation time. */
+export function PassAlertActions({ pass, context, leadMinutes }: { pass: PassPrediction; context: PassAlertContext; leadMinutes: number }) {
+  const { alerts } = usePassAlerts()
+  const [note, setNote] = useState('')
+  const id = alertId(context.satelliteName, context.stationName, pass.rise_time)
+  const existing = alerts.find((alert) => alert.id === id)
+  const now = Date.now()
+  const over = Date.parse(pass.set_time ?? pass.peak_time) <= now
+  const risen = Date.parse(pass.rise_time) <= now
+  const alert: PassAlert = {
+    id, satelliteName: context.satelliteName, stationName: context.stationName,
+    rise: pass.rise_time, peak: pass.peak_time, set: pass.set_time,
+    maxElevation: pass.max_elevation_deg, peakAzimuth: pass.azimuth_at_peak_deg, leadMinutes,
+  }
+  const pastHint = 'This pass is already over in real time. Reminders follow your clock, not simulation time.'
+
+  const toggle = async () => {
+    if (existing) {
+      removePassAlert(id)
+      setNote('')
+      return
+    }
+    const system = await requestNotifications()
+    addPassAlert(alert)
+    if (Date.parse(pass.rise_time) - leadMinutes * 60_000 <= Date.now()) return setNote(`This pass rises in under ${leadMinutes} min.`)
+    setNote(system
+      ? `Reminder set ${leadMinutes} min before rise. Keep this tab open.`
+      : `Reminder set in this tab only${typeof Notification !== 'undefined' && Notification.permission === 'denied' ? ' (notifications are blocked)' : ''}. Keep it open, or add the pass to your calendar.`)
+  }
+
+  return <div className="pass-alert-actions">
+    <button type="button" className={existing ? 'active' : ''} aria-pressed={Boolean(existing)} disabled={over || (risen && !existing)}
+      title={over ? pastHint : risen && !existing ? 'This pass has already risen.' : existing ? 'Cancel this reminder' : `Get a reminder ${leadMinutes} min before rise`}
+      onClick={() => void toggle()}>
+      {existing ? <BellRing size={13}/> : <Bell size={13}/>}{existing ? `Reminder ${existing.leadMinutes} min before` : 'Remind me'}
+    </button>
+    <button type="button" disabled={over} title={over ? pastHint : 'Download a calendar event (.ics) with a reminder'}
+      onClick={() => downloadPassCalendar(existing ?? alert)}>
+      <CalendarPlus size={13}/>Add to calendar
+    </button>
+    {note && <p className="pass-alert-note" role="status">{note}</p>}
+  </div>
+}
+
+const localTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+
+/** In-app reminders that have fired. Shown even where the browser can't show system notifications. */
+export function PassAlertToasts() {
+  const { fired } = usePassAlerts()
+  if (fired.length === 0) return null
+  return <div className="pass-alert-toasts" role="alert">
+    {fired.map((alert) => <div key={alert.id} className="pass-alert-toast">
+      <BellRing size={16}/>
+      <p><strong>{alert.satelliteName} rises at {localTime.format(new Date(alert.rise))}</strong>
+        <small>Over {alert.stationName} · peak {alert.maxElevation.toFixed(0)}° at azimuth {alert.peakAzimuth.toFixed(0)}°</small></p>
+      <button type="button" aria-label="Dismiss reminder" onClick={() => dismissFiredAlert(alert.id)}><X size={15}/></button>
+    </div>)}
+  </div>
+}

@@ -37,7 +37,7 @@ export function useFarView(options: FarViewOptions) {
   } = options
   const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady } = globe
   const { lagrangeList, lagrangeTrajectories, lagrangePoints, halos } = lagrange
-  const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId } = deep
+  const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, deepLocalPending } = deep
   const frameKindRef = useRef<'rotating' | 'inertial'>('rotating')
   const autoInertialRef = useRef(false)
   const [autoInertial, setAutoInertial] = useState(false)
@@ -62,9 +62,10 @@ export function useFarView(options: FarViewOptions) {
       planets: deepPlanets,
       orbits: planetOrbits,
       selectedId: deepSelectedId,
+      local: deepLocal,
       showPlanetOrbits,
     })
-  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, showPlanetOrbits, globeAttempt, globeReady, deepSceneRef])
+  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, showPlanetOrbits, globeAttempt, globeReady, deepSceneRef])
 
   // One loop drives both far scenes and the far camera, and switches to the Sun-centred frame when zooming far out.
   useEffect(() => {
@@ -142,12 +143,15 @@ export function useFarView(options: FarViewOptions) {
         frameKindRef.current = 'rotating'
         farCamera.flyTo(position, range, { rotation, origin: Cartesian3.ZERO }, duration)
       } else if (isDeepTarget(farTarget)) {
+        // Wait for a planet orbiter's fine samples, so the flight ends on the spacecraft and frames its orbit.
+        if (farTarget.kind === 'deep' && deepLocalPending) return
         const frame = deepScene.frameAt(now)
         const position = farTarget.kind === 'deep' ? deepScene.positionOf(farTarget.id, now)
           : farTarget.kind === 'planet' ? deepScene.planetAt(farTarget.planet, now) : [0, 0, 0]
         if (!frame || !position) return
         const range = farTarget.kind === 'preset' ? presetRanges[farTarget.preset]
           : farTarget.kind === 'planet' ? planetViewRange(farTarget.planet)
+          : farTarget.kind === 'deep' && deepScene.localViewRange(farTarget.id) ? deepScene.localViewRange(farTarget.id)!
           : Math.min(2e14, Math.max(2e10, 0.35 * Math.hypot(...position) * 1000))
         frameKindRef.current = 'inertial'
         farCamera.flyTo(position, range, { rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration)
@@ -170,7 +174,7 @@ export function useFarView(options: FarViewOptions) {
     fly()
     // Scene refs are rebuilt with the globe, which globeReady tracks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [farTarget, farFlight, reducedMotion, currentAnimationTimestamp, globeAttempt, globeReady, lagrangePoints, lagrangeTrajectories, deepPlanets, deepTrajectories])
+  }, [farTarget, farFlight, reducedMotion, currentAnimationTimestamp, globeAttempt, globeReady, lagrangePoints, lagrangeTrajectories, deepPlanets, deepTrajectories, deepLocalPending])
 
   /** Leaves the far view and flies back to Earth. */
   const goHome = () => {

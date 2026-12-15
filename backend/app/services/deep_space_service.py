@@ -33,7 +33,7 @@ PLANETS = [
     {"key": "saturn", "name": "Saturn", "id": "6", "body": "699", "period_days": 10_759.22, "soi_km": 54_800_000, "gm": 37_931_206.2},
     {"key": "uranus", "name": "Uranus", "id": "7", "body": "799", "period_days": 30_688.5, "soi_km": 51_800_000, "gm": 5_793_951.3},
     {"key": "neptune", "name": "Neptune", "id": "8", "body": "899", "period_days": 60_195.0, "soi_km": 86_800_000, "gm": 6_835_099.5},
-    {"key": "pluto", "name": "Pluto", "id": "999", "body": "999", "period_days": 90_560.0, "soi_km": 3_100_000, "gm": 869.6},
+    {"key": "pluto", "name": "Pluto", "id": "999", "body": "999", "orbit_id": "9", "period_days": 90_560.0, "soi_km": 3_100_000, "gm": 869.6},
 ]
 PLANET_BY_KEY = {planet["key"]: planet for planet in PLANETS}
 ORBIT_START = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -102,7 +102,8 @@ async def planet_orbits() -> dict:
     fetched_at = None
     for planet in PLANETS:
         stop = start + timedelta(days=planet["period_days"])
-        vectors = await heliocentric(planet["id"], start, stop, "360", PLANET_CACHE_TTL_SECONDS)
+        # Pluto's body ephemeris doesn't span a whole 248-year orbit, so its orbit line uses the barycentre.
+        vectors = await heliocentric(planet.get("orbit_id", planet["id"]), start, stop, "360", PLANET_CACHE_TTL_SECONDS)
         fetched_at = vectors["fetched_at"]
         orbits[planet["key"]] = {"name": planet["name"], "positions_km": _series(vectors)["positions_km"]}
     return {"frame": "heliocentric-ecliptic-j2000", "fetched_at": fetched_at, "orbits": orbits}
@@ -203,3 +204,43 @@ async def spacecraft_metrics(spacecraft_id: int, classification: str, at: dateti
             tags = ["AO"] if planet["key"] == "mars" and is_areostationary(elements) else []
             result["planet_orbit"] = {"planet": planet["name"], "at": state["t"], **elements, "tags": tags}
     return result
+
+
+LOCAL_BLOCK_STEPS = int(os.getenv("LOCAL_TRAJECTORY_BLOCK_STEPS", "1000"))
+
+
+async def local_trajectory(spacecraft_id: int, planet_key: str, at: datetime) -> dict:
+    """A planet orbiter's path relative to its planet's centre, at a step sized to its orbit.
+
+    Daily heliocentric samples can't describe an orbit of a few hours, so this asks Horizons for
+    planet-centred ecliptic J2000 vectors at about 1/720 of the orbital period (1 to 60 minutes).
+    Windows are cut into fixed blocks of LOCAL_BLOCK_STEPS steps, plus a quarter block on each side,
+    so nearby requests share one cached Horizons query and the time asked for is never near an edge.
+    """
+    planet = PLANET_BY_KEY[planet_key]
+    center = f"500@{planet['body']}"
+    hour = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    probe = await horizons_service.get_vectors(spacecraft_id, hour, hour + timedelta(minutes=1), "1 m", center=center, ref_plane="ECLIPTIC")
+    state = probe["samples"][0]
+    elements = orbital_elements(np.array(state["r"]), np.array(state["v"]), planet["gm"])
+    period = elements["period_seconds"] or 86_400.0
+    step_minutes = int(min(60, max(1, round(period / 720 / 60))))
+    block = timedelta(minutes=step_minutes * LOCAL_BLOCK_STEPS)
+    epoch = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    index = (at.astimezone(timezone.utc) - epoch) // block
+    start = epoch + index * block - block / 4
+    stop = epoch + (index + 1) * block + block / 4
+    vectors = await horizons_service.get_vectors(spacecraft_id, start, stop, f"{step_minutes} m", center=center, ref_plane="ECLIPTIC")
+    return {
+        "id": spacecraft_id,
+        "planet": planet_key,
+        "start": _iso(start),
+        "end": _iso(stop),
+        "step_seconds": step_minutes * 60,
+        "period_seconds": elements["period_seconds"],
+        "frame": f"{planet_key}-centred-ecliptic-j2000",
+        "source": "JPL Horizons ephemeris",
+        "fetched_at": vectors["fetched_at"],
+        "cache_stale": vectors["cache_stale"],
+        **_series(vectors),
+    }

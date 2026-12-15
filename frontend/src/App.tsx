@@ -29,10 +29,12 @@ import { useLagrangeData } from './far/useLagrangeData'
 import { useDeepSpaceData } from './far/useDeepSpaceData'
 import { describeFarSelection, pickFarTarget, useFarView } from './far/useFarView'
 import { DetailsPanel, type DetailTab, type SelectedSatellite } from './panels/DetailsPanel'
+import { PlanetsTab } from './panels/PlanetsTab'
 import { ObjectHeader } from './panels/ObjectHeader'
 import { ObjectTab } from './panels/ObjectTab'
 import { ImagesTab } from './panels/ImagesTab'
 import { ObservationTab } from './panels/ObservationTab'
+import { PassAlertToasts } from './observation/PassAlerts'
 import { AboutTab } from './panels/AboutTab'
 
 export default function App() {
@@ -280,6 +282,8 @@ export default function App() {
         images={<ImagesTab images={images} helpText={farTarget && farImageId == null
           ? `Pick a spacecraft to see its images. These are for ${selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'the selected satellite'}.`
           : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}/>}
+        planets={<PlanetsTab farTarget={farTarget} onFarTarget={setFarTarget} deep={deep} simulationTime={simulationTime}
+          onSelectSpacecraft={(id) => { setFarTarget({ kind: 'deep', id }); setRightTab('object') }}/>}
         observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedSatellite?.name} globeReady={globeReady}
           onStartPicking={() => globeEl.current?.focus()} simulationTime={simulationTime}/>}
         about={<AboutTab selection={selection} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}
@@ -297,6 +301,7 @@ export default function App() {
     </nav>
     <Timeline clock={clock}/>
     <SettingsDialog ref={settingsDialog} settings={settings} status={globe}/>
+    <PassAlertToasts/>
     <Walkthrough open={walkthroughOpen && (globeReady || Boolean(globeError))} onClose={() => setWalkthroughOpen(false)}/>
   </main>
 }
