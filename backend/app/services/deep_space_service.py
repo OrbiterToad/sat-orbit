@@ -203,3 +203,43 @@ async def spacecraft_metrics(spacecraft_id: int, classification: str, at: dateti
             tags = ["AO"] if planet["key"] == "mars" and is_areostationary(elements) else []
             result["planet_orbit"] = {"planet": planet["name"], "at": state["t"], **elements, "tags": tags}
     return result
+
+
+LOCAL_BLOCK_STEPS = int(os.getenv("LOCAL_TRAJECTORY_BLOCK_STEPS", "1000"))
+
+
+async def local_trajectory(spacecraft_id: int, planet_key: str, at: datetime) -> dict:
+    """A planet orbiter's path relative to its planet's centre, at a step sized to its orbit.
+
+    Daily heliocentric samples can't describe an orbit of a few hours, so this asks Horizons for
+    planet-centred ecliptic J2000 vectors at about 1/720 of the orbital period (1 to 60 minutes).
+    Windows are cut into fixed blocks of LOCAL_BLOCK_STEPS steps, plus a quarter block on each side,
+    so nearby requests share one cached Horizons query and the time asked for is never near an edge.
+    """
+    planet = PLANET_BY_KEY[planet_key]
+    center = f"500@{planet['body']}"
+    hour = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    probe = await horizons_service.get_vectors(spacecraft_id, hour, hour + timedelta(minutes=1), "1 m", center=center, ref_plane="ECLIPTIC")
+    state = probe["samples"][0]
+    elements = orbital_elements(np.array(state["r"]), np.array(state["v"]), planet["gm"])
+    period = elements["period_seconds"] or 86_400.0
+    step_minutes = int(min(60, max(1, round(period / 720 / 60))))
+    block = timedelta(minutes=step_minutes * LOCAL_BLOCK_STEPS)
+    epoch = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    index = (at.astimezone(timezone.utc) - epoch) // block
+    start = epoch + index * block - block / 4
+    stop = epoch + (index + 1) * block + block / 4
+    vectors = await horizons_service.get_vectors(spacecraft_id, start, stop, f"{step_minutes} m", center=center, ref_plane="ECLIPTIC")
+    return {
+        "id": spacecraft_id,
+        "planet": planet_key,
+        "start": _iso(start),
+        "end": _iso(stop),
+        "step_seconds": step_minutes * 60,
+        "period_seconds": elements["period_seconds"],
+        "frame": f"{planet_key}-centred-ecliptic-j2000",
+        "source": "JPL Horizons ephemeris",
+        "fetched_at": vectors["fetched_at"],
+        "cache_stale": vectors["cache_stale"],
+        **_series(vectors),
+    }
