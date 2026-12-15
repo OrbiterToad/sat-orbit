@@ -1,3 +1,4 @@
+import { formatLocalWithUtc } from '../format'
 import { useSyncExternalStore } from 'react'
 
 /** A reminder for one pass of one satellite over one observer. */
@@ -121,7 +122,7 @@ const icsText = (value: string) => value.replace(/[\\;,]/g, (character) => `\\${
 /** Downloads a calendar event for the pass, with a reminder before it rises. */
 export function downloadPassCalendar(alert: PassAlert) {
   const end = alert.set ?? new Date(Date.parse(alert.peak) + Math.max(60_000, Date.parse(alert.peak) - Date.parse(alert.rise))).toISOString()
-  const description = `Peak ${alert.maxElevation.toFixed(1)}° at ${new Date(alert.peak).toISOString().slice(11, 19)} UTC, azimuth ${alert.peakAzimuth.toFixed(1)}°.\n${location.origin}${location.pathname}`
+  const description = `Peak ${alert.maxElevation.toFixed(1)}° at ${formatLocalWithUtc(alert.peak, 'time-seconds')}, azimuth ${alert.peakAzimuth.toFixed(1)}°.\n${location.origin}${location.pathname}`
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//sat-orbit//Pass alerts//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'BEGIN:VEVENT',
