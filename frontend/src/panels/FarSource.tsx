@@ -1,7 +1,7 @@
 import { Orbit, Sparkles } from 'lucide-react'
 import type { FarSelection } from '../far/useFarView'
 import type { FarTarget } from '../lagrange'
-import { formatUtc } from '../SpacecraftInfo'
+import { formatLocalWithUtc } from '../format'
 
 /** The name of what a far view shows: the picked spacecraft, or the view's title (a planet, L1/L2, a preset). */
 export function farObjectName(farTarget: FarTarget, far: FarSelection) {
@@ -35,8 +35,8 @@ export function FarSourceCard({ farTarget, far }: { farTarget: FarTarget; far: F
     <div className="tle-heading"><span><Orbit size={14}/> Trajectory source</span></div>
     <p>{farObjectName(farTarget, far)}</p>
     {spacecraft && <p className="tle-epoch">JPL Horizons ID <b>{spacecraft.id}</b></p>}
-    {start && end && <p className="tle-epoch">Loaded window <b>{formatUtc(start)} – {formatUtc(end)}</b></p>}
-    {fetchedAt && <p className="tle-epoch">Fetched from Horizons <b><time dateTime={fetchedAt}>{formatUtc(fetchedAt)}</time></b></p>}
+    {start && end && <p className="tle-epoch">Loaded window <b>{formatLocalWithUtc(start)} – {formatLocalWithUtc(end)}</b></p>}
+    {fetchedAt && <p className="tle-epoch">Fetched from Horizons <b><time dateTime={fetchedAt}>{formatLocalWithUtc(fetchedAt)}</time></b></p>}
     <p>
       {spacecraft
         ? 'Positions come from NASA JPL’s Horizons ephemerides, sampled over the loaded window and interpolated between samples. Satellite TLEs and SGP4 don’t apply this far from Earth.'
