@@ -8,6 +8,7 @@ import { SearchMatch } from './SearchMatch'
 import { formatDistance, type FarTarget, type LagrangeList } from './lagrange'
 import { deepGroupLabel, formatAu, type DeepList, type SurfaceKind } from './deepSpace'
 import { SurfaceIcon } from './far/SurfaceIcons'
+import { formatSignalDelay, signalSeconds } from './SignalDelay'
 // L1, L2, DS (deep space) and RV (rovers and landers on other planets) sit with the Earth orbit classes,
 // so one filter covers every region.
 const orbitClasses = ['LEO', 'MEO', 'GEO', 'HEO', 'L1', 'L2', 'DS', 'RV']
@@ -58,7 +59,8 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       id: item.id, norad_id: item.id, name: item.name, category: item.surface ? 'RV' : 'DS', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
       far: { target: { kind: 'deep', id: item.id } as FarTarget, surface: item.surface,
         label: deepGroupLabel(item.classification, item.surface),
-        detail: item.distance_from_earth_km != null ? `${formatAu(item.distance_from_earth_km)} from Earth` : '' },
+        detail: item.distance_from_earth_km != null
+          ? `${formatAu(item.distance_from_earth_km)} · signal ${formatSignalDelay(signalSeconds(item.distance_from_earth_km))}` : '' },
     })),
   ]
   const searchInput = useRef<HTMLInputElement>(null)

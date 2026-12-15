@@ -1,5 +1,6 @@
 import { ChevronRight, Orbit } from 'lucide-react'
-import { formatAu, formatLightTime, type DeepSpacecraft } from '../deepSpace'
+import { formatAu, type DeepSpacecraft } from '../deepSpace'
+import { formatSignalDelay } from '../SignalDelay'
 import { SurfaceIcon, surfaceLabel } from '../far/SurfaceIcons'
 import { deepLive } from '../DeepSpaceDetails'
 import { formatDistance, type FarTarget } from '../lagrange'
@@ -66,7 +67,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft }: {
         : <dl className="metric-grid">
           <div className="metric"><dt>From Sun</dt><dd>{formatAu(live.fromSun)}</dd><dd>{formatDistance(live.fromSun)} from the Sun’s centre.</dd></div>
           <div className="metric"><dt>From Earth</dt><dd>{formatAu(live.fromEarth)}</dd><dd>{formatDistance(live.fromEarth)} from Earth’s centre.</dd></div>
-          <div className="metric"><dt>Light time</dt><dd>{formatLightTime(live.lightSeconds).replace('light-', '')}</dd><dd>How long its light takes to reach Earth.</dd></div>
+          <div className="metric"><dt>Signal delay</dt><dd>{formatSignalDelay(live.lightSeconds)}</dd><dd>One way at light speed; {formatSignalDelay(2 * live.lightSeconds)} round trip to craft here.</dd></div>
           <div className="metric"><dt>Orbital speed</dt><dd>{live.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(1)} km/s` : '—'}</dd><dd>Speed around the Sun.</dd></div>
         </dl>}
     </section>

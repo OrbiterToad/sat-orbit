@@ -9,7 +9,7 @@ import { orbitLine } from './far/orbitLine'
 import type { CameraFrame } from './lagrange'
 
 export const AU_KM = 149_597_870.7
-export const LIGHT_KM_S = 299_792.458
+export { LIGHT_KM_S } from './SignalDelay'
 
 export type DeepSpacecraft = {
   id: number
@@ -429,12 +429,6 @@ export const presetRanges: Record<DeepPreset, number> = {
 export function formatAu(km: number) {
   const au = km / AU_KM
   return au >= 10 ? `${au.toFixed(1)} AU` : `${au.toFixed(3)} AU`
-}
-
-export function formatLightTime(seconds: number) {
-  if (seconds >= 86_400) return `${(seconds / 86_400).toFixed(2)} light-days`
-  if (seconds >= 3_600) return `${(seconds / 3_600).toFixed(2)} light-hours`
-  return `${(seconds / 60).toFixed(1)} light-minutes`
 }
 
 export function deepGroupLabel(classification: string, surface?: SurfaceKind | null) {

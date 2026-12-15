@@ -133,6 +133,7 @@ Updated: 2026-12-15
 - [x] **Rovers and landers on other planets** — Spirit, Curiosity, InSight and the others sit still on their 3D planet with their own rover or lander icon, no orbit track. A new **RV** catalogue filter lists them, the details show their site and speed over the ground, and the Planets tab lists them apart from orbiters. Known craft are listed by COSPAR ID; anything within 50 km of a planet's surface also counts as a lander.
 - [ ] **Finer steps during flybys** — Switch cruise spacecraft to a finer time step while they pass close to a planet, so flybys curve correctly.
 - [x] **Star names** — A **Star names** setting circles and names the brightest stars (blue) and the nearest stars (amber) with their distance in light-years, over the star background in 3D.
+- [x] **Signal delay to Earth** — Deep-space, L1/L2 and planet-orbiting spacecraft and rovers show the live one-way and round-trip radio delay to Earth ("Voyager 1: 24 h 3 min"), following the simulation clock, with when a command sent now would arrive. The Planets tab and the deep-space catalogue rows show it too.
 
 ## Deferred
 

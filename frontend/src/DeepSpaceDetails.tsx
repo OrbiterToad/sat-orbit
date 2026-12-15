@@ -2,11 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { LocateFixed, Orbit } from 'lucide-react'
 import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
 import {
-  AU_KM, LIGHT_KM_S, deepGroupLabel, formatAu, formatLightTime, interpolateHelio, interpolateVelocity,
+  AU_KM, LIGHT_KM_S, deepGroupLabel, formatAu, interpolateHelio, interpolateVelocity,
   type DeepSpacecraft, type HelioSeries,
 } from './deepSpace'
 import { formatDistance } from './lagrange'
 import { SurfaceIcon, surfaceLabel } from './far/SurfaceIcons'
+import { SignalDelaySection, formatSignalDelay } from './SignalDelay'
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -62,7 +63,7 @@ export function DeepSpaceHeader({ spacecraft, live, share }: { spacecraft: DeepS
     <dl className="object-measurements">
       <div><dt>From Sun</dt><dd>{live ? formatAu(live.fromSun) : '—'}</dd></div>
       <div><dt>From Earth</dt><dd>{live ? formatAu(live.fromEarth) : '—'}</dd></div>
-      <div><dt>Light time</dt><dd>{live ? formatLightTime(live.lightSeconds).replace('light-', '') : '—'}</dd></div>
+      <div><dt>Signal delay</dt><dd>{live ? formatSignalDelay(live.lightSeconds) : '—'}</dd></div>
     </dl>
   </>
 }
@@ -96,9 +97,10 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
       <p className="status-message" role="status">{message || (live ? '' : 'Loading Horizons ephemeris…')}</p>
       <div className="coords-grid">
         <div><small>From Sun</small><strong>{live ? formatAu(live.fromSun) : '—'}</strong></div>
-        <div><small>Light time</small><strong>{live ? formatLightTime(live.lightSeconds) : '—'}</strong></div>
+        <div><small>From Earth</small><strong>{live ? formatAu(live.fromEarth) : '—'}</strong></div>
       </div>
     </div>
+    <SignalDelaySection name={spacecraft.name} seconds={live?.lightSeconds ?? null} time={time}/>
     {site && <section aria-labelledby="surface-site-heading">
       <h2 id="surface-site-heading" className="section-label details-label surface-heading">
         <SurfaceIcon kind={site.kind} size={14}/> {surfaceLabel(site.kind)} on {site.planet}
