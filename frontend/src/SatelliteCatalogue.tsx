@@ -7,7 +7,9 @@ import {
 import { SearchMatch } from './SearchMatch'
 import type { FarTarget, LagrangeList } from './lagrange'
 import { deepGroupLabel, type DeepList, type SurfaceKind } from './deepSpace'
-import { SurfaceIcon } from './far/SurfaceIcons'
+import { SurfaceIcon, surfaceLabel } from './far/SurfaceIcons'
+import { SURFACE_SITES, siteId } from './far/surfaceSites'
+import { planetName } from './far/planetBodies'
 import { deepRowDetail, lagrangeRowDetail } from './far/farRowDetail'
 // L1, L2, DS (deep space) and RV (rovers and landers on other planets) sit with the Earth orbit classes,
 // so one filter covers every region.
@@ -19,7 +21,7 @@ const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
 const isPayload = (satellite: Satellite) => !satellite.object_kind || satellite.object_kind === 'payload'
 const catalogueViews = ['All', 'Featured', 'Favorites'] as const
-type FarRow = Satellite & { far: { target: FarTarget; label: string; detail: string; surface?: SurfaceKind | null } }
+type FarRow = Satellite & { far: { target: FarTarget; label: string; detail: string; surface?: SurfaceKind | null; site?: boolean } }
 const isFar = (satellite: Satellite): satellite is FarRow => 'far' in satellite
 
 type CatalogueProps = {
@@ -63,6 +65,12 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         label: deepGroupLabel(item.classification, item.surface),
         detail: item.distance_from_earth_km != null ? deepRowDetail(item.distance_from_earth_km) : '' },
     })),
+    // Landers and rovers at published landing sites (not tracked by Horizons) get ids below -2,000,000.
+    ...SURFACE_SITES.map((site, index) => ({
+      id: -2_000_000 - index, norad_id: -2_000_000 - index, name: site.name, category: 'RV', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
+      far: { target: { kind: 'site', site: siteId(site) } as FarTarget, surface: site.kind, site: true,
+        label: `${surfaceLabel(site.kind)} on ${planetName(site.body)}`, detail: `landed ${site.landed}` },
+    })),
   ].map((row) => selectedFarDetail && farTarget && 'id' in farTarget && farTarget.kind === row.far.target.kind && farTarget.id === row.id
     ? { ...row, far: { ...row.far, detail: selectedFarDetail } } : row)
   const searchInput = useRef<HTMLInputElement>(null)
@@ -95,9 +103,17 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     ? `Discovering spacecraft in JPL Horizons…${farList.progress?.total ? ` ${farList.progress.checked} of ${farList.progress.total} checked.` : ''}` : '')
   const message = loading ? 'Loading satellites…' : error ||
     (satellites.length === 0 ? 'No satellites are available from this source.' :
-      view === 'Favorites' && favorites.size === 0 ? 'Star a satellite to add it to your favorites.' :
+      view === 'Favorites' && favorites.size === 0 ? 'Star a satellite or spacecraft to add it to your favorites.' :
         scopedSatellites.length === 0 ? `No ${view === 'Favorites' ? 'favorites' : 'featured satellites'} are available from this source.` :
           visibleSatellites.length === 0 ? 'No satellites match these filters.' : '')
+
+  function favoriteButton(id: number, name: string) {
+    const favorite = favorites.has(id)
+    return <button className="favorite-button" aria-label={`Favorite ${name}`} aria-pressed={favorite}
+      title={favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => onFavorite(id)}>
+      <Star size={16} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true"/>
+    </button>
+  }
 
   function clearFilters() {
     setView('All')
@@ -170,23 +186,24 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       {!loading && visibleSatellites.map((satellite) => {
         if (isFar(satellite)) {
           const target = satellite.far.target
-          const selected = farTarget?.kind === target.kind && 'id' in farTarget && 'id' in target && farTarget.id === target.id
+          const selected = farTarget?.kind === 'site' && target.kind === 'site' ? farTarget.site === target.site
+            : farTarget?.kind === target.kind && 'id' in farTarget && 'id' in target && farTarget.id === target.id
           return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
             <button className="sat-card" aria-pressed={selected} onClick={() => onSelectFar(target)}>
               <strong className="satellite-name" title={satellite.name}><SearchMatch text={satellite.name} query={query}/></strong>
               <small className="satellite-row-details">
-                <span className="satellite-id">Horizons {satellite.id}</span>
+                <span className="satellite-id">{satellite.far.site ? 'Landing site' : `Horizons ${satellite.id}`}</span>
                 <span className="far-label">
                   {satellite.far.surface && <SurfaceIcon kind={satellite.far.surface} size={12}/>}{satellite.far.label}
                 </span>
                 {satellite.far.detail && <span>{satellite.far.detail}</span>}
               </small>
             </button>
+            {favoriteButton(satellite.id, satellite.name)}
           </div>
         }
         const name = satelliteDisplayName(satellite)
         const selected = !farTarget && selectedId === satellite.id
-        const favorite = favorites.has(satellite.id)
         return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
           <button className="sat-card" aria-pressed={selected} onClick={() => onSelect(satellite.id)}>
             <strong className="satellite-name" title={name}><SearchMatch text={name} query={query}/></strong>
@@ -200,10 +217,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
               {satellite.tle_stale && <span className="stale-list-label">Stale TLE</span>}
             </small>
           </button>
-          <button className="favorite-button" aria-label={`Favorite ${name}`} aria-pressed={favorite}
-            title={favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => onFavorite(satellite.id)}>
-            <Star size={16} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true"/>
-          </button>
+          {favoriteButton(satellite.id, name)}
         </div>
       })}
     </div>

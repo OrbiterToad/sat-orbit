@@ -3,11 +3,12 @@ import { Copy, Link2, X } from 'lucide-react'
 import type { DataSource } from './preferences'
 import type { FarTarget } from './lagrange'
 import { PLANET_BODIES } from './far/planetBodies'
+import { siteById } from './far/surfaceSites'
 
 const presets = ['inner', 'outer', 'heliosphere'] as const
 const points = ['L1', 'L2', 'both'] as const
 
-/** `far` link parameter: `lagrange:<Horizons id>`, `deep:<Horizons id>`, `point:L1|L2|both`, `preset:inner|outer|heliosphere` or `planet:<name>`. */
+/** `far` link parameter: `lagrange:<Horizons id>`, `deep:<Horizons id>`, `point:L1|L2|both`, `preset:inner|outer|heliosphere`, `planet:<name>` or `site:<site id>`. */
 export function formatFarParam(target: FarTarget): string {
   switch (target.kind) {
     case 'spacecraft': return `lagrange:${target.id}`
@@ -15,10 +16,13 @@ export function formatFarParam(target: FarTarget): string {
     case 'point': return `point:${target.point}`
     case 'preset': return `preset:${target.preset}`
     case 'planet': return `planet:${target.planet}`
+    case 'site': return `site:${target.site}`
   }
 }
 
 export function parseFarParam(value: string | null): FarTarget | null {
+  const site = value?.match(/^site:([a-z0-9-]{3,60})$/)
+  if (site) return siteById(site[1]) ? { kind: 'site', site: site[1] } : null
   const match = value?.match(/^(lagrange|deep|point|preset|planet):(-?\d{1,9}|[A-Za-z0-9]{2,12})$/)
   if (!match) return null
   const [, kind, raw] = match

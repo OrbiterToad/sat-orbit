@@ -92,6 +92,11 @@ export const SURFACE_SITES: SurfaceSite[] = [
 
 export const sitesOn = (body: string) => SURFACE_SITES.filter((site) => site.body === body)
 
+/** A stable id for links and selection, such as `mars-viking-1`. */
+export const siteId = (site: Pick<SurfaceSite, 'body' | 'name'>) =>
+  `${site.body}-${site.name.normalize('NFKD').replace(/[^\w\s-]/g, '').trim().toLowerCase().replace(/[\s_]+/g, '-')}`
+export const siteById = (id: string) => SURFACE_SITES.find((site) => siteId(site) === id) ?? null
+
 /** A site's body-fixed position (km) on a sphere of `radiusKm`: x towards the prime meridian, z north. */
 export function siteBodyFixed({ lat, lon }: Pick<SurfaceSite, 'lat' | 'lon'>, radiusKm: number) {
   const radius = radiusKm

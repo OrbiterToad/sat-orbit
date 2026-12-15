@@ -272,8 +272,8 @@ export default function App() {
           steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
         {globe.selectedStar !== null && <StarInfoCard key={globe.selectedStar} index={globe.selectedStar} station={stations.activeStation}
           time={simulationTime} onClose={() => globe.setSelectedStar(null)}/>}
-        {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerSurface={far.deepSpacecraft?.surface}
-          markerLabel={far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? selectedName}
+        {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerSurface={far.deepSpacecraft?.surface ?? far.surfaceSite?.kind}
+          markerLabel={far.deepSpacecraft?.name ?? far.surfaceSite?.name ?? far.farSpacecraft?.name ?? selectedName}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}
           inertialView={inertialView} farView={farView} autoInertial={autoInertial}
           use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={follow} onFollow={setFollow}

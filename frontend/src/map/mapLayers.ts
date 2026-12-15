@@ -87,7 +87,8 @@ export function useSpacecraftMarker(globe: Globe, satellitePositionAt: (result: 
       // Far spacecraft get the same satellite icon and label as Earth satellites.
       const satellite = !far ? satellitePositionAt(point)
         : target?.kind === 'spacecraft' ? lagrangeSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null
-          : target?.kind === 'deep' ? deepSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null : null
+          : target?.kind === 'deep' ? deepSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null
+            : target?.kind === 'site' ? deepSceneRef.current?.siteWorldPosition(target.site, currentAnimationTimestamp(), point) ?? null : null
       if (satellite && scene.mode !== SceneMode.MORPHING) {
         const farMarker = far
         projected = SceneTransforms.worldToWindowCoordinates(scene, satellite, windowPoint)
