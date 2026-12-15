@@ -307,16 +307,11 @@
 .star-info-notes{margin:10px 0 0;padding:0 0 0 16px;color:#aab6c3;font:.8125rem/1.5 'DM Sans',sans-serif}.star-info-notes li+li{margin-top:3px}
 .star-info-links{display:flex;gap:14px;margin:10px 0 0;padding-top:9px;border-top:1px solid #222d39}.star-info-links a{display:inline-flex;align-items:center;gap:4px;color:#c9e57f;font:600 .8125rem 'DM Sans',sans-serif;text-decoration:none}.star-info-links a:hover{text-decoration:underline}
 @media(max-width:879px){.star-info{top:auto;bottom:12px;left:12px;width:calc(100% - 24px);max-height:60%}.star-info-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.star-info-about{margin:8px 0 9px}}
-.lunar-sites li{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;color:#dce4ef}.lunar-sites li>span:not(.planet-spacecraft-icon){flex:1}.lunar-sites em{font:.8125rem 'DM Sans';font-style:normal;color:#a9b6c4}.lunar-sites .planet-spacecraft-icon{padding-top:2px}.lunar-sites .planet-spacecraft-icon svg{color:#c4ccd6}.lunar-sites .planet-spacecraft-icon.crewed svg{color:#ffd36b}
-.surface-site-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}.surface-site-layer[hidden],.surface-site[hidden]{display:none}.surface-site{position:absolute;left:0;top:0;color:#e6ecf2}.surface-site.crewed{color:#ffd36b}.surface-site svg{position:absolute;left:-11px;top:-22px}.surface-site span{position:absolute;left:13px;top:-20px;white-space:nowrap;font:500 12px 'DM Sans',sans-serif;text-shadow:0 0 3px #071018,0 0 3px #071018,0 0 2px #071018}
-.sheet-handle{display:none}
-@media(max-width:879px){
-  .sheet-handle{display:flex;flex:none;align-items:center;justify-content:center;width:calc(100% + 24px);height:24px;margin:-12px -12px 4px;padding:0;border:0;background:transparent;cursor:grab;touch-action:none}
-  .sheet-handle span{width:44px;height:5px;border-radius:3px;background:#4a5a6a}
-  .sheet-handle:hover span,.sheet-handle:focus-visible span{background:#8fa0b2}
-  .workspace .sidebar{transition:height .2s ease}
-  .workspace .sidebar.sheet-full,.workspace .imagery-panel.sheet-full{height:100%;border-radius:0;z-index:5}
-}
+.lunar-sites button{align-items:flex-start;gap:10px}.lunar-sites button>span:not(.planet-spacecraft-icon){flex:1}.lunar-sites em{font:.8125rem 'DM Sans';font-style:normal;color:#a9b6c4}.lunar-sites .planet-spacecraft-icon{padding-top:2px}.lunar-sites .planet-spacecraft-icon svg{color:#c4ccd6}.lunar-sites .planet-spacecraft-icon.crewed svg{color:#ffd36b}
+
+/* UTC shown next to a local time (LocalTime component). */
+.utc-time { color: #8695a5; font-size: 0.85em; font-weight: 400; white-space: nowrap; }
+.upcoming-pass-list .utc-time{display:block}.upcoming-pass-list .utc-separator{display:none}
 .broken-link-notice{position:fixed;z-index:30;top:72px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:10px;width:min(400px,calc(100% - 24px));box-sizing:border-box;padding:12px 12px 12px 14px;border:1px solid #f0b45a80;border-radius:8px;background:#0b121cf7;box-shadow:0 14px 40px #0008;color:#f0b45a}
 .broken-link-notice p{display:grid;gap:3px;margin:0;color:#e7edf7;font-size:.8rem}
 .broken-link-notice small{color:#aab8c6;overflow-wrap:anywhere}

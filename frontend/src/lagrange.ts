@@ -1,3 +1,4 @@
+import { formatNumber } from './format'
 import {
   Cartesian2, Cartesian3, Color, HeadingPitchRange, JulianDate, LabelCollection, LabelStyle, Material, Math as CesiumMath,
   Matrix3, Matrix4, PointPrimitiveCollection, PolylineCollection, Simon1994PlanetaryPositions, TimeInterval, Transforms,
@@ -46,10 +47,12 @@ export type FarTarget =
   | { kind: 'deep'; id: number }
   | { kind: 'preset'; preset: 'inner' | 'outer' | 'heliosphere' }
   | { kind: 'planet'; planet: string }
+  /** A lander or rover at a fixed landing site (see far/surfaceSites), by its siteId. */
+  | { kind: 'site'; site: string }
 export const isLagrangeTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'spacecraft' | 'point' }> =>
   target?.kind === 'spacecraft' || target?.kind === 'point'
-export const isDeepTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'deep' | 'preset' | 'planet' }> =>
-  target?.kind === 'deep' || target?.kind === 'preset' || target?.kind === 'planet'
+export const isDeepTarget = (target: FarTarget | null): target is Extract<FarTarget, { kind: 'deep' | 'preset' | 'planet' | 'site' }> =>
+  target?.kind === 'deep' || target?.kind === 'preset' || target?.kind === 'planet' || target?.kind === 'site'
 
 /** A time series in the Sun–Earth rotating frame, prepared for interpolation. */
 export type RotatingSeries = { times: number[]; positions: number[][] }
@@ -465,5 +468,5 @@ export class FarCamera {
 export function formatDistance(km: number) {
   if (km >= 1e9) return `${(km / 1e9).toFixed(2)} billion km`
   if (km >= 1e6) return `${(km / 1e6).toFixed(km >= 1e7 ? 1 : 2)} million km`
-  return `${Math.round(km).toLocaleString('en-US')} km`
+  return `${formatNumber(km)} km`
 }

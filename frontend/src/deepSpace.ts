@@ -6,8 +6,7 @@ import {
 import { createFarPath, type FarPath } from './farPath'
 import { PLANET_BODIES, PlanetBodies, bodyFixedToEcliptic, planetName, planetViewRange } from './far/planetBodies'
 import { orbitLine } from './far/orbitLine'
-import { SurfaceSiteMarkers } from './far/surfaceSiteMarkers'
-import { SURFACE_SITES } from './far/surfaceSites'
+import { siteBodyFixed, siteById } from './far/surfaceSites'
 import type { CameraFrame } from './lagrange'
 
 export const AU_KM = 149_597_870.7
@@ -196,8 +195,6 @@ export class DeepSpaceScene {
   private moving: { series: HelioSeries; point: PointPrimitive; label: Label }[] = []
   private planetMarkers: { key: string; point: PointPrimitive; label: Label; color: Color }[] = []
   private readonly bodies: PlanetBodies
-  /** Fixed landing sites, one marker layer per body that has any. */
-  private readonly siteMarkers: SurfaceSiteMarkers[]
   /** The Moon's path around Earth over about one orbit, in Earth-centred metres, carried along with Earth. */
   private readonly moonLines = new PolylineCollection()
   private readonly moonMatrix = new Matrix4()
@@ -210,14 +207,11 @@ export class DeepSpaceScene {
       scene.primitives.add(collection)
     }
     this.bodies = new PlanetBodies(scene)
-    this.siteMarkers = [...new Set(SURFACE_SITES.map((site) => site.body))].filter((body) => PLANET_BODIES[body])
-      .map((body) => new SurfaceSiteMarkers(scene, body, PLANET_BODIES[body].radii[0]))
   }
 
   set show(value: boolean) {
     this.lines.show = this.localLines.show = this.moonLines.show = this.markers.show = this.labels.show = value
     this.bodies.show = value
-    for (const markers of this.siteMarkers) markers.show = value
     if (this.selectedPath) this.selectedPath.path.show = value
     if (this.localPath) this.localPath.path.show = value
   }
@@ -338,7 +332,6 @@ export class DeepSpaceScene {
     this.updateLocalPath(time)
     const moonAlpha = 1 - smoothstep(moonFade[0], moonFade[1], cameraDistance)
     this.updateMoonOrbit(time, moonAlpha * (1 - smoothstep(30, 80, radii.moon ?? 0)))
-    for (const markers of this.siteMarkers) markers.update(this.bodies.bodyMatrix(markers.body), radii[markers.body] ?? 0)
     for (const { key, point, label, color } of this.planetMarkers) {
       const radius = radii[key] ?? 0
       // The dot gives way to the globe as it grows past a few pixels; the label once the globe fills the view.
@@ -461,6 +454,31 @@ export class DeepSpaceScene {
     return near > 0 && near < length ? planetName(orbit.planet) : null
   }
 
+  /** A landing site's offset from its body's centre (ecliptic km) at `time`, as the body turns. */
+  private siteOffset(id: string, time: number) {
+    const site = siteById(id)
+    const body = site && PLANET_BODIES[site.body]
+    return site && body ? { site, offset: bodyFixedToEcliptic(site.body, time, siteBodyFixed(site, body.radii[0])) } : null
+  }
+
+  /** Heliocentric position (km) of a landing site, which turns with its planet or moon. */
+  sitePosition(id: string, time: number) {
+    const found = this.siteOffset(id, time)
+    const planet = found && this.planetAt(found.site.body, time)
+    return found?.offset && planet ? [planet[0] + found.offset[0], planet[1] + found.offset[1], planet[2] + found.offset[2]] : null
+  }
+
+  /** Outward direction of a landing site (ecliptic axes), to look straight down on it. */
+  siteView(id: string, time: number) {
+    return this.siteOffset(id, time)?.offset ?? null
+  }
+
+  /** World (Earth-fixed, m) position of a landing site at `time`, after `update`. */
+  siteWorldPosition(id: string, time: number, result: Cartesian3) {
+    const position = this.sitePosition(id, time)
+    return position ? Matrix4.multiplyByPoint(this.modelMatrix, kmToCartesian(position, result), result) : null
+  }
+
   /** World (Earth-fixed, m) position of the selected spacecraft at `time`, after `update`. */
   selectedWorldPosition(time: number, result: Cartesian3) {
     const position = this.data.selectedId === null ? null : this.positionOf(this.data.selectedId, time)
@@ -486,7 +504,6 @@ export class DeepSpaceScene {
     this.selectedPath?.path.destroy()
     this.localPath?.path.destroy()
     this.bodies.destroy()
-    for (const markers of this.siteMarkers) markers.destroy()
     if (this.scene.isDestroyed()) return
     for (const collection of [this.lines, this.localLines, this.moonLines, this.markers, this.labels]) this.scene.primitives.remove(collection)
   }

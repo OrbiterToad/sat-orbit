@@ -1,6 +1,8 @@
+import { LocalTime } from './LocalTime'
 import { useEffect, useState, type ReactNode } from 'react'
 import { LocateFixed, Orbit } from 'lucide-react'
 import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
+import { missionStatusText } from './far/missionStatus'
 import {
   AU_KM, LIGHT_KM_S, deepGroupLabel, formatAu, interpolateHelio, interpolateVelocity,
   type DeepSpacecraft, type HelioSeries,
@@ -51,7 +53,6 @@ const formatLongitude = (deg: number) => deg > 180 ? `${(360 - deg).toFixed(2)}�
 const formatGroundSpeed = (kmh: number) => kmh < 0.05 ? '0 km/h' : kmh < 10 ? `${(kmh * 1000).toFixed(0)} m/h` : `${kmh.toFixed(1)} km/h`
 
 const formatBoth = (km: number) => km >= 0.05 * AU_KM ? `${formatAu(km)} · ${formatDistance(km)}` : formatDistance(km)
-const formatUtc = (value: string) => `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))} UTC`
 
 export function DeepSpaceHeader({ spacecraft, live, share }: { spacecraft: DeepSpacecraft; live: DeepLive; share?: ReactNode }) {
   return <>
@@ -125,7 +126,7 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
     <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
       message={detailError || detail?.discos_message ||
         (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}
-      note={<p className="lagrange-note">Active status: {metadata?.active == null ? 'unknown' : metadata.active ? 'active' : 'inactive'}. Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
+      note={<p className="lagrange-note">{missionStatusText(spacecraft.id, metadata?.active)} Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
     <MissionSummary url={`${API}/far/spacecraft/${spacecraft.id}/mission-summary`}/>
     <section aria-labelledby="deep-details-heading">
       <h2 id="deep-details-heading" className="section-label details-label">Calculated from Horizons</h2>
@@ -140,7 +141,7 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
       <h3><Orbit size={14}/> Sun-centred view</h3>
       <p>The camera follows a frame fixed to the stars and centred on the Sun, so far-away paths are not smeared by Earth’s rotation. Distances are real; markers are drawn at a fixed size so they stay visible.</p>
       <p className="metadata-credit"><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ephemeris</a>
-        {fetchedAt && <> · fetched {formatUtc(fetchedAt)}</>}</p>
+        {fetchedAt && <> · fetched <LocalTime value={fetchedAt}/></>}</p>
     </section>
   </>
 }

@@ -1,3 +1,4 @@
+import { formatLocalWithUtc } from '../format'
 import { useState } from 'react'
 import { Bell, BellRing, CalendarPlus, X } from 'lucide-react'
 import type { PassPrediction } from '../UpcomingPasses'
@@ -68,7 +69,6 @@ export function PassAlertActions({ pass, context, leadMinutes }: { pass: PassPre
   </div>
 }
 
-const localTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 
 /** In-app reminders that have fired. Shown even where the browser can't show system notifications. */
 export function PassAlertToasts() {
@@ -77,7 +77,7 @@ export function PassAlertToasts() {
   return <div className="pass-alert-toasts" role="alert">
     {fired.map((alert) => <div key={alert.id} className="pass-alert-toast">
       <BellRing size={16}/>
-      <p><strong>{alert.satelliteName} rises at {localTime.format(new Date(alert.rise))}</strong>
+      <p><strong>{alert.satelliteName} rises at {formatLocalWithUtc(alert.rise, 'time')}</strong>
         <small>Over {alert.stationName} · peak {alert.maxElevation.toFixed(0)}° at azimuth {alert.peakAzimuth.toFixed(0)}°</small></p>
       <button type="button" aria-label="Dismiss reminder" onClick={() => dismissFiredAlert(alert.id)}><X size={15}/></button>
     </div>)}

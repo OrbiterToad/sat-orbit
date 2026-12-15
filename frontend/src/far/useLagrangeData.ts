@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { API } from '../api'
+import { withFriendlyNames } from './farNames'
 import {
   isLagrangeTarget, toSeries,
   type FarTarget, type HaloOrbit, type LagrangeClass, type LagrangeList, type LagrangePoints, type LagrangeTrajectory, type RotatingSeries,
@@ -24,7 +25,7 @@ export function useLagrangeData(serverEpoch: number, farTarget: FarTarget | null
         if (!response.ok) throw new Error(`Lagrange list returned ${response.status}`)
         const data = await response.json() as LagrangeList
         if (!alive) return
-        setLagrangeList(data)
+        setLagrangeList({ ...data, spacecraft: withFriendlyNames(data.spacecraft) })
         setLagrangeListError('')
         if (data.status !== 'ready') timer = window.setTimeout(load, 20_000)
       } catch {

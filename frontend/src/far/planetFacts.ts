@@ -1,3 +1,4 @@
+import { formatNumber } from '../format'
 /**
  * Physical facts for the Planets tab, from NASA's Planetary Fact Sheet
  * (https://nssdc.gsfc.nasa.gov/planetary/factsheet/). Moon counts are confirmed moons as of 2025.
@@ -41,5 +42,5 @@ export function formatYear(days: number) {
 }
 
 export function formatMass(mass: number) {
-  return `${mass >= 100 ? Math.round(mass).toLocaleString('en-US') : mass.toPrecision(3)} × 10²⁴ kg`
+  return `${mass >= 100 ? formatNumber(mass) : mass.toPrecision(3)} × 10²⁴ kg`
 }

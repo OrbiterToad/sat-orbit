@@ -114,19 +114,11 @@ def orbit_at(tle, start: datetime, minutes: int, step_seconds: int) -> list[dict
 
 MAX_SKY_PATH_POINTS = 90
 
-def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, step_seconds: int = 60) -> list[dict]:
-    if start.tzinfo is None:
-        start = start.replace(tzinfo=timezone.utc)
-    start = start.astimezone(timezone.utc)
-    threshold = station["min_elevation_deg"]
+def _look_angles(tle, station: dict, times) -> tuple[np.ndarray, np.ndarray]:
+    """Azimuth and elevation in degrees of the satellite seen from the station at each time."""
     observer = EarthLocation.from_geodetic(station["longitude"] * u.deg, station["latitude"] * u.deg, station["altitude_m"] * u.m)
-    total_seconds = hours * 3600
-    offsets = list(range(0, total_seconds, step_seconds))
-    if not offsets or offsets[-1] != total_seconds:
-        offsets.append(total_seconds)
-    times = [start + timedelta(seconds=offset) for offset in offsets]
     itrs, _ = _earth_fixed_positions(tle, times)
-    ecef = itrs.cartesian.xyz.to_value(u.km).T
+    ecef = np.atleast_2d(itrs.cartesian.xyz.to_value(u.km).T)
     ox, oy, oz = (component.to_value(u.km) for component in observer.geocentric)
     dx, dy, dz = ecef[:, 0] - ox, ecef[:, 1] - oy, ecef[:, 2] - oz
     lat, lon = radians(station["latitude"]), radians(station["longitude"])
@@ -135,6 +127,56 @@ def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, ste
     up = cos(lat) * cos(lon) * dx + cos(lat) * sin(lon) * dy + sin(lat) * dz
     azimuths = (np.degrees(np.arctan2(east, north)) + 360) % 360
     elevations = np.degrees(np.arctan2(up, np.hypot(east, north)))
+    return azimuths, elevations
+
+PEAK_REFINE_STEP_SECONDS = 1
+
+def _refine_peaks(tle, station: dict, peaks: list, step_seconds: int, start: datetime, end: datetime) -> list:
+    """Find each pass's true highest point near its best coarse sample.
+
+    Coarse samples (one minute by default) can miss the top of a fast LEO pass by
+    ten degrees or more. Search one coarse step either side at one-second spacing,
+    all passes in one propagation, then fit a parabola through the best three points.
+    """
+    if not peaks:
+        return []
+    offsets = np.arange(-step_seconds, step_seconds + PEAK_REFINE_STEP_SECONDS, PEAK_REFINE_STEP_SECONDS)
+    grids = []
+    for peak in peaks:
+        grid = sorted({min(max(peak[0] + timedelta(seconds=int(offset)), start), end) for offset in offsets})
+        grids.append(grid)
+    azimuths, elevations = _look_angles(tle, station, [time for grid in grids for time in grid])
+    refined, index = [], 0
+    for peak, grid in zip(peaks, grids):
+        el = elevations[index:index + len(grid)]
+        az = azimuths[index:index + len(grid)]
+        index += len(grid)
+        best = int(np.argmax(el))
+        when, best_az, best_el = grid[best], float(az[best]), float(el[best])
+        if 0 < best < len(grid) - 1:
+            left, middle, right = el[best - 1], el[best], el[best + 1]
+            curvature = left - 2 * middle + right
+            if curvature < 0:
+                shift = 0.5 * (left - right) / curvature
+                best_el = float(middle - 0.25 * (left - right) * shift)
+                when = when + timedelta(seconds=shift * PEAK_REFINE_STEP_SECONDS)
+        if best_el < peak[2]:
+            refined.append(peak)
+        else:
+            refined.append((when, best_az, best_el))
+    return refined
+
+def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, step_seconds: int = 60) -> list[dict]:
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    start = start.astimezone(timezone.utc)
+    threshold = station["min_elevation_deg"]
+    total_seconds = hours * 3600
+    offsets = list(range(0, total_seconds, step_seconds))
+    if not offsets or offsets[-1] != total_seconds:
+        offsets.append(total_seconds)
+    times = [start + timedelta(seconds=offset) for offset in offsets]
+    azimuths, elevations = _look_angles(tle, station, times)
     samples = list(zip(times, azimuths.tolist(), elevations.tolist()))
 
     def crossing(first, second):
@@ -154,15 +196,21 @@ def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, ste
         return [sky_point(point) for point in points]
 
     def finish(path, ongoing):
+        found.append((rise, peak, list(path), ongoing, already_visible_at_start))
+
+    def as_pass(rise, peak, path, ongoing, already_visible):
+        # Put the refined top of the pass into the sky path so the chart reaches it.
+        if not any(point[0] == peak[0] for point in path):
+            path = sorted([*path, peak], key=lambda point: point[0])
         return {
             "rise_time": rise.isoformat().replace("+00:00", "Z"), "peak_time": peak[0].isoformat().replace("+00:00", "Z"),
             "set_time": None if ongoing else path[-1][0].isoformat().replace("+00:00", "Z"),
             "max_elevation_deg": round(peak[2], 1), "azimuth_at_peak_deg": round(peak[1], 1),
             "rise_azimuth_deg": round(path[0][1], 1), "set_azimuth_deg": None if ongoing else round(path[-1][1], 1),
-            "ongoing": ongoing, "already_visible_at_start": already_visible_at_start, "sky_path": sky_path(path),
+            "ongoing": ongoing, "already_visible_at_start": already_visible, "sky_path": sky_path(path),
         }
 
-    passes = []
+    found = []
     in_pass = samples[0][2] >= threshold
     already_visible_at_start = in_pass
     rise = start if in_pass else None
@@ -179,7 +227,7 @@ def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, ste
             peak = current
         if in_pass and previous[2] >= threshold > current[2]:
             path.append(crossing(previous, current))
-            passes.append(finish(path, False))
+            finish(path, False)
             in_pass = False
             already_visible_at_start = False
             rise = None
@@ -188,5 +236,6 @@ def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, ste
         elif in_pass:
             path.append(current)
     if in_pass and rise and peak:
-        passes.append(finish(path, True))
-    return passes
+        finish(path, True)
+    peaks = _refine_peaks(tle, station, [entry[1] for entry in found], step_seconds, start, times[-1])
+    return [as_pass(rise, peak, *rest) for (rise, _, *rest), peak in zip(found, peaks)]

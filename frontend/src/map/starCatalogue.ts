@@ -1,3 +1,4 @@
+import { formatNumber, formatNumberUpTo } from '../format'
 /**
  * Reference stars for the "Star names" overlay: the brightest stars in the night sky, a few
  * well-known pattern stars, and the nearest stars to the Sun (out to ~12 light-years).
@@ -77,6 +78,6 @@ export function starAngles(star: ReferenceStar) {
 
 /** "4.24 ly", "36.7 ly", "860 ly", "2,600 ly". */
 export function formatLightYears(distance: number) {
-  if (distance < 100) return `${distance.toLocaleString('en', { maximumFractionDigits: distance < 10 ? 2 : 1 })} ly`
-  return `${Math.round(distance).toLocaleString('en')} ly`
+  if (distance < 100) return `${formatNumberUpTo(distance, distance < 10 ? 2 : 1)} ly`
+  return `${formatNumber(distance)} ly`
 }

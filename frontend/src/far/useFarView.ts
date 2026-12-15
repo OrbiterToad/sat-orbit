@@ -3,6 +3,7 @@ import { Cartesian2, Cartesian3, Matrix3, SceneMode, type Viewer } from 'cesium'
 import { isDeepTarget, isLagrangeTarget, rotatingToFixed, type FarTarget } from '../lagrange'
 import { presetRanges } from '../deepSpace'
 import { planetName, planetViewRange, PLANET_BODIES } from './planetBodies'
+import { siteById } from './surfaceSites'
 import { lagrangeLive } from '../LagrangeDetails'
 import { deepLive } from '../DeepSpaceDetails'
 import type { Globe } from '../map/useGlobe'
@@ -118,6 +119,7 @@ export function useFarView(options: FarViewOptions) {
         deepScene.update(time, distance)
         const frame = deepScene.frameAt(time)
         if (frame && updateCamera) farCamera.update(frame, () => target?.kind === 'deep' ? deepScene.positionOf(target.id, time)
+          : target?.kind === 'site' ? deepScene.sitePosition(target.site, time)
           : target?.kind === 'planet' ? deepScene.planetAt(target.planet, time)
           : target?.kind === 'preset' ? [0, 0, 0] : deepScene.earthAt(time))
       }
@@ -156,15 +158,18 @@ export function useFarView(options: FarViewOptions) {
         if (farTarget.kind === 'deep' && deepLocalPending) return
         const frame = deepScene.frameAt(now)
         const position = farTarget.kind === 'deep' ? deepScene.positionOf(farTarget.id, now)
-          : farTarget.kind === 'planet' ? deepScene.planetAt(farTarget.planet, now) : [0, 0, 0]
+          : farTarget.kind === 'planet' ? deepScene.planetAt(farTarget.planet, now)
+          : farTarget.kind === 'site' ? deepScene.sitePosition(farTarget.site, now) : [0, 0, 0]
         if (!frame || !position) return
         const range = farTarget.kind === 'preset' ? presetRanges[farTarget.preset]
           : farTarget.kind === 'planet' ? planetViewRange(farTarget.planet)
+          : farTarget.kind === 'site' ? planetViewRange(siteById(farTarget.site)?.body ?? '') * 0.9
           : farTarget.kind === 'deep' && deepScene.localViewRange(farTarget.id, now) ? deepScene.localViewRange(farTarget.id, now)!
           : Math.min(2e14, Math.max(2e10, 0.35 * Math.hypot(...position) * 1000))
         frameKindRef.current = 'inertial'
         // Rovers and landers are seen from straight above their site, so the planet never hides them.
-        const view = farTarget.kind === 'deep' ? deepScene.surfaceView(farTarget.id, now) ?? undefined : undefined
+        const view = farTarget.kind === 'deep' ? deepScene.surfaceView(farTarget.id, now) ?? undefined
+          : farTarget.kind === 'site' ? deepScene.siteView(farTarget.site, now) ?? undefined : undefined
         farCamera.flyTo(position, range, { rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration, false, view)
       } else if (previousFarTarget.current && farCamera.engaged) {
         if (frameKindRef.current === 'rotating') {
@@ -221,13 +226,14 @@ export function describeFarSelection(farTarget: FarTarget | null, lagrange: Lagr
   const farTrajectory = farSpacecraft ? lagrange.lagrangeTrajectories.get(farSpacecraft.id) : undefined
   const farLive = farSpacecraft ? lagrangeLive(farTrajectory?.series, farTrajectory?.speeds, lagrange.lagrangePoints, simulationTime.getTime()) : null
   const farTrajectoryMessage = lagrange.lagrangeDataError || (farSpacecraft && farTrajectory && !farLive ? 'This time is outside the loaded Horizons window.' : '')
-  const deepViewTitle = farTarget?.kind === 'planet' ? planetName(farTarget.planet) : farTarget?.kind === 'preset'
+  const surfaceSite = farTarget?.kind === 'site' ? siteById(farTarget.site) : null
+  const deepViewTitle = surfaceSite ? surfaceSite.name : farTarget?.kind === 'planet' ? planetName(farTarget.planet) : farTarget?.kind === 'preset'
     ? farTarget.preset === 'inner' ? 'Inner planets' : farTarget.preset === 'outer' ? 'Outer planets' : 'Heliosphere' : 'Deep space'
   const lagrangeViewTitle = farTarget?.kind === 'point' && farTarget.point !== 'both' ? `Sun–Earth ${farTarget.point}` : 'Sun–Earth L1 and L2'
   return {
     deepSpacecraft, deepTrajectory, deepLiveValues, deepMessage,
     farSpacecraft, farTrajectory, farLive, farTrajectoryMessage,
-    deepViewTitle, lagrangeViewTitle,
+    deepViewTitle, lagrangeViewTitle, surfaceSite,
   }
 }
 

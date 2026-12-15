@@ -1,0 +1,81 @@
+/* Wide screens: the phone-only controls stay hidden and the folded groups show inline. */
+.filters-toggle,.map-view-toggle,.legend-toggle{display:none}
+.catalogue-search-row,.map-view-menu{display:contents}
+
+@media(max-width:879px){
+  /* Bottom sheet: peek (bar only), half and full height. --sheet-h is the sheet's height, --globe-bottom where the globe ends. */
+  .workspace{--sheet-bar:58px;--sheet-h:var(--sheet-bar);--globe-bottom:var(--sheet-bar)}
+  .workspace.sheet-half{--sheet-h:52%;--globe-bottom:52%}
+  .workspace.sheet-full{--sheet-h:100%;--globe-bottom:52%}
+  .globe-only .workspace{--globe-bottom:0px}
+  .workspace .globe-wrap{position:absolute;inset:0 0 var(--globe-bottom) 0}
+
+  .mobile-panels.sheet-bar{display:flex;flex-direction:column;align-items:stretch;position:absolute;left:0;right:0;bottom:calc(var(--sheet-h) - var(--sheet-bar));height:var(--sheet-bar);z-index:4;
+    padding:0 8px 6px;gap:0;background:#0b111a;border-top:1px solid #3b4a57;border-radius:12px 12px 0 0;box-shadow:0 -8px 24px #070b1277;touch-action:none;user-select:none}
+  .sheet-full .sheet-bar{border-radius:0;box-shadow:none}
+  .sheet-handle{align-self:center;width:38px;height:4px;margin:6px 0 6px;border-radius:2px;background:#3d4b59;flex:none}
+  .sheet-tabs{display:flex;gap:6px;min-height:0;flex:1}
+  .mobile-panels .sheet-tab,.mobile-panels .sheet-size{display:flex;align-items:center;gap:6px;min-height:38px;border:1px solid #26313e;border-radius:6px;background:transparent;color:#aab7c4;
+    font:600 .8125rem 'DM Sans',sans-serif;cursor:pointer;padding:0 10px}
+  .mobile-panels .sheet-catalogue{flex:none}
+  .mobile-panels .sheet-summary{flex:1;min-width:0;text-align:left}
+  .mobile-panels .sheet-size{flex:none;width:40px;padding:0;justify-content:center}
+  .mobile-panels .sheet-tab[aria-expanded=true]{color:#daf47e;border-color:#56653c;background:#20291d}
+  .sheet-summary .live-dot{flex:none;margin:0}
+  .sheet-summary-text{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+  .sheet-summary-text strong,.sheet-summary-text small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-summary-text strong{color:#e7edf7;font-size:.8125rem}
+  .sheet-summary-text small{color:#8796a6;font:400 .6875rem 'DM Mono';font-variant-numeric:tabular-nums}
+  .globe-only .mobile-panels.sheet-bar{display:none}
+
+  .workspace .sidebar{position:absolute;inset:auto 0 0;width:100%;height:calc(var(--sheet-h) - var(--sheet-bar));min-height:0;padding:6px 12px 10px;border:0;border-radius:0;box-shadow:none;z-index:3}
+  .workspace .imagery-panel{height:calc(var(--sheet-h) - var(--sheet-bar))}
+  .workspace:not(.sheet-dragging) :is(.sheet-bar,.sidebar){transition:bottom .2s ease,height .2s ease}
+
+  /* Catalogue: the heading repeats the sheet tab, and filters fold behind a button. */
+  .left-panel .panel-heading{display:none}
+  .catalogue-search-row{display:flex;gap:6px;margin-bottom:8px}
+  .catalogue-search-row .search{flex:1;min-width:0;height:38px}
+  .catalogue-search-row .search input{font-size:16px}
+  .filters-toggle{display:inline-flex;align-items:center;gap:5px;flex:none;min-height:38px}
+  .filters-toggle[aria-expanded=true]{color:#daf47e;border-color:#56653c;background:#20291d}
+  .filters-count{display:inline-grid;place-items:center;min-width:17px;height:17px;border-radius:9px;background:#56653c;color:#eef9c8!important;font-size:.6875rem;margin-left:1px!important}
+  .catalogue-filters{display:block;margin-bottom:10px}
+  .catalogue-filters[data-open=false]{display:none}
+  .catalogue-filters .catalogue-views{margin-top:0}
+  .catalogue-filters .filter-row{margin:10px 0 0}
+  .active-filters{margin:0 0 8px}
+
+  /* Timeline: one compact row; the ±30 min scrubber only at peek height, nothing at full height. */
+  .timeline{grid-template-columns:minmax(0,1fr) auto}
+  .timeline .time-info{min-width:0}
+  .speed-select{flex:none;min-width:58px}
+  .time-jump{font-size:0;gap:0;min-height:30px;min-width:30px;justify-content:center}
+  .app-shell:not(.sheet-peek) .timeline-track{display:none}
+  .sheet-full .timeline{display:none}
+
+  /* Map: view buttons and planet picker in one menu, legend behind an info button. */
+  .map-view-toggle{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;color:#d8e2ec;font:600 .8125rem 'DM Sans',sans-serif;cursor:pointer}
+  .map-view-toggle[aria-expanded=true]{color:#d8fa68}
+  .map-view-menu{display:grid;justify-items:end;gap:5px}
+  .map-view-menu[data-open=false]{display:none}
+  .map-view-menu .map-view-controls{flex-direction:column;align-items:stretch;min-width:150px}
+  .map-view-menu .map-view-controls button{justify-content:flex-start;display:flex;align-items:center;text-align:left}
+  .map-view-menu .map-view-controls button+button{border-left:0;border-top:1px solid #26323e}
+  .legend-toggle{display:grid;place-items:center;width:36px;height:36px;color:#aebaca;cursor:pointer;grid-area:toggle;justify-self:start}
+  .legend-toggle[aria-expanded=true]{color:#d8fa68}
+  .map-footer{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'status status' 'legend legend' 'toggle coordinates'}
+  .map-footer[data-legend-open=false] :is(.map-legend,.coordinates){display:none}
+  .map-footer .map-legend{padding:6px 8px;border:1px solid #26323e;border-radius:6px;background:#0b111aeb}
+}
+/* Narrow phones: with "Jump to time" as an icon the controls still fit on one row. */
+@media(max-width:370px){
+  .timeline{grid-template-columns:minmax(0,1fr) auto}
+  .timeline .time-info{grid-column:1;grid-row:1;justify-content:flex-start}
+  .timeline-track{grid-column:1/-1;grid-row:2}
+  .timeline-actions{grid-column:2;grid-row:1;gap:4px}
+  .time-step,.playback-toggle{min-width:26px}
+}
+@media(max-width:879px) and (prefers-reduced-motion:reduce){
+  .workspace .sheet-bar,.workspace .sidebar{transition:none!important}
+}
