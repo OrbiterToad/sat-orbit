@@ -5,6 +5,8 @@ import { formatSignalDelay, signalSeconds } from '../SignalDelay'
 import type { FarSelection } from '../far/useFarView'
 import type { SelectedSatellite } from '../panels/DetailsPanel'
 import type { MobileSheet } from './useMobileSheet'
+import { surfaceLabel } from '../far/SurfaceIcons'
+import { planetName } from '../far/planetBodies'
 
 /** One line about the selected object for the sheet's peek bar. */
 export function sheetSummary(selection: SelectedSatellite, farTarget: FarTarget | null, far: FarSelection) {
@@ -13,6 +15,7 @@ export function sheetSummary(selection: SelectedSatellite, farTarget: FarTarget 
     return { title: far.deepSpacecraft.name, detail: km != null ? `${formatAu(km)} · signal ${formatSignalDelay(signalSeconds(km))}` : 'Deep space' }
   }
   if (far.farSpacecraft) return { title: far.farSpacecraft.name, detail: `Sun–Earth ${far.farSpacecraft.classification}` }
+  if (far.surfaceSite) return { title: far.surfaceSite.name, detail: `${far.surfaceSite.crewed ? 'Crewed landing' : surfaceLabel(far.surfaceSite.kind)} on ${planetName(far.surfaceSite.body)}` }
   if (farTarget?.kind === 'planet') return { title: far.deepViewTitle, detail: 'Planet' }
   if (farTarget?.kind === 'preset') return { title: far.deepViewTitle, detail: 'Sun-centred view' }
   if (farTarget) return { title: far.lagrangeViewTitle, detail: 'Sun–Earth rotating view' }
