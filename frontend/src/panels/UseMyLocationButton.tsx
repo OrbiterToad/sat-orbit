@@ -3,8 +3,8 @@ import { Navigation } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import type { GroundStations } from '../observation/useGroundStations'
 
-/** Coordinates are rounded to about 1 km: plenty for pass predictions, and it avoids storing an exact address. */
-const PRECISION = 2
+/** Coordinates are rounded to about 10 m, well beyond what pass predictions need. */
+const PRECISION = 4
 const round = (degrees: number) => Number(degrees.toFixed(PRECISION))
 
 const geolocationMessages: Record<number, string> = {
@@ -27,19 +27,14 @@ export function UseMyLocationButton({ stations }: { stations: GroundStations }) 
     }
     setLocating(true)
     setMessage('')
-    navigator.geolocation.getCurrentPosition(async (position) => {
+    navigator.geolocation.getCurrentPosition((position) => {
       const latitude = round(position.coords.latitude)
       const longitude = round(position.coords.longitude)
       // Reuse a saved station at the same spot instead of adding a duplicate.
       const existing = groundStations.find((station) => round(station.latitude) === latitude && round(station.longitude) === longitude)
-      try {
-        if (existing) setGroundStationId(existing.id)
-        else await addStation({ name: 'My location', latitude, longitude })
-      } catch (e) {
-        setMessage(e instanceof Error ? e.message : 'Unable to save your location.')
-      } finally {
-        setLocating(false)
-      }
+      if (existing) setGroundStationId(existing.id)
+      else addStation({ name: 'My location', latitude, longitude })
+      setLocating(false)
     }, (error) => {
       setMessage(geolocationMessages[error.code] ?? 'Your location could not be determined.')
       setLocating(false)

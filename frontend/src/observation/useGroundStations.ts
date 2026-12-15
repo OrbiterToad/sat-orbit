@@ -1,34 +1,47 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Cartesian2, Cartographic, type Viewer } from 'cesium'
-import { API, type GroundStation } from '../api'
+import type { GroundStation } from '../api'
+
+const storageKey = 'sat-orbit.ground-stations'
+
+/** Saved stations stay in this browser only, so visitors never see each other's (often home) locations. */
+function loadStations(): GroundStation[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
+    if (!Array.isArray(stored)) return []
+    return stored.filter((item): item is GroundStation => typeof item === 'object' && item !== null &&
+      Number.isSafeInteger(item.id) && item.id > 0 && typeof item.name === 'string' &&
+      [item.latitude, item.longitude, item.altitude_m, item.min_elevation_deg].every(Number.isFinite) &&
+      Math.abs(item.latitude) <= 90 && Math.abs(item.longitude) <= 180)
+  } catch {
+    return []
+  }
+}
 
 /**
- * Saved observer locations, the active one, the add-station form and picking a location on the map.
+ * Saved observer locations (kept in this browser's localStorage), the active one, the add-station form and picking a location on the map.
  */
-export function useGroundStations({ initialStationId, serverEpoch, serverWaiting }: {
+export function useGroundStations({ initialStationId }: {
   /** The station saved in preferences; '' means none was chosen. */
   initialStationId: number | '' | undefined
-  serverEpoch: number
-  serverWaiting: boolean
 }) {
   const mapPickingRef = useRef(false)
   const mapPickButton = useRef<HTMLButtonElement>(null)
   const stationNameInput = useRef<HTMLInputElement>(null)
   const focusPickedStation = useRef(false)
-  const [groundStations, setGroundStations] = useState<GroundStation[]>([])
-  const [rawStationsLoading, setStationsLoading] = useState(true)
-  const [rawStationsError, setStationsError] = useState('')
+  const [groundStations, setGroundStations] = useState<GroundStation[]>(loadStations)
   const [stationActionError, setStationActionError] = useState('')
-  const [activeGroundStation, setGroundStationId] = useState<number | ''>()
+  const [activeGroundStation, setGroundStationId] = useState<number | '' | undefined>(() =>
+    initialStationId === '' ? '' : groundStations.find((station) => station.id === initialStationId)?.id ?? groundStations[0]?.id)
   const groundStationId = activeGroundStation ?? ''
   const [showStationForm, setShowStationForm] = useState(false)
   const [stationName, setStationName] = useState('')
   const [stationLatitude, setStationLatitude] = useState('')
   const [stationLongitude, setStationLongitude] = useState('')
   const [pickingStationLocation, setPickingStationLocation] = useState(false)
-  // Requests that fail while the server wakes up run again once it answers, so they read as still loading.
-  const stationsError = serverWaiting ? '' : rawStationsError
-  const stationsLoading = rawStationsLoading || (serverWaiting && Boolean(rawStationsError))
+  // Stations are read synchronously from this browser, so there is nothing to wait for.
+  const stationsLoading = false
+  const stationsError = ''
 
   useEffect(() => {
     if (showStationForm && focusPickedStation.current && stationNameInput.current) {
@@ -37,24 +50,10 @@ export function useGroundStations({ initialStationId, serverEpoch, serverWaiting
     }
   }, [showStationForm, pickingStationLocation])
 
-  useEffect(() => {
-    let alive = true
-    setStationsLoading(true)
-    setStationsError('')
-    fetch(`${API}/groundstations`).then(async (response) => {
-      if (!response.ok) throw new Error(`Ground station API returned ${response.status}`)
-      return await response.json() as GroundStation[]
-    }).then((stations) => {
-      if (alive) {
-        setGroundStations(stations)
-        const savedStation = initialStationId
-        const availableStation = stations.find((station) => station.id === savedStation)
-        setGroundStationId(savedStation === '' ? '' : availableStation?.id ?? stations[0]?.id)
-      }
-    }).catch(() => { if (alive) setStationsError('Observer locations are unavailable.') })
-      .finally(() => { if (alive) setStationsLoading(false) })
-    return () => { alive = false }
-  }, [initialStationId, serverEpoch])
+  const updateStations = (stations: GroundStation[]) => {
+    setGroundStations(stations)
+    try { localStorage.setItem(storageKey, JSON.stringify(stations)) } catch { /* Storage is full or blocked; keep them for this visit. */ }
+  }
 
   /** Fills the add-station form with the globe location under a screen point while picking. */
   const pickStation = (viewer: Viewer, screenPoint: Cartesian2, keyboard = false) => {
@@ -76,38 +75,37 @@ export function useGroundStations({ initialStationId, serverEpoch, serverWaiting
     setPickingStationLocation(picking)
   }
 
-  /** Saves a new observer location and makes it the active one. */
-  const addStation = async ({ name, latitude, longitude }: { name: string; latitude: number; longitude: number }) => {
-    const response = await fetch(`${API}/groundstations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, latitude, longitude, altitude_m: 0, min_elevation_deg: 10 }) })
-    if (!response.ok) throw new Error(`Could not save station (${response.status})`)
-    const station: GroundStation = await response.json()
-    setGroundStations((items) => [...items, station].sort((a,b)=>a.name.localeCompare(b.name)))
+  /** Saves a new observer location in this browser and makes it the active one. */
+  const addStation = ({ name, latitude, longitude }: { name: string; latitude: number; longitude: number }) => {
+    const station: GroundStation = { id: Math.max(0, ...groundStations.map((item) => item.id)) + 1, name: name.slice(0, 80), latitude, longitude, altitude_m: 0, min_elevation_deg: 10 }
+    updateStations([...groundStations, station].sort((a, b) => a.name.localeCompare(b.name)))
     setGroundStationId(station.id)
     return station
   }
 
-  const saveGroundStation = async (event: FormEvent<HTMLFormElement>) => {
+  const saveGroundStation = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setStationActionError('')
-    try {
-      await addStation({ name: stationName, latitude: Number(stationLatitude), longitude: Number(stationLongitude) })
-      setStationName(''); setStationLatitude(''); setStationLongitude(''); setShowStationForm(false)
-    } catch (e) { setStationActionError(e instanceof Error ? e.message : 'Unable to save ground station.') }
+    const latitude = Number(stationLatitude), longitude = Number(stationLongitude), name = stationName.trim()
+    if (!name || !Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
+      setStationActionError('Enter a name, a latitude from -90 to 90 and a longitude from -180 to 180.')
+      return
+    }
+    addStation({ name, latitude, longitude })
+    setStationName(''); setStationLatitude(''); setStationLongitude(''); setShowStationForm(false)
   }
 
-  const deleteGroundStation = async (stationId: number) => {
+  const deleteGroundStation = (stationId: number) => {
     setStationActionError('')
-    try {
-      const response = await fetch(`${API}/groundstations/${stationId}`, { method: 'DELETE' })
-      if (!response.ok) throw new Error(`Could not delete ground station (${response.status})`)
-      const remaining = groundStations.filter((station) => station.id !== stationId)
-      setGroundStations(remaining)
-      if (groundStationId === stationId) setGroundStationId(remaining[0]?.id ?? '')
-    } catch (e) { setStationActionError(e instanceof Error ? e.message : 'Unable to delete ground station.') }
+    const remaining = groundStations.filter((station) => station.id !== stationId)
+    updateStations(remaining)
+    if (groundStationId === stationId) setGroundStationId(remaining[0]?.id ?? '')
   }
+
+  const activeStation = groundStations.find((station) => station.id === groundStationId) ?? null
 
   return {
-    groundStations, activeGroundStation, groundStationId, setGroundStationId, stationsLoading, stationsError, stationActionError,
+    groundStations, activeGroundStation, activeStation, groundStationId, setGroundStationId, stationsLoading, stationsError, stationActionError,
     showStationForm, setShowStationForm, stationName, setStationName, stationLatitude, setStationLatitude, stationLongitude, setStationLongitude,
     pickingStationLocation, mapPickingRef, setPicking, pickStation, mapPickButton, stationNameInput,
     addStation, saveGroundStation, deleteGroundStation,

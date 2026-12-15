@@ -15,7 +15,8 @@ import { Timeline } from './timeline/Timeline'
 import { useDisplaySettings } from './settings/useDisplaySettings'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { useGlobe } from './map/useGlobe'
-import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker, useStationMarker } from './map/mapLayers'
+import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker } from './map/mapLayers'
+import { useStationMarkers } from './map/stationMarkers'
 import { handleMapKeys } from './map/mapKeys'
 import { MapOverlay } from './map/MapOverlay'
 import { useCatalogue } from './data/useCatalogue'
@@ -70,8 +71,8 @@ export default function App() {
 
   const catalogue = useCatalogue({ dataSource, serverEpoch, serverWaiting, pendingSharedId, setSelectedId })
   const { satellites, catalogLoading, catalogError, setCatalogNotice } = catalogue
-  const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId, serverEpoch, serverWaiting })
-  const passes = usePassPredictions({ selectedId, groundStationId: stations.groundStationId, dataSource, simulationTime })
+  const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId })
+  const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime })
   const discos = useDiscosMetadata(selectedId, serverEpoch, serverWaiting)
   const images = useSatelliteImages({ selectedId, dataSource, farImageId, imageryDate: clock.imageryDate })
   const globe = useGlobe({
@@ -90,7 +91,7 @@ export default function App() {
     },
   })
   const { globeEl, globeReady, globeError } = globe
-  useStationMarker(globe, stations.groundStations, stations.groundStationId, farTarget)
+  useStationMarkers(globe, stations.groundStations, stations.groundStationId, farTarget)
   const tracking = useSatelliteTracking({
     selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, currentAnimationTimestamp,
   })
@@ -268,7 +269,7 @@ export default function App() {
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
           hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={() => setFarFlight((value) => value + 1)}
           onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos}
-          showObserver={stations.groundStationId !== ''} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
+          showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe}
           orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}
       </div>
