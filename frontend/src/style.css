@@ -317,3 +317,7 @@
   .workspace .sidebar{transition:height .2s ease}
   .workspace .sidebar.sheet-full,.workspace .imagery-panel.sheet-full{height:100%;border-radius:0;z-index:5}
 }
+.broken-link-notice{position:fixed;z-index:30;top:72px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:10px;width:min(400px,calc(100% - 24px));box-sizing:border-box;padding:12px 12px 12px 14px;border:1px solid #f0b45a80;border-radius:8px;background:#0b121cf7;box-shadow:0 14px 40px #0008;color:#f0b45a}
+.broken-link-notice p{display:grid;gap:3px;margin:0;color:#e7edf7;font-size:.8rem}
+.broken-link-notice small{color:#aab8c6;overflow-wrap:anywhere}
+.broken-link-notice button{padding:2px;color:#aab8c6;background:none;border:0;cursor:pointer}
