@@ -12,6 +12,10 @@ export type Satellite = {
   object_kind?: 'payload' | 'rocket-body' | 'debris'
   /** Other names to match in search (far spacecraft: Horizons name and aliases). */
   aliases?: string
+  /** From the TLE's mean motion, for the catalogue row's third line (Earth satellites only). */
+  period_minutes?: number
+  perigee_km?: number
+  apogee_km?: number
 }
 
 export type OrbitTag = 'SSO' | 'PO'

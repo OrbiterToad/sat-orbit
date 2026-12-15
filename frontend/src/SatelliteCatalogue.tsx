@@ -10,9 +10,10 @@ import { deepGroupLabel, type DeepList, type SurfaceKind } from './deepSpace'
 import { surfaceLabel } from './far/SurfaceIcons'
 import { CatalogueIcon, catalogueIconKind } from './catalogue/CatalogueIcon'
 import './catalogue/catalogue-icon.css'
+import './catalogue/catalogue-row.css'
 import { SURFACE_SITES, siteId } from './far/surfaceSites'
 import { planetName } from './far/planetBodies'
-import { deepRowDetail, lagrangeRowDetail } from './far/farRowDetail'
+import { deepRowDetail, earthRowDetail, lagrangeRowDetail, orbitClassName } from './far/farRowDetail'
 // L1, L2, DS (deep space) and RV (rovers and landers on other planets) sit with the Earth orbit classes,
 // so one filter covers every region.
 const orbitClasses = ['LEO', 'MEO', 'GEO', 'HEO', 'L1', 'L2', 'DS', 'RV']
@@ -61,7 +62,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     ...(lagrange?.spacecraft ?? []).map((item) => ({
       id: item.id, norad_id: item.id, name: item.name, aliases: item.aliases, category: item.classification, tle_epoch: '', tle_age_hours: 0, tle_stale: false,
       far: { target: { kind: 'spacecraft', id: item.id } as FarTarget, label: `Sun–Earth ${item.classification}`,
-        detail: item.reference_distance_km != null ? lagrangeRowDetail(item.reference_distance_km, item.classification) : '' },
+        detail: item.distance_from_earth_km != null ? lagrangeRowDetail(item.distance_from_earth_km) : '' },
     })),
     ...(deep?.spacecraft ?? []).map((item) => ({
       id: item.id, norad_id: item.id, name: item.name, aliases: item.aliases, category: item.surface ? 'RV' : 'DS', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
@@ -206,29 +207,37 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
               <CatalogueIcon kind={catalogueIconKind(satellite, satellite.far)}/>
               <strong className="satellite-name" title={satellite.name}><SearchMatch text={satellite.name} query={query}/></strong>
               <small className="satellite-row-details">
-                <span className="satellite-id">{satellite.far.site ? 'Landing site' : `Horizons ${satellite.id}`}</span>
-                <span className="far-label">{satellite.far.label}</span>
-                {satellite.far.detail && <span>{satellite.far.detail}</span>}
+                <span className="row-where">{satellite.far.label}</span>
+                {!satellite.far.site && <span className="satellite-id"><SearchMatch text={`Horizons ${satellite.id}`} query={query}/></span>}
               </small>
+              {satellite.far.detail && <small className="satellite-row-fact">{satellite.far.detail}</small>}
             </button>
             {favoriteButton(satellite.id, satellite.name)}
           </div>
         }
         const name = satelliteDisplayName(satellite)
+        const fact = earthRowDetail(satellite)
+        // Boxed badges, only for facts beyond where it is: orbit types and data or object warnings.
+        const badges = [
+          ...(satellite.orbit_tags ?? []).map((tag) => <span key={tag} className="row-badge" title={orbitTagInfo[tag].label}>{tag}</span>),
+          satellite.object_kind === 'rocket-body' && <span key="rocket" className="row-badge">Rocket body</span>,
+          satellite.object_kind === 'debris' && <span key="debris" className="row-badge">Debris</span>,
+          satellite.is_demo && <span key="sample" className="row-badge" title="Sample orbit data, not live">Sample</span>,
+          satellite.tle_stale && <span key="stale" className="row-badge row-badge-warn" title="The orbit data is old, so the position may be off">Stale TLE</span>,
+        ].filter(Boolean)
         const selected = !farTarget && selectedId === satellite.id
         return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
           <button className="sat-card" aria-pressed={selected} onClick={() => onSelect(satellite.id)}>
             <CatalogueIcon kind={catalogueIconKind(satellite)}/>
             <strong className="satellite-name" title={name}><SearchMatch text={name} query={query}/></strong>
             <small className="satellite-row-details">
+              <span className="row-where">{orbitClassName(satellite.category)}</span>
               <span className="satellite-id"><SearchMatch text={`NORAD ${satellite.norad_id}`} query={query}/></span>
-              <span>{satellite.category}</span>
-              {satellite.orbit_tags?.map((tag) => <span key={tag} className="orbit-tag" title={orbitTagInfo[tag].label}>{tag}</span>)}
-              {satellite.object_kind === 'rocket-body' && <span className="object-kind-label">Rocket body</span>}
-              {satellite.object_kind === 'debris' && <span className="object-kind-label">Debris</span>}
-              {satellite.is_demo && <span>Sample</span>}
-              {satellite.tle_stale && <span className="stale-list-label">Stale TLE</span>}
             </small>
+            {(fact || badges.length > 0) && <small className="satellite-row-fact">
+              {fact && <span>{fact}</span>}
+              {badges}
+            </small>}
           </button>
           {favoriteButton(satellite.id, name)}
         </div>
