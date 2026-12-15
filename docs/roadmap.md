@@ -156,6 +156,27 @@ Found by clicking through the live site on desktop and phone. Highest priority f
 - [x] **Phone layout fixes** — The 1× speed menu overlaps **Jump to time**; the details sheet covers a picked planet (only a sliver of Saturn shows); the 2D button disappears in deep-space views but stays disabled in the L1/L2 view. Fixed with the new phone bottom sheet (peek, half and full heights), folded catalogue filters, a compact timeline and a View menu for the map.
 - [ ] **Check Perseverance in RV** — The live RV filter listed only Curiosity, InSight, Opportunity and Spirit. Confirm Perseverance shows once the landing-sites work is live.
 
+## Consistency review (2026-12-15)
+
+Things that are alike should look and work alike. Found by comparing Earth satellites, deep-space and L1/L2 craft, planet orbiters and landing sites on the live site, desktop and phone. Highest priority first.
+
+- [ ] **One catalogue row layout** — Line 2 differs by type ("NORAD 9880" + grey "HEO"; "Horizons -239" + coloured "Deep space"; "Landing site" + coloured "Lander on Venus"). Use one pattern for all: where it is (same coloured style) · ID, e.g. "Low Earth orbit · NORAD 694", "Deep space · Horizons −239", "Lander on Venus".
+- [ ] **Badges only for extra facts** — Keep boxed badges for SSO and PO, and use the same badge for Stale TLE, Sample and Rocket body, which are plain text today.
+- [ ] **One live fact on every row** — Earth satellites have no third line; L1/L2 rows show "km from L1" while deep-space rows show "AU · signal delay". Give every row one comparable fact (altitude or period for Earth satellites, distance from Earth · signal for far craft, landing date for sites).
+- [ ] **Tidy name casing** — Earth satellites are ALL CAPS from CelesTrak ("ATLAS CENTAUR 2"), far craft are Title Case. Show tidied display names and keep the raw name searchable.
+- [ ] **Same details header for every type** — The subtitle differs ("NORAD 25544 · LEO", "Horizons -239 · Deep space · 2026-236A", "Rover on Mars · landed …"). Match the catalogue row and show the launch ID for all types or none.
+- [ ] **Stop repeating numbers in the details panel** — MMX shows From Sun/From Earth three times, ACE shows From L1 three times; landing sites have no stat strip. Three headline stats per type, the rest in one detail section.
+- [ ] **Landing sites get the same sections** — Add mission summary, signal delay (a Mars rover is as far as MRO) and mission status; drop "Ground speed 0 km/h".
+- [ ] **One format for coordinates, units and dates** — "6.2193° N, 101.2109° W" vs "5.00° S, 351.00° E"; km/s vs km/h; "2021-02-18" vs "15 Dec 2026, 16:35 UTC". Use the shared format helpers.
+- [ ] **One word for what's listed** — The heading says "Satellites", search asks for a "NORAD ID", the map button is "Find satellite" or "Find spacecraft", and the map legend calls a rover "Satellite". Use neutral wording ("Catalogue", "Search name or ID…", one find button).
+- [ ] **Map marker matches the catalogue icon** — MMX has a rocket in the list but the satellite glyph on the map.
+- [ ] **Clearer orbit filter** — The row mixes orbit classes with rovers (RV), SSO/PO look like the other chips but act as separate toggles, and planet orbiters ("At Mars") sit under DS. Group into Earth orbit, Lagrange, Deep space, At a planet, On a surface, with SSO/PO styled as their own set.
+- [ ] **Same font on the phone bottom bar** — An Earth satellite's fact uses the normal font ("414 km · 7.67 km/s"), a far craft's uses monospace; it also rounds 413.5 km to 414 km.
+- [ ] **Images tab for landing sites** — Shows the ISS's photos ("These are for International Space Station").
+- [ ] **About tab for far craft and sites** — Still explains TLEs, SGP4 and the ground track, which don't apply.
+- [ ] **Pass message for objects on other planets** — The Observation tab calls Perseverance "the Perseverance and Ingenuity view" and a "far spacecraft". Say passes aren't predicted for objects on other planets.
+- [ ] **Time badge after picking a site** — Once, picking Perseverance switched the badge to "Viewing simulated time" while the clock was at now. Seen once; reproduce first.
+
 ## Deferred
 
 - [ ] Automated test coverage — deferred at the user’s request; do not add or run tests until requested.
