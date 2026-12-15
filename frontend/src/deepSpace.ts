@@ -234,8 +234,14 @@ export class DeepSpaceScene {
     this.lines.modelMatrix = this.markers.modelMatrix = this.labels.modelMatrix = this.modelMatrix
     const inner = smoothstep(innerFade[0], innerFade[1], cameraDistance)
     const outer = smoothstep(outerFade[0], outerFade[1], cameraDistance)
+    // Close up, each planet's dot hands over to its 3D globe.
+    const positions = Object.fromEntries(this.planetMarkers.map(({ key }) => [key, this.planetAt(key, time)]))
+    const radii = this.bodies.update(time, frame.rotation, frame.origin, positions)
     for (const { key, line, color } of this.orbitLines) {
-      const alpha = (innerPlanets.has(key) ? inner : outer) * 0.45
+      // The orbit is drawn as ~360 straight chords, which pass up to ~9,000 km (Mars) from the true path, so
+      // close to a planet the line would miss its globe. Fade it out once the globe is clearly visible.
+      const near = 1 - smoothstep(6, 15, radii[key] ?? 0)
+      const alpha = (innerPlanets.has(key) ? inner : outer) * 0.45 * near
       line.show = alpha > 0.01
       line.material.uniforms.color = color.withAlpha(alpha)
     }
@@ -247,9 +253,6 @@ export class DeepSpaceScene {
       marker.label.position = marker.point.position
     }
     this.selectedPath?.path.update(time)
-    // Close up, each planet's dot hands over to its 3D globe.
-    const positions = Object.fromEntries(this.planetMarkers.map(({ key }) => [key, this.planetAt(key, time)]))
-    const radii = this.bodies.update(time, frame.rotation, frame.origin, positions)
     for (const { key, point, label, color } of this.planetMarkers) {
       const radius = radii[key] ?? 0
       // The dot gives way to the globe as it grows past a few pixels; the label once the globe fills the view.
