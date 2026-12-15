@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { API } from '../api'
+import { API, type GroundStation } from '../api'
 import type { PassPrediction } from '../UpcomingPasses'
 
 /** Predicts the selected satellite's passes over the active observer for 24 hours from the simulation time. */
-export function usePassPredictions({ selectedId, groundStationId, dataSource, simulationTime }: {
+export function usePassPredictions({ selectedId, groundStation, dataSource, simulationTime }: {
   selectedId: number
-  groundStationId: number | ''
+  groundStation: GroundStation | null
   dataSource: string
   simulationTime: Date
 }) {
@@ -16,10 +16,15 @@ export function usePassPredictions({ selectedId, groundStationId, dataSource, si
   const [passError, setPassError] = useState('')
   const [passRefresh, setPassRefresh] = useState(0)
 
+  // The observer's coordinates go with the request; the backend stores no locations.
+  const observer = groundStation
+    ? new URLSearchParams({ latitude: String(groundStation.latitude), longitude: String(groundStation.longitude), altitude_m: String(groundStation.altitude_m), min_elevation_deg: String(groundStation.min_elevation_deg) }).toString()
+    : ''
+
   useEffect(() => {
     setPassWindow(null)
     setPassError('')
-    if (groundStationId === '') {
+    if (!observer) {
       setPassLoading(false)
       return
     }
@@ -29,7 +34,7 @@ export function usePassPredictions({ selectedId, groundStationId, dataSource, si
       setPassLoading(true)
       try {
         const at = encodeURIComponent(simulationTime.toISOString())
-        const response = await fetch(`${API}/satellites/${selectedId}/passes?groundstation_id=${groundStationId}&at=${at}&hours=24&source=${dataSource}`, { signal })
+        const response = await fetch(`${API}/satellites/${selectedId}/passes?${observer}&at=${at}&hours=24&source=${dataSource}`, { signal })
         if (!response.ok) throw new Error(`Pass prediction returned ${response.status}`)
         const data = await response.json() as { start_time: string; hours: number; passes: PassPrediction[] }
         const start = Date.parse(data.start_time)
@@ -44,7 +49,7 @@ export function usePassPredictions({ selectedId, groundStationId, dataSource, si
     return () => controller.abort()
     // The window is re-requested when simulation time leaves it (below), not on every tick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, groundStationId, passRefresh, dataSource])
+  }, [selectedId, observer, passRefresh, dataSource])
 
   useEffect(() => {
     const at = simulationTime.getTime()
