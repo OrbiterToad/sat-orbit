@@ -129,7 +129,8 @@ Updated: 2026-12-15
 - [x] **Sharper star background** — Load 4096 px skybox faces cut from NASA's 16K Deep Star Maps 2020 in the background on desktop, keeping the lighter 2048 px set for first load and on phones.
 - [x] **3D planets** — Show Mercury to Pluto as true-size, Sun-lit, textured globes in the Sun-centred view, with axial tilt, spin and Saturn's rings. Each planet's dot hands over to its globe when you fly close; a **Go to planet** picker and `far=planet:<name>` links fly to each one.
 - [x] **Planets tab** — A tab to pick a planet and see its facts, live distances and the spacecraft orbiting it or nearby.
-- [ ] **Simulate planet orbiters properly** — Load planet-centred trajectories at a fine time step for spacecraft orbiting a planet, and finer steps during flybys, so they circle the 3D planets correctly.
+- [x] **Simulate planet orbiters properly** — Load planet-centred trajectories at a fine time step for spacecraft orbiting a planet, so they circle the 3D planets correctly.
+- [ ] **Finer steps during flybys** — Switch cruise spacecraft to a finer time step while they pass close to a planet, so flybys curve correctly.
 - [ ] **Star names** — Add a toggle that circles and labels the nearest and brightest stars for reference.
 
 ## Deferred

@@ -308,6 +308,24 @@ async def deep_space_trajectory(spacecraft_id: int, at: datetime | None = None):
         raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
 
 
+@app.get("/api/deep-space/spacecraft/{spacecraft_id}/local-trajectory")
+async def deep_space_local_trajectory(spacecraft_id: int, at: datetime | None = None):
+    """A planet orbiter's path relative to its planet's centre, sampled finely enough to follow its orbit."""
+    registry, _ = await lagrange_service.get_registry()
+    entry = next((item for item in _deep_space_entries(registry) if item["id"] == spacecraft_id), None)
+    if not entry or not entry["classification"].startswith("planet-orbiter:"):
+        raise HTTPException(404, "Spacecraft is not orbiting a planet.")
+    planet = entry["classification"].split(":", 1)[1]
+    if planet not in deep_space_service.PLANET_BY_KEY:
+        raise HTTPException(404, "Spacecraft is not orbiting a known planet.")
+    try:
+        return await deep_space_service.local_trajectory(spacecraft_id, planet, _utc(at))
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
+    except HorizonsUnavailable as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
+
+
 def _far_entry(registry: dict | None, spacecraft_id: int) -> dict:
     entry = lagrange_service.find_entry(registry, spacecraft_id)
     if not entry or entry.get("excluded") or spacecraft_id in lagrange_service.EXCLUDE_IDS:
