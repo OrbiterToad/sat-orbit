@@ -19,6 +19,7 @@ import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecr
 import { useStationMarkers } from './map/stationMarkers'
 import { handleMapKeys } from './map/mapKeys'
 import { MapOverlay } from './map/MapOverlay'
+import { StarInfoCard } from './map/StarInfoCard'
 import { useCatalogue } from './data/useCatalogue'
 import { useDiscosMetadata } from './data/useDiscosMetadata'
 import { useSatelliteImages } from './data/useSatelliteImages'
@@ -87,6 +88,7 @@ export default function App() {
       }
       stations.pickStation(viewer, position)
     },
+    isPickingLocation: () => stations.mapPickingRef.current,
     onFailure: () => {
       stations.setPicking(false)
       setGlobeOnly(false)
@@ -263,6 +265,8 @@ export default function App() {
           onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
         {!showStartup && selectionLoading && <SelectionLoading key={selectionLoading.key} name={selectionLoading.name}
           steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
+        {globe.selectedStar !== null && <StarInfoCard key={globe.selectedStar} index={globe.selectedStar} station={stations.activeStation}
+          time={simulationTime} onClose={() => globe.setSelectedStar(null)}/>}
         {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerSurface={far.deepSpacecraft?.surface}
           markerLabel={far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? selectedName}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}

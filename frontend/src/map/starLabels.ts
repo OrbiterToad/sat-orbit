@@ -1,6 +1,7 @@
 import {
-  BillboardCollection, Cartesian2, Cartesian3, Color, HorizontalOrigin, LabelCollection, LabelStyle, Matrix3, SceneMode,
-  Transforms, VerticalOrigin, type JulianDate, type Scene,
+  BillboardCollection, Cartesian2, Cartesian3, Color, Ellipsoid, HorizontalOrigin, IntersectionTests, LabelCollection, LabelStyle,
+  Matrix3, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, Transforms, VerticalOrigin,
+  type JulianDate, type Scene,
 } from 'cesium'
 import { NEARBY_LIMIT_LY, REFERENCE_STARS, formatLightYears, starAngles } from './starCatalogue'
 
@@ -11,6 +12,9 @@ export const starRingColors = { bright: '#9cc8ff', nearby: '#f5c26b' }
 // camera moves. Far beyond the Moon, so Earth and nearby objects hide it as they should; much farther
 // and the label glyphs lose precision and break up.
 const STAR_DISTANCE_M = 1e10
+// A click or tap this close to a ring (in CSS pixels) picks its star; rings are small and touch is coarse.
+const PICK_RADIUS_PX = 18
+const SELECTED_SCALE = 1.45
 
 function ringImage(color: string, size: number) {
   const r = size / 2 - 1.5
@@ -44,15 +48,20 @@ export class StarLabels {
   private readonly scratch = new Cartesian3()
   private readonly stopUpdating: () => void
   private visible = false
+  private selected: number | null = null
+  private readonly windowScratch = new Cartesian2()
+  private readonly hoverHandler: ScreenSpaceEventHandler
+  private hovering = false
 
   constructor(private readonly scene: Scene) {
     const outline = Color.fromCssColorString('#04070c').withAlpha(0.85)
-    REFERENCE_STARS.forEach((star) => {
+    REFERENCE_STARS.forEach((star, index) => {
       const nearby = star.distanceLy < NEARBY_LIMIT_LY
       const color = nearby ? starRingColors.nearby : starRingColors.bright
       const size = ringSize(star.magnitude)
-      this.billboards.add({ image: ringImage(color, size), width: size, height: size, position: new Cartesian3() })
+      this.billboards.add({ id: { starIndex: index }, image: ringImage(color, size), width: size, height: size, position: new Cartesian3() })
       this.labels.add({
+        id: { starIndex: index },
         text: `${star.name} · ${formatLightYears(star.distanceLy)}`,
         font: '500 12px DM Sans, system-ui, sans-serif',
         fillColor: Color.fromCssColorString(nearby ? '#f8dfae' : '#d6e6ff'),
@@ -64,15 +73,76 @@ export class StarLabels {
     scene.primitives.add(this.billboards)
     scene.primitives.add(this.labels)
     this.stopUpdating = scene.preRender.addEventListener((_scene: Scene, time: JulianDate) => this.update(time))
+    // Show a pointer over a ring, so the stars read as clickable.
+    this.hoverHandler = new ScreenSpaceEventHandler(scene.canvas)
+    this.hoverHandler.setInputAction((event: ScreenSpaceEventHandler.MotionEvent) => {
+      const hovering = this.nearestStar(event.endPosition) !== null
+      if (hovering === this.hovering) return
+      this.hovering = hovering
+      scene.canvas.style.cursor = hovering ? 'pointer' : ''
+    }, ScreenSpaceEventType.MOUSE_MOVE)
   }
 
   set show(value: boolean) {
     this.visible = value
+    if (!value && this.hovering) {
+      this.hovering = false
+      this.scene.canvas.style.cursor = ''
+    }
     this.scene.requestRender()
   }
 
+  private get active() {
+    return this.visible && this.scene.mode === SceneMode.SCENE3D
+  }
+
+  /** Enlarges the ring of the star whose details are open. */
+  set highlight(index: number | null) {
+    const scaleRing = (star: number, scale: number) => {
+      this.billboards.get(star).scale = scale
+      const offset = (ringSize(REFERENCE_STARS[star].magnitude) * scale) / 2 + 3
+      this.labels.get(star).pixelOffset = new Cartesian2((REFERENCE_STARS[star].labelLeft ? -1 : 1) * offset, 0)
+    }
+    if (this.selected !== null) scaleRing(this.selected, 1)
+    this.selected = index
+    if (index !== null) scaleRing(index, SELECTED_SCALE)
+    this.scene.requestRender()
+  }
+
+  /**
+   * The star under a click: its ring or name, or else the nearest ring within a few pixels that Earth
+   * doesn't hide. Null when nothing is there, or when something else (a spacecraft, a planet) was hit.
+   */
+  starAt(position: Cartesian2): number | null {
+    if (!this.active) return null
+    const picked: unknown = this.scene.pick(position)
+    const pickedId = (picked as { id?: { starIndex?: number } } | undefined)?.id
+    if (typeof pickedId?.starIndex === 'number') return pickedId.starIndex
+    if (picked) return null
+    return this.nearestStar(position)
+  }
+
+  private nearestStar(position: Cartesian2): number | null {
+    if (!this.active) return null
+    const camera = this.scene.camera.positionWC
+    let best: number | null = null
+    let bestDistance = PICK_RADIUS_PX
+    for (let index = 0; index < this.billboards.length; index++) {
+      const world = this.billboards.get(index).position
+      const screen = SceneTransforms.worldToWindowCoordinates(this.scene, world, this.windowScratch)
+      if (!screen) continue
+      const distance = Math.hypot(screen.x - position.x, screen.y - position.y)
+      if (distance >= bestDistance) continue
+      const direction = Cartesian3.normalize(Cartesian3.subtract(world, camera, this.scratch), this.scratch)
+      if (IntersectionTests.rayEllipsoid(new Ray(camera, direction), Ellipsoid.WGS84)) continue
+      best = index
+      bestDistance = distance
+    }
+    return best
+  }
+
   private update(time: JulianDate) {
-    const show = this.visible && this.scene.mode === SceneMode.SCENE3D
+    const show = this.active
     this.billboards.show = show
     this.labels.show = show
     if (!show) return
@@ -90,6 +160,7 @@ export class StarLabels {
 
   destroy() {
     this.stopUpdating()
+    this.hoverHandler.destroy()
     if (this.scene.isDestroyed()) return
     this.scene.primitives.remove(this.labels)
     this.scene.primitives.remove(this.billboards)

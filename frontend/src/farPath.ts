@@ -13,10 +13,11 @@ const MAX_POINTS = 1500
  */
 export function createFarPath(
   scene: Scene, lines: PolylineCollection, times: number[], interpolate: (time: number) => number[] | null, modelMatrix: Matrix4,
+  maxPoints = MAX_POINTS,
 ) {
   const first = times[0]
   const last = times[times.length - 1]
-  const count = Math.max(2, Math.min(MAX_POINTS, times.length * 2))
+  const count = Math.max(2, Math.min(maxPoints, times.length * 2))
   const step = (last - first) / (count - 1)
   const uniformTimes: number[] = []
   const local: Cartesian3[] = []

@@ -27,12 +27,13 @@ KNOWN_SURFACE_CRAFT = {
     "2020-052A": "rover",  # Perseverance (Mars 2020)
 }
 
-# Mean radius (km), north pole right ascension and declination (ICRF, degrees), and prime meridian
-# W = w0 + rate · days since J2000 (degrees).
+# Mean radius (km), north pole right ascension and declination (ICRF, degrees, plus an optional drift per
+# Julian century), and prime meridian W = w0 + rate · days since J2000 (degrees), in TDB like Horizons.
+# Mars uses the IAU 2009 model: the 2015 one needs its large slow periodic terms (0.4° to 1.6°) to be right.
 ROTATION = {
     "mercury": {"radius_km": 2439.4, "pole": (281.0103, 61.4155), "w0": 329.5988, "rate": 6.1385108},
     "venus": {"radius_km": 6051.8, "pole": (272.76, 67.16), "w0": 160.2, "rate": -1.4813688},
-    "mars": {"radius_km": 3389.5, "pole": (317.269202, 54.432516), "w0": 176.049863, "rate": 350.891982443297},
+    "mars": {"radius_km": 3389.5, "pole": (317.68143, 52.88650), "pole_rate": (-0.1061, -0.0609), "w0": 176.630, "rate": 350.89198226},
     "jupiter": {"radius_km": 69911.0, "pole": (268.056595, 64.495303), "w0": 284.95, "rate": 870.536},
     "saturn": {"radius_km": 58232.0, "pole": (40.589, 83.537), "w0": 38.9, "rate": 810.7939024},
     "uranus": {"radius_km": 25362.0, "pole": (257.311, -15.175), "w0": 203.81, "rate": -501.1600928},
@@ -40,6 +41,9 @@ ROTATION = {
     "pluto": {"radius_km": 1188.3, "pole": (132.993, -6.163), "w0": 302.695, "rate": 56.3625225},
 }
 J2000 = datetime(2000, 1, 1, 12, tzinfo=timezone.utc)
+# TDB runs ahead of UTC by 69.184 s (32.184 s plus 37 leap seconds, unchanged since 2017). At Jupiter's spin
+# that is 0.7° of rotation, so it matters.
+TDB_MINUS_UTC_SECONDS = 69.184
 
 
 def known_kind(entry: dict) -> str | None:
@@ -71,8 +75,10 @@ def _rx(angle: float) -> np.ndarray:
 def body_to_icrf(planet_key: str, at: datetime) -> np.ndarray:
     """Rotation from planet body-fixed axes to ICRF: Rz(α + 90°) · Rx(90° − δ) · Rz(W)."""
     body = ROTATION[planet_key]
-    ra, dec = body["pole"]
-    days = (at - J2000).total_seconds() / 86_400
+    days = ((at - J2000).total_seconds() + TDB_MINUS_UTC_SECONDS) / 86_400
+    centuries = days / 36_525
+    ra_rate, dec_rate = body.get("pole_rate", (0.0, 0.0))
+    ra, dec = body["pole"][0] + ra_rate * centuries, body["pole"][1] + dec_rate * centuries
     w = body["w0"] + body["rate"] * days
     return _rz(radians(ra + 90)) @ _rx(radians(90 - dec)) @ _rz(radians(w % 360))
 

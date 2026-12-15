@@ -104,7 +104,11 @@ export function useFarView(options: FarViewOptions) {
       if (lagrangeMode) {
         lagrangeScene.update(time)
         rotatingToFixed(time, rotation)
-        if (updateCamera) farCamera.update({ rotation, origin: Cartesian3.ZERO }, () => isLagrangeTarget(target) ? lagrangeScene.positionOf(target, time) : [0, 0, 0])
+        // Follow an L1/L2 spacecraft only while flying to it. Afterwards the view holds still in the rotating frame,
+        // where the orbit barely moves, so simulated time shows the spacecraft travelling along its orbit.
+        // "Find spacecraft" flies to it again.
+        if (updateCamera) farCamera.update({ rotation, origin: Cartesian3.ZERO }, () => !isLagrangeTarget(target) ? [0, 0, 0]
+          : target.kind === 'spacecraft' && !farCamera.flying ? null : lagrangeScene.positionOf(target, time))
       } else if (deepMode) {
         deepScene.update(time, distance)
         const frame = deepScene.frameAt(time)
@@ -139,7 +143,7 @@ export function useFarView(options: FarViewOptions) {
         const position = lagrangeScene.positionOf(farTarget, now)
         if (!position) return
         const rotation = rotatingToFixed(now, new Matrix3())
-        const range = farTarget.kind === 'spacecraft' ? 1.4e9 : farTarget.point === 'both' ? 5.2e9 : 3e9
+        const range = farTarget.kind === 'spacecraft' ? 3e9 : farTarget.point === 'both' ? 5.2e9 : 3e9
         frameKindRef.current = 'rotating'
         farCamera.flyTo(position, range, { rotation, origin: Cartesian3.ZERO }, duration)
       } else if (isDeepTarget(farTarget)) {
@@ -151,7 +155,7 @@ export function useFarView(options: FarViewOptions) {
         if (!frame || !position) return
         const range = farTarget.kind === 'preset' ? presetRanges[farTarget.preset]
           : farTarget.kind === 'planet' ? planetViewRange(farTarget.planet)
-          : farTarget.kind === 'deep' && deepScene.localViewRange(farTarget.id) ? deepScene.localViewRange(farTarget.id)!
+          : farTarget.kind === 'deep' && deepScene.localViewRange(farTarget.id, now) ? deepScene.localViewRange(farTarget.id, now)!
           : Math.min(2e14, Math.max(2e10, 0.35 * Math.hypot(...position) * 1000))
         frameKindRef.current = 'inertial'
         // Rovers and landers are seen from straight above their site, so the planet never hides them.

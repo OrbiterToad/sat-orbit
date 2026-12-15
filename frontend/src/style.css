@@ -297,3 +297,13 @@
 .planet-spacecraft button>span:not(.planet-spacecraft-icon){flex:1}.planet-spacecraft .planet-spacecraft-icon{flex:none;color:#f2c16b}.planet-spacecraft .planet-spacecraft-icon svg{color:#f2c16b}
 .signal-heading{display:flex;align-items:center;gap:7px}
 .signal-note{margin:0 1px 8px;color:#a2afbe;font-size:.8125rem;line-height:1.45}
+.star-info{position:absolute;z-index:4;top:20px;left:20px;width:min(320px,calc(100% - 32px));max-height:calc(100% - 40px);overflow-y:auto;padding:12px 13px 11px;border:1px solid #2d3a47;border-radius:8px;background:#0b121c;box-shadow:0 10px 30px #0007;color:#dce5ee}
+.star-info-head{display:flex;align-items:flex-start;gap:9px}.star-info-head>svg{flex:none;margin-top:4px;color:#9cc8ff}.star-info-head>div{flex:1;min-width:0}
+.star-info h2{margin:0;font:600 1.0625rem/1.3 'Space Grotesk',sans-serif;color:#eef3f8;overflow-wrap:anywhere}.star-info-head small{display:block;margin-top:2px;color:#8a99a9;font:.75rem 'DM Mono',monospace}
+.star-info-about{margin:10px 0 11px;color:#b7c3cf;font:.8125rem/1.5 'DM Sans',sans-serif}
+.star-info-grid{display:grid;grid-template-columns:1fr 1fr;margin:0;border-top:1px solid #222d39;border-left:1px solid #222d39}.star-info-grid div{padding:7px 9px;border-right:1px solid #222d39;border-bottom:1px solid #222d39;min-width:0}
+.star-info-grid dt{color:#718092;font:.6875rem 'DM Mono',monospace;letter-spacing:.4px}.star-info-grid dd{display:flex;align-items:center;gap:6px;margin:3px 0 0;color:#e3eaf2;font:500 .8125rem 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
+.star-info-dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;box-shadow:0 0 6px currentColor}
+.star-info-notes{margin:10px 0 0;padding:0 0 0 16px;color:#aab6c3;font:.8125rem/1.5 'DM Sans',sans-serif}.star-info-notes li+li{margin-top:3px}
+.star-info-links{display:flex;gap:14px;margin:10px 0 0;padding-top:9px;border-top:1px solid #222d39}.star-info-links a{display:inline-flex;align-items:center;gap:4px;color:#c9e57f;font:600 .8125rem 'DM Sans',sans-serif;text-decoration:none}.star-info-links a:hover{text-decoration:underline}
+@media(max-width:879px){.star-info{top:auto;bottom:12px;left:12px;width:calc(100% - 24px);max-height:60%}.star-info-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.star-info-about{margin:8px 0 9px}}

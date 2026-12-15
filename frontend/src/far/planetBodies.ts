@@ -13,7 +13,8 @@ import {
  * textures load the first time they are drawn. Earth is the Cesium globe itself and is not drawn here.
  *
  * Textures: Solar System Scope (https://www.solarsystemscope.com/textures/), CC BY 4.0, built from NASA data.
- * Rotation: IAU WGCCRE 2015 report (Archinal et al. 2018), constant and linear terms only.
+ * Rotation: IAU WGCCRE 2015 report (Archinal et al. 2018), constant and linear terms only; Mars uses the IAU 2009
+ * model instead. Days count in TDB, as in Horizons.
  */
 
 type PlanetBody = {
@@ -21,6 +22,8 @@ type PlanetBody = {
   radii: [number, number]
   /** North pole right ascension and declination (ICRF, degrees). */
   pole: [number, number]
+  /** Pole drift per Julian century (degrees), where the model has one. */
+  poleRate?: [number, number]
   /** Prime meridian W = w0 + rate · days since J2000 (degrees). */
   w0: number
   rate: number
@@ -36,7 +39,8 @@ const light = (name: string) => new URL(`../assets/planets/1k/${name}.webp`, imp
 export const PLANET_BODIES: Record<string, PlanetBody> = {
   mercury: { radii: [2440.53, 2438.26], pole: [281.0103, 61.4155], w0: 329.5988, rate: 6.1385108, texture: 'mercury' },
   venus: { radii: [6051.8, 6051.8], pole: [272.76, 67.16], w0: 160.2, rate: -1.4813688, texture: 'venus' },
-  mars: { radii: [3396.19, 3376.2], pole: [317.269202, 54.432516], w0: 176.049863, rate: 350.891982443297, texture: 'mars' },
+  // IAU 2009 for Mars: the 2015 model needs its large slow periodic terms (0.4° to 1.6°) to be right.
+  mars: { radii: [3396.19, 3376.2], pole: [317.68143, 52.8865], poleRate: [-0.1061, -0.0609], w0: 176.63, rate: 350.89198226, texture: 'mars' },
   jupiter: { radii: [71492, 66854], pole: [268.056595, 64.495303], w0: 284.95, rate: 870.536, texture: 'jupiter' },
   saturn: {
     radii: [60268, 54364], pole: [40.589, 83.537], w0: 38.9, rate: 810.7939024, texture: 'saturn',
@@ -51,6 +55,8 @@ export const planetName = (key: string) => `${key.charAt(0).toUpperCase()}${key.
 
 /** Camera range (m) that frames a planet, with its rings, when flying to it. */
 export function planetViewRange(key: string) {
+  // Earth is the Cesium globe, not one of these bodies; flybys of it still need a sensible range.
+  if (key === 'earth') return 6371 * 4 * 1000
   const body = PLANET_BODIES[key]
   if (!body) return 2e10
   return Math.max(body.radii[0] * 4, (body.ring?.outer ?? 0) * 2.8) * 1000
@@ -152,8 +158,11 @@ const scratchSun = new Cartesian3()
 
 /** Body-fixed → ICRF rotation from the IAU pole and prime meridian at `time`. */
 function bodyToIcrf(data: PlanetBody, time: number, result: Matrix3) {
-  const days = (time - J2000) / 86_400_000
-  const [ra, dec] = data.pole
+  // The IAU models count days in TDB, which runs 69.184 s ahead of UTC (unchanged since the 2017 leap second).
+  const days = (time + 69_184 - J2000) / 86_400_000
+  const centuries = days / 36_525
+  const ra = data.pole[0] + (data.poleRate?.[0] ?? 0) * centuries
+  const dec = data.pole[1] + (data.poleRate?.[1] ?? 0) * centuries
   const w = CesiumMath.toRadians((data.w0 + data.rate * days) % 360)
   Matrix3.fromRotationZ(CesiumMath.toRadians(ra + 90), scratchNode)
   Matrix3.fromRotationX(CesiumMath.toRadians(90 - dec), scratchTilt)

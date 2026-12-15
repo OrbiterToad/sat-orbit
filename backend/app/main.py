@@ -310,6 +310,21 @@ async def deep_space_trajectory(spacecraft_id: int, at: datetime | None = None):
         raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
 
 
+@app.get("/api/deep-space/spacecraft/{spacecraft_id}/flybys")
+async def deep_space_flybys(spacecraft_id: int, at: datetime | None = None):
+    """A cruise spacecraft's close passes by planets, finely sampled around each closest approach."""
+    registry, _ = await lagrange_service.get_registry()
+    entry = next((item for item in _deep_space_entries(registry) if item["id"] == spacecraft_id), None)
+    if not entry or entry["classification"] != "deep-space":
+        raise HTTPException(404, "Spacecraft is not cruising in deep space.")
+    try:
+        return await deep_space_service.flybys(spacecraft_id, _utc(at))
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no ephemeris for this spacecraft at this time.") from exc
+    except HorizonsUnavailable as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
+
+
 @app.get("/api/deep-space/spacecraft/{spacecraft_id}/local-trajectory")
 async def deep_space_local_trajectory(spacecraft_id: int, at: datetime | None = None):
     """A planet orbiter's path relative to its planet's centre, sampled finely enough to follow its orbit.
