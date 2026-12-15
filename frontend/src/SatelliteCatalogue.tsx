@@ -1,5 +1,5 @@
 import { memo, useRef, useState } from 'react'
-import { Search, Star, X } from 'lucide-react'
+import { SlidersHorizontal, Search, Star, X } from 'lucide-react'
 import {
   featuredSatellites, missionCollections, orbitTagInfo, rankSatellites, satelliteDisplayName,
   type MissionCollection, type OrbitTag, type Satellite,
@@ -50,6 +50,8 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const [category, setCategory] = useState('ALL')
   const [orbitTag, setOrbitTag] = useState<OrbitTag | 'ALL'>('ALL')
   const [mission, setMission] = useState<MissionCollection | 'ALL'>('ALL')
+  // Phones fold the filters away so the list keeps its room; wide screens always show them.
+  const [filtersOpen, setFiltersOpen] = useState(false)
   // Far-away spacecraft share the list; they carry their Horizons ID (negative, so it never clashes with NORAD).
   const farRows: FarRow[] = [
     ...(lagrange?.spacecraft ?? []).map((item) => ({
@@ -94,7 +96,8 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       (activeMission === 'ALL' || Boolean(satellite.mission_collections?.includes(activeMission)))),
     query,
   )
-  const hasFilters = view !== 'All' || activeCategory !== 'ALL' || activeTag !== 'ALL' || activeMission !== 'ALL'
+  const activeFilterCount = [view !== 'All', activeCategory !== 'ALL', activeTag !== 'ALL', activeMission !== 'ALL'].filter(Boolean).length
+  const hasFilters = activeFilterCount > 0
   const farList = deepCategory ? deep : farCategory ? lagrange : null
   const farError = deepCategory ? deepError : farCategory ? lagrangeError : ''
   const farStatus = !farCategory ? '' : farError || (!farList ? 'Loading far-away spacecraft…' : farList.status === 'discovering'
@@ -122,6 +125,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
 
   return <>
     <h2 className="panel-heading">Satellites <span className="count">{(payloads.length + farRows.length).toString().padStart(2, '0')}</span></h2>
+    <div className="catalogue-search-row">
     <form className="search" role="search" onSubmit={(event) => {
       event.preventDefault()
       const top = visibleSatellites[0]
@@ -138,6 +142,12 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         searchInput.current?.focus()
       }}><X size={15} aria-hidden="true"/></button>}
     </form>
+    <button type="button" className="filter filters-toggle" aria-expanded={filtersOpen} aria-controls="catalogue-filters"
+      onClick={() => setFiltersOpen((open) => !open)}>
+      <SlidersHorizontal size={14} aria-hidden="true"/> Filters{activeFilterCount > 0 && <span className="filters-count">{activeFilterCount}</span>}
+    </button>
+    </div>
+    <div className="catalogue-filters" id="catalogue-filters" data-open={filtersOpen}>
     <div className="catalogue-views" role="group" aria-label="Catalogue view">
       {catalogueViews.map((item) => <button key={item} className="filter" aria-pressed={view === item}
         onClick={() => { setView(item); setCategory('ALL') }}>{item}</button>)}
@@ -160,6 +170,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
           title={orbitTagInfo[tag].label} aria-label={`${orbitTagInfo[tag].label} (${tag})`}
           onClick={() => setOrbitTag(activeTag === tag ? 'ALL' : tag)}>{tag}</button>)}
       </div>}
+    </div>
     </div>
     {hasFilters && <div className="active-filters" role="group" aria-label="Active search filters">
       {view !== 'All' && filterChip(view, () => setView('All'))}
