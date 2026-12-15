@@ -16,7 +16,7 @@ from app.services.gibs_service import get_gibs_imagery
 from app.services.satellite_images_service import get_satellite_images
 from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
-from app.services import deep_space_service, lagrange_service, surface_craft
+from app.services import deep_space_service, far_distances, lagrange_service, surface_craft
 from app.services.cr3bp_service import get_halo
 from app.services.discos_service import get_discos_metadata_by_cospar
 from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
@@ -201,7 +201,8 @@ def _utc(at: datetime | None) -> datetime:
 @app.get("/api/lagrange/spacecraft")
 async def lagrange_spacecraft(class_: Literal["L1", "L2"] | None = Query(None, alias="class")):
     registry, status = await lagrange_service.get_registry()
-    return {**status, "spacecraft": lagrange_service.lagrange_entries(registry, class_)}
+    entries = await far_distances.lagrange_now(lagrange_service.lagrange_entries(registry, class_), _utc(None))
+    return {**status, "spacecraft": entries}
 
 
 @app.get("/api/lagrange/points")
@@ -269,7 +270,7 @@ def _deep_space_entries(registry: dict | None) -> list[dict]:
 @app.get("/api/deep-space/spacecraft")
 async def deep_space_spacecraft():
     registry, status = await lagrange_service.get_registry()
-    return {**status, "spacecraft": _deep_space_entries(registry)}
+    return {**status, "spacecraft": await far_distances.deep_now(_deep_space_entries(registry), _utc(None))}
 
 
 @app.get("/api/deep-space/spacecraft/{spacecraft_id}")

@@ -29,6 +29,7 @@ import { usePassPredictions } from './observation/usePassPredictions'
 import { useLagrangeData } from './far/useLagrangeData'
 import { useDeepSpaceData } from './far/useDeepSpaceData'
 import { describeFarSelection, pickFarTarget, useFarView } from './far/useFarView'
+import { selectedFarDetail } from './far/farRowDetail'
 import { DetailsPanel, type DetailTab, type SelectedSatellite } from './panels/DetailsPanel'
 import { PlanetsTab } from './panels/PlanetsTab'
 import { ObjectHeader } from './panels/ObjectHeader'
@@ -246,7 +247,7 @@ export default function App() {
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogue.catalogNotice}
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
-          deep={deep.deepList} deepError={deep.deepListError}
+          deep={deep.deepList} deepError={deep.deepListError} selectedFarDetail={selectedFarDetail(far)?.detail}
           onSelectFar={(target) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help"
