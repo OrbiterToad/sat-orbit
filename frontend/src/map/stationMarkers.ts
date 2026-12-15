@@ -5,7 +5,7 @@ import type { GroundStation } from '../api'
 import type { Globe } from './useGlobe'
 
 /** Observer marker colors, shared with the map legend. */
-export const stationColors = { active: '#6fe0d0', saved: '#8aa3a8', fill: '#0d1620', outline: '#071018' }
+export const stationColors = { active: '#6fe0d0', saved: '#a9c4c8', fill: '#0d1620', outline: '#071018' }
 
 // Lucide "satellite-dish" (ISC licence), drawn inside a map pin so its tip marks the exact location.
 const dishPaths = ['M4 10a7.31 7.31 0 0 0 10 10Z', 'm9 15 3-3', 'M17 13a6 6 0 0 0-6-6', 'M21 13A10 10 0 0 0 11 3']
