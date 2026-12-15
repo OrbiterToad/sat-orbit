@@ -138,6 +138,24 @@ Updated: 2026-12-15
 - [x] **Star details on click** — Click or tap a circled star (or its name) to open a card with its designation, constellation, spectral type and colour, distance, brightness, coordinates, a short note, where it is in the sky from your observer location, and links to Wikipedia and SIMBAD. Facts are bundled with the app, so no new API is needed.
 - [x] **Moon missions** — A true-size, textured 3D Moon at its real position, turned with the IAU model so it always shows Earth the same face, with its orbit around Earth and a Moon entry in **Go to planet** and the Planets tab. Lunar orbiters (LRO, Chandrayaan-2, Danuri, ARTEMIS P1 and P2) are classified as orbiting the Moon and use the fine planet-centred paths. 23 landers and rovers, Apollo 11–17 in gold, sit at their published landing coordinates as markers on the Moon and in a list (shared `far/surfaceSites.ts` format for fixed landing sites).
 
+## Fixes from the live-site test (2026-12-15)
+
+Found by clicking through the live site on desktop and phone. Highest priority first.
+
+- [ ] **Passes and About for far spacecraft** — With a far spacecraft selected (JWST, Voyager, rovers), the Observation tab lists ISS (ZARYA) passes and the About tab shows the ISS's TLE. Say that passes don't apply and show the Horizons source instead.
+- [ ] **Accurate pass peaks** — Peak elevation comes from one-minute samples with no refinement, so the same pass can read 68.5° or 81.5°. Refine the peak time and elevation like rise and set.
+- [ ] **One distance everywhere** — The catalogue row and the details panel disagree on distance from Earth (Mars objects 1.057 vs 1.050 AU, JWST 402,435 vs 404,503 km).
+- [ ] **Clear message for broken links** — `?sat=` with an unknown or invalid ID silently opens the ISS, and an unknown `far=` ID says "JPL Horizons data is temporarily unavailable". Say the link's object wasn't found.
+- [ ] **One time zone for times** — Pass times and the signal-delay "command sent at" line use UTC while the top bar shows local time. Show local time (with UTC) consistently.
+- [ ] **Consistent number formatting** — Mass follows the browser locale ("6'161 kg") while distances always use commas ("404,503 km").
+- [ ] **Better active status for far spacecraft** — Every Horizons object shows "Active status: unknown", even JWST, SOHO and MRO.
+- [ ] **Friendly names** — Use one name per object across tabs (header "International Space Station" vs "ISS (ZARYA)"), common names for Horizons objects ("Curiosity" not "Mars Science Laboratory", tidy "EscaPADE STAGE", "ExoMars16 TGO"), and spell out DISCOS shape codes ("Irr").
+- [ ] **Favorites for far spacecraft** — Far catalogue rows have no favorite star.
+- [ ] **Plain settings wording** — Drop "Cesium" from the Sun and Moon settings text.
+- [ ] **Hide Earth coordinates off Earth** — The latitude/longitude readout in the map corner stays visible in the L1/L2 and deep-space views.
+- [ ] **Phone layout fixes** — The 1× speed menu overlaps **Jump to time**; the details sheet covers a picked planet (only a sliver of Saturn shows); the 2D button disappears in deep-space views but stays disabled in the L1/L2 view.
+- [ ] **Check Perseverance in RV** — The live RV filter listed only Curiosity, InSight, Opportunity and Spirit. Confirm Perseverance shows once the landing-sites work is live.
+
 ## Deferred
 
 - [ ] Automated test coverage — deferred at the user’s request; do not add or run tests until requested.
