@@ -71,8 +71,8 @@ export default function App() {
 
   const catalogue = useCatalogue({ dataSource, serverEpoch, serverWaiting, pendingSharedId, setSelectedId })
   const { satellites, catalogLoading, catalogError, setCatalogNotice } = catalogue
-  const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId, serverEpoch, serverWaiting })
-  const passes = usePassPredictions({ selectedId, groundStationId: stations.groundStationId, dataSource, simulationTime })
+  const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId })
+  const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime })
   const discos = useDiscosMetadata(selectedId, serverEpoch, serverWaiting)
   const images = useSatelliteImages({ selectedId, dataSource, farImageId, imageryDate: clock.imageryDate })
   const globe = useGlobe({
