@@ -34,24 +34,32 @@ export function parseFarParam(value: string | null): FarTarget | null {
 export function readSatelliteLink() {
   const params = new URLSearchParams(window.location.search)
   const rawId = params.get('sat')
-  if (!rawId || !/^[1-9]\d{0,5}$/.test(rawId)) return null
+  const far = parseFarParam(params.get('far'))
+  const id = rawId && /^[1-9]\d{0,5}$/.test(rawId) ? Number(rawId) : undefined
+  // A link names either an Earth satellite (`sat`) or something beyond Earth orbit (`far`). Older links may carry both.
+  if (id === undefined && !far) return null
 
   const at = params.get('at')
   const time = at ? new Date(at) : null
   const source = params.get('source')
 
   return {
-    id: Number(rawId),
+    id,
     time: time && Number.isFinite(time.getTime()) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(at ?? '') ? time : null,
     source: (source === 'sample' || source === 'celestrak' ? source : 'auto') as DataSource,
-    far: parseFarParam(params.get('far')),
+    far,
   }
 }
 
+/** Only the current selection goes in the link: `sat` for an Earth satellite, or `far` for an L-orbit, deep-space or planet view. */
 export function setSatelliteLinkParams(url: URL, satelliteId: number, source: DataSource, at: string | null, far: FarTarget | null = null) {
-  url.searchParams.set('sat', String(satelliteId))
-  if (far) url.searchParams.set('far', formatFarParam(far))
-  else url.searchParams.delete('far')
+  if (far) {
+    url.searchParams.delete('sat')
+    url.searchParams.set('far', formatFarParam(far))
+  } else {
+    url.searchParams.set('sat', String(satelliteId))
+    url.searchParams.delete('far')
+  }
   if (source === 'auto') url.searchParams.delete('source')
   else url.searchParams.set('source', source)
   if (at === null) url.searchParams.delete('at')
@@ -63,7 +71,7 @@ type ShareProps = {
   satelliteId: number
   source: DataSource
   currentTime: () => Date
-  /** Link to a spacecraft or view beyond Earth orbit; `satelliteId` stays the Earth satellite to return to. */
+  /** Link to a spacecraft or view beyond Earth orbit; when set, the link leaves out `satelliteId`. */
   far?: FarTarget | null
 }
 
