@@ -5,6 +5,7 @@ import { API } from '../api'
 import { FarCamera, LagrangeScene, preloadEarthOrientation } from '../lagrange'
 import { DeepSpaceScene } from '../deepSpace'
 import { installStarSkyBox } from './starSkyBox'
+import { StarLabels } from './starLabels'
 import type { DisplaySettings } from '../settings/useDisplaySettings'
 
 async function loadCartoKey() {
@@ -48,7 +49,7 @@ type GlobeOptions = {
  * keeps the display settings applied, and tracks globe and map imagery failures.
  */
 export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }: GlobeOptions) {
-  const { showStars, showSun, showMoon, showCountryLabels, darkBasemap, showSatelliteImagery } = settings
+  const { showStars, showStarNames, showSun, showMoon, showCountryLabels, darkBasemap, showSatelliteImagery } = settings
   const handlers = useRef({ onClick, onFailure })
   handlers.current = { onClick, onFailure }
   const globeEl = useRef<HTMLDivElement>(null)
@@ -62,6 +63,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
   const farCameraRef = useRef<FarCamera | null>(null)
   const lagrangeSceneRef = useRef<LagrangeScene | null>(null)
   const deepSceneRef = useRef<DeepSpaceScene | null>(null)
+  const starLabelsRef = useRef<StarLabels | null>(null)
   const [countryLabelsError, setCountryLabelsError] = useState('')
   const [countryLabelsReady, setCountryLabelsReady] = useState(false)
   const [globeAttempt, setGlobeAttempt] = useState(0)
@@ -126,6 +128,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
     viewer.scene.globe.showGroundAtmosphere = false
     viewer.scene.globe.enableLighting = true
     const removeStarSkyBox = installStarSkyBox(viewer.scene)
+    starLabelsRef.current = new StarLabels(viewer.scene)
     viewer.scene.sun = new Sun()
     viewer.scene.moon = new Moon()
     viewer.camera.setView({ destination: homeView() })
@@ -186,6 +189,8 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
       for (const remove of removeErrorListeners) remove()
       clickHandler.destroy()
       removeStarSkyBox()
+      starLabelsRef.current?.destroy()
+      starLabelsRef.current = null
       lagrangeSceneRef.current?.destroy()
       lagrangeSceneRef.current = null
       deepSceneRef.current?.destroy()
@@ -205,10 +210,11 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
     const scene = viewerRef.current?.scene
     if (!scene) return
     if (scene.skyBox) scene.skyBox.show = showStars
+    if (starLabelsRef.current) starLabelsRef.current.show = showStars && showStarNames
     if (scene.sun) scene.sun.show = showSun
     if (scene.moon) scene.moon.show = showMoon
     scene.requestRender()
-  }, [showStars, showSun, showMoon, globeAttempt])
+  }, [showStars, showStarNames, showSun, showMoon, globeAttempt])
 
   useEffect(() => {
     if (!restoreGlobeFocus.current) return

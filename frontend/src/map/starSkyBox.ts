@@ -1,3 +1,4 @@
+import * as Cesium from 'cesium'
 import { Resource, SkyBox, type Scene } from 'cesium'
 
 // Star background from NASA SVS Deep Star Maps 2020 (https://svs.gsfc.nasa.gov/4851).
@@ -44,9 +45,63 @@ function canUseSharpStars(scene: Scene) {
   return !connection?.saveData
 }
 
+// Cesium draws the sky box as a cube at the camera's far distance. The app pushes that out to
+// 5e14 m so Voyager stays in view, and at that scale the cube's clipped triangles lose precision:
+// stars come out smeared and shifted by several degrees. This vertex shader draws the cube as
+// pure directions on the far plane instead (the usual "infinite sky box"), which is exact at any
+// far distance. Same TEME orientation and texture lookup as Cesium's own shader.
+const SKY_BOX_VS = `
+in vec3 position;
+out vec3 v_texCoord;
+
+void main()
+{
+    vec3 p = czm_viewRotation * (czm_temeToPseudoFixed * position);
+    vec4 clip = czm_projection * vec4(p, 0.0);
+    gl_Position = vec4(clip.xy, clip.w * 0.999999, clip.w);
+    v_texCoord = position.xyz;
+}
+`
+
+type ShaderProgramLike = { fragmentShaderSource: unknown; destroy?: () => void }
+type ShaderProgramStatic = { fromCache(options: Record<string, unknown>): ShaderProgramLike }
+type SkyBoxCommand = { shaderProgram?: ShaderProgramLike }
+type SkyBoxInternals = {
+  update(frameState: { context: unknown }, useHdr: boolean): SkyBoxCommand | undefined
+  _panorama?: { _attributeLocations?: unknown }
+}
+
+/** Swaps Cesium's sky box vertex shader for {@link SKY_BOX_VS}; leaves Cesium's shader if its internals change. */
+function useDirectionalSkyBoxShader(skyBox: SkyBox) {
+  const ShaderProgram = (Cesium as unknown as { ShaderProgram?: ShaderProgramStatic }).ShaderProgram
+  const internals = skyBox as unknown as SkyBoxInternals
+  if (!ShaderProgram || typeof internals.update !== 'function') return
+  const update = internals.update.bind(skyBox)
+  let patched: ShaderProgramLike | undefined
+  internals.update = (frameState, useHdr) => {
+    const command = update(frameState, useHdr)
+    const program = command?.shaderProgram
+    if (!command || !program || program === patched) return command
+    const attributeLocations = internals._panorama?._attributeLocations
+    if (!attributeLocations || !program.fragmentShaderSource) return command
+    try {
+      patched = ShaderProgram.fromCache({
+        context: frameState.context, vertexShaderSource: SKY_BOX_VS,
+        fragmentShaderSource: program.fragmentShaderSource, attributeLocations,
+      })
+      command.shaderProgram = patched
+      program.destroy?.()
+    } catch {
+      internals.update = update
+    }
+    return command
+  }
+}
+
 /** Installs the star skybox on the scene and returns a cleanup function. */
 export function installStarSkyBox(scene: Scene): () => void {
   const skyBox = new SkyBox({ sources: toSources(STANDARD) })
+  useDirectionalSkyBoxShader(skyBox)
   scene.skyBox = skyBox
   if (!canUseSharpStars(scene)) return () => {}
 
