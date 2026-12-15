@@ -47,8 +47,47 @@ const MOON_SITES: Omit<SurfaceSite, 'body'>[] = [
   { name: 'Athena (IM-2)', kind: 'lander', landed: '2025-03-06', lat: -84.79, lon: 29.196, note: 'Landed near the south pole and tipped over in a crater.' },
 ]
 
+// Mars sites JPL Horizons doesn't track (Spirit, Opportunity, Curiosity and InSight come from Horizons, see
+// backend surface_craft.py). Sources: NSSDCA (Viking, Pathfinder; nssdc.gsfc.nasa.gov/planetary/viking.html and
+// mesur.html), HiRISE (Zhurong, ESP_069665_2055; Beagle 2, found 2015; Mars 3, candidate site) and NASA's
+// Perseverance touchdown point; Phoenix as located after landing. Planetocentric, east-positive.
+const MARS_SITES: Omit<SurfaceSite, 'body'>[] = [
+  { name: 'Mars 3', kind: 'lander', landed: '1971-12-02', lat: -45.0445, lon: -157.9807, note: 'First soft landing on Mars (USSR); it fell silent after 110 seconds. Site from a candidate found in HiRISE images.' },
+  { name: 'Viking 1', kind: 'lander', landed: '1976-07-20', lat: 22.27, lon: -47.95, note: 'First fully successful Mars landing, in Chryse Planitia; worked until 1982.' },
+  { name: 'Viking 2', kind: 'lander', landed: '1976-09-03', lat: 47.64, lon: 134.29, note: 'Utopia Planitia; it saw frost on the ground in winter.' },
+  { name: 'Pathfinder and Sojourner', kind: 'rover', landed: '1997-07-04', lat: 19.33, lon: -33.55, note: 'Airbag landing in Ares Vallis with Sojourner, the first Mars rover.' },
+  { name: 'Beagle 2', kind: 'lander', landed: '2003-12-25', lat: 11.5288, lon: 90.4314, note: 'Landed on Isidis Planitia but its solar panels never fully opened; found in HiRISE images in 2015.' },
+  { name: 'Phoenix', kind: 'lander', landed: '2008-05-25', lat: 68.22, lon: -125.7, note: 'Dug up water ice near the north pole.' },
+  { name: 'Perseverance and Ingenuity', kind: 'rover', landed: '2021-02-18', lat: 18.4446, lon: 77.4509, note: 'Landing site in Jezero crater, where it collects samples; Ingenuity made the first powered flights on another planet.' },
+  { name: 'Tianwen-1 and Zhurong', kind: 'rover', landed: '2021-05-14', lat: 25.102, lon: 109.914, note: 'China’s first Mars landing, in Utopia Planitia, with the Zhurong rover.' },
+]
+
+// Venus: soft landings by the Soviet Venera and Vega landers. Their sites are only known to within about
+// 150 km (from radio tracking during descent). Sources: NSSDCA / NASA mission summaries for Venera 9 and 10
+// and the published lander coordinates for the rest. East-positive longitude (IAU).
+const VENUS_SITES: Omit<SurfaceSite, 'body'>[] = [
+  { name: 'Venera 7', kind: 'lander', landed: '1970-12-15', lat: -5, lon: 351, note: 'First spacecraft to send data from the surface of another planet.' },
+  { name: 'Venera 8', kind: 'lander', landed: '1972-07-22', lat: -10.7, lon: 335.25, note: 'Measured the sunlight reaching the surface and the soil’s make-up.' },
+  { name: 'Venera 9', kind: 'lander', landed: '1975-10-22', lat: 31.01, lon: 291.64, note: 'Sent the first pictures from the surface of another planet.' },
+  { name: 'Venera 10', kind: 'lander', landed: '1975-10-25', lat: 15.42, lon: 291.51, note: 'Pictured flat rock slabs near Beta Regio.' },
+  { name: 'Venera 12', kind: 'lander', landed: '1978-12-21', lat: -7, lon: 294, note: 'Worked for 110 minutes on the surface.' },
+  { name: 'Venera 11', kind: 'lander', landed: '1978-12-25', lat: -14, lon: 299, note: 'Landed about 800 km from Venera 12.' },
+  { name: 'Venera 13', kind: 'lander', landed: '1982-03-01', lat: -7.5, lon: 303, note: 'First colour pictures and sound recording from Venus; it lasted 127 minutes.' },
+  { name: 'Venera 14', kind: 'lander', landed: '1982-03-05', lat: -13.25, lon: 310, note: 'Landed about 950 km from Venera 13, on basalt.' },
+  { name: 'Vega 1', kind: 'lander', landed: '1985-06-11', lat: 8.05, lon: 176.89, note: 'Dropped a lander and a balloon on its way to Halley’s comet.' },
+  { name: 'Vega 2', kind: 'lander', landed: '1985-06-15', lat: -7.14, lon: 177.67, note: 'The last spacecraft so far to land on Venus.' },
+]
+
+// Titan: ESA's Huygens probe, carried by Cassini. Site from ESA (sci.esa.int/cassini-huygens), 10.3° S, 192.3° W.
+const TITAN_SITES: Omit<SurfaceSite, 'body'>[] = [
+  { name: 'Huygens', kind: 'lander', landed: '2005-01-14', lat: -10.3, lon: -192.3, note: 'The most distant landing so far, on Saturn’s moon Titan; it sent data for 72 minutes.' },
+]
+
 export const SURFACE_SITES: SurfaceSite[] = [
   ...MOON_SITES.map((site) => ({ ...site, body: 'moon' })),
+  ...VENUS_SITES.map((site) => ({ ...site, body: 'venus' })),
+  ...MARS_SITES.map((site) => ({ ...site, body: 'mars' })),
+  ...TITAN_SITES.map((site) => ({ ...site, body: 'titan' })),
 ]
 
 export const sitesOn = (body: string) => SURFACE_SITES.filter((site) => site.body === body)

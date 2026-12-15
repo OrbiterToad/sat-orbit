@@ -75,6 +75,8 @@ export const PLANET_BODIES: Record<string, PlanetBody> = {
     radii: [60268, 54364], pole: [40.589, 83.537], w0: 38.9, rate: 810.7939024, texture: 'saturn',
     ring: { inner: 74_500, outer: 140_220, texture: new URL('../assets/planets/saturn-ring.webp', import.meta.url).href },
   },
+  // Titan, Saturn's largest moon, for the Huygens landing site. Tidally locked; no texture yet (plain tint).
+  titan: { radii: [2574.73, 2574.73], pole: [39.4827, 83.4279], w0: 186.5855, rate: 22.5769768, texture: null, tint: '#d8a85e' },
   uranus: { radii: [25559, 24973], pole: [257.311, -15.175], w0: 203.81, rate: -501.1600928, texture: 'uranus' },
   neptune: { radii: [24764, 24341], pole: [299.36, 43.46], w0: 249.978, rate: 541.1397757, texture: 'neptune' },
   pluto: { radii: [1188.3, 1188.3], pole: [132.993, -6.163], w0: 302.695, rate: 56.3625225, texture: null, tint: '#c8b39a' },
