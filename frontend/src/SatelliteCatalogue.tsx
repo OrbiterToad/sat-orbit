@@ -104,9 +104,17 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     ? `Discovering spacecraft in JPL Horizons…${farList.progress?.total ? ` ${farList.progress.checked} of ${farList.progress.total} checked.` : ''}` : '')
   const message = loading ? 'Loading satellites…' : error ||
     (satellites.length === 0 ? 'No satellites are available from this source.' :
-      view === 'Favorites' && favorites.size === 0 ? 'Star a satellite to add it to your favorites.' :
+      view === 'Favorites' && favorites.size === 0 ? 'Star a satellite or spacecraft to add it to your favorites.' :
         scopedSatellites.length === 0 ? `No ${view === 'Favorites' ? 'favorites' : 'featured satellites'} are available from this source.` :
           visibleSatellites.length === 0 ? 'No satellites match these filters.' : '')
+
+  function favoriteButton(id: number, name: string) {
+    const favorite = favorites.has(id)
+    return <button className="favorite-button" aria-label={`Favorite ${name}`} aria-pressed={favorite}
+      title={favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => onFavorite(id)}>
+      <Star size={16} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true"/>
+    </button>
+  }
 
   function clearFilters() {
     setView('All')
@@ -200,11 +208,11 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
                 {satellite.far.detail && <span>{satellite.far.detail}</span>}
               </small>
             </button>
+            {favoriteButton(satellite.id, satellite.name)}
           </div>
         }
         const name = satelliteDisplayName(satellite)
         const selected = !farTarget && selectedId === satellite.id
-        const favorite = favorites.has(satellite.id)
         return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
           <button className="sat-card" aria-pressed={selected} onClick={() => onSelect(satellite.id)}>
             <strong className="satellite-name" title={name}><SearchMatch text={name} query={query}/></strong>
@@ -218,10 +226,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
               {satellite.tle_stale && <span className="stale-list-label">Stale TLE</span>}
             </small>
           </button>
-          <button className="favorite-button" aria-label={`Favorite ${name}`} aria-pressed={favorite}
-            title={favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => onFavorite(satellite.id)}>
-            <Star size={16} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true"/>
-          </button>
+          {favoriteButton(satellite.id, name)}
         </div>
       })}
     </div>

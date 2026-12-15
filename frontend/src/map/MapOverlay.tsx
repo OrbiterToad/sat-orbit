@@ -149,7 +149,8 @@ export function MapOverlay(props: MapOverlayProps) {
         </div>
         <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
       </div>
-      <div className="coordinates">{position ? `${Math.abs(position.latitude).toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
+      {/* Latitude and longitude only mean something while the view is on Earth. */}
+      <div className="coordinates">{position && !farView ? `${Math.abs(position.latitude).toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
     </div>
   </>
 }

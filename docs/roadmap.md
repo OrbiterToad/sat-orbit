@@ -150,9 +150,9 @@ Found by clicking through the live site on desktop and phone. Highest priority f
 - [ ] **Consistent number formatting** — Mass follows the browser locale ("6'161 kg") while distances always use commas ("404,503 km").
 - [ ] **Better active status for far spacecraft** — Every Horizons object shows "Active status: unknown", even JWST, SOHO and MRO.
 - [ ] **Friendly names** — Use one name per object across tabs (header "International Space Station" vs "ISS (ZARYA)"), common names for Horizons objects ("Curiosity" not "Mars Science Laboratory", tidy "EscaPADE STAGE", "ExoMars16 TGO"), and spell out DISCOS shape codes ("Irr").
-- [ ] **Favorites for far spacecraft** — Far catalogue rows have no favorite star.
-- [ ] **Plain settings wording** — Drop "Cesium" from the Sun and Moon settings text.
-- [ ] **Hide Earth coordinates off Earth** — The latitude/longitude readout in the map corner stays visible in the L1/L2 and deep-space views.
+- [x] **Favorites for far spacecraft** — Far catalogue rows have no favorite star.
+- [x] **Plain settings wording** — Drop "Cesium" from the Sun and Moon settings text.
+- [x] **Hide Earth coordinates off Earth** — The latitude/longitude readout in the map corner stays visible in the L1/L2 and deep-space views.
 - [x] **Phone layout fixes** — The 1× speed menu overlaps **Jump to time**; the details sheet covers a picked planet (only a sliver of Saturn shows); the 2D button disappears in deep-space views but stays disabled in the L1/L2 view. Fixed with the new phone bottom sheet (peek, half and full heights), folded catalogue filters, a compact timeline and a View menu for the map.
 - [ ] **Check Perseverance in RV** — The live RV filter listed only Curiosity, InSight, Opportunity and Spirit. Confirm Perseverance shows once the landing-sites work is live.
 

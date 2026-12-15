@@ -46,8 +46,9 @@ export function loadPreferences(): Preferences {
     for (const key of ['favoriteIds', 'recentIds'] as const) {
       const ids = values[key]
       if (Array.isArray(ids)) {
+        // Favorites may also hold far spacecraft, which use their negative JPL Horizons ID.
         preferences[key] = [...new Set(ids.filter((id): id is number =>
-          typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
+          typeof id === 'number' && Number.isSafeInteger(id) && (id > 0 || (key === 'favoriteIds' && id < 0)),
         ))]
       }
     }
