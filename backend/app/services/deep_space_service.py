@@ -285,3 +285,94 @@ async def surface_position(spacecraft_id: int, planet_key: str, kind: str, at: d
         "frame": f"{planet_key}-body-fixed-iau",
         "source": "JPL Horizons ephemeris",
     }
+
+
+# Flybys: a cruise spacecraft's daily samples can't show it swinging past a planet, so close passes get
+# planet-centred samples, hourly across the pass and down to a minute around the closest approach.
+FLYBY_MIN_KM = float(os.getenv("FLYBY_MIN_KM", "5000000"))
+FLYBY_FINE_SAMPLES = 20  # fine samples per "closest distance / speed" at closest approach
+
+
+def flyby_threshold_km(planet: dict) -> float:
+    """A daily sample this close to a planet starts a pass. At least 5 million km, so a fast pass
+    (up to ~3.5 million km a day) can't slip between two daily samples unnoticed."""
+    return max(FLYBY_MIN_KM, planet["soi_km"])
+
+
+def flyby_windows(times: list[str], spacecraft_km: np.ndarray, planet_by_time: dict[str, np.ndarray], threshold_km: float) -> list[tuple[int, int]]:
+    """Runs of daily samples (first index, last index) within `threshold_km` of the planet, padded by a sample each side."""
+    near = [
+        time in planet_by_time and float(np.linalg.norm(spacecraft_km[index] - planet_by_time[time])) <= threshold_km
+        for index, time in enumerate(times)
+    ]
+    windows = []
+    index = 0
+    while index < len(near):
+        if not near[index]:
+            index += 1
+            continue
+        first = index
+        while index + 1 < len(near) and near[index + 1]:
+            index += 1
+        windows.append((max(0, first - 1), min(len(near) - 1, index + 1)))
+        index += 1
+    return windows
+
+
+def fine_step_minutes(closest_km: float, speed_km_s: float) -> int:
+    """Step so the closest approach, which bends over about closest/speed seconds, gets ~20 samples."""
+    if speed_km_s <= 0:
+        return 60
+    return int(min(60, max(1, round(closest_km / speed_km_s / FLYBY_FINE_SAMPLES / 60))))
+
+
+def _minute(value: datetime, up: bool = False) -> datetime:
+    floored = value.replace(second=0, microsecond=0)
+    return floored + timedelta(minutes=1) if up and floored != value else floored
+
+
+async def flybys(spacecraft_id: int, at: datetime) -> dict:
+    """Close passes by planets within the trajectory window, as planet-centred ecliptic J2000 samples."""
+    trajectory = await spacecraft_trajectory(spacecraft_id, at)
+    start, stop = window_for(at)
+    times = trajectory["times"]
+    positions = np.array(trajectory["positions_km"])
+    passes = []
+    for planet in PLANETS:
+        series = _series(await heliocentric(planet["id"], start, stop, "1 d", PLANET_CACHE_TTL_SECONDS))
+        by_time = dict(zip(series["times"], np.array(series["positions_km"])))
+        for first, last in flyby_windows(times, positions, by_time, flyby_threshold_km(planet)):
+            pass_start = datetime.fromisoformat(times[first].replace("Z", "+00:00"))
+            pass_stop = datetime.fromisoformat(times[last].replace("Z", "+00:00"))
+            center = f"500@{planet['body']}"
+            hourly = (await horizons_service.get_vectors(spacecraft_id, pass_start, pass_stop, "1 h", center=center, ref_plane="ECLIPTIC"))["samples"]
+            if not hourly:
+                continue
+            distances = [float(np.linalg.norm(sample["r"])) for sample in hourly]
+            closest = int(np.argmin(distances))
+            closest_km = distances[closest]
+            speed = float(np.linalg.norm(hourly[closest]["v"]))
+            step = fine_step_minutes(closest_km, speed)
+            samples = hourly
+            if step < 60:
+                closest_time = datetime.fromisoformat(hourly[closest]["t"].replace("Z", "+00:00"))
+                reach = timedelta(seconds=max(6 * 3600, 2 * FLYBY_FINE_SAMPLES * closest_km / max(speed, 1e-6)))
+                fine_start = _minute(max(pass_start, closest_time - reach))
+                fine_stop = _minute(min(pass_stop, closest_time + reach), up=True)
+                fine = (await horizons_service.get_vectors(spacecraft_id, fine_start, fine_stop, f"{step} m", center=center, ref_plane="ECLIPTIC"))["samples"]
+                if fine:
+                    samples = [s for s in hourly if s["t"] < fine[0]["t"]] + fine + [s for s in hourly if s["t"] > fine[-1]["t"]]
+                    distances = [float(np.linalg.norm(sample["r"])) for sample in samples]
+                    closest = int(np.argmin(distances))
+                    closest_km = distances[closest]
+            passes.append({
+                "planet": planet["key"],
+                "start": samples[0]["t"],
+                "end": samples[-1]["t"],
+                "closest_time": samples[closest]["t"],
+                "closest_km": round(closest_km, 1),
+                "step_seconds": step * 60,
+                **_series({"samples": samples}),
+            })
+    passes.sort(key=lambda item: item["start"])
+    return {"id": spacecraft_id, "start": _iso(start), "end": _iso(stop), "frame": "planet-centred-ecliptic-j2000", "flybys": passes}

@@ -43,7 +43,17 @@ export type LocalTrajectoryResponse = OrbitTrajectoryResponse | SurfaceResponse
  */
 export type LocalOrbit = {
   id: number; planet: string; series: HelioSeries; periodSeconds: number | null; start: number; end: number; site: number[] | null
+  /** Set for a flyby: the closest distance to the planet's centre (km). */
+  closestKm?: number
 }
+
+/** A cruise spacecraft's close pass by a planet, planet-centred and finely sampled around closest approach. */
+type FlybyResponse = SeriesResponse & { planet: string; start: string; end: string; closest_time: string; closest_km: number; step_seconds: number }
+export type FlybysResponse = { id: number; start: string; end: string; flybys: FlybyResponse[] }
+export const toFlybys = (data: FlybysResponse): LocalOrbit[] => data.flybys.map((flyby) => ({
+  id: data.id, planet: flyby.planet, series: toHelioSeries(flyby), periodSeconds: null,
+  start: Date.parse(flyby.start), end: Date.parse(flyby.end), site: null, closestKm: flyby.closest_km,
+}))
 
 export const toLocalOrbit = (data: LocalTrajectoryResponse): LocalOrbit => 'body_fixed_km' in data
   ? {
@@ -338,14 +348,16 @@ export class DeepSpaceScene {
     Matrix4.multiply(this.modelMatrix, Matrix4.fromTranslation(kmToCartesian(planet, scratchPlanet), scratchTranslation), this.localMatrix)
     this.localLines.modelMatrix = this.localMatrix
     // Show one orbit back and one ahead; redraw once the time has moved half an orbit from the drawn centre.
-    const span = Math.min(30 * 86_400, orbit.periodSeconds ?? 86_400) * 1000
+    // A flyby is drawn whole.
+    const span = orbit.closestKm != null ? orbit.end - orbit.start : Math.min(30 * 86_400, orbit.periodSeconds ?? 86_400) * 1000
     if (!this.localPath || Math.abs(time - this.localPath.center) > span / 2) {
       this.localPath?.path.destroy()
       this.localPath = null
       this.localLines.removeAll()
       const times = orbit.series.times.filter((sample) => sample >= time - span && sample <= time + span)
       if (times.length >= 2) {
-        const path = createFarPath(this.scene, this.localLines, times, (sample) => interpolateHelio(orbit.series, sample), this.localMatrix)
+        const path = createFarPath(this.scene, this.localLines, times, (sample) => interpolateHelio(orbit.series, sample), this.localMatrix,
+          orbit.closestKm != null ? 4000 : undefined)
         path.show = this.localLines.show
         this.localPath = { path, center: time }
       }
@@ -353,10 +365,16 @@ export class DeepSpaceScene {
     this.localPath?.path.update(time)
   }
 
-  /** Camera range (m) that frames the selected planet orbiter's whole orbit, or null when not loaded. */
-  localViewRange(id: number) {
+  /** Camera range (m) that frames the selected planet orbiter's orbit, rover's site or flyby, or null when not loaded. */
+  localViewRange(id: number, time: number) {
     if (this.localOrbit?.id !== id) return null
     if (this.localOrbit.site) return planetViewRange(this.localOrbit.planet) * 0.9
+    if (this.localOrbit.closestKm != null) {
+      // Frame both the planet and the spacecraft as it passes.
+      const local = interpolateHelio(this.localOrbit.series, time)
+      const distance = local ? Math.hypot(local[0], local[1], local[2]) : 0
+      return Math.max(planetViewRange(this.localOrbit.planet) * 1.2, 8 * this.localOrbit.closestKm * 1000, 3 * distance * 1000)
+    }
     const farthest = Math.max(...this.localOrbit.series.positions.map(([x, y, z]) => Math.hypot(x, y, z)))
     return Math.max(planetViewRange(this.localOrbit.planet) * 1.2, 3 * farthest * 1000)
   }
