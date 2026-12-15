@@ -60,6 +60,8 @@ async def build() -> dict:
 
     orbit_start = deep_space_service.ORBIT_START
     for planet in deep_space_service.PLANETS:
+        if not planet.get("orbit", True):
+            continue
         await add(planet["id"], orbit_start, orbit_start + timedelta(days=planet["period_days"]), "360", HELIOCENTRIC, "ECLIPTIC")
 
     return {

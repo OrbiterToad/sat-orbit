@@ -7,6 +7,7 @@ import { formatDistance, type FarTarget } from '../lagrange'
 import { PLANET_BODIES, planetName } from '../far/planetBodies'
 import { PLANET_FACTS, formatMass, formatRotation, formatYear } from '../far/planetFacts'
 import type { DeepSpaceData } from '../far/useDeepSpaceData'
+import { SurfaceSites } from './SurfaceSites'
 
 /** Pick a planet to fly to it and see its facts, live distances and the spacecraft orbiting it. */
 export function PlanetsTab({ farTarget, onFarTarget, onSelectSpacecraft, deep, simulationTime }: {
@@ -19,7 +20,7 @@ export function PlanetsTab({ farTarget, onFarTarget, onSelectSpacecraft, deep, s
   const selected = farTarget?.kind === 'planet' ? farTarget.planet : null
   return <>
     <h2 className="tab-heading">Planets</h2>
-    <p className="tab-description">Pick a planet to fly to it and see its facts and the spacecraft orbiting it.</p>
+    <p className="tab-description">Pick a planet or the Moon to fly to it and see its facts and the spacecraft orbiting it.</p>
     <div className="planet-list" role="group" aria-label="Planets">
       {Object.keys(PLANET_BODIES).map((key) => <button key={key} type="button" className="filter" aria-pressed={selected === key}
         onClick={() => onFarTarget({ kind: 'planet', planet: key })}>{planetName(key)}</button>)}
@@ -36,7 +37,10 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft }: {
   onSelectSpacecraft: (id: number) => void
 }) {
   const facts = PLANET_FACTS[planet]
-  const name = planetName(planet)
+  const isMoon = planet === 'moon'
+  const title = planetName(planet)
+  // In sentences: "orbiting the Moon", "orbiting Mars".
+  const name = isMoon ? 'the Moon' : title
   const series = deep.deepPlanets[planet]?.series
   const live = deepLive(series, deep.deepPlanets.earth?.series, simulationTime.getTime())
   const loaded = Object.keys(deep.deepPlanets).length > 0
@@ -56,7 +60,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft }: {
 
   return <>
     <section className="about-card planet-summary">
-      <h3><Orbit size={14}/> {name}</h3>
+      <h3><Orbit size={14}/> {title}</h3>
       <p>{facts.summary}</p>
     </section>
     <section aria-labelledby="planet-live-heading">
@@ -78,9 +82,11 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft }: {
         <div className="metric"><dt>Mass</dt><dd>{formatMass(facts.mass)}</dd><dd>Earth is 5.97 × 10²⁴ kg.</dd></div>
         <div className="metric"><dt>Gravity</dt><dd>{facts.gravity} m/s²</dd><dd>At the surface or cloud tops.</dd></div>
         <div className="metric"><dt>Day</dt><dd>{formatRotation(facts.rotationHours)}</dd><dd>One turn relative to the stars.</dd></div>
-        <div className="metric"><dt>Year</dt><dd>{formatYear(facts.yearDays)}</dd><dd>One orbit around the Sun.</dd></div>
-        <div className="metric"><dt>Axial tilt</dt><dd>{facts.tiltDeg}°</dd><dd>Over 90° means it spins backwards.</dd></div>
-        <div className="metric"><dt>Known moons</dt><dd>{facts.moons}</dd><dd>Confirmed, as of 2025.</dd></div>
+        {isMoon
+          ? <div className="metric"><dt>Orbit</dt><dd>{facts.yearDays} days</dd><dd>One orbit around Earth, relative to the stars.</dd></div>
+          : <div className="metric"><dt>Year</dt><dd>{formatYear(facts.yearDays)}</dd><dd>One orbit around the Sun.</dd></div>}
+        <div className="metric"><dt>Axial tilt</dt><dd>{facts.tiltDeg}°</dd><dd>{isMoon ? 'To its own orbit.' : 'Over 90° means it spins backwards.'}</dd></div>
+        {!isMoon && <div className="metric"><dt>Known moons</dt><dd>{facts.moons}</dd><dd>Confirmed, as of 2025.</dd></div>}
         <div className="metric"><dt>Mean temperature</dt><dd>{facts.meanTempC} °C</dd><dd>At the surface or cloud tops.</dd></div>
       </dl>
       <p className="metadata-credit"><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noreferrer">NASA Planetary Fact Sheet</a></p>
@@ -93,6 +99,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft }: {
         : list(spacecraft)}
       <p className="metadata-credit">Spacecraft inside {name}’s sphere of influence, from the JPL Horizons registry.</p>
     </section>
+    <SurfaceSites body={planet} name={name}/>
     {surface.length > 0 && <section aria-labelledby="planet-surface-heading">
       <h3 id="planet-surface-heading" className="section-label details-label">Rovers and landers on {name} <span>{surface.length}</span></h3>
       {list(surface)}

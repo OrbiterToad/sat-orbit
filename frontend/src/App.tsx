@@ -107,7 +107,7 @@ export default function App() {
   const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime)
   const { autoInertial, goHome } = useFarView({
     globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
-    lagrange, deep, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits,
+    lagrange, deep, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showMoon: settings.showMoon,
   })
   const far = describeFarSelection(farTarget, lagrange, deep, simulationTime)
 

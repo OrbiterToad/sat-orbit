@@ -14,7 +14,8 @@ import {
  *
  * Textures: Solar System Scope (https://www.solarsystemscope.com/textures/), CC BY 4.0, built from NASA data.
  * Rotation: IAU WGCCRE 2015 report (Archinal et al. 2018), constant and linear terms only; Mars uses the IAU 2009
- * model instead. Days count in TDB, as in Horizons.
+ * model instead, and the Moon the 2015 report's full model with its periodic terms (they move its face by up
+ * to ~3.5°). Days count in TDB, as in Horizons.
  */
 
 type PlanetBody = {
@@ -31,6 +32,33 @@ type PlanetBody = {
   /** Plain colour for bodies without a texture map. */
   tint?: string
   ring?: { inner: number; outer: number; texture: string }
+  /** Pole (ra, dec) and prime meridian (degrees) at `days` since J2000, for bodies whose rotation has periodic terms. */
+  orientation?: (days: number) => { ra: number; dec: number; w: number }
+}
+
+const sin = (degrees: number) => Math.sin(degrees * Math.PI / 180)
+const cos = (degrees: number) => Math.cos(degrees * Math.PI / 180)
+
+/**
+ * The Moon's IAU 2015 rotation model, in the mean Earth/polar axis frame that published landing-site
+ * coordinates use. It is tidally locked, so W advances once per orbit and the same face points at Earth.
+ */
+export function moonOrientation(days: number) {
+  const T = days / 36_525
+  const E = [
+    0, 125.045 - 0.0529921 * days, 250.089 - 0.1059842 * days, 260.008 + 13.0120009 * days, 176.625 + 13.3407154 * days,
+    357.529 + 0.9856003 * days, 311.589 + 26.4057084 * days, 134.963 + 13.064993 * days, 276.617 + 0.3287146 * days,
+    34.226 + 1.7484877 * days, 15.134 - 0.1589763 * days, 119.743 + 0.0036096 * days, 239.961 + 0.1643573 * days,
+    25.053 + 12.9590088 * days,
+  ]
+  const ra = 269.9949 + 0.0031 * T - 3.8787 * sin(E[1]) - 0.1204 * sin(E[2]) + 0.07 * sin(E[3]) - 0.0172 * sin(E[4])
+    + 0.0072 * sin(E[6]) - 0.0052 * sin(E[10]) + 0.0043 * sin(E[13])
+  const dec = 66.5392 + 0.013 * T + 1.5419 * cos(E[1]) + 0.0239 * cos(E[2]) - 0.0278 * cos(E[3]) + 0.0068 * cos(E[4])
+    - 0.0029 * cos(E[6]) + 0.0009 * cos(E[7]) + 0.0008 * cos(E[10]) - 0.0009 * cos(E[13])
+  const w = 38.3213 + 13.17635815 * days - 1.4e-12 * days * days + 3.561 * sin(E[1]) + 0.1208 * sin(E[2]) - 0.0642 * sin(E[3])
+    + 0.0158 * sin(E[4]) + 0.0252 * sin(E[5]) - 0.0066 * sin(E[6]) - 0.0047 * sin(E[7]) - 0.0046 * sin(E[8])
+    + 0.0028 * sin(E[9]) + 0.0052 * sin(E[10]) + 0.004 * sin(E[11]) + 0.0019 * sin(E[12]) - 0.0044 * sin(E[13])
+  return { ra, dec, w }
 }
 
 const sharp = (name: string) => new URL(`../assets/planets/${name}.webp`, import.meta.url).href
@@ -39,6 +67,7 @@ const light = (name: string) => new URL(`../assets/planets/1k/${name}.webp`, imp
 export const PLANET_BODIES: Record<string, PlanetBody> = {
   mercury: { radii: [2440.53, 2438.26], pole: [281.0103, 61.4155], w0: 329.5988, rate: 6.1385108, texture: 'mercury' },
   venus: { radii: [6051.8, 6051.8], pole: [272.76, 67.16], w0: 160.2, rate: -1.4813688, texture: 'venus' },
+  moon: { radii: [1737.4, 1737.4], pole: [269.9949, 66.5392], w0: 38.3213, rate: 13.17635815, texture: 'moon', orientation: moonOrientation },
   // IAU 2009 for Mars: the 2015 model needs its large slow periodic terms (0.4° to 1.6°) to be right.
   mars: { radii: [3396.19, 3376.2], pole: [317.68143, 52.8865], poleRate: [-0.1061, -0.0609], w0: 176.63, rate: 350.89198226, texture: 'mars' },
   jupiter: { radii: [71492, 66854], pole: [268.056595, 64.495303], w0: 284.95, rate: 870.536, texture: 'jupiter' },
@@ -161,9 +190,12 @@ function bodyToIcrf(data: PlanetBody, time: number, result: Matrix3) {
   // The IAU models count days in TDB, which runs 69.184 s ahead of UTC (unchanged since the 2017 leap second).
   const days = (time + 69_184 - J2000) / 86_400_000
   const centuries = days / 36_525
-  const ra = data.pole[0] + (data.poleRate?.[0] ?? 0) * centuries
-  const dec = data.pole[1] + (data.poleRate?.[1] ?? 0) * centuries
-  const w = CesiumMath.toRadians((data.w0 + data.rate * days) % 360)
+  const { ra, dec, w: meridian } = data.orientation?.(days) ?? {
+    ra: data.pole[0] + (data.poleRate?.[0] ?? 0) * centuries,
+    dec: data.pole[1] + (data.poleRate?.[1] ?? 0) * centuries,
+    w: data.w0 + data.rate * days,
+  }
+  const w = CesiumMath.toRadians(meridian % 360)
   Matrix3.fromRotationZ(CesiumMath.toRadians(ra + 90), scratchNode)
   Matrix3.fromRotationX(CesiumMath.toRadians(90 - dec), scratchTilt)
   Matrix3.fromRotationZ(w, scratchSpin)
@@ -291,6 +323,12 @@ export class PlanetBodies {
       if (body.ring) body.materials[1].uniforms.opacity = opacity
     }
     return radii
+  }
+
+  /** Body-fixed metres → Cesium world for a planet drawn in the last `update`, or null when it isn't drawn. */
+  bodyMatrix(key: string) {
+    const body = this.bodies.find((item) => item.key === key)
+    return body?.globe.show ? body.matrix : null
   }
 
   destroy() {

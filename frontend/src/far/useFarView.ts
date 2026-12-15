@@ -23,6 +23,8 @@ type FarViewOptions = {
   deep: DeepSpaceData
   showHalos: boolean
   showPlanetOrbits: boolean
+  /** The Moon display setting: Cesium's own Moon is hidden in the Sun-centred view, which draws its own. */
+  showMoon: boolean
 }
 
 /**
@@ -33,8 +35,10 @@ type FarViewOptions = {
 export function useFarView(options: FarViewOptions) {
   const {
     globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
-    lagrange, deep, showHalos, showPlanetOrbits,
+    lagrange, deep, showHalos, showPlanetOrbits, showMoon,
   } = options
+  const showMoonRef = useRef(showMoon)
+  showMoonRef.current = showMoon
   const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady } = globe
   const { lagrangeList, lagrangeTrajectories, lagrangePoints, halos } = lagrange
   const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, deepLocalPending } = deep
@@ -101,6 +105,7 @@ export function useFarView(options: FarViewOptions) {
       const updateCamera = viewer.scene.mode === SceneMode.SCENE3D && (!target || previousFarTarget.current === target)
       lagrangeScene.show = lagrangeMode
       deepScene.show = deepMode
+      if (viewer.scene.moon) viewer.scene.moon.show = showMoonRef.current && !deepMode
       if (lagrangeMode) {
         lagrangeScene.update(time)
         rotatingToFixed(time, rotation)

@@ -113,7 +113,8 @@ async def discover(progress: dict | None = None) -> dict:
             state = await horizons_service.get_state(body.id, now)
             position = np.array(state["r"])
             classification, distance = classify(position, points["L1"], points["L2"])
-            if classification == "deep-space":
+            # Lunar orbiters sit inside the near-Earth range, so the Moon is checked for those too.
+            if classification in ("deep-space", "earth-moon"):
                 found = planet_distance(position, planets)
                 if found:
                     classification = f"planet-orbiter:{found[0]}"
