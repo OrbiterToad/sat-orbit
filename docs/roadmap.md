@@ -131,7 +131,7 @@ Updated: 2026-12-15
 - [x] **Planets tab** — A tab to pick a planet and see its facts, live distances and the spacecraft orbiting it or nearby.
 - [x] **Simulate planet orbiters properly** — Load planet-centred trajectories at a fine time step for spacecraft orbiting a planet, so they circle the 3D planets correctly.
 - [ ] **Finer steps during flybys** — Switch cruise spacecraft to a finer time step while they pass close to a planet, so flybys curve correctly.
-- [ ] **Star names** — Add a toggle that circles and labels the nearest and brightest stars for reference.
+- [x] **Star names** — A **Star names** setting circles and names the brightest stars (blue) and the nearest stars (amber) with their distance in light-years, over the star background in 3D.
 
 ## Deferred
 
