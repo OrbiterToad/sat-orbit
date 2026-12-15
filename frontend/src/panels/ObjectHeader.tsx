@@ -4,6 +4,8 @@ import { LagrangeHeader } from '../LagrangeDetails'
 import { SatelliteShare } from '../SatelliteShare'
 import { satelliteDisplayName } from '../satelliteSearch'
 import type { FarSelection } from '../far/useFarView'
+import { planetName } from '../far/planetBodies'
+import { surfaceLabel } from '../far/SurfaceIcons'
 import type { SelectedSatellite } from './DetailsPanel'
 
 /** The pinned name, key measurements and share button for the selected satellite, far spacecraft or far view. */
@@ -14,7 +16,7 @@ export function ObjectHeader({ selection, farTarget, far, currentTime }: {
   currentTime: () => Date
 }) {
   const { selectedId, dataSource, selectedName, selectedSatellite, selectedPosition } = selection
-  const { deepSpacecraft, deepLiveValues, farSpacecraft, farLive, deepViewTitle, lagrangeViewTitle } = far
+  const { deepSpacecraft, deepLiveValues, farSpacecraft, farLive, deepViewTitle, lagrangeViewTitle, surfaceSite } = far
   const orbitalElements = selectedPosition ?? selectedSatellite
   const orbitalParameters = selectedPosition?.orbital_parameters
   const farShare = (name: string) => farTarget && <SatelliteShare key={JSON.stringify(farTarget)} name={name}
@@ -25,8 +27,9 @@ export function ObjectHeader({ selection, farTarget, far, currentTime }: {
       ? <DeepSpaceHeader spacecraft={deepSpacecraft} live={deepLiveValues} share={farShare(deepSpacecraft.name)}/>
       : <div className="object-title"><div>
         <h1>{deepViewTitle}</h1>
-        <div className="object-sub">{farTarget.kind === 'planet' ? 'Planet' : 'Sun-centred view'}</div>
-      </div>{(farTarget.kind === 'preset' || farTarget.kind === 'planet') && farShare(deepViewTitle)}</div>)}
+        <div className="object-sub">{surfaceSite ? <>{surfaceLabel(surfaceSite.kind)} on {planetName(surfaceSite.body)} <i>·</i> landed {surfaceSite.landed}</>
+          : farTarget.kind === 'planet' ? 'Planet' : 'Sun-centred view'}</div>
+      </div>{(farTarget.kind === 'preset' || farTarget.kind === 'planet' || surfaceSite) && farShare(deepViewTitle)}</div>)}
     {isLagrangeTarget(farTarget) && (farSpacecraft
       ? <LagrangeHeader spacecraft={farSpacecraft} live={farLive} share={farShare(farSpacecraft.name)}/>
       : <div className="object-title"><div>
