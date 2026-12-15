@@ -41,13 +41,14 @@ def _aliases(norad_id: int, name: str) -> tuple[str, ...]:
 
 
 def site_aliases(name: str) -> tuple[str, ...]:
-    """Search names for a landing site such as "Perseverance and Ingenuity" or "Odysseus (IM-1)": each craft
-    on its own, then any name in brackets. The first one is the search query."""
+    """Search names for a landing site such as "Perseverance and Ingenuity" or "Odysseus (IM-1)". A name in
+    brackets comes first, since names like "Odysseus" or "Athena" also match moons and craters; then each craft
+    on its own. The first one is the search query."""
     cleaned = name.replace("\u2019", "'").strip()
     bracketed = re.findall(r"\(([^)]*)\)", cleaned)
     base = re.sub(r"\s*\([^)]*\)", "", cleaned).strip()
     parts = [part.strip() for part in re.split(r"\s+and\s+", base) if part.strip()]
-    return tuple(dict.fromkeys(value for value in (*parts, *bracketed) if value))
+    return tuple(dict.fromkeys(value for value in (*bracketed, *parts) if value))
 
 
 def _has_identity(text: str, aliases: tuple[str, ...]) -> bool:

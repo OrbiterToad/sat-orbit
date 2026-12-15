@@ -97,7 +97,7 @@ class LandingSiteImageTests(unittest.IsolatedAsyncioTestCase):
 
     def test_site_aliases_split_craft_and_bracketed_names(self):
         self.assertEqual(images.site_aliases("Perseverance and Ingenuity"), ("Perseverance", "Ingenuity"))
-        self.assertEqual(images.site_aliases("Odysseus (IM-1)"), ("Odysseus", "IM-1"))
+        self.assertEqual(images.site_aliases("Odysseus (IM-1)"), ("IM-1", "Odysseus"))
         self.assertEqual(images.site_aliases("Chang’e 4 and Yutu-2"), ("Chang'e 4", "Yutu-2"))
         self.assertEqual(images.site_aliases("Apollo 11"), ("Apollo 11",))
 
