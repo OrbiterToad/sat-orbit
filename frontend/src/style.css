@@ -308,11 +308,3 @@
 .star-info-links{display:flex;gap:14px;margin:10px 0 0;padding-top:9px;border-top:1px solid #222d39}.star-info-links a{display:inline-flex;align-items:center;gap:4px;color:#c9e57f;font:600 .8125rem 'DM Sans',sans-serif;text-decoration:none}.star-info-links a:hover{text-decoration:underline}
 @media(max-width:879px){.star-info{top:auto;bottom:12px;left:12px;width:calc(100% - 24px);max-height:60%}.star-info-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.star-info-about{margin:8px 0 9px}}
 .lunar-sites button{align-items:flex-start;gap:10px}.lunar-sites button>span:not(.planet-spacecraft-icon){flex:1}.lunar-sites em{font:.8125rem 'DM Sans';font-style:normal;color:#a9b6c4}.lunar-sites .planet-spacecraft-icon{padding-top:2px}.lunar-sites .planet-spacecraft-icon svg{color:#c4ccd6}.lunar-sites .planet-spacecraft-icon.crewed svg{color:#ffd36b}
-.sheet-handle{display:none}
-@media(max-width:879px){
-  .sheet-handle{display:flex;flex:none;align-items:center;justify-content:center;width:calc(100% + 24px);height:24px;margin:-12px -12px 4px;padding:0;border:0;background:transparent;cursor:grab;touch-action:none}
-  .sheet-handle span{width:44px;height:5px;border-radius:3px;background:#4a5a6a}
-  .sheet-handle:hover span,.sheet-handle:focus-visible span{background:#8fa0b2}
-  .workspace .sidebar{transition:height .2s ease}
-  .workspace .sidebar.sheet-full,.workspace .imagery-panel.sheet-full{height:100%;border-radius:0;z-index:5}
-}

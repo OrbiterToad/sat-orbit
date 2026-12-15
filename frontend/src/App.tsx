@@ -38,7 +38,8 @@ import { ImagesTab } from './panels/ImagesTab'
 import { ObservationTab } from './panels/ObservationTab'
 import { PassAlertToasts } from './observation/PassAlerts'
 import { AboutTab } from './panels/AboutTab'
-import { SheetHandle } from './panels/SheetHandle'
+import { useMobileSheet } from './mobile/useMobileSheet'
+import { MobileSheetBar, sheetSummary } from './mobile/MobileSheetBar'
 
 export default function App() {
   const [initialPreferences] = useState(loadPreferences)
@@ -65,9 +66,8 @@ export default function App() {
   const settings = useDisplaySettings(initialPreferences)
   const [rightTab, setRightTab] = useState<DetailTab>('object')
   const [globeOnly, setGlobeOnly] = useState(false)
-  const [mobilePanel, setMobilePanel] = useState<'catalogue' | 'details' | null>(null)
-  const [sheetFull, setSheetFull] = useState(false)
-  const sheetHandle = (label: string) => <SheetHandle full={sheetFull} onFull={setSheetFull} onClose={() => setMobilePanel(null)} label={label}/>
+  const sheet = useMobileSheet()
+  const { mobilePanel, setMobilePanel } = sheet
   const [walkthroughOpen, setWalkthroughOpen] = useState(() => !walkthroughSeen())
   const [farTarget, setFarTarget] = useState<FarTarget | null>(() => sharedSatellite?.far ?? null)
   const [farFlight, setFarFlight] = useState(0)
@@ -219,7 +219,7 @@ export default function App() {
     fitOrbitView(viewer, orbitTrack)
   }
 
-  return <main className={`app-shell ${globeOnly ? 'globe-only' : ''}`}>
+  return <main className={`app-shell sheet-${sheet.size} ${globeOnly ? 'globe-only' : ''}`}>
     <div className="skip-links">
       <a href={globeReady ? '#orbit-map' : '#globe-status'}>Skip to orbit map</a>
       <a href="#information-tabs" onClick={(event) => {
@@ -240,10 +240,10 @@ export default function App() {
       onSelect={(id) => { selectSatellite(id); setRightTab('object') }}
       globeReady={globeReady} globeOnly={globeOnly} onToggleGlobeOnly={() => setGlobeOnly((value) => !value)}
       onOpenSettings={() => settingsDialog.current?.showModal()}/>
-    <section className="workspace">
+    <section className={`workspace sheet-${sheet.size} ${sheet.dragHeight !== null ? 'sheet-dragging' : ''}`}
+      style={sheet.dragHeight !== null ? { ['--sheet-h' as string]: `${sheet.dragHeight}px` } : undefined}>
       <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
-        className={`sidebar left-panel ${mobilePanel === 'catalogue' ? 'mobile-panel-open' : ''} ${sheetFull ? 'sheet-full' : ''}`}>
-        {sheetHandle('catalogue')}
+        className={`sidebar left-panel ${mobilePanel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogue.catalogNotice}
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
@@ -285,15 +285,14 @@ export default function App() {
           orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}
       </div>
       <DetailsPanel rightTab={rightTab} onTabChange={setRightTab} mobileOpen={mobilePanel === 'details'}
-        mobileFull={sheetFull} handle={sheetHandle('details')}
         header={<ObjectHeader selection={selection} farTarget={farTarget} far={far} currentTime={currentAnimationTime}/>}
         object={<ObjectTab selection={selection} farTarget={farTarget} onFarTarget={setFarTarget} far={far} lagrange={lagrange} deep={deep}
           simulationTime={simulationTime} positionError={positionError} discos={discos} serverEpoch={serverEpoch}/>}
         images={<ImagesTab images={images} helpText={farTarget && farImageId == null
           ? `Pick a spacecraft to see its images. These are for ${selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'the selected satellite'}.`
           : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}/>}
-        planets={<PlanetsTab farTarget={farTarget} onFarTarget={setFarTarget} deep={deep} simulationTime={simulationTime}
-          onSelectSpacecraft={(id) => { setFarTarget({ kind: 'deep', id }); setRightTab('object') }}/>}
+        planets={<PlanetsTab farTarget={farTarget} onFarTarget={(target) => { setFarTarget(target); setMobilePanel(null) }} deep={deep} simulationTime={simulationTime}
+          onSelectSpacecraft={(id) => { setFarTarget({ kind: 'deep', id }); setRightTab('object'); setMobilePanel(null) }}/>}
         observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedSatellite?.name} globeReady={globeReady}
           onStartPicking={() => globeEl.current?.focus()} simulationTime={simulationTime}/>}
         about={<AboutTab selection={selection} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}
@@ -302,13 +301,8 @@ export default function App() {
             setDataSource(preferredSource.current)
             setCatalogNotice('')
           }}/>}/>
+      <MobileSheetBar sheet={sheet} summary={sheetSummary(selection, farTarget, far)}/>
     </section>
-    <nav className="mobile-panels" aria-label="Dashboard panels">
-      <button className="filter" aria-controls="satellite-catalogue" aria-expanded={mobilePanel === 'catalogue'}
-        onClick={() => setMobilePanel((current) => current === 'catalogue' ? null : 'catalogue')}>Catalogue</button>
-      <button className="filter" aria-controls="satellite-details" aria-expanded={mobilePanel === 'details'}
-        onClick={() => setMobilePanel((current) => current === 'details' ? null : 'details')}>Satellite details</button>
-    </nav>
     <Timeline clock={clock}/>
     <SettingsDialog ref={settingsDialog} settings={settings} status={globe}/>
     <PassAlertToasts/>
