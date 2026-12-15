@@ -2,14 +2,17 @@ import { Activity, LocateFixed, MapPin, Radio, Trash2 } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import { UpcomingPasses } from '../UpcomingPasses'
 import { UseMyLocationButton } from './UseMyLocationButton'
+import { FarPassesNotice } from './FarSource'
 import type { GroundStations } from '../observation/useGroundStations'
 import type { PassPredictions } from '../observation/usePassPredictions'
 
 /** The Observation point tab: choose, add, pick on the map or delete ground stations, and see upcoming passes. */
-export function ObservationTab({ stations, passes, satelliteName, globeReady, onStartPicking, simulationTime }: {
+export function ObservationTab({ stations, passes, satelliteName, farName, globeReady, onStartPicking, simulationTime }: {
   stations: GroundStations
   passes: PassPredictions
   satelliteName: string | undefined
+  /** Set when a far spacecraft or far view is selected; passes don't apply to it. */
+  farName: string | null
   globeReady: boolean
   /** Picking a location on the map has started. */
   onStartPicking: () => void
@@ -22,7 +25,7 @@ export function ObservationTab({ stations, passes, satelliteName, globeReady, on
   } = stations
   const { passWindow, passLoading, passError, refreshPasses } = passes
   return <>
-    <h2 className="tab-heading">Ground stations</h2><p className="tab-description">Choose an observer location to calculate when {satelliteName??'the selected satellite'} rises above the horizon.</p>
+    <h2 className="tab-heading">Ground stations</h2><p className="tab-description">{farName ? 'Choose an observer location for the sky chart and pass predictions of Earth-orbiting satellites.' : <>Choose an observer location to calculate when {satelliteName??'the selected satellite'} rises above the horizon.</>}</p>
     <button ref={mapPickButton} disabled={!globeReady} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;setPicking(next);if(next)onStartPicking()}}><MapPin size={15}/>{pickingStationLocation?'Click the globe to set location':'Pick location on map'}</button>
     <UseMyLocationButton stations={stations}/>
     <div className="position-card observer-card"><label className="station-label">Active station<select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {station.latitude.toFixed(2)}°, {station.longitude.toFixed(2)}°</option>)}</select></label>
@@ -44,8 +47,9 @@ export function ObservationTab({ stations, passes, satelliteName, globeReady, on
       <div className="pass-icon"><Radio size={16}/></div>
       <div className="pass-content">
         <div className="pass-heading"><small>Upcoming visible passes</small>
-          <button title="Refresh predictions" aria-label="Refresh predictions" disabled={groundStationId === '' || passLoading} onClick={refreshPasses}><Activity size={13}/></button>
+          <button title="Refresh predictions" aria-label="Refresh predictions" hidden={Boolean(farName)} disabled={groundStationId === '' || passLoading} onClick={refreshPasses}><Activity size={13}/></button>
         </div>
+        {farName ? <FarPassesNotice name={farName}/> : <>
         <StatusMessage className="pass-result" message={passLoading ? 'Calculating upcoming passes…' : passError || (
           groundStationId === '' ? (!stationsLoading && !stationsError ? 'Choose or add an observer to predict passes.' : '')
             : passWindow && passWindow.passes.length === 0 ? 'No pass above the elevation mask in 24h.' : ''
@@ -53,6 +57,7 @@ export function ObservationTab({ stations, passes, satelliteName, globeReady, on
         {!passLoading && !passError && !!passWindow?.passes.length &&
           <UpcomingPasses predictions={passWindow.passes} at={simulationTime}
             alertContext={{ satelliteName: satelliteName ?? 'Satellite', stationName: groundStations.find((station) => station.id === groundStationId)?.name ?? 'your location' }}/>}
+        </>}
       </div>
     </div>
     {!showStationForm && <StatusMessage message={stationActionError} error={Boolean(stationActionError)}/>}

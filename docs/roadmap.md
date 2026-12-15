@@ -143,7 +143,7 @@ Updated: 2026-12-15
 
 Found by clicking through the live site on desktop and phone. Highest priority first.
 
-- [ ] **Passes and About for far spacecraft** — With a far spacecraft selected (JWST, Voyager, rovers), the Observation tab lists ISS (ZARYA) passes and the About tab shows the ISS's TLE. Say that passes don't apply and show the Horizons source instead.
+- [x] **Passes and About for far spacecraft** — With a far spacecraft selected (JWST, Voyager, rovers), the Observation tab lists ISS (ZARYA) passes and the About tab shows the ISS's TLE. Say that passes don't apply and show the Horizons source instead.
 - [x] **Accurate pass peaks** — Peak elevation comes from one-minute samples with no refinement, so the same pass can read 68.5° or 81.5°. Refine the peak time and elevation like rise and set.
 - [x] **One distance everywhere** — The catalogue row and the details panel showed different distances from Earth (Mars objects 1.057 vs 1.050 AU, JWST 402,435 vs 404,503 km). The list now recomputes distances for the current time from the precomputed trajectories, and the selected row uses the same live value as its details panel.
 - [ ] **Clear message for broken links** — `?sat=` with an unknown or invalid ID silently opens the ISS, and an unknown `far=` ID says "JPL Horizons data is temporarily unavailable". Say the link's object wasn't found.

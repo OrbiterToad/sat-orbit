@@ -37,6 +37,7 @@ import { ObjectTab } from './panels/ObjectTab'
 import { ImagesTab } from './panels/ImagesTab'
 import { ObservationTab } from './panels/ObservationTab'
 import { PassAlertToasts } from './observation/PassAlerts'
+import { farPassesSubject } from './panels/FarSource'
 import { AboutTab } from './panels/AboutTab'
 import { useMobileSheet } from './mobile/useMobileSheet'
 import { MobileSheetBar, sheetSummary } from './mobile/MobileSheetBar'
@@ -293,9 +294,10 @@ export default function App() {
           : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}/>}
         planets={<PlanetsTab farTarget={farTarget} onFarTarget={(target) => { setFarTarget(target); setMobilePanel(null) }} deep={deep} simulationTime={simulationTime}
           onSelectSpacecraft={(id) => { setFarTarget({ kind: 'deep', id }); setRightTab('object'); setMobilePanel(null) }}/>}
-        observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedName} globeReady={globeReady}
+        observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedName}
+          farName={farTarget ? farPassesSubject(farTarget, far) : null} globeReady={globeReady}
           onStartPicking={() => globeEl.current?.focus()} simulationTime={simulationTime}/>}
-        about={<AboutTab selection={selection} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}
+        about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}
           onDataSource={(source) => {
             preferredSource.current = source
             setDataSource(preferredSource.current)

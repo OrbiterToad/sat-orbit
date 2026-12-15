@@ -5,6 +5,9 @@ import { StatusMessage } from '../SpacecraftInfo'
 import { LocalTime } from '../LocalTime'
 import type { Catalogue } from '../data/useCatalogue'
 import type { SelectedSatellite } from './DetailsPanel'
+import type { FarSelection } from '../far/useFarView'
+import type { FarTarget } from '../lagrange'
+import { FarSourceCard } from './FarSource'
 
 const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
   sample: 'Sample mode · Fixed SatNOGS elements',
@@ -16,8 +19,11 @@ const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
 }
 
 /** The About tab: orbital element freshness, the data source choice, and how the app works. */
-export function AboutTab({ selection, catalogue, onDataSource, onShowWalkthrough }: {
+export function AboutTab({ selection, farTarget, far, catalogue, onDataSource, onShowWalkthrough }: {
   selection: SelectedSatellite
+  /** A far spacecraft or view; its Horizons source replaces the satellite's orbital elements. */
+  farTarget: FarTarget | null
+  far: FarSelection
   catalogue: Catalogue
   onDataSource: (source: DataSource) => void
   onShowWalkthrough: () => void
@@ -31,8 +37,10 @@ export function AboutTab({ selection, catalogue, onDataSource, onShowWalkthrough
         catalogueFreshness ? catalogueStatusLabels[catalogueFreshness.status] : 'CelesTrak sync time unavailable'
   const lastCatalogueSync = dataSource !== 'sample' ? catalogueFreshness?.last_synced_at : null
   return <>
-    <h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">Satellite locations shown here are orbital predictions, not live GPS telemetry.</p>
-    <section className="tle-card">
+    <h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">{farTarget
+      ? 'Far spacecraft positions shown here come from JPL Horizons ephemerides, not live telemetry.'
+      : 'Satellite locations shown here are orbital predictions, not live GPS telemetry.'}</p>
+    {farTarget ? <FarSourceCard farTarget={farTarget} far={far}/> : <section className="tle-card">
       <div className="tle-heading">
         <span><Layers3 size={14}/> Orbital elements</span>
         {orbitalElements && <span className={`tle-age ${orbitalElements.tle_stale ? 'stale' : ''}`}>
@@ -60,7 +68,7 @@ export function AboutTab({ selection, catalogue, onDataSource, onShowWalkthrough
           <option value="celestrak">CelesTrak</option>
         </select>
       </label>
-    </section>
+    </section>}
     <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
     <section className="about-card"><h3>Marker scale and prediction limits</h3><p>The marker is sized for visibility on your screen. Its size and glow don’t represent the spacecraft’s dimensions or the uncertainty of its position. The ground track shows where the predicted path passes over Earth.</p><p>A TLE describes an orbit at a reference time called its epoch. Predictions tend to become less reliable farther from that time, and a maneuver after the epoch can shift the actual path. The app shows the TLE’s age and flags old elements. See <a href="https://ssd.jpl.nasa.gov/horizons/manual.html" target="_blank" rel="noreferrer">NASA JPL’s prediction guidance</a>.</p></section>
     <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Mission summaries come from Wikipedia. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> and <a href="https://commons.wikimedia.org/" target="_blank" rel="noreferrer">Wikimedia Commons</a> provide spacecraft and mission photos. NASA GIBS provides Earth-observation products for supported platforms. Image results load only when requested; TLE positions remain SGP4 predictions.</p></section>
