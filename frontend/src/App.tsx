@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadPreferences, savePreferences } from './preferences'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, setSatelliteLinkParams } from './SatelliteShare'
+import { BrokenLinkNotice, useBrokenLink } from './BrokenLinkNotice'
 import { StartupStatus, type StartupStep } from './StartupStatus'
 import { SelectionLoading, farLoadingSteps, satelliteLoadingSteps } from './SelectionLoading'
 import { loadLastSelection, saveLastSelection, useServerWakeUp } from './startup'
@@ -115,6 +116,8 @@ export default function App() {
     lagrange, deep, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showMoon: settings.showMoon,
   })
   const far = describeFarSelection(farTarget, lagrange, deep, simulationTime)
+  const brokenLink = useBrokenLink({ linkedId: sharedSatellite?.id, linkedFar: sharedSatellite?.far ?? null, satellites, catalogLoading,
+    lagrangeList: lagrange.lagrangeList, deepList: deep.deepList, setFarTarget })
 
   useEffect(() => {
     savePreferences({
@@ -308,6 +311,8 @@ export default function App() {
     <Timeline clock={clock}/>
     <SettingsDialog ref={settingsDialog} settings={settings} status={globe}/>
     <PassAlertToasts/>
+    <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}
+      showing={farTarget ? far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? 'the selected view' : selectedName}/>
     <Walkthrough open={walkthroughOpen && (globeReady || Boolean(globeError))} onClose={() => setWalkthroughOpen(false)}/>
   </main>
 }
