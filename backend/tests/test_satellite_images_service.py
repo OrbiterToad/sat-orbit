@@ -87,3 +87,26 @@ class SatelliteImagesServiceTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LandingSiteImageTests(unittest.IsolatedAsyncioTestCase):
+    """Regression: landing sites used to show the ISS's photos because they had no image lookup of their own."""
+
+    def setUp(self):
+        images._cache.clear()
+
+    def test_site_aliases_split_craft_and_bracketed_names(self):
+        self.assertEqual(images.site_aliases("Perseverance and Ingenuity"), ("Perseverance", "Ingenuity"))
+        self.assertEqual(images.site_aliases("Odysseus (IM-1)"), ("Odysseus", "IM-1"))
+        self.assertEqual(images.site_aliases("Chang’e 4 and Yutu-2"), ("Chang'e 4", "Yutu-2"))
+        self.assertEqual(images.site_aliases("Apollo 11"), ("Apollo 11",))
+
+    async def test_site_images_search_the_lander_not_the_iss(self):
+        empty = {"results": [], "mission_fallback": [], "message": None}
+        with tempfile.TemporaryDirectory() as directory, patch.object(images, "CACHE_DIR", Path(directory)), \
+                patch.object(images, "_fetch_nasa_photos", AsyncMock(return_value=empty)) as nasa, \
+                patch.object(images, "_fetch_commons_photos", AsyncMock(return_value=empty)):
+            result = await images.get_satellite_images(0, "Viking 1", "site", None, direct_imagery=False,
+                                                       aliases=images.site_aliases("Viking 1"))
+        nasa.assert_awaited_once_with(("Viking 1",))
+        self.assertFalse(result["satellite_imagery"]["direct_products"])

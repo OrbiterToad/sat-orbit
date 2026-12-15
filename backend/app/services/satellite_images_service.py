@@ -40,6 +40,16 @@ def _aliases(norad_id: int, name: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(value for value in (*configured, cleaned) if value))
 
 
+def site_aliases(name: str) -> tuple[str, ...]:
+    """Search names for a landing site such as "Perseverance and Ingenuity" or "Odysseus (IM-1)": each craft
+    on its own, then any name in brackets. The first one is the search query."""
+    cleaned = name.replace("\u2019", "'").strip()
+    bracketed = re.findall(r"\(([^)]*)\)", cleaned)
+    base = re.sub(r"\s*\([^)]*\)", "", cleaned).strip()
+    parts = [part.strip() for part in re.split(r"\s+and\s+", base) if part.strip()]
+    return tuple(dict.fromkeys(value for value in (*parts, *bracketed) if value))
+
+
 def _has_identity(text: str, aliases: tuple[str, ...]) -> bool:
     normalized = _normalize(text)
     return any(_normalize(alias) and f" {_normalize(alias)} " in f" {normalized} " for alias in aliases)
@@ -199,10 +209,12 @@ def _mission_candidate(item: dict, aliases: tuple[str, ...]) -> dict | None:
 
 async def get_satellite_images(
     norad_id: int, satellite_name: str, source: str = "auto", requested_at: datetime | None = None, direct_imagery: bool = True,
+    aliases: tuple[str, ...] | None = None,
 ) -> dict:
     """Photos of a spacecraft and imagery it captured. Spacecraft beyond Earth orbit pass their Horizons ID with
-    source "horizons" and `direct_imagery=False`, since NASA GIBS only holds Earth-observation products."""
-    aliases = _aliases(norad_id, satellite_name)
+    source "horizons" and `direct_imagery=False`, since NASA GIBS only holds Earth-observation products.
+    Landing sites pass source "site" and their own search names in `aliases`."""
+    aliases = aliases or _aliases(norad_id, satellite_name)
     name_key = re.sub(r"[^a-z0-9]+", "-", _normalize(satellite_name)).strip("-")[:48] or "unknown"
     photo_calls = (
         _load_cached((norad_id, source, "nasa-photos", name_key), lambda: _fetch_nasa_photos(aliases)),
