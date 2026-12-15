@@ -1,3 +1,4 @@
+import { formatNumber } from './format'
 import {
   Cartesian2, Cartesian3, Color, HeadingPitchRange, JulianDate, LabelCollection, LabelStyle, Material, Math as CesiumMath,
   Matrix3, Matrix4, PointPrimitiveCollection, PolylineCollection, Simon1994PlanetaryPositions, TimeInterval, Transforms,
@@ -465,5 +466,5 @@ export class FarCamera {
 export function formatDistance(km: number) {
   if (km >= 1e9) return `${(km / 1e9).toFixed(2)} billion km`
   if (km >= 1e6) return `${(km / 1e6).toFixed(km >= 1e7 ? 1 : 2)} million km`
-  return `${Math.round(km).toLocaleString('en-US')} km`
+  return `${formatNumber(km)} km`
 }

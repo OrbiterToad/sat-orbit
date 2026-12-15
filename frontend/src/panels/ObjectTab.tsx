@@ -1,3 +1,4 @@
+import { formatNumber } from '../format'
 import { LocateFixed } from 'lucide-react'
 import { API } from '../api'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from '../lagrange'
@@ -111,8 +112,8 @@ function SatelliteObjectPanel({ selection, positionError, discos, serverEpoch }:
       <dl className="metric-grid">
         <div className="metric"><dt>Inclination</dt><dd>{orbitalParameters ? `${orbitalParameters.inclination_deg.toFixed(2)}°` : '—'}</dd><dd>Orbit tilt relative to Earth’s equator.</dd></div>
         <div className="metric"><dt>Eccentricity</dt><dd>{orbitalParameters?.eccentricity?.toFixed(4) ?? '—'}</dd><dd>How elongated the orbit is. A circle has a value of 0.</dd></div>
-        <div className="metric"><dt>Apogee</dt><dd>{orbitalParameters ? `${orbitalParameters.apogee_altitude_km.toFixed(0)} km` : '—'}</dd><dd>Estimated altitude at the farthest point.</dd></div>
-        <div className="metric"><dt>Perigee</dt><dd>{orbitalParameters ? `${orbitalParameters.perigee_altitude_km.toFixed(0)} km` : '—'}</dd><dd>Estimated altitude at the closest point.</dd></div>
+        <div className="metric"><dt>Apogee</dt><dd>{orbitalParameters ? `${formatNumber(orbitalParameters.apogee_altitude_km)} km` : '—'}</dd><dd>Estimated altitude at the farthest point.</dd></div>
+        <div className="metric"><dt>Perigee</dt><dd>{orbitalParameters ? `${formatNumber(orbitalParameters.perigee_altitude_km)} km` : '—'}</dd><dd>Estimated altitude at the closest point.</dd></div>
         <div className="metric"><dt>Node drift</dt><dd>{orbitalParameters?.nodal_precession_deg_per_day != null ? `${orbitalParameters.nodal_precession_deg_per_day >= 0 ? '+' : ''}${orbitalParameters.nodal_precession_deg_per_day.toFixed(3)}°/day` : '—'}</dd><dd>How fast Earth’s bulge turns the orbit plane. The Sun moves +0.986°/day.</dd></div>
         {orbitalParameters?.ltan_hours != null && <div className="metric"><dt>Node local time</dt><dd>{formatSolarTime(orbitalParameters.ltan_hours)} / {formatSolarTime((orbitalParameters.ltan_hours + 12) % 24)}</dd><dd>Local solar time at the northbound / southbound equator crossing, at TLE epoch.</dd></div>}
       </dl>

@@ -146,8 +146,8 @@ Found by clicking through the live site on desktop and phone. Highest priority f
 - [ ] **Accurate pass peaks** — Peak elevation comes from one-minute samples with no refinement, so the same pass can read 68.5° or 81.5°. Refine the peak time and elevation like rise and set.
 - [ ] **One distance everywhere** — The catalogue row and the details panel disagree on distance from Earth (Mars objects 1.057 vs 1.050 AU, JWST 402,435 vs 404,503 km).
 - [ ] **Clear message for broken links** — `?sat=` with an unknown or invalid ID silently opens the ISS, and an unknown `far=` ID says "JPL Horizons data is temporarily unavailable". Say the link's object wasn't found.
-- [ ] **One time zone for times** — Pass times and the signal-delay "command sent at" line use UTC while the top bar shows local time. Show local time (with UTC) consistently.
-- [ ] **Consistent number formatting** — Mass follows the browser locale ("6'161 kg") while distances always use commas ("404,503 km").
+- [x] **One time zone for times** — Pass times and the signal-delay "command sent at" line use UTC while the top bar shows local time. Show local time (with UTC) consistently.
+- [x] **Consistent number formatting** — Mass follows the browser locale ("6'161 kg") while distances always use commas ("404,503 km").
 - [ ] **Better active status for far spacecraft** — Every Horizons object shows "Active status: unknown", even JWST, SOHO and MRO.
 - [ ] **Friendly names** — Use one name per object across tabs (header "International Space Station" vs "ISS (ZARYA)"), common names for Horizons objects ("Curiosity" not "Mars Science Laboratory", tidy "EscaPADE STAGE", "ExoMars16 TGO"), and spell out DISCOS shape codes ("Irr").
 - [ ] **Favorites for far spacecraft** — Far catalogue rows have no favorite star.

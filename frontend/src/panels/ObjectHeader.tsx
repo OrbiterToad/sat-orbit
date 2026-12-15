@@ -1,3 +1,4 @@
+import { formatNumber } from '../format'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from '../lagrange'
 import { DeepSpaceHeader } from '../DeepSpaceDetails'
 import { LagrangeHeader } from '../LagrangeDetails'
@@ -47,9 +48,9 @@ export function ObjectHeader({ selection, farTarget, far, currentTime }: {
           satelliteId={selectedId} source={dataSource} currentTime={currentTime}/>}
       </div>
       <dl className="object-measurements">
-        <div><dt>Altitude</dt><dd>{selectedPosition ? `${selectedPosition.altitude_km.toFixed(1)} km` : '—'}</dd></div>
+        <div><dt>Altitude</dt><dd>{selectedPosition ? `${formatNumber(selectedPosition.altitude_km, 1)} km` : '—'}</dd></div>
         <div><dt>Speed</dt><dd>{selectedPosition ? `${selectedPosition.velocity_km_s.toFixed(2)} km/s` : '—'}</dd></div>
-        <div><dt>Orbit period</dt><dd>{orbitalParameters ? `${orbitalParameters.orbital_period_minutes.toFixed(1)} min` : '—'}</dd></div>
+        <div><dt>Orbit period</dt><dd>{orbitalParameters ? `${formatNumber(orbitalParameters.orbital_period_minutes, 1)} min` : '—'}</dd></div>
       </dl>
     </>}
   </>

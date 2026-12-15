@@ -317,3 +317,7 @@
   .workspace .sidebar{transition:height .2s ease}
   .workspace .sidebar.sheet-full,.workspace .imagery-panel.sheet-full{height:100%;border-radius:0;z-index:5}
 }
+
+/* UTC shown next to a local time (LocalTime component). */
+.utc-time { color: #8695a5; font-size: 0.85em; font-weight: 400; white-space: nowrap; }
+.upcoming-pass-list .utc-time{display:block}.upcoming-pass-list .utc-separator{display:none}
