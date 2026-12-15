@@ -1,3 +1,4 @@
+import { LocalTime } from './LocalTime'
 import { useRef, useState } from 'react'
 import { Copy, Link2, X } from 'lucide-react'
 import type { DataSource } from './preferences'
@@ -118,7 +119,7 @@ export function SatelliteShare({ name, satelliteId, source, currentTime, far = n
           setIncludeTime(event.target.checked)
           setFeedback('')
         }}/>
-        <span>Include simulation time{shareTime && <small>{shareTime.toISOString().slice(0, 19).replace('T', ' ')} UTC</small>}</span>
+        <span>Include simulation time{shareTime && <small><LocalTime value={shareTime} style="date-time"/></small>}</span>
       </label>
       <div className="share-link">
         <input ref={linkField} aria-label={far ? "Spacecraft link" : "Satellite link"} readOnly value={url.href} onFocus={(event) => event.currentTarget.select()}/>

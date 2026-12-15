@@ -1,3 +1,4 @@
+import { formatNumber } from '../format'
 import { ChevronRight, Orbit } from 'lucide-react'
 import { formatAu, type DeepSpacecraft } from '../deepSpace'
 import { formatSignalDelay } from '../SignalDelay'
@@ -79,7 +80,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
     <section aria-labelledby="planet-facts-heading">
       <h3 id="planet-facts-heading" className="section-label details-label">Facts</h3>
       <dl className="metric-grid">
-        <div className="metric"><dt>Diameter</dt><dd>{facts.diameterKm.toLocaleString('en-US')} km</dd><dd>At the equator.</dd></div>
+        <div className="metric"><dt>Diameter</dt><dd>{formatNumber(facts.diameterKm)} km</dd><dd>At the equator.</dd></div>
         <div className="metric"><dt>Mass</dt><dd>{formatMass(facts.mass)}</dd><dd>Earth is 5.97 × 10²⁴ kg.</dd></div>
         <div className="metric"><dt>Gravity</dt><dd>{facts.gravity} m/s²</dd><dd>At the surface or cloud tops.</dd></div>
         <div className="metric"><dt>Day</dt><dd>{formatRotation(facts.rotationHours)}</dd><dd>One turn relative to the stars.</dd></div>
