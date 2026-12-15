@@ -10,7 +10,7 @@ from math import acos, degrees, pi, sqrt
 
 import numpy as np
 
-from app.services import horizons_service
+from app.services import horizons_service, surface_craft
 
 AU_KM = 149_597_870.7
 LIGHT_KM_S = 299_792.458
@@ -21,18 +21,24 @@ AO_PERIOD_TOLERANCE_SECONDS = float(os.getenv("AO_PERIOD_TOLERANCE_SECONDS", "60
 AO_MAX_ECCENTRICITY = float(os.getenv("AO_MAX_ECCENTRICITY", "0.01"))
 AO_MAX_INCLINATION_DEG = float(os.getenv("AO_MAX_INCLINATION_DEG", "1"))
 
-# Heliocentric markers use system barycentres for the outer planets; planet-centred orbit
-# queries use the planet body. Spheres of influence (km) and GM (km³/s²) are standard values.
+# Heliocentric markers use system barycentres for Jupiter to Neptune (within ~300 km of the planet's
+# centre); planet-centred orbit queries use the planet body. Pluto uses its body centre: the Pluto–Charon
+# barycentre lies ~2,100 km from Pluto, outside the planet, which the 3D globe would show. Spheres of influence (km) and GM (km³/s²) are standard values.
+# The Moon is listed like a planet so lunar orbiters reuse the planet-centred paths; it has no orbit line around
+# the Sun (orbit: False), since the frontend draws its orbit around Earth instead, and no flyby passes of its own
+# (flybys: False), since any pass near the Moon is already inside Earth's flyby window.
 PLANETS = [
     {"key": "mercury", "name": "Mercury", "id": "199", "body": "199", "period_days": 87.969, "soi_km": 112_000, "gm": 22_031.87},
     {"key": "venus", "name": "Venus", "id": "299", "body": "299", "period_days": 224.701, "soi_km": 616_000, "gm": 324_858.59},
     {"key": "earth", "name": "Earth", "id": "399", "body": "399", "period_days": 365.256, "soi_km": 924_000, "gm": 398_600.44},
+    {"key": "moon", "name": "Moon", "id": "301", "body": "301", "period_days": 27.3217, "soi_km": 66_100, "gm": 4_902.80, "orbit": False, "flybys": False},
     {"key": "mars", "name": "Mars", "id": "499", "body": "499", "period_days": 686.980, "soi_km": 577_000, "gm": 42_828.37},
     {"key": "jupiter", "name": "Jupiter", "id": "5", "body": "599", "period_days": 4_332.59, "soi_km": 48_200_000, "gm": 126_686_531.9},
+    {"key": "titan", "name": "Titan", "id": "606", "body": "606", "period_days": 15.945, "soi_km": 43_300, "gm": 8_978.14, "orbit": False, "flybys": False},
     {"key": "saturn", "name": "Saturn", "id": "6", "body": "699", "period_days": 10_759.22, "soi_km": 54_800_000, "gm": 37_931_206.2},
     {"key": "uranus", "name": "Uranus", "id": "7", "body": "799", "period_days": 30_688.5, "soi_km": 51_800_000, "gm": 5_793_951.3},
     {"key": "neptune", "name": "Neptune", "id": "8", "body": "899", "period_days": 60_195.0, "soi_km": 86_800_000, "gm": 6_835_099.5},
-    {"key": "pluto", "name": "Pluto", "id": "9", "body": "999", "period_days": 90_560.0, "soi_km": 3_100_000, "gm": 869.6},
+    {"key": "pluto", "name": "Pluto", "id": "999", "body": "999", "orbit_id": "9", "period_days": 90_560.0, "soi_km": 3_100_000, "gm": 869.6},
 ]
 PLANET_BY_KEY = {planet["key"]: planet for planet in PLANETS}
 ORBIT_START = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -47,13 +53,14 @@ def window_for(at: datetime) -> tuple[datetime, datetime]:
     return day - timedelta(days=WINDOW_DAYS), day + timedelta(days=WINDOW_DAYS)
 
 
-def classify_planet_orbiter(spacecraft_geocentric_km: np.ndarray, planets_geocentric_km: dict[str, np.ndarray]) -> str | None:
-    """Return "planet-orbiter:<planet>" when the spacecraft is inside a planet's sphere of influence."""
+def planet_distance(spacecraft_geocentric_km: np.ndarray, planets_geocentric_km: dict[str, np.ndarray]) -> tuple[str, float] | None:
+    """The planet whose sphere of influence holds the spacecraft, and the distance to its centre (km)."""
     for key, position in planets_geocentric_km.items():
         if key == "earth":
             continue
-        if np.linalg.norm(spacecraft_geocentric_km - position) <= PLANET_BY_KEY[key]["soi_km"]:
-            return f"planet-orbiter:{key}"
+        distance = float(np.linalg.norm(spacecraft_geocentric_km - position))
+        if distance <= PLANET_BY_KEY[key]["soi_km"]:
+            return key, distance
     return None
 
 
@@ -100,8 +107,11 @@ async def planet_orbits() -> dict:
     orbits = {}
     fetched_at = None
     for planet in PLANETS:
+        if not planet.get("orbit", True):
+            continue
         stop = start + timedelta(days=planet["period_days"])
-        vectors = await heliocentric(planet["id"], start, stop, "360", PLANET_CACHE_TTL_SECONDS)
+        # Pluto's body ephemeris doesn't span a whole 248-year orbit, so its orbit line uses the barycentre.
+        vectors = await heliocentric(planet.get("orbit_id", planet["id"]), start, stop, "360", PLANET_CACHE_TTL_SECONDS)
         fetched_at = vectors["fetched_at"]
         orbits[planet["key"]] = {"name": planet["name"], "positions_km": _series(vectors)["positions_km"]}
     return {"frame": "heliocentric-ecliptic-j2000", "fetched_at": fetched_at, "orbits": orbits}
@@ -174,7 +184,19 @@ def distance_metrics(spacecraft_r: np.ndarray, spacecraft_v: np.ndarray, earth_r
     }
 
 
-async def spacecraft_metrics(spacecraft_id: int, classification: str, at: datetime, window_at: datetime | None = None) -> dict:
+async def surface_state(spacecraft_id: int, planet_key: str, at: datetime) -> dict:
+    """Where a rover or lander is on its planet: latitude, longitude and speed over the ground."""
+    planet = PLANET_BY_KEY[planet_key]
+    hour = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    vectors = await horizons_service.get_vectors(spacecraft_id, hour, hour + timedelta(minutes=1), "1 m", center=f"500@{planet['body']}")
+    state = vectors["samples"][0]
+    sample_time = datetime.fromisoformat(state["t"].replace("Z", "+00:00"))
+    site = surface_craft.surface_site(planet_key, sample_time, np.array(state["r"]), np.array(state["v"]))
+    return {"planet": planet["name"], "at": state["t"], **site}
+
+
+async def spacecraft_metrics(spacecraft_id: int, classification: str, at: datetime, window_at: datetime | None = None,
+                             surface: str | None = None) -> dict:
     # Reuse the trajectory and planet windows the map already loaded (window_at), so they come from cache.
     trajectory = await spacecraft_trajectory(spacecraft_id, window_at or at)
     start, stop = window_for(window_at or at)
@@ -189,7 +211,13 @@ async def spacecraft_metrics(spacecraft_id: int, classification: str, at: dateti
         "fetched_at": trajectory["fetched_at"],
         "cache_stale": trajectory["cache_stale"],
         "planet_orbit": None,
+        "surface": None,
     }
+    if surface and classification.startswith("planet-orbiter:"):
+        planet_key = classification.split(":", 1)[1]
+        if planet_key in surface_craft.ROTATION:
+            result["surface"] = {"kind": surface, **await surface_state(spacecraft_id, planet_key, at)}
+        return result
     if classification.startswith("planet-orbiter:"):
         planet = PLANET_BY_KEY.get(classification.split(":", 1)[1])
         if planet:
@@ -202,3 +230,158 @@ async def spacecraft_metrics(spacecraft_id: int, classification: str, at: dateti
             tags = ["AO"] if planet["key"] == "mars" and is_areostationary(elements) else []
             result["planet_orbit"] = {"planet": planet["name"], "at": state["t"], **elements, "tags": tags}
     return result
+
+
+LOCAL_BLOCK_STEPS = int(os.getenv("LOCAL_TRAJECTORY_BLOCK_STEPS", "1000"))
+
+
+async def local_trajectory(spacecraft_id: int, planet_key: str, at: datetime) -> dict:
+    """A planet orbiter's path relative to its planet's centre, at a step sized to its orbit.
+
+    Daily heliocentric samples can't describe an orbit of a few hours, so this asks Horizons for
+    planet-centred ecliptic J2000 vectors at about 1/720 of the orbital period (1 to 60 minutes).
+    Windows are cut into fixed blocks of LOCAL_BLOCK_STEPS steps, plus a quarter block on each side,
+    so nearby requests share one cached Horizons query and the time asked for is never near an edge.
+    """
+    planet = PLANET_BY_KEY[planet_key]
+    center = f"500@{planet['body']}"
+    hour = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    probe = await horizons_service.get_vectors(spacecraft_id, hour, hour + timedelta(minutes=1), "1 m", center=center, ref_plane="ECLIPTIC")
+    state = probe["samples"][0]
+    elements = orbital_elements(np.array(state["r"]), np.array(state["v"]), planet["gm"])
+    period = elements["period_seconds"] or 86_400.0
+    step_minutes = int(min(60, max(1, round(period / 720 / 60))))
+    block = timedelta(minutes=step_minutes * LOCAL_BLOCK_STEPS)
+    epoch = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    index = (at.astimezone(timezone.utc) - epoch) // block
+    start = epoch + index * block - block / 4
+    stop = epoch + (index + 1) * block + block / 4
+    vectors = await horizons_service.get_vectors(spacecraft_id, start, stop, f"{step_minutes} m", center=center, ref_plane="ECLIPTIC")
+    return {
+        "id": spacecraft_id,
+        "planet": planet_key,
+        "start": _iso(start),
+        "end": _iso(stop),
+        "step_seconds": step_minutes * 60,
+        "period_seconds": elements["period_seconds"],
+        "frame": f"{planet_key}-centred-ecliptic-j2000",
+        "source": "JPL Horizons ephemeris",
+        "fetched_at": vectors["fetched_at"],
+        "cache_stale": vectors["cache_stale"],
+        **_series(vectors),
+    }
+
+
+async def surface_position(spacecraft_id: int, planet_key: str, kind: str, at: datetime) -> dict:
+    """A rover or lander's fixed spot on its planet (body-fixed km), instead of a path.
+
+    The frontend turns the spot with the planet's rotation model, so the craft rides on the 3D globe.
+    The spot is good for 30 days either side; rovers move only metres a day.
+    """
+    state = await surface_state(spacecraft_id, planet_key, at)
+    day = at.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    return {
+        "id": spacecraft_id,
+        "planet": planet_key,
+        "surface": kind,
+        "start": _iso(day - timedelta(days=30)),
+        "end": _iso(day + timedelta(days=30)),
+        "body_fixed_km": state["body_fixed_km"],
+        "latitude_deg": state["latitude_deg"],
+        "longitude_deg": state["longitude_deg"],
+        "frame": f"{planet_key}-body-fixed-iau",
+        "source": "JPL Horizons ephemeris",
+    }
+
+
+# Flybys: a cruise spacecraft's daily samples can't show it swinging past a planet, so close passes get
+# planet-centred samples, hourly across the pass and down to a minute around the closest approach.
+FLYBY_MIN_KM = float(os.getenv("FLYBY_MIN_KM", "5000000"))
+FLYBY_FINE_SAMPLES = 20  # fine samples per "closest distance / speed" at closest approach
+
+
+def flyby_threshold_km(planet: dict) -> float:
+    """A daily sample this close to a planet starts a pass. At least 5 million km, so a fast pass
+    (up to ~3.5 million km a day) can't slip between two daily samples unnoticed."""
+    return max(FLYBY_MIN_KM, planet["soi_km"])
+
+
+def flyby_windows(times: list[str], spacecraft_km: np.ndarray, planet_by_time: dict[str, np.ndarray], threshold_km: float) -> list[tuple[int, int]]:
+    """Runs of daily samples (first index, last index) within `threshold_km` of the planet, padded by a sample each side."""
+    near = [
+        time in planet_by_time and float(np.linalg.norm(spacecraft_km[index] - planet_by_time[time])) <= threshold_km
+        for index, time in enumerate(times)
+    ]
+    windows = []
+    index = 0
+    while index < len(near):
+        if not near[index]:
+            index += 1
+            continue
+        first = index
+        while index + 1 < len(near) and near[index + 1]:
+            index += 1
+        windows.append((max(0, first - 1), min(len(near) - 1, index + 1)))
+        index += 1
+    return windows
+
+
+def fine_step_minutes(closest_km: float, speed_km_s: float) -> int:
+    """Step so the closest approach, which bends over about closest/speed seconds, gets ~20 samples."""
+    if speed_km_s <= 0:
+        return 60
+    return int(min(60, max(1, round(closest_km / speed_km_s / FLYBY_FINE_SAMPLES / 60))))
+
+
+def _minute(value: datetime, up: bool = False) -> datetime:
+    floored = value.replace(second=0, microsecond=0)
+    return floored + timedelta(minutes=1) if up and floored != value else floored
+
+
+async def flybys(spacecraft_id: int, at: datetime) -> dict:
+    """Close passes by planets within the trajectory window, as planet-centred ecliptic J2000 samples."""
+    trajectory = await spacecraft_trajectory(spacecraft_id, at)
+    start, stop = window_for(at)
+    times = trajectory["times"]
+    positions = np.array(trajectory["positions_km"])
+    passes = []
+    for planet in PLANETS:
+        if not planet.get("flybys", True):
+            continue
+        series = _series(await heliocentric(planet["id"], start, stop, "1 d", PLANET_CACHE_TTL_SECONDS))
+        by_time = dict(zip(series["times"], np.array(series["positions_km"])))
+        for first, last in flyby_windows(times, positions, by_time, flyby_threshold_km(planet)):
+            pass_start = datetime.fromisoformat(times[first].replace("Z", "+00:00"))
+            pass_stop = datetime.fromisoformat(times[last].replace("Z", "+00:00"))
+            center = f"500@{planet['body']}"
+            hourly = (await horizons_service.get_vectors(spacecraft_id, pass_start, pass_stop, "1 h", center=center, ref_plane="ECLIPTIC"))["samples"]
+            if not hourly:
+                continue
+            distances = [float(np.linalg.norm(sample["r"])) for sample in hourly]
+            closest = int(np.argmin(distances))
+            closest_km = distances[closest]
+            speed = float(np.linalg.norm(hourly[closest]["v"]))
+            step = fine_step_minutes(closest_km, speed)
+            samples = hourly
+            if step < 60:
+                closest_time = datetime.fromisoformat(hourly[closest]["t"].replace("Z", "+00:00"))
+                reach = timedelta(seconds=max(6 * 3600, 2 * FLYBY_FINE_SAMPLES * closest_km / max(speed, 1e-6)))
+                fine_start = _minute(max(pass_start, closest_time - reach))
+                fine_stop = _minute(min(pass_stop, closest_time + reach), up=True)
+                fine = (await horizons_service.get_vectors(spacecraft_id, fine_start, fine_stop, f"{step} m", center=center, ref_plane="ECLIPTIC"))["samples"]
+                if fine:
+                    samples = [s for s in hourly if s["t"] < fine[0]["t"]] + fine + [s for s in hourly if s["t"] > fine[-1]["t"]]
+                    distances = [float(np.linalg.norm(sample["r"])) for sample in samples]
+                    closest = int(np.argmin(distances))
+                    closest_km = distances[closest]
+            passes.append({
+                "planet": planet["key"],
+                "start": samples[0]["t"],
+                "end": samples[-1]["t"],
+                "closest_time": samples[closest]["t"],
+                "closest_km": round(closest_km, 1),
+                "step_seconds": step * 60,
+                **_series({"samples": samples}),
+            })
+    passes.sort(key=lambda item: item["start"])
+    return {"id": spacecraft_id, "start": _iso(start), "end": _iso(stop), "frame": "planet-centred-ecliptic-j2000", "flybys": passes}

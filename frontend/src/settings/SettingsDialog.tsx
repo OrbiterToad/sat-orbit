@@ -9,7 +9,7 @@ type MapLayerStatus = { imageryError: string; imageryReady: boolean; tilesLoadin
 export const SettingsDialog = forwardRef<HTMLDialogElement, { settings: DisplaySettings; status: MapLayerStatus }>(function SettingsDialog({ settings, status }, ref) {
   const {
     darkBasemap, setDarkBasemap, showSatelliteImagery, setShowSatelliteImagery, showCountryLabels, setShowCountryLabels,
-    showStars, setShowStars, showSun, setShowSun, showMoon, setShowMoon, showPlanetOrbits, setShowPlanetOrbits, showHalos, setShowHalos,
+    showStars, setShowStars, showStarNames, setShowStarNames, showSun, setShowSun, showMoon, setShowMoon, showPlanetOrbits, setShowPlanetOrbits, showHalos, setShowHalos,
   } = settings
   const { imageryError, imageryReady, tilesLoading, countryLabelsError, countryLabelsReady } = status
   return <dialog ref={ref} className="settings-modal" aria-labelledby="settings-title" onClick={(event) => {
@@ -23,8 +23,9 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, { settings: DisplayS
     <label><span><strong>Satellite imagery</strong><small>Use the ArcGIS World Imagery basemap.</small></span><input type="checkbox" checked={showSatelliteImagery} onChange={(event)=>setShowSatelliteImagery(event.target.checked)}/></label>
     <label><span><strong>Country labels</strong><small>Show country names and borders on the map.</small></span><input type="checkbox" checked={showCountryLabels} onChange={(event)=>setShowCountryLabels(event.target.checked)}/></label>
     <label><span><strong>Star background</strong><small>Available in 3D; fades out in 2D.</small></span><input type="checkbox" checked={showStars} onChange={(event)=>setShowStars(event.target.checked)}/></label>
-    <label><span><strong>Sun</strong><small>Show the Cesium Sun object in 3D.</small></span><input type="checkbox" checked={showSun} onChange={(event)=>setShowSun(event.target.checked)}/></label>
-    <label><span><strong>Moon</strong><small>Show the Cesium Moon object in 3D.</small></span><input type="checkbox" checked={showMoon} onChange={(event)=>setShowMoon(event.target.checked)}/></label>
+    <label><span><strong>Star names</strong><small>Circle and name the brightest stars (blue) and the nearest stars (amber), with their distance. Click a circled star for its details.</small></span><input type="checkbox" checked={showStarNames} disabled={!showStars} onChange={(event)=>setShowStarNames(event.target.checked)}/></label>
+    <label><span><strong>Sun</strong><small>Show the Sun in the 3D view.</small></span><input type="checkbox" checked={showSun} onChange={(event)=>setShowSun(event.target.checked)}/></label>
+    <label><span><strong>Moon</strong><small>Show the Moon in the 3D view.</small></span><input type="checkbox" checked={showMoon} onChange={(event)=>setShowMoon(event.target.checked)}/></label>
     <label><span><strong>Planet orbits</strong><small>Fade in planetary orbits when zooming far away from Earth.</small></span><input type="checkbox" checked={showPlanetOrbits} onChange={(event)=>setShowPlanetOrbits(event.target.checked)}/></label>
     <label><span><strong>Simulated halo orbits</strong><small>Show idealized three-body halo loops around L1 and L2.</small></span><input type="checkbox" checked={showHalos} onChange={(event)=>setShowHalos(event.target.checked)}/></label>
   </div>

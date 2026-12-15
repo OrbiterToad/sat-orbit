@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadPreferences, savePreferences } from './preferences'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, setSatelliteLinkParams } from './SatelliteShare'
+import { BrokenLinkNotice, useBrokenLink } from './BrokenLinkNotice'
 import { StartupStatus, type StartupStep } from './StartupStatus'
+import { SelectionLoading, farLoadingSteps, satelliteLoadingSteps } from './SelectionLoading'
 import { loadLastSelection, saveLastSelection, useServerWakeUp } from './startup'
 import { featuredSatellites, satelliteDisplayName } from './satelliteSearch'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from './lagrange'
@@ -14,9 +16,11 @@ import { Timeline } from './timeline/Timeline'
 import { useDisplaySettings } from './settings/useDisplaySettings'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { useGlobe } from './map/useGlobe'
-import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker, useStationMarker } from './map/mapLayers'
+import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker } from './map/mapLayers'
+import { useStationMarkers } from './map/stationMarkers'
 import { handleMapKeys } from './map/mapKeys'
 import { MapOverlay } from './map/MapOverlay'
+import { StarInfoCard } from './map/StarInfoCard'
 import { useCatalogue } from './data/useCatalogue'
 import { useDiscosMetadata } from './data/useDiscosMetadata'
 import { useSatelliteImages } from './data/useSatelliteImages'
@@ -26,12 +30,18 @@ import { usePassPredictions } from './observation/usePassPredictions'
 import { useLagrangeData } from './far/useLagrangeData'
 import { useDeepSpaceData } from './far/useDeepSpaceData'
 import { describeFarSelection, pickFarTarget, useFarView } from './far/useFarView'
+import { selectedFarDetail } from './far/farRowDetail'
 import { DetailsPanel, type DetailTab, type SelectedSatellite } from './panels/DetailsPanel'
+import { PlanetsTab } from './panels/PlanetsTab'
 import { ObjectHeader } from './panels/ObjectHeader'
 import { ObjectTab } from './panels/ObjectTab'
 import { ImagesTab } from './panels/ImagesTab'
 import { ObservationTab } from './panels/ObservationTab'
+import { PassAlertToasts } from './observation/PassAlerts'
+import { farPassesSubject } from './panels/FarSource'
 import { AboutTab } from './panels/AboutTab'
+import { useMobileSheet } from './mobile/useMobileSheet'
+import { MobileSheetBar, sheetSummary } from './mobile/MobileSheetBar'
 
 export default function App() {
   const [initialPreferences] = useState(loadPreferences)
@@ -58,7 +68,8 @@ export default function App() {
   const settings = useDisplaySettings(initialPreferences)
   const [rightTab, setRightTab] = useState<DetailTab>('object')
   const [globeOnly, setGlobeOnly] = useState(false)
-  const [mobilePanel, setMobilePanel] = useState<'catalogue' | 'details' | null>(null)
+  const sheet = useMobileSheet()
+  const { mobilePanel, setMobilePanel } = sheet
   const [walkthroughOpen, setWalkthroughOpen] = useState(() => !walkthroughSeen())
   const [farTarget, setFarTarget] = useState<FarTarget | null>(() => sharedSatellite?.far ?? null)
   const [farFlight, setFarFlight] = useState(0)
@@ -69,8 +80,8 @@ export default function App() {
 
   const catalogue = useCatalogue({ dataSource, serverEpoch, serverWaiting, pendingSharedId, setSelectedId })
   const { satellites, catalogLoading, catalogError, setCatalogNotice } = catalogue
-  const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId, serverEpoch, serverWaiting })
-  const passes = usePassPredictions({ selectedId, groundStationId: stations.groundStationId, dataSource, simulationTime })
+  const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId })
+  const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime })
   const discos = useDiscosMetadata(selectedId, serverEpoch, serverWaiting)
   const images = useSatelliteImages({ selectedId, dataSource, farImageId, imageryDate: clock.imageryDate })
   const globe = useGlobe({
@@ -83,13 +94,14 @@ export default function App() {
       }
       stations.pickStation(viewer, position)
     },
+    isPickingLocation: () => stations.mapPickingRef.current,
     onFailure: () => {
       stations.setPicking(false)
       setGlobeOnly(false)
     },
   })
   const { globeEl, globeReady, globeError } = globe
-  useStationMarker(globe, stations.groundStations, stations.groundStationId, farTarget)
+  useStationMarkers(globe, stations.groundStations, stations.groundStationId, farTarget)
   const tracking = useSatelliteTracking({
     selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, currentAnimationTimestamp,
   })
@@ -101,19 +113,21 @@ export default function App() {
   const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime)
   const { autoInertial, goHome } = useFarView({
     globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
-    lagrange, deep, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits,
+    lagrange, deep, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showMoon: settings.showMoon,
   })
   const far = describeFarSelection(farTarget, lagrange, deep, simulationTime)
+  const brokenLink = useBrokenLink({ linkedId: sharedSatellite?.id, linkedFar: sharedSatellite?.far ?? null, satellites, catalogLoading,
+    lagrangeList: lagrange.lagrangeList, deepList: deep.deepList, setFarTarget })
 
   useEffect(() => {
     savePreferences({
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack,
-      showStars: settings.showStars, showSun: settings.showSun, showMoon: settings.showMoon, showCountryLabels: settings.showCountryLabels,
+      showStars: settings.showStars, showStarNames: settings.showStarNames, showSun: settings.showSun, showMoon: settings.showMoon, showCountryLabels: settings.showCountryLabels,
       darkBasemap: settings.darkBasemap, showSatelliteImagery: settings.showSatelliteImagery, use2D,
       showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, simulationSpeed: clock.speed,
       groundStationId: stations.activeGroundStation ?? initialPreferences.groundStationId,
     })
-  }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, settings.showStars, settings.showSun, settings.showMoon,
+  }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, settings.showStars, settings.showStarNames, settings.showSun, settings.showMoon,
     settings.showCountryLabels, settings.darkBasemap, settings.showSatelliteImagery, use2D, settings.showHalos, settings.showPlanetOrbits,
     clock.speed, stations.activeGroundStation, initialPreferences])
 
@@ -163,6 +177,17 @@ export default function App() {
   const showStartup = !startupFinished && !startupDismissed && !farTarget &&
     (startupSlow || startupFailed || server.state === 'waking')
 
+  // After the first load, picking another satellite or spacecraft shows its own short progress card.
+  const farLoadingName = far.deepSpacecraft?.name ?? far.farSpacecraft?.name
+  const selectionLoading = farTarget
+    ? farLoadingName && { key: JSON.stringify(farTarget), name: farLoadingName, steps: far.deepSpacecraft
+      ? farLoadingSteps(far.deepTrajectory?.window === String(deep.deepBlock), Boolean(deep.deepDataError))
+      : farLoadingSteps(far.farTrajectory?.window === String(lagrange.lagrangeBlock), Boolean(lagrange.lagrangeDataError)) }
+    : (startupFinished || startupDismissed) && { key: `${dataSource}:${selectedId}`, name: selectedName, steps: satelliteLoadingSteps({
+      positionReady: Boolean(selectedPosition), positionFailed: Boolean(positionError),
+      orbitReady: orbitTrack?.key === orbitKey, orbitFailed: Boolean(orbitError), detailsLoading: discos.discosLoading,
+    }) }
+
   useEffect(() => {
     const id = window.setTimeout(() => setStartupSlow(true), 2000)
     return () => window.clearTimeout(id)
@@ -198,7 +223,7 @@ export default function App() {
     fitOrbitView(viewer, orbitTrack)
   }
 
-  return <main className={`app-shell ${globeOnly ? 'globe-only' : ''}`}>
+  return <main className={`app-shell sheet-${sheet.size} ${globeOnly ? 'globe-only' : ''}`}>
     <div className="skip-links">
       <a href={globeReady ? '#orbit-map' : '#globe-status'}>Skip to orbit map</a>
       <a href="#information-tabs" onClick={(event) => {
@@ -219,13 +244,14 @@ export default function App() {
       onSelect={(id) => { selectSatellite(id); setRightTab('object') }}
       globeReady={globeReady} globeOnly={globeOnly} onToggleGlobeOnly={() => setGlobeOnly((value) => !value)}
       onOpenSettings={() => settingsDialog.current?.showModal()}/>
-    <section className="workspace">
+    <section className={`workspace sheet-${sheet.size} ${sheet.dragHeight !== null ? 'sheet-dragging' : ''}`}
+      style={sheet.dragHeight !== null ? { ['--sheet-h' as string]: `${sheet.dragHeight}px` } : undefined}>
       <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
         className={`sidebar left-panel ${mobilePanel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogue.catalogNotice}
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
-          deep={deep.deepList} deepError={deep.deepListError}
+          deep={deep.deepList} deepError={deep.deepListError} selectedFarDetail={selectedFarDetail(far)?.detail}
           onSelectFar={(target) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help"
@@ -246,15 +272,19 @@ export default function App() {
         {showStartup && <StartupStatus server={server.state} startedAt={server.startedAt} name={selectedName}
           catalogue={startupSteps.catalogue} position={startupSteps.position} orbit={startupSteps.orbit}
           onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
-        {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker}
-          markerLabel={far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? selectedName}
+        {!showStartup && selectionLoading && <SelectionLoading key={selectionLoading.key} name={selectionLoading.name}
+          steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
+        {globe.selectedStar !== null && <StarInfoCard key={globe.selectedStar} index={globe.selectedStar} station={stations.activeStation}
+          time={simulationTime} onClose={() => globe.setSelectedStar(null)}/>}
+        {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerSurface={far.deepSpacecraft?.surface ?? far.surfaceSite?.kind}
+          markerLabel={far.deepSpacecraft?.name ?? far.surfaceSite?.name ?? far.farSpacecraft?.name ?? selectedName}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}
           inertialView={inertialView} farView={farView} autoInertial={autoInertial}
           use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={follow} onFollow={setFollow}
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
           hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={() => setFarFlight((value) => value + 1)}
           onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos}
-          showObserver={stations.groundStationId !== ''} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
+          showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe}
           orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}
       </div>
@@ -265,23 +295,24 @@ export default function App() {
         images={<ImagesTab images={images} helpText={farTarget && farImageId == null
           ? `Pick a spacecraft to see its images. These are for ${selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'the selected satellite'}.`
           : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}/>}
-        observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedSatellite?.name} globeReady={globeReady}
+        planets={<PlanetsTab farTarget={farTarget} onFarTarget={(target) => { setFarTarget(target); setMobilePanel(null) }} deep={deep} simulationTime={simulationTime}
+          onSelectSpacecraft={(id) => { setFarTarget({ kind: 'deep', id }); setRightTab('object'); setMobilePanel(null) }}/>}
+        observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedName}
+          farName={farTarget ? farPassesSubject(farTarget, far) : null} globeReady={globeReady}
           onStartPicking={() => globeEl.current?.focus()} simulationTime={simulationTime}/>}
-        about={<AboutTab selection={selection} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}
+        about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}
           onDataSource={(source) => {
             preferredSource.current = source
             setDataSource(preferredSource.current)
             setCatalogNotice('')
           }}/>}/>
+      <MobileSheetBar sheet={sheet} summary={sheetSummary(selection, farTarget, far)}/>
     </section>
-    <nav className="mobile-panels" aria-label="Dashboard panels">
-      <button className="filter" aria-controls="satellite-catalogue" aria-expanded={mobilePanel === 'catalogue'}
-        onClick={() => setMobilePanel((current) => current === 'catalogue' ? null : 'catalogue')}>Catalogue</button>
-      <button className="filter" aria-controls="satellite-details" aria-expanded={mobilePanel === 'details'}
-        onClick={() => setMobilePanel((current) => current === 'details' ? null : 'details')}>Satellite details</button>
-    </nav>
     <Timeline clock={clock}/>
     <SettingsDialog ref={settingsDialog} settings={settings} status={globe}/>
+    <PassAlertToasts/>
+    <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}
+      showing={farTarget ? far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? 'the selected view' : selectedName}/>
     <Walkthrough open={walkthroughOpen && (globeReady || Boolean(globeError))} onClose={() => setWalkthroughOpen(false)}/>
   </main>
 }

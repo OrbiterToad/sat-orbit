@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { PassSkyChart, type SkyPoint } from './PassSkyChart'
+import { LocalTime } from './LocalTime'
+import { LeadTimeSelect, PassAlertActions, useLeadMinutes, type PassAlertContext } from './observation/PassAlerts'
 
 export type PassPrediction = {
   rise_time: string
@@ -11,9 +13,6 @@ export type PassPrediction = {
   sky_path?: SkyPoint[]
 }
 
-const utcTime = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC',
-})
 
 function countdown(milliseconds: number) {
   const seconds = Math.max(0, Math.ceil(milliseconds / 1000))
@@ -23,11 +22,12 @@ function countdown(milliseconds: number) {
 }
 
 function PassTime({ value }: { value: string }) {
-  return <time dateTime={value}>{utcTime.format(new Date(value))}</time>
+  return <LocalTime value={value} style="day-time-seconds"/>
 }
 
-export function UpcomingPasses({ predictions, at }: { predictions: PassPrediction[]; at: Date }) {
+export function UpcomingPasses({ predictions, at, alertContext }: { predictions: PassPrediction[]; at: Date; alertContext?: PassAlertContext }) {
   const [sort, setSort] = useState('rise')
+  const [leadMinutes, setLeadMinutes] = useLeadMinutes()
   const [minimumPeak, setMinimumPeak] = useState(0)
   const current = at.getTime()
   const remaining = predictions.filter(({ set_time }) => set_time === null || Date.parse(set_time) > current)
@@ -56,18 +56,20 @@ export function UpcomingPasses({ predictions, at }: { predictions: PassPredictio
         <option value={40}>40°</option>
         <option value={60}>60°</option>
       </select></label>
+      {alertContext && <LeadTimeSelect value={leadMinutes} onChange={setLeadMinutes}/>}
     </div>
     {next ? <>
       <p className="pass-countdown">{nextStatus}</p>
-      <p className="pass-result">Simulation time · All times UTC</p>
+      <p className="pass-result">Simulation time · Your local time, UTC in grey</p>
       <ol className="upcoming-pass-list">
         {passes.map((pass) => <li key={pass.rise_time}>
           <dl>
             <dt>Rise</dt><dd>{pass.already_visible_at_start ? 'Before window' : <PassTime value={pass.rise_time}/>}</dd>
-            <dt>Peak</dt><dd><PassTime value={pass.peak_time}/>{' · '}{pass.max_elevation_deg.toFixed(1)}°</dd>
+            <dt>Peak</dt><dd>{pass.max_elevation_deg.toFixed(1)}° up{' · '}<PassTime value={pass.peak_time}/></dd>
             <dt>Peak azimuth</dt><dd>{pass.azimuth_at_peak_deg.toFixed(1)}°</dd>
             <dt>Set</dt><dd>{pass.set_time ? <PassTime value={pass.set_time}/> : 'Beyond window'}</dd>
           </dl>
+          {alertContext && <PassAlertActions pass={pass} context={alertContext} leadMinutes={leadMinutes}/>}
           {pass.sky_path && <PassSkyChart path={pass.sky_path} peakElevation={pass.max_elevation_deg} peakAzimuth={pass.azimuth_at_peak_deg} sets={pass.set_time !== null} alreadyUp={pass.already_visible_at_start} at={current}/>}
         </li>)}
       </ol>

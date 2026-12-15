@@ -2,21 +2,8 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { BoundingSphere, Cartesian2, Cartesian3, Color, IntersectionTests, Ray, SceneMode, SceneTransforms, type Viewer } from 'cesium'
 import { createDirectionArrow, createOrbitPath, type OrbitTrack } from '../orbitPath'
 import type { FarTarget } from '../lagrange'
-import type { GroundStation, Position } from '../api'
+import type { Position } from '../api'
 import type { Globe } from './useGlobe'
-
-/** Marks the active observer location on the globe. Hidden in the far-space views. */
-export function useStationMarker(globe: Globe, groundStations: GroundStation[], groundStationId: number | '', farTarget: FarTarget | null) {
-  const { viewerRef, globeAttempt } = globe
-  useEffect(() => {
-    const viewer = viewerRef.current
-    if (!viewer) return
-    const station = groundStations.find((item) => item.id === groundStationId)
-    if (!station || farTarget) return
-    const marker = viewer.entities.add({ name: station.name, position: Cartesian3.fromDegrees(station.longitude, station.latitude, station.altitude_m), point: { pixelSize: 8, color: Color.fromCssColorString('#6fe0d0'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 2 }, label: { text: station.name, font: '500 14px DM Sans, sans-serif', fillColor: Color.fromCssColorString('#b8eee7'), outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 3, style: 2, pixelOffset: new Cartesian3(0, -18, 0) } })
-    return () => { if (!viewer.isDestroyed()) viewer.entities.remove(marker) }
-  }, [groundStationId, groundStations, globeAttempt, farTarget, viewerRef])
-}
 
 /** Draws the selected satellite's orbit, ground track and direction-of-travel arrow, updated every frame. */
 export function useOrbitPath(globe: Globe, orbitTrack: OrbitTrack | null, orbitKey: string, showGroundTrack: boolean,
@@ -100,7 +87,8 @@ export function useSpacecraftMarker(globe: Globe, satellitePositionAt: (result: 
       // Far spacecraft get the same satellite icon and label as Earth satellites.
       const satellite = !far ? satellitePositionAt(point)
         : target?.kind === 'spacecraft' ? lagrangeSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null
-          : target?.kind === 'deep' ? deepSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null : null
+          : target?.kind === 'deep' ? deepSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null
+            : target?.kind === 'site' ? deepSceneRef.current?.siteWorldPosition(target.site, currentAnimationTimestamp(), point) ?? null : null
       if (satellite && scene.mode !== SceneMode.MORPHING) {
         const farMarker = far
         projected = SceneTransforms.worldToWindowCoordinates(scene, satellite, windowPoint)
@@ -117,6 +105,8 @@ export function useSpacecraftMarker(globe: Globe, satellitePositionAt: (result: 
             if (Cartesian3.dot(sightline.direction, camera.directionWC) <= 0) message = 'Selected satellite is off-screen.'
             const earth = IntersectionTests.rayEllipsoid(sightline, scene.globe.ellipsoid)
             if (earth && earth.start < distance && earth.stop > 0 && !farMarker) message = 'Selected satellite is behind Earth.'
+            const planet = target?.kind === 'deep' ? deepSceneRef.current?.hiddenBehindPlanet(sightline.origin, currentAnimationTimestamp()) : null
+            if (planet && !message) message = `Selected spacecraft is behind ${planet}.`
           }
         }
       }

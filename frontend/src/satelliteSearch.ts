@@ -10,6 +10,8 @@ export type Satellite = {
   orbit_tags?: OrbitTag[]
   mission_collections?: MissionCollection[]
   object_kind?: 'payload' | 'rocket-body' | 'debris'
+  /** Other names to match in search (far spacecraft: Horizons name and aliases). */
+  aliases?: string
 }
 
 export type OrbitTag = 'SSO' | 'PO'
@@ -59,7 +61,7 @@ export function rankSatellites(satellites: Satellite[], query: string) {
   return satellites.flatMap((satellite) => {
     const id = String(satellite.norad_id)
     const feature = featuredSatellites.get(satellite.id)
-    const names = [satellite.name, feature?.name, feature?.aliases]
+    const names = [satellite.name, feature?.name, feature?.aliases, satellite.aliases]
       .filter((value): value is string => Boolean(value))
       .map((name) => searchTokens(name).join(' '))
     const words = ['norad', 'id', id, ...names.flatMap((name) => name.split(' '))]

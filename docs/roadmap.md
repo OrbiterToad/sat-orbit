@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-14
+Updated: 2026-12-15
 
 ## Completed foundation
 
@@ -10,7 +10,7 @@ Updated: 2026-12-14
 - [x] **4. Orbit visualisation (0.4)** — Predicted orbit, surface ground track, altitude, speed and TLE-derived orbital elements.
 - [x] **5. Satellite catalogue and search (0.5)** — CelesTrak catalogue, cached data, name/NORAD search, orbit category filters and details.
 - [x] **6. Time simulation (0.6)** — Playback, speed controls, time stepping and a UTC time scrubber.
-- [x] **7. Ground stations and passes (0.7)** — Persistent observer locations, elevation masks and pass windows with peak elevation and azimuth.
+- [x] **7. Ground stations and passes (0.7)** — Observer locations saved in the browser, elevation masks and pass windows with peak elevation and azimuth.
 - [x] **8. Runtime hardening** — Health checks, failure handling, performance work and deployment guidance.
 
 ## Current implementation step
@@ -117,14 +117,45 @@ Updated: 2026-12-14
 
 ## Next up
 
-- [ ] **Keep saved ground stations private** — Store saved observer locations in browser local storage instead of the shared backend database, so visitors can't see or delete each other's locations and they survive backend redeploys.
-- [ ] **Pass alerts** — Let visitors get a reminder before an upcoming pass, for example a browser notification a few minutes ahead or a calendar (.ics) download.
-- [ ] **Icon for ground locations** — Mark saved observer locations on the globe with a clear ground-station icon.
+- [x] **Keep saved ground stations private** — Store saved observer locations in browser local storage instead of the shared backend database, so visitors can't see or delete each other's locations and they survive backend redeploys.
+- [x] **Pass alerts** — Let visitors get a reminder before an upcoming pass, for example a browser notification a few minutes ahead or a calendar (.ics) download.
+- [x] **Icon for ground locations** — Mark saved observer locations on the globe with a clear ground-station icon.
 - [x] **Link previews for shared satellites** — Add a page description and Open Graph/social preview tags so shared links show a title, summary and image in chat apps. The preview is site-wide for now; per-satellite previews would need server-rendered pages.
 - [x] **Split up `App.tsx`** — Move the map, timeline and side panels into their own modules so parallel PRs touch less shared code.
-- [ ] **Use my location** — Add a one-tap button that sets the observation point from the browser's location, with a clear message if permission is denied.
+- [x] **Use my location** — Add a one-tap button that sets the observation point from the browser's location, with a clear message if permission is denied.
+- [x] **Show loading progress for a picked satellite** — When a satellite or far spacecraft is picked but its data hasn't arrived yet, show a small card over the globe with a progress bar and the steps still loading (position, orbital path, spacecraft details, or the JPL Horizons trajectory). Skip the card when data arrives quickly, and don't bring it back for routine refreshes.
 - [x] **Where to look** — Show a small sky chart for each pass with its path across the sky, from the rise direction through the peak to the set direction.
 - [ ] **Work while the backend sleeps** — Calculate positions and orbits in the browser from cached orbital data, so the globe is useful right away while the backend wakes up.
+- [x] **Sharper star background** — Load 4096 px skybox faces cut from NASA's 16K Deep Star Maps 2020 in the background on desktop, keeping the lighter 2048 px set for first load and on phones.
+- [x] **3D planets** — Show Mercury to Pluto as true-size, Sun-lit, textured globes in the Sun-centred view, with axial tilt, spin and Saturn's rings. Each planet's dot hands over to its globe when you fly close; a **Go to planet** picker and `far=planet:<name>` links fly to each one.
+- [x] **Planets tab** — A tab to pick a planet and see its facts, live distances and the spacecraft orbiting it or nearby.
+- [x] **Simulate planet orbiters properly** — Load planet-centred trajectories at a fine time step for spacecraft orbiting a planet, so they circle the 3D planets correctly.
+- [x] **Rovers and landers on other planets** — Spirit, Curiosity, InSight and the others sit still on their 3D planet with their own rover or lander icon, no orbit track. A new **RV** catalogue filter lists them, the details show their site and speed over the ground, and the Planets tab lists them apart from orbiters. Known craft are listed by COSPAR ID; anything within 50 km of a planet's surface also counts as a lander.
+- [x] **More landing sites** — Mars (Mars 3, Viking 1 and 2, Pathfinder and Sojourner, Beagle 2, Phoenix, Perseverance and Ingenuity, Zhurong), Venus (Venera 7 to 14, Vega 1 and 2) and Titan (Huygens, with a new Titan globe by Saturn) at their published landing coordinates, with sources in `far/surfaceSites.ts`. Like Opportunity, each site is a catalogue entry under **RV** (and in the Planets tab list) rather than an always-on marker: pick one to fly above it, with its icon, details and a `?far=site:<id>` share link.
+- [x] **Finer steps during flybys** — Close passes by planets (any daily sample within 5 million km, or the planet's sphere of influence) get planet-centred samples, hourly across the pass and down to one minute around closest approach. During a pass the spacecraft and its path are drawn around the planet, so flybys curve correctly.
+- [x] **Star names** — A **Star names** setting circles and names the brightest stars (blue) and the nearest stars (amber) with their distance in light-years, over the star background in 3D.
+- [x] **Signal delay to Earth** — Deep-space, L1/L2 and planet-orbiting spacecraft and rovers show the live one-way and round-trip radio delay to Earth ("Voyager 1: 24 h 3 min"), following the simulation clock, with when a command sent now would arrive. The Planets tab and the deep-space catalogue rows show it too.
+- [x] **Star details on click** — Click or tap a circled star (or its name) to open a card with its designation, constellation, spectral type and colour, distance, brightness, coordinates, a short note, where it is in the sky from your observer location, and links to Wikipedia and SIMBAD. Facts are bundled with the app, so no new API is needed.
+- [x] **Moon missions** — A true-size, textured 3D Moon at its real position, turned with the IAU model so it always shows Earth the same face, with its orbit around Earth and a Moon entry in **Go to planet** and the Planets tab. Lunar orbiters (LRO, Chandrayaan-2, Danuri, ARTEMIS P1 and P2) are classified as orbiting the Moon and use the fine planet-centred paths. 23 landers and rovers, Apollo 11–17 in gold, sit at their published landing coordinates and are listed under **RV** and in the Planets tab (shared `far/surfaceSites.ts` format for fixed landing sites).
+- [x] **Icons in the catalogue** — Each catalogue row starts with a small icon for what it is: space station, telescope, navigation, weather or Earth-observation satellite, other satellites, L1 solar observers, L2 telescopes, deep-space probes, planet orbiters, rovers and landers.
+
+## Fixes from the live-site test (2026-12-15)
+
+Found by clicking through the live site on desktop and phone. Highest priority first.
+
+- [x] **Passes and About for far spacecraft** — With a far spacecraft selected (JWST, Voyager, rovers), the Observation tab lists ISS (ZARYA) passes and the About tab shows the ISS's TLE. Say that passes don't apply and show the Horizons source instead.
+- [x] **Accurate pass peaks** — Peak elevation comes from one-minute samples with no refinement, so the same pass can read 68.5° or 81.5°. Refine the peak time and elevation like rise and set.
+- [x] **One distance everywhere** — The catalogue row and the details panel showed different distances from Earth (Mars objects 1.057 vs 1.050 AU, JWST 402,435 vs 404,503 km). The list now recomputes distances for the current time from the precomputed trajectories, and the selected row uses the same live value as its details panel.
+- [x] **Clear message for broken links** — `?sat=` with an unknown or invalid ID silently opens the ISS, and an unknown `far=` ID says "JPL Horizons data is temporarily unavailable". Say the link's object wasn't found.
+- [x] **One time zone for times** — Pass times and the signal-delay "command sent at" line use UTC while the top bar shows local time. Show local time (with UTC) consistently.
+- [x] **Consistent number formatting** — Mass follows the browser locale ("6'161 kg") while distances always use commas ("404,503 km").
+- [x] **Better active status for far spacecraft** — Every Horizons object shows "Active status: unknown", even JWST, SOHO and MRO.
+- [x] **Friendly names** — Use one name per object across tabs (header "International Space Station" vs "ISS (ZARYA)"), common names for Horizons objects ("Curiosity" not "Mars Science Laboratory", tidy "EscaPADE STAGE", "ExoMars16 TGO"), and spell out DISCOS shape codes ("Irr").
+- [x] **Favorites for far spacecraft** — Far catalogue rows have no favorite star.
+- [x] **Plain settings wording** — Drop "Cesium" from the Sun and Moon settings text.
+- [x] **Hide Earth coordinates off Earth** — The latitude/longitude readout in the map corner stays visible in the L1/L2 and deep-space views.
+- [x] **Phone layout fixes** — The 1× speed menu overlaps **Jump to time**; the details sheet covers a picked planet (only a sliver of Saturn shows); the 2D button disappears in deep-space views but stays disabled in the L1/L2 view. Fixed with the new phone bottom sheet (peek, half and full heights), folded catalogue filters, a compact timeline and a View menu for the map.
+- [ ] **Check Perseverance in RV** — The live RV filter listed only Curiosity, InSight, Opportunity and Spirit. Confirm Perseverance shows once the landing-sites work is live.
 
 ## Deferred
 

@@ -1,10 +1,13 @@
+import { LocalTime } from './LocalTime'
 import { useEffect, useState, type ReactNode } from 'react'
 import { LocateFixed, Orbit } from 'lucide-react'
 import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
+import { missionStatusText } from './far/missionStatus'
 import {
   distanceBetween, formatDistance, interpolateSeries, magnitude,
   type LagrangeClass, type LagrangeSpacecraft, type RotatingSeries,
 } from './lagrange'
+import { SignalDelaySection, formatSignalDelay, signalSeconds } from './SignalDelay'
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -14,7 +17,6 @@ type Detail = {
   discos_message: string | null
 }
 
-const formatUtc = (value: string) => `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))} UTC`
 const ageHours = (value: string, now: number) => Math.max(0, (now - Date.parse(value)) / 3_600_000)
 
 export type LagrangeLive = { distanceFromEarth: number; distanceFromL1: number | null; distanceFromL2: number | null; speed: number | null } | null
@@ -49,7 +51,7 @@ export function LagrangeHeader({ spacecraft, live, share }: { spacecraft: Lagran
     </div>
     <dl className="object-measurements">
       <div><dt>From Earth</dt><dd>{live ? formatDistance(live.distanceFromEarth) : '—'}</dd></div>
-      <div><dt>Speed</dt><dd>{live?.speed != null ? `${live.speed.toFixed(2)} km/s` : '—'}</dd></div>
+      <div><dt>Signal delay</dt><dd>{live ? formatSignalDelay(signalSeconds(live.distanceFromEarth)) : '—'}</dd></div>
       <div><dt>From {spacecraft.classification}</dt><dd>{pointDistance != null ? formatDistance(pointDistance) : '—'}</dd></div>
     </dl>
   </>
@@ -92,10 +94,11 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
         <div><small>From L2</small><strong>{live?.distanceFromL2 != null ? formatDistance(live.distanceFromL2) : '—'}</strong></div>
       </div>
     </div>
+    <SignalDelaySection name={spacecraft.name} seconds={live ? signalSeconds(live.distanceFromEarth) : null} time={time}/>
     <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
       message={detailError || detail?.discos_message ||
         (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}
-      note={<p className="lagrange-note">Active status: {metadata?.active == null ? 'unknown' : metadata.active ? 'active' : 'inactive'}. Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
+      note={<p className="lagrange-note">{missionStatusText(spacecraft.id, metadata?.active)} Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
     <MissionSummary url={`${API}/far/spacecraft/${spacecraft.id}/mission-summary`}/>
     <section aria-labelledby="lagrange-details-heading">
       <h2 id="lagrange-details-heading" className="section-label details-label">Calculated from Horizons</h2>
@@ -110,7 +113,7 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
       <h3><Orbit size={14}/> Sun–Earth rotating view</h3>
       <p>The camera turns with the line from the Sun to Earth, so L1 and L2 stay put and halo orbits appear as loops. The path is a JPL Horizons ephemeris, interpolated between hourly samples.</p>
       <p className="metadata-credit"><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ephemeris</a>
-        {fetchedAt && <> · fetched {formatUtc(fetchedAt)} · {ageHours(fetchedAt, now) < 1 ? 'under an hour old' : `${ageHours(fetchedAt, now).toFixed(0)} h old`}</>}</p>
+        {fetchedAt && <> · fetched <LocalTime value={fetchedAt}/> · {ageHours(fetchedAt, now) < 1 ? 'under an hour old' : `${ageHours(fetchedAt, now).toFixed(0)} h old`}</>}</p>
     </section>
   </>
 }

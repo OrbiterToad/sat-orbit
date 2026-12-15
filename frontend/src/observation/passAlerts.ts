@@ -1,0 +1,149 @@
+import { formatLocalWithUtc } from '../format'
+import { useSyncExternalStore } from 'react'
+
+/** A reminder for one pass of one satellite over one observer. */
+export type PassAlert = {
+  id: string
+  satelliteName: string
+  stationName: string
+  rise: string
+  peak: string
+  set: string | null
+  maxElevation: number
+  peakAzimuth: number
+  /** How many minutes before rise the reminder fires. */
+  leadMinutes: number
+}
+
+const storageKey = 'sat-orbit.pass-alerts'
+const leadKey = 'sat-orbit.pass-alert-lead'
+export const leadChoices = [2, 5, 10, 15, 30] as const
+
+export const alertId = (satelliteName: string, stationName: string, rise: string) => `${satelliteName}|${stationName}|${rise}`
+const fireAt = (alert: PassAlert) => Date.parse(alert.rise) - alert.leadMinutes * 60_000
+
+let alerts: PassAlert[] = load()
+/** Reminders that have fired and are still shown in the app. */
+let fired: PassAlert[] = []
+const timers = new Map<string, number>()
+const listeners = new Set<() => void>()
+let snapshot = { alerts, fired }
+
+function load(): PassAlert[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
+    if (!Array.isArray(saved)) return []
+    // Drop reminders for passes that have already set.
+    return (saved as PassAlert[]).filter((alert) => typeof alert?.id === 'string' && Date.parse(alert.set ?? alert.rise) > Date.now())
+  } catch {
+    return []
+  }
+}
+
+function emit() {
+  snapshot = { alerts, fired }
+  try { localStorage.setItem(storageKey, JSON.stringify(alerts)) } catch { /* storage full or blocked */ }
+  listeners.forEach((listener) => listener())
+}
+
+function notify(alert: PassAlert) {
+  fired = [...fired.filter((item) => item.id !== alert.id), alert]
+  alerts = alerts.filter((item) => item.id !== alert.id)
+  timers.delete(alert.id)
+  emit()
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+  const minutes = Math.max(0, Math.round((Date.parse(alert.rise) - Date.now()) / 60_000))
+  try {
+    new Notification(`${alert.satelliteName} rises ${minutes ? `in ${minutes} min` : 'now'}`, {
+      body: `Over ${alert.stationName} · peak ${alert.maxElevation.toFixed(0)}° at azimuth ${alert.peakAzimuth.toFixed(0)}°`,
+      tag: alert.id,
+    })
+  } catch {
+    // Some mobile browsers only show notifications from a service worker; the in-app reminder still shows.
+  }
+}
+
+function schedule(alert: PassAlert) {
+  window.clearTimeout(timers.get(alert.id))
+  const delay = fireAt(alert) - Date.now()
+  // setTimeout overflows past ~24.8 days; passes are predicted 24 hours ahead, so this is a guard only.
+  if (delay > 2 ** 31 - 1) return
+  timers.set(alert.id, window.setTimeout(() => notify(alert), Math.max(0, delay)))
+}
+
+alerts.forEach(schedule)
+
+export function addPassAlert(alert: PassAlert) {
+  alerts = [...alerts.filter((item) => item.id !== alert.id), alert]
+  schedule(alert)
+  emit()
+}
+
+export function removePassAlert(id: string) {
+  window.clearTimeout(timers.get(id))
+  timers.delete(id)
+  alerts = alerts.filter((item) => item.id !== id)
+  emit()
+}
+
+export function dismissFiredAlert(id: string) {
+  fired = fired.filter((item) => item.id !== id)
+  emit()
+}
+
+export function loadLeadMinutes() {
+  const saved = Number(localStorage.getItem(leadKey))
+  return (leadChoices as readonly number[]).includes(saved) ? saved : 5
+}
+
+export function saveLeadMinutes(minutes: number) {
+  try { localStorage.setItem(leadKey, String(minutes)) } catch { /* ignore */ }
+}
+
+export function usePassAlerts() {
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }, () => snapshot)
+}
+
+/** Asks for notification permission if needed. Resolves to whether system notifications can be shown. */
+export async function requestNotifications() {
+  if (typeof Notification === 'undefined') return false
+  if (Notification.permission === 'default') {
+    try { await Notification.requestPermission() } catch { return false }
+  }
+  return Notification.permission === 'granted'
+}
+
+const icsTime = (value: string) => new Date(value).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const icsText = (value: string) => value.replace(/[\\;,]/g, (character) => `\\${character}`).replace(/\n/g, '\\n')
+
+/** Downloads a calendar event for the pass, with a reminder before it rises. */
+export function downloadPassCalendar(alert: PassAlert) {
+  const end = alert.set ?? new Date(Date.parse(alert.peak) + Math.max(60_000, Date.parse(alert.peak) - Date.parse(alert.rise))).toISOString()
+  const description = `Peak ${alert.maxElevation.toFixed(1)}° at ${formatLocalWithUtc(alert.peak, 'time-seconds')}, azimuth ${alert.peakAzimuth.toFixed(1)}°.\n${location.origin}${location.pathname}`
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//sat-orbit//Pass alerts//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${icsTime(alert.rise)}-${encodeURIComponent(alert.satelliteName)}-${encodeURIComponent(alert.stationName)}@sat-orbit`,
+    `DTSTAMP:${icsTime(new Date().toISOString())}`,
+    `DTSTART:${icsTime(alert.rise)}`,
+    `DTEND:${icsTime(end)}`,
+    `SUMMARY:${icsText(`${alert.satelliteName} pass over ${alert.stationName}`)}`,
+    `DESCRIPTION:${icsText(description)}`,
+    `LOCATION:${icsText(alert.stationName)}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(`${alert.satelliteName} rises soon`)}`, `TRIGGER:-PT${alert.leadMinutes}M`, 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR', '',
+  ]
+  // RFC 5545 folds lines longer than 75 octets; 60 characters keeps multi-byte names safe.
+  const folded = lines.map((line) => line.match(/.{1,60}/gu)?.join('\r\n ') ?? line)
+  const url = URL.createObjectURL(new Blob([folded.join('\r\n')], { type: 'text/calendar;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${alert.satelliteName}-pass-${icsTime(alert.rise)}.ics`.replace(/[^\w.-]+/g, '-')
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

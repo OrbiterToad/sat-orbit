@@ -4,19 +4,23 @@ Web-based satellite tracking and orbital visualisation. The application predicts
 
 ## Screenshots
 
-**LEO in 2D** — The ISS, its predicted path, and its ground track on the light basemap.
+**ISS on the 3D globe.** The dashed line shows the station’s past path, and the solid line shows where it’s headed.
 
-![The ISS marker and its low Earth orbit on a light 2D map](docs/leo-2d.jpg)
+![The International Space Station and its predicted orbit on the 3D globe against a star field](docs/iss-globe.jpg)
 
-**MEO in 3D** — GPS BIIR-5 and its predicted path fitted around the globe.
+**Where to look during a pass.** The sky chart shows where the ISS rises, peaks, and sets as seen from the Royal Observatory in Greenwich.
 
-![GPS BIIR-5 marked on its medium Earth orbit with Earth and the full path in view](docs/meo-3d.jpg)
+![An ISS pass prediction with rise, peak, and set times and a compass chart showing the path across the sky](docs/iss-pass-sky-chart.jpg)
+
+**James Webb at Sun–Earth L2.** The rotating view follows Webb’s path around the L2 point.
+
+![The James Webb Space Telescope and its trajectory around L2 in the Sun–Earth rotating view](docs/webb-l2.jpg)
 
 ## Current scope
 
 The catalogue combines CelesTrak’s Visual, GPS Operational and Active Geosynchronous groups with Molniya spacecraft from GEO Protected Zone Plus, plus the Weather, Earth Resources, GNSS, Space Stations and Science groups that back the mission collections. Visitors can browse by mission, filter by altitude class and by sun-synchronous or polar orbit, and hide rocket bodies and debris. Spacecraft at the Sun–Earth L1 and L2 points (Webb, Euclid, SOHO and others) are discovered from JPL Horizons; selecting one flies the camera out about 1.5 million km into a view that turns with the Sun–Earth line, alongside idealized halo orbits from a three-body simulation. Far-away spacecraft such as Voyager 1 and 2, New Horizons and the Mars orbiters appear in the same scene in a Sun-centred view, and planet orbits fade in as you zoom out from Earth. Five LEO spacecraft with fixed SatNOGS sample TLEs are available when live data is unavailable. FastAPI propagates selected TLEs with SGP4 and transforms TEME coordinates to Earth-fixed coordinates with Astropy. The React and CesiumJS frontend displays selected satellites, their predicted orbits and optional ground tracks. Country labels are on by default and can be turned off in Settings. Enable **Dark basemap** in Settings to switch styles. The app remembers this setting in the browser. The timeline supports pausing, playback speeds, stepping and scrubbing across a one-hour window.
 
-The 3D skybox uses six 2048 × 2048 textures reprojected from the 8K celestial map by Ernie Wright at [NASA’s Scientific Visualization Studio](https://science.nasa.gov/svs/deep-star-maps/).
+The 3D skybox uses six 2048 × 2048 textures reprojected from the 8K celestial map by Ernie Wright at [NASA’s Scientific Visualization Studio](https://science.nasa.gov/svs/deep-star-maps/). On desktop, a sharper set of six 4096 × 4096 faces cut from the 16K map of [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851) (credit: NASA/Goddard Space Flight Center Scientific Visualization Studio) loads in the background once the page is idle; phones and tablets keep the 2048 set.
 
 ## Run with Docker
 
@@ -62,12 +66,9 @@ For CARTO tiles, export `VITE_CARTO_API_KEY` in the frontend terminal before run
 | GET | `/api/satellites/{norad_id}/spacecraft-image` | NASA Image Library photo, when available |
 | GET | `/api/satellites/{norad_id}/position?at=<ISO-8601>` | Position, ground projection and TLE-derived orbital parameters |
 | GET | `/api/satellites/{norad_id}/orbit?minutes=100&step_seconds=60` | Predicted trajectory samples |
-| GET | `/api/groundstations` | Saved observer locations |
-| POST | `/api/groundstations` | Save an observer location |
-| DELETE | `/api/groundstations/{station_id}` | Delete a saved observer location |
-| GET | `/api/satellites/{norad_id}/passes?groundstation_id=1&hours=24` | Upcoming visibility windows for a saved station |
+| GET | `/api/satellites/{norad_id}/passes?latitude=47.37&longitude=8.54&hours=24` | Upcoming visibility windows for an observer location |
 
-Distances use kilometres, velocity uses kilometres per second, and timestamps are UTC. Satellite positions are predictions whose accuracy depends on TLE age and quality. Orbit samples include both spacecraft coordinates and projected surface coordinates for drawing the ground track. Ground stations are stored in SQLite under `./data` in Docker, so they survive a container restart. Pass predictions use a configurable minimum elevation angle and sample the requested period at one-minute intervals by default.
+Distances use kilometres, velocity uses kilometres per second, and timestamps are UTC. Satellite positions are predictions whose accuracy depends on TLE age and quality. Orbit samples include both spacecraft coordinates and projected surface coordinates for drawing the ground track. Saved ground stations stay in the visitor's browser (localStorage), so nobody else can see them and they survive backend redeploys; the backend only receives the coordinates with each pass request. Pass predictions use a configurable minimum elevation angle and sample the requested period at one-minute intervals by default.
 
 ## Repository layout
 

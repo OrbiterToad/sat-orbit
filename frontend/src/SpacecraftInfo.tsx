@@ -1,3 +1,5 @@
+import { formatNumber } from './format'
+import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
 import { Database } from 'lucide-react'
 
@@ -14,7 +16,6 @@ export type MetadataResponse = {
 }
 type MissionSummaryResponse = { summary: string | null; source_url: string | null }
 
-export const formatUtc = (value: string) => `${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))} UTC`
 
 export const formatDimensions = (dimensions: DiscosMetadata['dimensions_m'] | undefined) => {
   if (!dimensions) return 'Not supplied by ESA'
@@ -26,6 +27,28 @@ export const formatDimensions = (dimensions: DiscosMetadata['dimensions_m'] | un
     dimensions.span != null ? `Span ${dimensions.span} m` : null,
   ].filter(Boolean)
   return parts.length ? parts.join(' · ') : 'Not supplied by ESA'
+}
+
+// ESA DISCOS writes shapes in short codes, such as "Hex Cyl + 2 Pan" or "Irr".
+const SHAPE_WORDS: Record<string, [string, string]> = {
+  irr: ['irregular', 'irregular'], cyl: ['cylinder', 'cylinders'], hex: ['hexagonal', 'hexagonal'], oct: ['octagonal', 'octagonal'],
+  pan: ['panel', 'panels'], ant: ['antenna', 'antennas'], rod: ['rod', 'rods'], dish: ['dish', 'dishes'], arm: ['arm', 'arms'],
+  wheel: ['wheel', 'wheels'], box: ['box', 'boxes'], sphere: ['sphere', 'spheres'], cone: ['cone', 'cones'], poly: ['polyhedron', 'polyhedra'],
+  trunc: ['truncated', 'truncated'], para: ['paraboloid', 'paraboloids'], sail: ['sail', 'sails'],
+}
+const shapePart = (part: string) => {
+  const words = part.trim().split(/\s+/)
+  const count = /^\d+$/.test(words[0]) ? Number(words.shift()) : null
+  const text = words.map((word) => SHAPE_WORDS[word.toLowerCase()]?.[count && count > 1 ? 1 : 0] ?? word).join(' ')
+  return count != null ? `${count} ${text}` : text
+}
+export function formatShape(shape: string) {
+  const [body, ...attachments] = shape.split('+').map(shapePart).filter(Boolean)
+  if (!body) return shape
+  const lead = body.charAt(0).toUpperCase() + body.slice(1)
+  if (!attachments.length) return lead
+  const rest = attachments.length > 1 ? `${attachments.slice(0, -1).join(', ')} and ${attachments[attachments.length - 1]}` : attachments[0]
+  return `${lead} with ${rest}`
 }
 
 export function StatusMessage({ message, className, error = false }: { message?: string; className?: string; error?: boolean }) {
@@ -44,13 +67,13 @@ export function DiscosCard({ entry, message, error = false, note }: {
       <div className="metadata-grid">
         <div><small>Mission</small><b>{metadata.mission || unavailable}</b></div>
         <div><small>Object type</small><b>{metadata.object_class || unavailable}</b></div>
-        <div><small>Mass</small><b>{metadata.mass_kg != null ? `${metadata.mass_kg.toLocaleString()} kg` : unavailable}</b></div>
-        <div><small>Shape</small><b>{metadata.shape || unavailable}</b></div>
+        <div><small>Mass</small><b>{metadata.mass_kg != null ? `${formatNumber(metadata.mass_kg)} kg` : unavailable}</b></div>
+        <div><small>Shape</small><b title={metadata.shape ?? undefined}>{metadata.shape ? formatShape(metadata.shape) : unavailable}</b></div>
         <div className="metadata-wide"><small>Dimensions</small><b>{formatDimensions(metadata.dimensions_m)}</b></div>
         {metadata.launch_epoch && <div><small>Launch</small><b>{new Date(metadata.launch_epoch).toISOString().slice(0, 10)}</b></div>}
         {metadata.operators.length > 0 && <div className="metadata-wide"><small>Operator</small><b>{metadata.operators.join(' · ')}</b></div>}
       </div>
-      <div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {entry.cache_stale ? 'cached · last successful refresh ' : 'updated '}{formatUtc(entry.fetched_at)}</div>
+      <div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {entry.cache_stale ? 'cached · last successful refresh ' : 'updated '}<LocalTime value={entry.fetched_at}/></div>
     </> : <StatusMessage message={message} error={error}/>}
     {note}
   </section>

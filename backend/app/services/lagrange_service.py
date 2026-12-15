@@ -91,7 +91,8 @@ async def discover(progress: dict | None = None) -> dict:
     """Build the registry: every Horizons spacecraft, classified by its current position."""
     now = _utc_now().replace(second=0, microsecond=0)
     bodies = await horizons_service.list_spacecraft()
-    from app.services.deep_space_service import classify_planet_orbiter, planet_states_geocentric
+    from app.services.deep_space_service import planet_distance, planet_states_geocentric
+    from app.services.surface_craft import near_surface
 
     points = {
         name: np.array((await horizons_service.get_state(body_id, now))["r"]) for name, body_id in POINT_IDS.items()
@@ -112,8 +113,14 @@ async def discover(progress: dict | None = None) -> dict:
             state = await horizons_service.get_state(body.id, now)
             position = np.array(state["r"])
             classification, distance = classify(position, points["L1"], points["L2"])
-            if classification == "deep-space":
-                classification = classify_planet_orbiter(position, planets) or classification
+            # Lunar orbiters sit inside the near-Earth range, so the Moon is checked for those too.
+            if classification in ("deep-space", "earth-moon"):
+                found = planet_distance(position, planets)
+                if found:
+                    classification = f"planet-orbiter:{found[0]}"
+                    # Safety net for rovers and landers missing from surface_craft's known list.
+                    if near_surface(found[0], found[1]):
+                        entry["surface"] = "lander"
             entry.update(
                 classification=classification,
                 reference_distance_km=round(distance, 1),

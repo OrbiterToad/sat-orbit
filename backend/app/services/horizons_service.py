@@ -247,15 +247,49 @@ def _from_bundle(bundle: dict, key: str, start: datetime, stop: datetime) -> dic
     if not (_parse_time(series["start"]) <= start and stop <= _parse_time(series["stop"])):
         return None
     # Sample timestamps are parsed once per series, then windows are cut with a binary search.
-    stamps = series.get("_stamps")
-    if stamps is None:
-        stamps = series["_stamps"] = [_parse_time(row[0]).timestamp() for row in series["samples"]]
+    stamps = _series_stamps(series)
     low = bisect.bisect_left(stamps, start.timestamp())
     high = bisect.bisect_right(stamps, stop.timestamp())
     samples = [{"t": row[0], "r": row[1:4], "v": row[4:7]} for row in series["samples"][low:high]]
     if not samples:
         return None
     return {"fetched_at": bundle["generated_at"], "cache_stale": False, "precomputed": True, "samples": samples}
+
+
+def _series_stamps(series: dict) -> list[float]:
+    stamps = series.get("_stamps")
+    if stamps is None:
+        stamps = series["_stamps"] = [_parse_time(row[0]).timestamp() for row in series["samples"]]
+    return stamps
+
+
+async def precomputed_position(
+    command: str | int, at: datetime, center: str, ref_plane: str, step: str, hermite: bool = False,
+) -> list[float] | None:
+    """Position (km) at `at`, interpolated from the precomputed bundle (linear, or cubic Hermite); None when it is not covered.
+
+    Never calls Horizons, so it is cheap enough to run for every spacecraft in a list.
+    """
+    bundle = await _precomputed_bundle()
+    series = bundle and bundle.get("series", {}).get(series_key(command, center, ref_plane, step))
+    if not series or not series["samples"]:
+        return None
+    stamps = _series_stamps(series)
+    moment = at.timestamp()
+    if not stamps[0] <= moment <= stamps[-1]:
+        return None
+    high = min(bisect.bisect_left(stamps, moment), len(stamps) - 1)
+    low = max(high - 1, 0)
+    before, after = series["samples"][low], series["samples"][high]
+    span = stamps[high] - stamps[low]
+    if not span:
+        return list(before[1:4])
+    t = (moment - stamps[low]) / span
+    if not hermite:
+        return [before[axis] + (after[axis] - before[axis]) * t for axis in (1, 2, 3)]
+    # Cubic Hermite with the sampled velocities, the same curve the frontend's interpolateHelio draws.
+    h00, h10, h01, h11 = 2 * t**3 - 3 * t**2 + 1, t**3 - 2 * t**2 + t, -2 * t**3 + 3 * t**2, t**3 - t**2
+    return [h00 * before[axis] + h10 * span * before[axis + 3] + h01 * after[axis] + h11 * span * after[axis + 3] for axis in (1, 2, 3)]
 
 
 async def warm_up() -> None:

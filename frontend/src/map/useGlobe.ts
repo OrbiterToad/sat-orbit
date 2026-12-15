@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArcGisMapServerImageryProvider, buildModuleUrl, Cartesian2, Cartesian3, Color, Credit, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, SkyBox, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { ArcGisMapServerImageryProvider, buildModuleUrl, Cartesian2, Cartesian3, Color, Credit, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { API } from '../api'
 import { FarCamera, LagrangeScene, preloadEarthOrientation } from '../lagrange'
 import { DeepSpaceScene } from '../deepSpace'
+import { installStarSkyBox } from './starSkyBox'
+import { StarLabels } from './starLabels'
 import type { DisplaySettings } from '../settings/useDisplaySettings'
 
 async function loadCartoKey() {
@@ -36,8 +38,10 @@ type GlobeOptions = {
   settings: DisplaySettings
   use2D: boolean
   reducedMotion: boolean
-  /** A left click on the globe canvas. */
+  /** A left click on the globe canvas that didn't land on a named star. */
   onClick: (viewer: Viewer, position: Cartesian2) => void
+  /** While true (picking an observer location), clicks never open star details. */
+  isPickingLocation: () => boolean
   /** The globe failed to start or stopped rendering. */
   onFailure: () => void
 }
@@ -46,10 +50,12 @@ type GlobeOptions = {
  * Creates the Cesium viewer with its basemaps, imagery layers and the far-space scenes,
  * keeps the display settings applied, and tracks globe and map imagery failures.
  */
-export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }: GlobeOptions) {
-  const { showStars, showSun, showMoon, showCountryLabels, darkBasemap, showSatelliteImagery } = settings
-  const handlers = useRef({ onClick, onFailure })
-  handlers.current = { onClick, onFailure }
+export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLocation, onFailure }: GlobeOptions) {
+  const { showStars, showStarNames, showSun, showMoon, showCountryLabels, darkBasemap, showSatelliteImagery } = settings
+  const handlers = useRef({ onClick, isPickingLocation, onFailure })
+  handlers.current = { onClick, isPickingLocation, onFailure }
+  /** Index into REFERENCE_STARS of the star whose details are open. */
+  const [selectedStar, setSelectedStar] = useState<number | null>(null)
   const globeEl = useRef<HTMLDivElement>(null)
   const retryGlobeButton = useRef<HTMLButtonElement>(null)
   const restoreGlobeFocus = useRef(false)
@@ -61,6 +67,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
   const farCameraRef = useRef<FarCamera | null>(null)
   const lagrangeSceneRef = useRef<LagrangeScene | null>(null)
   const deepSceneRef = useRef<DeepSpaceScene | null>(null)
+  const starLabelsRef = useRef<StarLabels | null>(null)
   const [countryLabelsError, setCountryLabelsError] = useState('')
   const [countryLabelsReady, setCountryLabelsReady] = useState(false)
   const [globeAttempt, setGlobeAttempt] = useState(0)
@@ -124,14 +131,8 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
     viewer.scene.globe.baseColor = Color.fromCssColorString('#111b29')
     viewer.scene.globe.showGroundAtmosphere = false
     viewer.scene.globe.enableLighting = true
-    viewer.scene.skyBox = new SkyBox({ sources: {
-      positiveX: new URL('../assets/skybox/px.webp', import.meta.url).href,
-      negativeX: new URL('../assets/skybox/mx.webp', import.meta.url).href,
-      positiveY: new URL('../assets/skybox/py.webp', import.meta.url).href,
-      negativeY: new URL('../assets/skybox/my.webp', import.meta.url).href,
-      positiveZ: new URL('../assets/skybox/pz.webp', import.meta.url).href,
-      negativeZ: new URL('../assets/skybox/mz.webp', import.meta.url).href,
-    } })
+    const removeStarSkyBox = installStarSkyBox(viewer.scene)
+    starLabelsRef.current = new StarLabels(viewer.scene)
     viewer.scene.sun = new Sun()
     viewer.scene.moon = new Moon()
     viewer.camera.setView({ destination: homeView() })
@@ -144,6 +145,11 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
     if (use2D) viewer.scene.morphTo2D(0)
     const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
     clickHandler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
+      const star = handlers.current.isPickingLocation() ? null : starLabelsRef.current?.starAt(event.position) ?? null
+      if (star !== null) {
+        setSelectedStar(star)
+        return
+      }
       handlers.current.onClick(viewer, event.position)
     }, ScreenSpaceEventType.LEFT_CLICK)
     viewerRef.current = viewer
@@ -191,6 +197,9 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
       canvas.removeEventListener('webglcontextlost', onContextLost)
       for (const remove of removeErrorListeners) remove()
       clickHandler.destroy()
+      removeStarSkyBox()
+      starLabelsRef.current?.destroy()
+      starLabelsRef.current = null
       lagrangeSceneRef.current?.destroy()
       lagrangeSceneRef.current = null
       deepSceneRef.current?.destroy()
@@ -210,10 +219,19 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
     const scene = viewerRef.current?.scene
     if (!scene) return
     if (scene.skyBox) scene.skyBox.show = showStars
+    if (starLabelsRef.current) starLabelsRef.current.show = showStars && showStarNames
+    if (!showStars || !showStarNames) setSelectedStar(null)
     if (scene.sun) scene.sun.show = showSun
     if (scene.moon) scene.moon.show = showMoon
     scene.requestRender()
-  }, [showStars, showSun, showMoon, globeAttempt])
+  }, [showStars, showStarNames, showSun, showMoon, globeAttempt])
+
+  useEffect(() => {
+    if (starLabelsRef.current) starLabelsRef.current.highlight = selectedStar
+  }, [selectedStar, globeAttempt])
+
+  // Star rings only show in 3D.
+  useEffect(() => { if (use2D) setSelectedStar(null) }, [use2D])
 
   useEffect(() => {
     if (!restoreGlobeFocus.current) return
@@ -286,7 +304,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, onFailure }:
   const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
   return {
     globeEl, retryGlobeButton, viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef,
-    globeAttempt, globeReady, globeError, retryGlobe,
+    globeAttempt, globeReady, globeError, retryGlobe, selectedStar, setSelectedStar,
     imageryError, imageryReady, tilesLoading, countryLabelsError, countryLabelsReady,
     mapError: imageryProblem || (showCountryLabels ? countryLabelsError : ''),
     mapLoading: !imageryProblem && (tilesLoading || (showSatelliteImagery ? !imageryReady : !basemapReady)),

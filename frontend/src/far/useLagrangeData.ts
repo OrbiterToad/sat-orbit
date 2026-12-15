@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { API } from '../api'
+import { withFriendlyNames } from './farNames'
 import {
   isLagrangeTarget, toSeries,
   type FarTarget, type HaloOrbit, type LagrangeClass, type LagrangeList, type LagrangePoints, type LagrangeTrajectory, type RotatingSeries,
@@ -24,7 +25,7 @@ export function useLagrangeData(serverEpoch: number, farTarget: FarTarget | null
         if (!response.ok) throw new Error(`Lagrange list returned ${response.status}`)
         const data = await response.json() as LagrangeList
         if (!alive) return
-        setLagrangeList(data)
+        setLagrangeList({ ...data, spacecraft: withFriendlyNames(data.spacecraft) })
         setLagrangeListError('')
         if (data.status !== 'ready') timer = window.setTimeout(load, 20_000)
       } catch {
@@ -70,19 +71,14 @@ export function useLagrangeData(serverEpoch: number, farTarget: FarTarget | null
         const ids = farTarget.kind === 'spacecraft' ? [farTarget.id] : []
         for (const id of ids) {
           if (lagrangeTrajectories.get(id)?.window === windowKey) continue
-          try {
-            const trajectory = await getJson<LagrangeTrajectory>(`${API}/lagrange/spacecraft/${id}/trajectory?at=${at}`)
-            if (signal.aborted) return
-            setLagrangeTrajectories((current) => new Map(current).set(id, {
-              series: toSeries(trajectory.times, trajectory.rotating_km),
-              speeds: toSeries(trajectory.times, trajectory.speed_km_s.map((value) => [value])),
-              fetchedAt: trajectory.fetched_at,
-              window: windowKey,
-            }))
-          } catch (error) {
-            if (signal.aborted) return
-            if (error instanceof Error && error.message === '503') throw error
-          }
+          const trajectory = await getJson<LagrangeTrajectory>(`${API}/lagrange/spacecraft/${id}/trajectory?at=${at}`)
+          if (signal.aborted) return
+          setLagrangeTrajectories((current) => new Map(current).set(id, {
+            series: toSeries(trajectory.times, trajectory.rotating_km),
+            speeds: toSeries(trajectory.times, trajectory.speed_km_s.map((value) => [value])),
+            fetchedAt: trajectory.fetched_at,
+            window: windowKey,
+          }))
         }
       } catch {
         if (!signal.aborted) setLagrangeDataError('JPL Horizons data is temporarily unavailable.')

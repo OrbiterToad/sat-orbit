@@ -1,3 +1,4 @@
+import { formatNumber } from '../format'
 import { LocateFixed } from 'lucide-react'
 import { API } from '../api'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from '../lagrange'
@@ -10,6 +11,7 @@ import type { LagrangeData } from '../far/useLagrangeData'
 import type { DeepSpaceData } from '../far/useDeepSpaceData'
 import type { DiscosMetadata } from '../data/useDiscosMetadata'
 import type { SelectedSatellite } from './DetailsPanel'
+import { SurfaceSiteDetails } from './SurfaceSites'
 
 function formatSolarTime(hours: number) {
   const minutes = Math.round(hours * 60) % 1440
@@ -33,14 +35,14 @@ export function ObjectTab(props: {
   const backToEarth = <button className="filter back-to-earth" onClick={() => onFarTarget(null)}>Back to {selection.selectedSatellite ? satelliteDisplayName(selection.selectedSatellite) : 'Earth'}</button>
 
   if (isDeepTarget(farTarget)) {
-    const { deepSpacecraft, deepLiveValues, deepTrajectory, deepMessage } = far
+    const { deepSpacecraft, deepLiveValues, deepTrajectory, deepMessage, surfaceSite } = far
     return <>
-      {deepSpacecraft ? <DeepSpaceDetails key={deepSpacecraft.id} spacecraft={deepSpacecraft} live={deepLiveValues} time={simulationTime}
+      {surfaceSite ? <SurfaceSiteDetails site={surfaceSite}/> : deepSpacecraft ? <DeepSpaceDetails key={deepSpacecraft.id} spacecraft={deepSpacecraft} live={deepLiveValues} time={simulationTime}
         windowAt={new Date((deep.deepBlock + 0.5) * 120 * 86_400_000).toISOString()}
         fetchedAt={deepTrajectory?.fetchedAt ?? null} message={deepMessage}/> : <>
         <section className="about-card">
           <h3>Sun-centred view</h3>
-          <p>Planets and far-away spacecraft are drawn at their real positions from JPL Horizons, around the Sun. Markers keep a fixed size on screen; the planets and spacecraft themselves would be far too small to see.</p>
+          <p>Planets and far-away spacecraft are drawn at their real positions from JPL Horizons, around the Sun. Planets are true-size 3D globes, lit by the Sun and turning at their real rate. From far away they would be too small to see, so each shows as a dot until you fly close; use Go to planet to visit one.</p>
           <p>Voyager 1 is more than 170 times farther from the Sun than Earth is. Its signals take about a day to reach us.</p>
         </section>
         <StatusMessage message={deep.deepDataError}/>
@@ -111,8 +113,8 @@ function SatelliteObjectPanel({ selection, positionError, discos, serverEpoch }:
       <dl className="metric-grid">
         <div className="metric"><dt>Inclination</dt><dd>{orbitalParameters ? `${orbitalParameters.inclination_deg.toFixed(2)}°` : '—'}</dd><dd>Orbit tilt relative to Earth’s equator.</dd></div>
         <div className="metric"><dt>Eccentricity</dt><dd>{orbitalParameters?.eccentricity?.toFixed(4) ?? '—'}</dd><dd>How elongated the orbit is. A circle has a value of 0.</dd></div>
-        <div className="metric"><dt>Apogee</dt><dd>{orbitalParameters ? `${orbitalParameters.apogee_altitude_km.toFixed(0)} km` : '—'}</dd><dd>Estimated altitude at the farthest point.</dd></div>
-        <div className="metric"><dt>Perigee</dt><dd>{orbitalParameters ? `${orbitalParameters.perigee_altitude_km.toFixed(0)} km` : '—'}</dd><dd>Estimated altitude at the closest point.</dd></div>
+        <div className="metric"><dt>Apogee</dt><dd>{orbitalParameters ? `${formatNumber(orbitalParameters.apogee_altitude_km)} km` : '—'}</dd><dd>Estimated altitude at the farthest point.</dd></div>
+        <div className="metric"><dt>Perigee</dt><dd>{orbitalParameters ? `${formatNumber(orbitalParameters.perigee_altitude_km)} km` : '—'}</dd><dd>Estimated altitude at the closest point.</dd></div>
         <div className="metric"><dt>Node drift</dt><dd>{orbitalParameters?.nodal_precession_deg_per_day != null ? `${orbitalParameters.nodal_precession_deg_per_day >= 0 ? '+' : ''}${orbitalParameters.nodal_precession_deg_per_day.toFixed(3)}°/day` : '—'}</dd><dd>How fast Earth’s bulge turns the orbit plane. The Sun moves +0.986°/day.</dd></div>
         {orbitalParameters?.ltan_hours != null && <div className="metric"><dt>Node local time</dt><dd>{formatSolarTime(orbitalParameters.ltan_hours)} / {formatSolarTime((orbitalParameters.ltan_hours + 12) % 24)}</dd><dd>Local solar time at the northbound / southbound equator crossing, at TLE epoch.</dd></div>}
       </dl>
