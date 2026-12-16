@@ -45,6 +45,8 @@ _RULES: list[tuple[re.Pattern[str], int, int, int]] = [
     (re.compile(r"^/api/deep-space/moons$"), DAY, 5 * MINUTE, DAY),
     # Feature usage totals for the About tab.
     (re.compile(r"^/api/usage$"), 5 * MINUTE, 5 * MINUTE, HOUR),
+    # Data health for the About tab: short, so a failure shows up quickly.
+    (re.compile(r"^/api/status/sources$"), MINUTE, MINUTE, 0),
 ]
 
 _NO_STORE = {"/api/health", "/api/map/config"}

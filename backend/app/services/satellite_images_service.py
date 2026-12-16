@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 import httpx
 
+from app.services import source_health
 from app.services.cache_store import read_cache, write_cache
 from app.services.gibs_service import get_gibs_imagery
 
@@ -127,9 +128,12 @@ async def _load_cached(key: tuple[int, str, str, str], fetch) -> dict:
             _cache[key] = cached
             if now - cached[0] < CACHE_TTL:
                 return cached[1]
+        health_key = "nasa_images" if category == "nasa-photos" else "commons"
         try:
             result = await fetch()
-        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            source_health.ok(health_key)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            source_health.failed(health_key, source_health.describe(exc))
             if cached:
                 return cached[1]
             raise

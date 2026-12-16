@@ -20,6 +20,8 @@ from pathlib import Path
 
 import httpx
 
+from app.services import source_health
+
 log = logging.getLogger(__name__)
 
 # The only names the backend accepts. Keep in sync with frontend/src/usage/usageCounts.ts.
@@ -68,6 +70,7 @@ class UsageCounts:
     def __init__(self) -> None:
         self.days: dict[str, dict[str, int]] = {}
         self.since: str | None = None
+        self.saved_at: str | None = None  # when the counts last reached the GitHub data branch
         self.dirty_disk = False
         self.dirty_remote = False
         self.last_disk_save = 0.0
@@ -116,7 +119,7 @@ class UsageCounts:
 
     # --- storage ------------------------------------------------------------
     def to_json(self) -> dict:
-        return {"since": self.since, "days": dict(sorted(self.days.items()))}
+        return {"since": self.since, "saved_at": self.saved_at, "days": dict(sorted(self.days.items()))}
 
     def merge(self, saved: dict) -> None:
         """Fold saved counts in, keeping the larger total for each day and feature."""
@@ -130,6 +133,9 @@ class UsageCounts:
             for event, count in counts.items():
                 if event in EVENTS and isinstance(count, int) and count > bucket.get(event, 0):
                     bucket[event] = count
+        saved_at = saved.get("saved_at")
+        if isinstance(saved_at, str) and (self.saved_at is None or saved_at > self.saved_at):
+            self.saved_at = saved_at
         since = saved.get("since")
         if isinstance(since, str) and (self.since is None or since < self.since):
             self.since = since
@@ -154,6 +160,10 @@ class UsageCounts:
 
 counts = UsageCounts()
 _lock = asyncio.Lock()
+
+
+def token_configured() -> bool:
+    return bool(_token())
 
 
 def _token() -> str:
@@ -197,6 +207,7 @@ async def _ensure_branch(client: httpx.AsyncClient) -> None:
 
 
 async def _push_remote(client: httpx.AsyncClient) -> None:
+    counts.saved_at = datetime.now(timezone.utc).isoformat()
     payload = {
         "message": "Update usage counts",
         "content": base64.b64encode((json.dumps(counts.to_json(), indent=1) + "\n").encode("utf-8")).decode("ascii"),
@@ -237,7 +248,7 @@ async def load() -> None:
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             log.warning("Could not load usage counts from GitHub: %s", exc)
     pending = counts.days
-    counts.days, counts.since = base.days, base.since
+    counts.days, counts.since, counts.saved_at = base.days, base.since, base.saved_at
     for day, bucket in pending.items():
         target = counts.days.setdefault(day, {})
         for event, count in bucket.items():
@@ -259,8 +270,10 @@ async def save_to_github() -> None:
                     if saved:
                         counts.merge(saved)
                 await _push_remote(client)
+            source_health.ok("usage_save")
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             log.warning("Could not save usage counts to GitHub: %s", exc)
+            source_health.failed("usage_save", source_health.describe(exc))
 
 
 async def run_periodic_saves() -> None:
