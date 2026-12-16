@@ -41,6 +41,8 @@ _RULES: list[tuple[re.Pattern[str], int, int, int]] = [
     # Far-spacecraft details, trajectories, flybys; Lagrange points and planet positions.
     (re.compile(r"^/api/(lagrange|deep-space)/spacecraft/\d+(/[a-z-]+)?$"), HOUR, 2 * MINUTE, HOUR),
     (re.compile(r"^/api/(lagrange/points|deep-space/planets)$"), HOUR, 5 * MINUTE, HOUR),
+    # Feature usage totals for the About tab.
+    (re.compile(r"^/api/usage$"), 5 * MINUTE, 5 * MINUTE, HOUR),
 ]
 
 _NO_STORE = {"/api/health", "/api/map/config"}
