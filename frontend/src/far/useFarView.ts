@@ -4,8 +4,7 @@ import { isDeepTarget, isLagrangeTarget, rotatingToFixed, type FarTarget, type R
 import { presetRanges, type HelioSeries } from '../deepSpace'
 import { planetName, planetViewRange, PLANET_BODIES } from './planetBodies'
 import { siteById } from './surfaceSites'
-import { lagrangeLive } from '../LagrangeDetails'
-import { deepLive } from '../DeepSpaceDetails'
+import { deepLive, lagrangeLive } from './farLive'
 import type { Globe } from '../map/useGlobe'
 import type { LagrangeData } from './useLagrangeData'
 import type { DeepSpaceData } from './useDeepSpaceData'
@@ -43,7 +42,7 @@ export function useFarView(options: FarViewOptions) {
   } = options
   const showMoonRef = useRef(showMoon)
   showMoonRef.current = showMoon
-  const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady } = globe
+  const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady, farScenesReady, loadFarScenes } = globe
   const { lagrangeList, lagrangeTrajectories, lagrangePoints, halos } = lagrange
   const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, deepLocalPending } = deep
   const frameKindRef = useRef<'rotating' | 'inertial'>('rotating')
@@ -51,6 +50,18 @@ export function useFarView(options: FarViewOptions) {
   const [autoInertial, setAutoInertial] = useState(false)
   const startedFlight = useRef('')
   const previousFarTarget = useRef<FarTarget | null>(null)
+
+  // The far scenes load on first use: when a far target is picked (or comes from a shared link)…
+  useEffect(() => { if (farTarget) loadFarScenes() }, [farTarget, loadFarScenes])
+
+  // …or when zooming far enough out that the Sun-centred view will take over.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer || farScenesReady) return
+    return viewer.scene.preRender.addEventListener(() => {
+      if (Cartesian3.magnitude(viewer.camera.positionWC) > 1e9) loadFarScenes()
+    })
+  }, [globeAttempt, globeReady, farScenesReady, viewerRef, loadFarScenes])
 
   useEffect(() => {
     lagrangeSceneRef.current?.setData({
@@ -62,7 +73,7 @@ export function useFarView(options: FarViewOptions) {
       showHalos,
       others: lagrangeOthers,
     })
-  }, [lagrangeList, lagrangeTrajectories, lagrangePoints, halos, farTarget, showHalos, lagrangeOthers, globeAttempt, globeReady, lagrangeSceneRef])
+  }, [lagrangeList, lagrangeTrajectories, lagrangePoints, halos, farTarget, showHalos, lagrangeOthers, globeAttempt, globeReady, farScenesReady, lagrangeSceneRef])
 
   useEffect(() => {
     deepSceneRef.current?.setData({
@@ -75,7 +86,7 @@ export function useFarView(options: FarViewOptions) {
       showPlanetOrbits,
       others: deepOthers,
     })
-  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, showPlanetOrbits, deepOthers, globeAttempt, globeReady, deepSceneRef])
+  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, showPlanetOrbits, deepOthers, globeAttempt, globeReady, farScenesReady, deepSceneRef])
 
   // One loop drives both far scenes and the far camera, and switches to the Sun-centred frame when zooming far out.
   useEffect(() => {
@@ -131,7 +142,7 @@ export function useFarView(options: FarViewOptions) {
     })
     // Scene refs are rebuilt with the globe, which globeAttempt and globeReady track.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentAnimationTimestamp, globeAttempt, globeReady])
+  }, [currentAnimationTimestamp, globeAttempt, globeReady, farScenesReady])
 
   useEffect(() => {
     const viewer = viewerRef.current
@@ -195,7 +206,7 @@ export function useFarView(options: FarViewOptions) {
     fly()
     // Scene refs are rebuilt with the globe, which globeReady tracks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [farTarget, farFlight, reducedMotion, currentAnimationTimestamp, globeAttempt, globeReady, lagrangePoints, lagrangeTrajectories, deepPlanets, deepTrajectories, deepLocalPending])
+  }, [farTarget, farFlight, reducedMotion, currentAnimationTimestamp, globeAttempt, globeReady, farScenesReady, lagrangePoints, lagrangeTrajectories, deepPlanets, deepTrajectories, deepLocalPending])
 
   /** Leaves the far view and flies back to Earth. */
   const goHome = () => {
