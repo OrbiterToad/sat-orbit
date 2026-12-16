@@ -124,6 +124,41 @@ def orbit_at(tle, start: datetime, minutes: int, step_seconds: int) -> list[dict
     )
     return [{**metadata, **_position_sample(*sample)} for sample in samples]
 
+def catalogue_positions(tles, times: list[datetime]) -> dict:
+    """Earth-fixed positions of many satellites at a few moments, for drawing the catalogue as dots.
+
+    Returns the ids that propagated cleanly at every moment and, per moment, their positions as one flat
+    [x0, y0, z0, x1, ...] list in km (0.1 km precision keeps the payload small).
+    """
+    from sgp4.api import SatrecArray
+
+    times = [(at.replace(tzinfo=timezone.utc) if at.tzinfo is None else at.astimezone(timezone.utc)) for at in times]
+    satellites, ids = [], []
+    for tle in tles:
+        try:
+            satellites.append(Satrec.twoline2rv(tle.line1, tle.line2))
+            ids.append(tle.norad_id)
+        except (ValueError, IndexError):
+            continue
+    if not satellites:
+        return {"times": [at.isoformat().replace("+00:00", "Z") for at in times], "ids": [], "ecef_km": [[] for _ in times]}
+    julian_dates = [jday(at.year, at.month, at.day, at.hour, at.minute, at.second + at.microsecond / 1e6) for at in times]
+    days, fractions = np.asarray(julian_dates).T.copy()
+    errors, positions, _ = SatrecArray(satellites).sgp4(days, fractions)  # shapes (sats, times[, 3])
+    ok = ~errors.any(axis=1) & np.isfinite(positions).all(axis=(1, 2))
+    positions = positions[ok]
+    kept_ids = [norad for norad, keep in zip(ids, ok) if keep]
+    obstimes = Time(times)
+    # Broadcast every satellite against every moment: (sats, times).
+    teme = TEME(CartesianRepresentation(np.moveaxis(positions, 2, 0) * u.km), obstime=obstimes[np.newaxis, :])
+    ecef = teme.transform_to(ITRS(obstime=obstimes[np.newaxis, :])).cartesian.xyz.to_value(u.km)  # (3, sats, times)
+    return {
+        "times": [at.isoformat().replace("+00:00", "Z") for at in times],
+        "ids": kept_ids,
+        "ecef_km": [np.round(ecef[:, :, index].T.reshape(-1), 1).tolist() for index in range(len(times))],
+    }
+
+
 MAX_SKY_PATH_POINTS = 90
 
 def _look_angles(tle, station: dict, times) -> tuple[np.ndarray, np.ndarray]:

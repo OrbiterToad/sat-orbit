@@ -25,6 +25,7 @@ const defaults = {
   use2D: false,
   showHalos: true,
   showPlanetOrbits: true,
+  showCatalogueDots: true,
 }
 
 type Preferences = typeof defaults

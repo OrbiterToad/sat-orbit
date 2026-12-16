@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from os import getenv
 from typing import Literal
 
@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.services.tle_service import get_catalog_with_freshness, get_tle, group_membership
 from app.services.orbit_classification import mission_collections, recently_launched
-from app.services.orbital_engine import position_at, orbit_at, orbital_parameters, orbit_summary
+from app.services.orbital_engine import catalogue_positions, position_at, orbit_at, orbital_parameters, orbit_summary
 from app.services.orbital_engine import passes_for_station
 from app.services.discos_service import get_discos_metadata
 from app.services.gibs_service import get_gibs_imagery
@@ -77,6 +77,24 @@ async def satellites(
         }
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(503, "Satellite catalogue is temporarily unavailable.") from exc
+
+@app.get("/api/satellites/positions")
+async def satellites_positions(
+    at: datetime | None = None,
+    step_seconds: int = 60,
+    samples: int = 2,
+    source: Literal["auto", "sample", "celestrak"] = "auto",
+):
+    """Positions of the whole catalogue at `samples` moments `step_seconds` apart, for the globe's catalogue dots."""
+    if not 1 <= samples <= 5 or not 10 <= step_seconds <= 600:
+        raise HTTPException(422, "samples must be 1–5 and step_seconds 10–600.")
+    start = at or datetime.now(timezone.utc)
+    times = [start + timedelta(seconds=step_seconds * index) for index in range(samples)]
+    try:
+        catalogue = await get_catalog_with_freshness(source)
+        return await run_in_threadpool(catalogue_positions, catalogue.entries, times)
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        raise HTTPException(503, "Satellite positions are temporarily unavailable.") from exc
 
 @app.get("/api/satellites/{satellite_id}")
 async def satellite_detail(satellite_id: int, source: Literal["auto", "sample", "celestrak"] = "auto"):

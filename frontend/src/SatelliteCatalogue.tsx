@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { SlidersHorizontal, Search, Star, X } from 'lucide-react'
 import {
   featuredSatellites, missionCollections, orbitTagInfo, rankSatellites, satelliteDisplayName,
@@ -45,11 +45,13 @@ type CatalogueProps = {
   onSelectFar: (target: FarTarget) => void
   /** Live distance line for the selected far spacecraft, matching its details panel. */
   selectedFarDetail?: string
+  /** Reports the NORAD ids of the Earth satellites the list currently shows, for the globe's catalogue dots. */
+  onVisibleEarthIds?: (ids: number[]) => void
 }
 
 export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   satellites, loading, error, notice, selectedId, favoriteIds, onSelect, onFavorite,
-  lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar, selectedFarDetail,
+  lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar, selectedFarDetail, onVisibleEarthIds,
 }: CatalogueProps) {
   const [view, setView] = useState<(typeof catalogueViews)[number]>('All')
   const [query, setQuery] = useState('')
@@ -107,6 +109,10 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       (activeMission === 'ALL' || Boolean(satellite.mission_collections?.includes(activeMission)))),
     query,
   )
+  const visibleEarthIds = loading ? '' : visibleSatellites.filter((satellite) => !isFar(satellite)).map((satellite) => satellite.id).join(',')
+  useEffect(() => {
+    onVisibleEarthIds?.(visibleEarthIds ? visibleEarthIds.split(',').map(Number) : [])
+  }, [visibleEarthIds, onVisibleEarthIds])
   const activeFilterCount = [view !== 'All', activeCategory !== 'ALL', activeTag !== 'ALL', activeMission !== 'ALL'].filter(Boolean).length
   const hasFilters = activeFilterCount > 0
   const farList = deepCategory ? deep : farCategory ? lagrange : null
