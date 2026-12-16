@@ -1,5 +1,6 @@
 import { formatLocalWithUtc } from '../format'
 import { useSyncExternalStore } from 'react'
+import { countUse } from '../usage/usageCounts'
 
 /** A reminder for one pass of one satellite over one observer. */
 export type PassAlert = {
@@ -77,6 +78,7 @@ export function addPassAlert(alert: PassAlert) {
   alerts = [...alerts.filter((item) => item.id !== alert.id), alert]
   schedule(alert)
   emit()
+  countUse('pass_alert')
 }
 
 export function removePassAlert(id: string) {

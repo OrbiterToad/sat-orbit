@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Cartesian2, Cartographic, type Viewer } from 'cesium'
 import type { GroundStation } from '../api'
+import { countUse } from '../usage/usageCounts'
 
 const storageKey = 'sat-orbit.ground-stations'
 
@@ -80,6 +81,7 @@ export function useGroundStations({ initialStationId }: {
     const station: GroundStation = { id: Math.max(0, ...groundStations.map((item) => item.id)) + 1, name: name.slice(0, 80), latitude, longitude, altitude_m: 0, min_elevation_deg: 10 }
     updateStations([...groundStations, station].sort((a, b) => a.name.localeCompare(b.name)))
     setGroundStationId(station.id)
+    countUse('ground_station')
     return station
   }
 

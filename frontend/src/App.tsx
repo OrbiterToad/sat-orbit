@@ -15,6 +15,7 @@ import { useSimulationClock } from './timeline/useSimulationClock'
 import { Timeline } from './timeline/Timeline'
 import { useCesiumClock } from './timeline/useCesiumClock'
 import { useDisplaySettings } from './settings/useDisplaySettings'
+import { useUsageCounts } from './usage/usageCounts'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { useGlobe } from './map/useGlobe'
 import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker } from './map/mapLayers'
@@ -162,6 +163,8 @@ export default function App() {
   }, [mobilePanel])
 
   const { timeLinkParam } = clock
+  useUsageCounts({ selectedId, farTarget, tab: rightTab, timeLinkParam, speed: clock.speed, use2D,
+    showStarNames: settings.showStarNames, showCatalogueDots: settings.showCatalogueDots })
   useEffect(() => {
     const url = new URL(window.location.href)
     setSatelliteLinkParams(url, selectedId, dataSource, timeLinkParam, farTarget)
