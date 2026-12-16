@@ -1,3 +1,5 @@
+import { tidyName } from './nameCasing'
+
 export type Satellite = {
   id: number
   norad_id: number
@@ -52,8 +54,9 @@ export const featuredSatellites = new Map([
   [-31, { name: 'Voyager 1', aliases: 'Voyager' }],
 ])
 
+/** The name to show: a featured name, else CelesTrak's capitals tidied (far craft already have normal casing). */
 export function satelliteDisplayName(satellite: Satellite) {
-  return featuredSatellites.get(satellite.id)?.name ?? satellite.name
+  return featuredSatellites.get(satellite.id)?.name ?? (satellite.id > 0 ? tidyName(satellite.name) : satellite.name)
 }
 
 export function searchTokens(text: string) {
