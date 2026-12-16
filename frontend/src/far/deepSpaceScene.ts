@@ -9,7 +9,7 @@ import { orbitLine } from './orbitLine'
 import { siteBodyFixed, siteById } from './surfaceSites'
 import type { CameraFrame } from '../lagrange'
 import {
-  AU_KM, inertialFrame, interpolateHelio,
+  AU_KM, inertialFrame, interpolateHelio, interpolateVelocity,
   type DeepSpacecraft, type HelioSeries, type LocalOrbit,
 } from '../deepSpace'
 
@@ -27,7 +27,12 @@ const kmToCartesian = (km: number[], result = new Cartesian3()) => Cartesian3.fr
 const planetColors: Record<string, string> = {
   mercury: '#b9b1a6', venus: '#e8cf9a', earth: '#6fb7ff', moon: '#d3d6db', mars: '#e08a6a', jupiter: '#d9b48c',
   saturn: '#e6d29a', titan: '#d8a85e', uranus: '#9fe0e6', neptune: '#7d9cf0', pluto: '#c4b4a4',
+  io: '#e6d27a', europa: '#e8dcc4', ganymede: '#c9bba6', callisto: '#a89a88',
+  mimas: '#d6d6d6', enceladus: '#f2f6fa', tethys: '#e2e0da', dione: '#dcdad4', rhea: '#d2cec6', iapetus: '#bfae96',
 }
+// Body GM (km³/s²) of the planets whose moons are drawn, for the moons' orbit rings.
+const GIANT_GM: Record<string, number> = { jupiter: 126_686_531.9, saturn: 37_931_206.2 }
+const MOON_RING_STEP_MS = 3_600_000
 const innerPlanets = new Set(['mercury', 'venus', 'earth', 'mars'])
 const colors = {
   selected: Color.fromCssColorString('#dafa74'),
@@ -58,6 +63,8 @@ type DeepSceneData = {
   others?: Map<number, HelioSeries>
   /** Fine planet-centred samples for the selected spacecraft, when it orbits a planet. */
   local: LocalOrbit | null
+  /** The moons of Jupiter and Saturn relative to their planet, for their orbit rings (null until loaded). */
+  moons?: Record<string, { planet: string; series: HelioSeries }> | null
   showPlanetOrbits: boolean
 }
 
@@ -86,12 +93,16 @@ export class DeepSpaceScene {
   private readonly moonLines = new PolylineCollection()
   private readonly moonMatrix = new Matrix4()
   private moonOrbit: { line: Polyline; builtAt: number } | null = null
+  /** Orbit rings of the moons of Jupiter and Saturn, one collection per planet, carried along with it. */
+  private readonly moonRings = new Map<string, { lines: PolylineCollection; matrix: Matrix4; rings: Map<string, Polyline>; builtAt: number | null }>()
+  private nearGiant = false
   private selectedPath: { path: FarPath; series: HelioSeries } | null = null
   private dots: { id: number; series: HelioSeries; point: PointPrimitive; label: Label }[] = []
   private hovered: number | null = null
 
   constructor(private readonly scene: Scene) {
-    for (const collection of [this.lines, this.localLines, this.moonLines, this.markers, this.labels]) {
+    for (const planet of Object.keys(GIANT_GM)) this.moonRings.set(planet, { lines: new PolylineCollection(), matrix: new Matrix4(), rings: new Map(), builtAt: null })
+    for (const collection of [this.lines, this.localLines, this.moonLines, ...this.ringCollections(), this.markers, this.labels]) {
       collection.show = false
       scene.primitives.add(collection)
     }
@@ -100,6 +111,7 @@ export class DeepSpaceScene {
 
   set show(value: boolean) {
     this.lines.show = this.localLines.show = this.moonLines.show = this.markers.show = this.labels.show = value
+    for (const collection of this.ringCollections()) collection.show = value
     this.bodies.show = value
     if (this.selectedPath) this.selectedPath.path.show = value
     if (this.localPath) this.localPath.path.show = value
@@ -121,6 +133,11 @@ export class DeepSpaceScene {
     this.localLines.removeAll()
     this.moonLines.removeAll()
     this.moonOrbit = null
+    for (const system of this.moonRings.values()) {
+      system.lines.removeAll()
+      system.rings.clear()
+      system.builtAt = null
+    }
     this.localOrbit = data.local && data.local.id === data.selectedId ? data.local : null
     const label = (text: string, position: Cartesian3, color: Color, id?: unknown) => this.labels.add({
       text, position, id, font: labelFont, fillColor: color, outlineColor: colors.outline, outlineWidth: 3,
@@ -254,12 +271,15 @@ export class DeepSpaceScene {
     this.updateLocalPath(time)
     const moonAlpha = 1 - smoothstep(moonFade[0], moonFade[1], cameraDistance)
     this.updateMoonOrbit(time, moonAlpha * (1 - smoothstep(30, 80, radii.moon ?? 0)))
+    this.updateMoonRings(time, radii)
+    this.nearGiant = (radii.jupiter ?? 0) > 1.5 || (radii.saturn ?? 0) > 1.5
     for (const { key, point, label, color } of this.planetMarkers) {
       const radius = radii[key] ?? 0
       // The dot gives way to the globe as it grows past a few pixels; the label once the globe fills the view.
       // The Moon's dot and name would sit on Earth's from afar, so they fade out with distance.
-      // Titan's would sit on Saturn's until the camera is near Saturn.
-      const far = key === 'moon' ? moonAlpha : key === 'titan' ? smoothstep(3, 10, radii.saturn ?? 0) : 1
+      // A moon of Jupiter or Saturn would sit on its planet's until the camera is near that planet.
+      const parent = PLANET_BODIES[key]?.parent
+      const far = key === 'moon' ? moonAlpha : parent ? smoothstep(3, 10, radii[parent] ?? 0) : 1
       // The Sun never moves, so nothing else turns its dot and name back on.
       if (key === 'sun') point.show = label.show = true
       const dot = (1 - smoothstep(2, 5, radius)) * far
@@ -270,6 +290,57 @@ export class DeepSpaceScene {
       point.outlineColor = colors.outline.withAlpha(dot)
       label.fillColor = color.withAlpha(name)
       label.outlineColor = colors.outline.withAlpha(name)
+    }
+  }
+
+  /** True once Jupiter or Saturn is more than a few pixels across, so their moons are worth loading. */
+  get nearGiantPlanet() {
+    return this.nearGiant
+  }
+
+  private ringCollections() {
+    return [...this.moonRings.values()].map((system) => system.lines)
+  }
+
+  /**
+   * Each moon's orbit around Jupiter or Saturn: the ellipse of its current orbital elements, from its planet-centred
+   * state, moved with the planet. Shown once the camera is near the planet, faded out close to the moon itself.
+   */
+  private updateMoonRings(time: number, radii: Record<string, number>) {
+    const moons = this.data.moons
+    for (const [planet, system] of this.moonRings) {
+      const center = this.planetAt(planet, time)
+      const alpha = smoothstep(3, 10, radii[planet] ?? 0)
+      if (!moons || !center || alpha <= 0.01 || !this.data.showPlanetOrbits) {
+        system.lines.show = false
+        continue
+      }
+      system.lines.show = this.lines.show
+      Matrix4.multiply(this.modelMatrix, Matrix4.fromTranslation(kmToCartesian(center, scratchPlanet), scratchTranslation), system.matrix)
+      system.lines.modelMatrix = system.matrix
+      const rebuild = system.builtAt === null || Math.abs(time - system.builtAt) > MOON_RING_STEP_MS
+      for (const [key, moon] of Object.entries(moons)) {
+        if (moon.planet !== planet) continue
+        let ring = system.rings.get(key)
+        if (rebuild || !ring) {
+          const r = interpolateHelio(moon.series, time)
+          const v = interpolateVelocity(moon.series, time)
+          const positions = (r && v ? keplerEllipse(r, v, GIANT_GM[planet]) : null)?.map((km) => kmToCartesian(km)) ?? null
+          if (!positions) {
+            if (ring) ring.show = false
+            continue
+          }
+          if (ring) ring.positions = positions
+          else {
+            ring = system.lines.add({ positions, width: 1, material: Material.fromType('Color', { color: Color.WHITE }) })
+            system.rings.set(key, ring)
+          }
+        }
+        const near = 1 - smoothstep(30, 80, radii[key] ?? 0)
+        ring.show = true
+        ring.material.uniforms.color = Color.fromCssColorString(planetColors[key] ?? '#9aa7b5').withAlpha(0.4 * alpha * near)
+      }
+      if (rebuild) system.builtAt = time
     }
   }
 
@@ -430,6 +501,31 @@ export class DeepSpaceScene {
     this.localPath?.path.destroy()
     this.bodies.destroy()
     if (this.scene.isDestroyed()) return
-    for (const collection of [this.lines, this.localLines, this.moonLines, this.markers, this.labels]) this.scene.primitives.remove(collection)
+    for (const collection of [this.lines, this.localLines, this.moonLines, ...this.ringCollections(), this.markers, this.labels]) this.scene.primitives.remove(collection)
   }
+}
+
+/** Points (km) around the ellipse of the Kepler orbit through position `r` (km) with velocity `v` (km/s). */
+function keplerEllipse(r: number[], v: number[], gm: number, segments = 160): number[][] | null {
+  const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const norm = (a: number[]) => Math.hypot(a[0], a[1], a[2])
+  const radius = norm(r)
+  const h = cross(r, v)
+  const hNorm = norm(h)
+  const a = 1 / (2 / radius - (v[0] ** 2 + v[1] ** 2 + v[2] ** 2) / gm)
+  if (!(a > 0) || !hNorm) return null
+  const vh = cross(v, h)
+  const eVector = vh.map((value, axis) => value / gm - r[axis] / radius)
+  const e = norm(eVector)
+  if (e >= 1) return null
+  // Periapsis direction; for a near-circular orbit any in-plane direction will do.
+  const p = (e > 1e-6 ? eVector.map((value) => value / e) : r.map((value) => value / radius))
+  const q = cross(h, p).map((value) => value / hNorm)
+  const b = a * Math.sqrt(1 - e * e)
+  return Array.from({ length: segments + 1 }, (_, index) => {
+    const angle = (index / segments) * Math.PI * 2
+    const x = a * (Math.cos(angle) - e)
+    const y = b * Math.sin(angle)
+    return [x * p[0] + y * q[0], x * p[1] + y * q[1], x * p[2] + y * q[2]]
+  })
 }

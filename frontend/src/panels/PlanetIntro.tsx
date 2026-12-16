@@ -6,6 +6,8 @@ import { useWikipediaSummary } from '../far/wikipedia'
 const WIKI_TITLES: Record<string, string> = {
   mercury: 'Mercury (planet)', venus: 'Venus', moon: 'Moon', mars: 'Mars', jupiter: 'Jupiter',
   titan: 'Titan (moon)', saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune', pluto: 'Pluto',
+  io: 'Io (moon)', europa: 'Europa (moon)', ganymede: 'Ganymede (moon)', callisto: 'Callisto (moon)', mimas: 'Mimas (moon)',
+  enceladus: 'Enceladus', tethys: 'Tethys (moon)', dione: 'Dione (moon)', rhea: 'Rhea (moon)', iapetus: 'Iapetus (moon)',
 }
 
 /** Planet card: the article's lead photo, our one-line summary and a short Wikipedia intro. */

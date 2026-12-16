@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { API } from '../api'
 import { withFriendlyNames } from './farNames'
+import { useMoonData } from './useMoonData'
+import { PLANET_BODIES } from './planetBodies'
+import { siteById } from './surfaceSites'
 import { isDeepTarget, type FarTarget } from '../lagrange'
 import {
   toFlybys, toHelioSeries, toLocalOrbit, type FlybysResponse,
@@ -146,9 +149,20 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   // During a pass the spacecraft is drawn around the planet, like a planet orbiter.
   const flyby = flybys?.id === deepSelectedId ? flybys.list.find((item) => now >= item.start && now <= item.end) ?? null : null
 
+  // The moons of Jupiter and Saturn load once the camera nears either planet (setMoonsWanted, from the view loop),
+  // or when the target is one of them, their moon, or a spacecraft or site there.
+  const [moonsWanted, setMoonsWanted] = useState(false)
+  const systemOf = (key: string | undefined) => key && (PLANET_BODIES[key]?.parent ?? key)
+  const targetSystem = farTarget?.kind === 'planet' ? systemOf(farTarget.planet)
+    : farTarget?.kind === 'site' ? systemOf(siteById(farTarget.site)?.body)
+    : systemOf(orbiterPlanet ?? flyby?.planet ?? undefined)
+  const { moonsLocal, moonsHelio } = useMoonData(
+    deepActive && (moonsWanted || targetSystem === 'jupiter' || targetSystem === 'saturn'), simulationTime, deepPlanets, serverEpoch)
+  const planetsWithMoons = useMemo(() => ({ ...deepPlanets, ...moonsHelio }), [deepPlanets, moonsHelio])
+
   return {
-    setDeepWanted, deepActive, deepList, deepListError, deepTrajectories, deepPlanets, planetOrbits, deepDataError, deepBlock, deepSelectedId,
-    deepLocal: localLoaded ?? flyby, deepLocalPending,
+    setDeepWanted, deepActive, deepList, deepListError, deepTrajectories, deepPlanets: planetsWithMoons, planetOrbits, deepDataError, deepBlock, deepSelectedId,
+    deepLocal: localLoaded ?? flyby, deepLocalPending, setMoonsWanted, moonsLocal,
   }
 }
 

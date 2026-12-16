@@ -44,7 +44,7 @@ export function useFarView(options: FarViewOptions) {
   showMoonRef.current = showMoon
   const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady, farScenesReady, loadFarScenes } = globe
   const { lagrangeList, lagrangeTrajectories, lagrangePoints, halos } = lagrange
-  const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, deepLocalPending } = deep
+  const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, deepLocalPending, setMoonsWanted, moonsLocal } = deep
   const frameKindRef = useRef<'rotating' | 'inertial'>('rotating')
   const autoInertialRef = useRef(false)
   const [autoInertial, setAutoInertial] = useState(false)
@@ -85,8 +85,9 @@ export function useFarView(options: FarViewOptions) {
       local: deepLocal,
       showPlanetOrbits,
       others: deepOthers,
+      moons: moonsLocal,
     })
-  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, showPlanetOrbits, deepOthers, globeAttempt, globeReady, farScenesReady, deepSceneRef])
+  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, showPlanetOrbits, deepOthers, moonsLocal, globeAttempt, globeReady, farScenesReady, deepSceneRef])
 
   // One loop drives both far scenes and the far camera, and switches to the Sun-centred frame when zooming far out.
   useEffect(() => {
@@ -133,6 +134,7 @@ export function useFarView(options: FarViewOptions) {
           : target.kind === 'spacecraft' && !farCamera.flying ? null : lagrangeScene.positionOf(target, time))
       } else if (deepMode) {
         deepScene.update(time, distance)
+        if (deepScene.nearGiantPlanet) setMoonsWanted(true)
         const frame = deepScene.frameAt(time)
         if (frame && updateCamera) farCamera.update(frame, () => target?.kind === 'deep' ? deepScene.positionOf(target.id, time)
           : target?.kind === 'site' ? deepScene.sitePosition(target.site, time)
