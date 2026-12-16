@@ -1,13 +1,31 @@
 import { formatDistance } from '../lagrange'
 import { formatAu } from '../deepSpace'
+import { formatNumber } from '../format'
 import { formatSignalDelay, signalSeconds } from '../SignalDelay'
 import type { FarSelection } from './useFarView'
 
 /** The distance line under a deep-space row: the same formatting as the details panel's "From Earth". */
 export const deepRowDetail = (fromEarthKm: number) => `${formatAu(fromEarthKm)} · signal ${formatSignalDelay(signalSeconds(fromEarthKm))}`
 
-/** The distance line under an L1/L2 row: distance from its Lagrange point, as in the details panel. */
-export const lagrangeRowDetail = (fromPointKm: number, point: string) => `${formatDistance(fromPointKm)} from ${point}`
+/** The distance line under an L1/L2 row: distance from Earth and signal delay, like deep-space rows, in the panel's units. */
+export const lagrangeRowDetail = (fromEarthKm: number) => `${formatDistance(fromEarthKm)} · signal ${formatSignalDelay(signalSeconds(fromEarthKm))}`
+
+const orbitClassNames: Record<string, string> = {
+  LEO: 'Low Earth orbit', MEO: 'Medium Earth orbit', GEO: 'Geostationary orbit', HEO: 'Highly elliptical orbit',
+}
+/** Where an Earth satellite is, in words, for the catalogue row's second line. */
+export const orbitClassName = (category: string) => orbitClassNames[category] ?? category
+
+/** An Earth satellite row's third line: altitude (or its range on an elliptical orbit) and period, e.g. "414 km · 92.9 min". */
+export function earthRowDetail(satellite: { period_minutes?: number; perigee_km?: number; apogee_km?: number }) {
+  const { period_minutes: period, perigee_km: perigee, apogee_km: apogee } = satellite
+  if (period == null || perigee == null || apogee == null) return ''
+  const altitude = apogee - perigee > 1000
+    ? `${formatNumber(perigee)}–${formatNumber(apogee)} km`
+    : `${formatNumber((perigee + apogee) / 2)} km`
+  const time = period < 120 ? `${formatNumber(period, 1)} min` : `${formatNumber(period / 60, 1)} h`
+  return `${altitude} · ${time}`
+}
 
 /**
  * The selected far spacecraft's row line, from the same live values the details panel shows, so the list
@@ -16,9 +34,7 @@ export const lagrangeRowDetail = (fromPointKm: number, point: string) => `${form
 export function selectedFarDetail(far: FarSelection): { id: number; detail: string } | null {
   if (far.deepSpacecraft && far.deepLiveValues) return { id: far.deepSpacecraft.id, detail: deepRowDetail(far.deepLiveValues.fromEarth) }
   if (far.farSpacecraft && far.farLive) {
-    const point = far.farSpacecraft.classification
-    const fromPoint = point === 'L1' ? far.farLive.distanceFromL1 : far.farLive.distanceFromL2
-    if (fromPoint != null) return { id: far.farSpacecraft.id, detail: lagrangeRowDetail(fromPoint, point) }
+    return { id: far.farSpacecraft.id, detail: lagrangeRowDetail(far.farLive.distanceFromEarth) }
   }
   return null
 }

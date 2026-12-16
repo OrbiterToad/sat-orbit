@@ -34,6 +34,18 @@ def orbital_parameters(tle) -> dict:
         "ltan_hours": round(ltan, 3) if ltan is not None else None,
     }
 
+def orbit_summary(tle) -> dict:
+    """Period and altitude range for a catalogue row's third line; empty if the TLE can't be read."""
+    try:
+        params = orbital_parameters(tle)
+    except (ValueError, ZeroDivisionError):
+        return {}
+    return {
+        "period_minutes": params["orbital_period_minutes"],
+        "perigee_km": round(params["perigee_altitude_km"]),
+        "apogee_km": round(params["apogee_altitude_km"]),
+    }
+
 def _position_metadata(tle) -> dict:
     return {
         "satellite_id": tle.norad_id,

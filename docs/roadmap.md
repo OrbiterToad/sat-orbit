@@ -177,9 +177,9 @@ Found by clicking through the live site on desktop and phone. Highest priority f
 
 Things that are alike should look and work alike. Found by comparing Earth satellites, deep-space and L1/L2 craft, planet orbiters and landing sites on the live site, desktop and phone. Highest priority first.
 
-- [ ] **One catalogue row layout** — Line 2 differs by type ("NORAD 9880" + grey "HEO"; "Horizons -239" + coloured "Deep space"; "Landing site" + coloured "Lander on Venus"). Use one pattern for all: where it is (same coloured style) · ID, e.g. "Low Earth orbit · NORAD 694", "Deep space · Horizons −239", "Lander on Venus".
-- [ ] **Badges only for extra facts** — Keep boxed badges for SSO and PO, and use the same badge for Stale TLE, Sample and Rocket body, which are plain text today.
-- [ ] **One live fact on every row** — Earth satellites have no third line; L1/L2 rows show "km from L1" while deep-space rows show "AU · signal delay". Give every row one comparable fact (altitude or period for Earth satellites, distance from Earth · signal for far craft, landing date for sites).
+- [x] **One catalogue row layout** — Every row's second line is now where it is (one coloured style) · ID, e.g. "Low Earth orbit · NORAD 694", "Deep space · Horizons -239", "Lander on Venus".
+- [x] **Badges only for extra facts** — SSO, PO, Stale TLE, Sample, Rocket body and Debris all use the same boxed badge, after the row's live fact.
+- [x] **One live fact on every row** — Earth satellites show altitude · period ("414 km · 92.9 min"), every far craft (deep space, L1/L2, planet orbiters, tracked rovers) shows distance from Earth · signal delay, sites show the landing date.
 - [ ] **Tidy name casing** — Earth satellites are ALL CAPS from CelesTrak ("ATLAS CENTAUR 2"), far craft are Title Case. Show tidied display names and keep the raw name searchable.
 - [ ] **Same details header for every type** — The subtitle differs ("NORAD 25544 · LEO", "Horizons -239 · Deep space · 2026-236A", "Rover on Mars · landed …"). Match the catalogue row and show the launch ID for all types or none.
 - [ ] **Stop repeating numbers in the details panel** — MMX shows From Sun/From Earth three times, ACE shows From L1 three times; landing sites have no stat strip. Three headline stats per type, the rest in one detail section.
