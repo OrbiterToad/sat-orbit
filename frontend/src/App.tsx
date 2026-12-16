@@ -19,6 +19,7 @@ import { SettingsDialog } from './settings/SettingsDialog'
 import { useGlobe } from './map/useGlobe'
 import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker } from './map/mapLayers'
 import { useStationMarkers } from './map/stationMarkers'
+import { MAX_DOT_SPEED, useCatalogueDots } from './map/catalogueDots'
 import { handleMapKeys } from './map/mapKeys'
 import { MapOverlay } from './map/MapOverlay'
 import { StarInfoCard } from './map/StarInfoCard'
@@ -70,6 +71,7 @@ export default function App() {
   const settings = useDisplaySettings(initialPreferences)
   const [rightTab, setRightTab] = useState<DetailTab>('object')
   const [globeOnly, setGlobeOnly] = useState(false)
+  const [dotIds, setDotIds] = useState<number[]>([])
   const sheet = useMobileSheet()
   const { mobilePanel, setMobilePanel } = sheet
   const [walkthroughOpen, setWalkthroughOpen] = useState(() => !walkthroughSeen())
@@ -95,6 +97,8 @@ export default function App() {
         if (target) setFarTarget(target)
         return
       }
+      const dotId = stations.mapPickingRef.current ? null : dots.pick(position)
+      if (dotId !== null) return selectSatellite(dotId)
       stations.pickStation(viewer, position)
     },
     isPickingLocation: () => stations.mapPickingRef.current,
@@ -105,6 +109,8 @@ export default function App() {
   })
   const { globeEl, globeReady, globeError } = globe
   useStationMarkers(globe, stations.groundStations, stations.groundStationId, farTarget)
+  const dots = useCatalogueDots(globe, { ids: dotIds, satellites, show: settings.showCatalogueDots, selectedId, dataSource, serverEpoch,
+    speed: clock.speed, currentAnimationTimestamp, farTargetRef })
   const tracking = useSatelliteTracking({
     selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, currentAnimationTimestamp,
   })
@@ -128,12 +134,12 @@ export default function App() {
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack,
       showStars: settings.showStars, showStarNames: settings.showStarNames, showSun: settings.showSun, showMoon: settings.showMoon, showCountryLabels: settings.showCountryLabels,
       darkBasemap: settings.darkBasemap, showSatelliteImagery: settings.showSatelliteImagery, use2D,
-      showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, simulationSpeed: clock.speed,
+      showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showCatalogueDots: settings.showCatalogueDots, simulationSpeed: clock.speed,
       groundStationId: stations.activeGroundStation ?? initialPreferences.groundStationId,
     })
   }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, settings.showStars, settings.showStarNames, settings.showSun, settings.showMoon,
     settings.showCountryLabels, settings.darkBasemap, settings.showSatelliteImagery, use2D, settings.showHalos, settings.showPlanetOrbits,
-    clock.speed, stations.activeGroundStation, initialPreferences])
+    settings.showCatalogueDots, clock.speed, stations.activeGroundStation, initialPreferences])
 
   const selectSatellite = useCallback((id: number) => {
     const fromMobileCatalogue = window.matchMedia('(max-width: 879px)').matches &&
@@ -256,7 +262,7 @@ export default function App() {
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
           deep={deep.deepList} deepError={deep.deepListError} selectedFarDetail={selectedFarDetail(far)?.detail}
-          onSelectFar={(target) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }} onSelect={selectSatellite} onFavorite={toggleFavorite}/>
+          onSelectFar={(target) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }} onSelect={selectSatellite} onFavorite={toggleFavorite} onVisibleEarthIds={setDotIds}/>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help"
         onKeyDown={(event) => handleMapKeys(event, globe.viewerRef.current, {
@@ -287,7 +293,7 @@ export default function App() {
           use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={follow} onFollow={setFollow}
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
           hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={() => setFarFlight((value) => value + 1)}
-          onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos}
+          onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && clock.speed <= MAX_DOT_SPEED}
           showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe}
           orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}

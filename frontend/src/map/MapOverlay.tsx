@@ -10,6 +10,7 @@ import type { Position } from '../api'
 import { StatusMessage } from '../SpacecraftInfo'
 import { homeView, type Globe } from './useGlobe'
 import { stationColors, stationPinImage } from './stationMarkers'
+import { catalogueDotColor } from './catalogueDots'
 import { planetName } from '../far/planetBodies'
 
 /** Short name of the current view for the phone "View" menu button. */
@@ -50,6 +51,8 @@ type MapOverlayProps = {
   onGoHome: () => void
   showPlanetOrbits: boolean
   showHalos: boolean
+  /** The catalogue's dots are on, so the legend names them. */
+  showCatalogueDots: boolean
   showObserver: boolean
   showGroundTrack: boolean
   onShowGroundTrack: (value: boolean) => void
@@ -65,7 +68,7 @@ export function MapOverlay(props: MapOverlayProps) {
   const {
     globe, markerRef, markerSurface, markerLabel, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
     use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
-    showPlanetOrbits, showHalos, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap,
+    showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap,
     orbitMessage, orbitError, position,
   } = props
   const { mapError, mapLoading } = globe
@@ -131,6 +134,7 @@ export function MapOverlay(props: MapOverlayProps) {
         onClick={() => setLegendOpen((open) => !open)}><Info size={16} aria-hidden="true"/></button>
       <div id="map-legend" className="map-legend" role="group" aria-label="Orbit legend">
         <span><i className="legend-dot" aria-hidden="true"/> Satellite</span>
+        {showCatalogueDots && !farView && <span><i className="legend-dot" aria-hidden="true" style={{ background: catalogueDotColor, boxShadow: 'none', width: 5, height: 5 }}/> Catalogue</span>}
         <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>
         <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>
         {(!farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep') && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
