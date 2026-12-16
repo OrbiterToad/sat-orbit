@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-15
+Updated: 2026-12-16
 
 ## Completed foundation
 
@@ -142,7 +142,7 @@ Updated: 2026-12-15
 - [ ] **Fly-along camera** — A subtle view that rides with a probe, looking back at Earth or ahead to its target.
 - [ ] **Moons of Jupiter and Saturn** — Show the Galilean moons and Saturn's larger moons as 3D globes.
 - [ ] **Sun entry** — Add the Sun with its facts and a live NASA SDO image.
-- [ ] **Planet image and info** — Show an image and a short info text for each planet in the side panel.
+- [x] **Planet image and info** — Show an image and a short info text for each planet in the side panel.
 - [ ] **Data health page** — Show when each data source (CelesTrak, JPL Horizons, ESA DISCOS, NASA images) last synced and whether it failed.
 - [ ] **Faster first load** — Load the deep-space and planet code only when those views are opened.
 - [ ] **Install as an app** — Make the site installable on phones, offered subtly in the About tab.

@@ -1,5 +1,5 @@
 import { formatNumber } from '../format'
-import { ChevronRight, Orbit } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { formatAu, type DeepSpacecraft } from '../deepSpace'
 import { formatSignalDelay } from '../SignalDelay'
 import { SurfaceIcon, surfaceLabel } from '../far/SurfaceIcons'
@@ -9,6 +9,7 @@ import { PLANET_BODIES, planetName } from '../far/planetBodies'
 import { PLANET_FACTS, formatMass, formatRotation, formatYear } from '../far/planetFacts'
 import type { DeepSpaceData } from '../far/useDeepSpaceData'
 import { SurfaceSites } from './SurfaceSites'
+import { PlanetIntro } from './PlanetIntro'
 
 /** Pick a planet to fly to it and see its facts, live distances and the spacecraft orbiting it. */
 export function PlanetsTab({ farTarget, onFarTarget, onSelectSpacecraft, deep, simulationTime }: {
@@ -61,10 +62,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
   </ul>
 
   return <>
-    <section className="about-card planet-summary">
-      <h3><Orbit size={14}/> {title}</h3>
-      <p>{facts.summary}</p>
-    </section>
+    <PlanetIntro planet={planet} title={title} summary={facts.summary}/>
     <section aria-labelledby="planet-live-heading">
       <h3 id="planet-live-heading" className="section-label details-label">Now, from JPL Horizons</h3>
       {deep.deepDataError ? <p className="error-message">{deep.deepDataError}</p>
