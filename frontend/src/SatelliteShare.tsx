@@ -5,6 +5,7 @@ import type { DataSource } from './preferences'
 import type { FarTarget } from './lagrange'
 import { PLANET_BODIES } from './far/planetBodies'
 import { siteById } from './far/surfaceSites'
+import { countUse } from './usage/usageCounts'
 
 const presets = ['inner', 'outer', 'heliosphere'] as const
 const points = ['L1', 'L2', 'both'] as const
@@ -94,6 +95,7 @@ export function SatelliteShare({ name, satelliteId, source, currentTime, far = n
     setIncludeTime(false)
     setFeedback('')
     dialog.current?.showModal()
+    countUse('share_link')
   }
 
   const copy = async () => {
