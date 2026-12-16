@@ -1,7 +1,6 @@
 import { formatNumber } from '../format'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from '../lagrange'
-import { DeepSpaceHeader } from '../DeepSpaceDetails'
-import { LagrangeHeader } from '../LagrangeDetails'
+import { DeepSpaceHeader, LagrangeHeader } from './FarHeaders'
 import { SatelliteShare } from '../SatelliteShare'
 import { satelliteDisplayName } from '../satelliteSearch'
 import type { FarSelection } from '../far/useFarView'

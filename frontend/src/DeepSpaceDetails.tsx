@@ -1,15 +1,13 @@
 import { LocalTime } from './LocalTime'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { LocateFixed, Orbit } from 'lucide-react'
 import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
 import { missionStatusText } from './far/missionStatus'
-import {
-  AU_KM, LIGHT_KM_S, deepGroupLabel, formatAu, interpolateHelio, interpolateVelocity,
-  type DeepSpacecraft, type HelioSeries,
-} from './deepSpace'
+import { AU_KM, formatAu, type DeepSpacecraft } from './deepSpace'
 import { formatDistance } from './lagrange'
+import type { DeepLive } from './far/farLive'
 import { SurfaceIcon, surfaceLabel } from './far/SurfaceIcons'
-import { SignalDelaySection, formatSignalDelay } from './SignalDelay'
+import { SignalDelaySection } from './SignalDelay'
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -26,48 +24,12 @@ type Detail = {
   discos_message: string | null
 }
 
-export type DeepLive = {
-  fromSun: number; fromEarth: number; lightSeconds: number; heliocentricSpeed: number | null; relativeSpeed: number | null
-} | null
-
-export function deepLive(series: HelioSeries | undefined, earth: HelioSeries | undefined, time: number): DeepLive {
-  const position = series && interpolateHelio(series, time)
-  const earthPosition = earth && interpolateHelio(earth, time)
-  if (!position || !earthPosition) return null
-  const fromEarth = Math.hypot(position[0] - earthPosition[0], position[1] - earthPosition[1], position[2] - earthPosition[2])
-  const velocity = series && interpolateVelocity(series, time)
-  const earthVelocity = earth && interpolateVelocity(earth, time)
-  return {
-    fromSun: Math.hypot(position[0], position[1], position[2]),
-    fromEarth,
-    lightSeconds: fromEarth / LIGHT_KM_S,
-    heliocentricSpeed: velocity ? Math.hypot(velocity[0], velocity[1], velocity[2]) : null,
-    relativeSpeed: velocity && earthVelocity
-      ? Math.hypot(velocity[0] - earthVelocity[0], velocity[1] - earthVelocity[1], velocity[2] - earthVelocity[2]) : null,
-  }
-}
-
 const formatLatitude = (deg: number) => `${Math.abs(deg).toFixed(2)}° ${deg < 0 ? 'S' : 'N'}`
 // Planetocentric east longitude (0–360°), shown as east or west of the prime meridian.
 const formatLongitude = (deg: number) => deg > 180 ? `${(360 - deg).toFixed(2)}° W` : `${deg.toFixed(2)}° E`
 const formatGroundSpeed = (kmh: number) => kmh < 0.05 ? '0 km/h' : kmh < 10 ? `${(kmh * 1000).toFixed(0)} m/h` : `${kmh.toFixed(1)} km/h`
 
 const formatBoth = (km: number) => km >= 0.05 * AU_KM ? `${formatAu(km)} · ${formatDistance(km)}` : formatDistance(km)
-
-export function DeepSpaceHeader({ spacecraft, live, share }: { spacecraft: DeepSpacecraft; live: DeepLive; share?: ReactNode }) {
-  return <>
-    <div className="object-title"><div>
-      <h1>{spacecraft.name}</h1>
-      <div className="object-sub">Horizons {spacecraft.id} <i>·</i> {deepGroupLabel(spacecraft.classification, spacecraft.surface)}
-        {spacecraft.cospar_id && <> <i>·</i> {spacecraft.cospar_id}</>}</div>
-    </div>{share}</div>
-    <dl className="object-measurements">
-      <div><dt>From Sun</dt><dd>{live ? formatAu(live.fromSun) : '—'}</dd></div>
-      <div><dt>From Earth</dt><dd>{live ? formatAu(live.fromEarth) : '—'}</dd></div>
-      <div><dt>Signal delay</dt><dd>{live ? formatSignalDelay(live.lightSeconds) : '—'}</dd></div>
-    </dl>
-  </>
-}
 
 export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, message }: {
   spacecraft: DeepSpacecraft; live: DeepLive; time: Date; windowAt: string; fetchedAt: string | null; message: string

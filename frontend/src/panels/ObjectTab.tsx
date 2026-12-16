@@ -2,8 +2,7 @@ import { formatNumber } from '../format'
 import { LocateFixed } from 'lucide-react'
 import { API } from '../api'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from '../lagrange'
-import { DeepSpaceDetails } from '../DeepSpaceDetails'
-import { LagrangeDetails } from '../LagrangeDetails'
+import { DeepSpaceDetails, LagrangeDetails, SurfaceSiteDetails } from './lazyPanels'
 import { DiscosCard, MissionSummary, StatusMessage } from '../SpacecraftInfo'
 import { missionCollections, orbitTagInfo, satelliteDisplayName } from '../satelliteSearch'
 import type { FarSelection } from '../far/useFarView'
@@ -11,7 +10,6 @@ import type { LagrangeData } from '../far/useLagrangeData'
 import type { DeepSpaceData } from '../far/useDeepSpaceData'
 import type { DiscosMetadata } from '../data/useDiscosMetadata'
 import type { SelectedSatellite } from './DetailsPanel'
-import { SurfaceSiteDetails } from './SurfaceSites'
 
 function formatSolarTime(hours: number) {
   const minutes = Math.round(hours * 60) % 1440
