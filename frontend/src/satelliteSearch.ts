@@ -10,6 +10,10 @@ export type Satellite = {
   orbit_tags?: OrbitTag[]
   mission_collections?: MissionCollection[]
   object_kind?: 'payload' | 'rocket-body' | 'debris'
+  /** In CelesTrak's "last 30 days" group: launched (catalogued) in the last 30 days. */
+  recently_launched?: boolean
+  /** International designator, such as 2026-123A; its launch number orders recent launches. */
+  cospar_id?: string | null
   /** Other names to match in search (far spacecraft: Horizons name and aliases). */
   aliases?: string
   /** From the TLE's mean motion, for the catalogue row's third line (Earth satellites only). */
