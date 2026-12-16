@@ -149,7 +149,7 @@ Updated: 2026-12-16
 - [ ] **Constellation families** — Group navigation satellites by family (GPS, Galileo, GLONASS, BeiDou) and show their orbital planes.
 - [ ] **Distance scale bar** — A scale on the deep-space and planet views in km, AU and light-minutes.
 - [ ] **Dwarf planets** — Add Ceres, Eris and Makemake, plus Pluto's moon Charon.
-- [ ] **Cache headers** — Let the browser and a CDN cache orbit and catalogue responses, for faster repeat visits and less load on the backend.
+- [x] **Cache headers** — Let the browser and a CDN cache orbit and catalogue responses, for faster repeat visits and less load on the backend. Each API response now says how long it stays fresh (a day for photos and summaries, minutes for "now" data) and carries an ETag so expired copies are revalidated cheaply; errors are never cached.
 - [ ] **Privacy-friendly usage counts** — Count which features get used without tracking visitors, shown subtly in the About tab.
 - [ ] **Asteroid and Kuiper belts** — Faint bands in the Sun-centred view. Low priority.
 - [ ] **Guided tours** — Short narrated tours such as "Voyager's journey", built on the walkthrough. Lowest priority.
