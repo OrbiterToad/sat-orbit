@@ -10,6 +10,7 @@ import { PLANET_FACTS, formatMass, formatRotation, formatYear } from '../far/pla
 import type { DeepSpaceData } from '../far/useDeepSpaceData'
 import { SurfaceSites } from './SurfaceSites'
 import { PlanetIntro } from './PlanetIntro'
+import { SunDetails } from './SunDetails'
 
 /** Pick a planet to fly to it and see its facts, live distances and the spacecraft orbiting it. */
 export function PlanetsTab({ farTarget, onFarTarget, onSelectSpacecraft, deep, simulationTime }: {
@@ -22,12 +23,13 @@ export function PlanetsTab({ farTarget, onFarTarget, onSelectSpacecraft, deep, s
   const selected = farTarget?.kind === 'planet' ? farTarget.planet : null
   return <>
     <h2 className="tab-heading">Planets</h2>
-    <p className="tab-description">Pick a planet or the Moon to fly to it and see its facts and the spacecraft orbiting it.</p>
+    <p className="tab-description">Pick the Sun, a planet or the Moon to fly to it and see its facts and the spacecraft there.</p>
     <div className="planet-list" role="group" aria-label="Planets">
       {Object.keys(PLANET_BODIES).map((key) => <button key={key} type="button" className="filter" aria-pressed={selected === key}
         onClick={() => onFarTarget({ kind: 'planet', planet: key })}>{planetName(key)}</button>)}
     </div>
-    {selected ? <PlanetDetails planet={selected} deep={deep} simulationTime={simulationTime} onSelectSpacecraft={onSelectSpacecraft} onFarTarget={onFarTarget}/>
+    {selected === 'sun' ? <SunDetails deep={deep} simulationTime={simulationTime} onSelectSpacecraft={onSelectSpacecraft} onFarTarget={onFarTarget}/>
+      : selected ? <PlanetDetails planet={selected} deep={deep} simulationTime={simulationTime} onSelectSpacecraft={onSelectSpacecraft} onFarTarget={onFarTarget}/>
       : <p className="data-empty">No planet selected.</p>}
   </>
 }
