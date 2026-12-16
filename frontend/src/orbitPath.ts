@@ -1,9 +1,35 @@
-import { ArcType, BillboardCollection, Cartesian2, Cartesian3, Color, GeometryInstance, Material, NearFarScalar, PolylineGeometry, PolylineMaterialAppearance, Primitive, SceneMode, SceneTransforms, type Scene } from 'cesium'
+import { ArcType, BillboardCollection, Cartesian2, Cartesian3, Color, GeometryInstance, Material, Matrix3, Matrix4, NearFarScalar, PolylineGeometry, PolylineMaterialAppearance, Primitive, SceneMode, SceneTransforms, type Scene } from 'cesium'
 
 export type OrbitSample = { timestamp: string; ecef_km: number[]; ground_ecef_km: number[] }
 export type OrbitTrack = { key: string; samples: OrbitSample[]; times: number[] }
 
 export const orbitColors = { past: '#cca5f5', upcoming: '#54d7fa' }
+
+/** Earth's rotation rate, rad/s. */
+const EARTH_ROTATION = 7.292115e-5
+
+/**
+ * Satellites that turn with Earth (geostationary and other 24-hour orbits, mean radius ≥ 30,000 km) hardly move
+ * in Earth-fixed coordinates, so their Earth-fixed path is a dot hidden under the marker. Those paths are drawn
+ * in a non-rotating frame instead (Earth's rotation undone around the pole), which shows the full ring.
+ */
+export function turnsWithEarth({ samples }: OrbitTrack) {
+  const meanRadius = samples.reduce((sum, { ecef_km: [x, y, z] }) => sum + Math.hypot(x, y, z), 0) / samples.length
+  return meanRadius >= 30_000
+}
+
+/** Sample `index` (km, Earth-fixed at its own time) turned into the Earth-fixed frame of `time`, in metres. */
+function inertialAt({ samples, times }: OrbitTrack, index: number, time: number, result: Cartesian3) {
+  const [x, y, z] = samples[index].ecef_km
+  const angle = EARTH_ROTATION * (times[index] - time) / 1000
+  const cos = Math.cos(angle), sin = Math.sin(angle)
+  return Cartesian3.fromElements((x * cos - y * sin) * 1000, (x * sin + y * cos) * 1000, z * 1000, result)
+}
+
+/** Turns the frame of `reference` into the Earth-fixed frame of `time`. */
+function earthTurnMatrix(reference: number, time: number, result: Matrix4) {
+  return Matrix4.fromRotation(Matrix3.fromRotationZ(-EARTH_ROTATION * (time - reference) / 1000), result)
+}
 
 function sampleAtOrAfter(times: number[], time: number) {
   let low = 0
@@ -32,10 +58,11 @@ export function interpolateOrbitPosition({ samples, times }: OrbitTrack, time: n
   )
 }
 
-function smoothPositions(samples: OrbitSample[], field: 'ecef_km' | 'ground_ecef_km') {
+function smoothPositions(samples: OrbitSample[], field: 'ecef_km' | 'ground_ecef_km', position = (sample: OrbitSample, index: number) => sample[field]) {
   const output: Cartesian3[] = []
   const subdivisions = 4
-  const component = (index: number, axis: number) => samples[Math.max(0, Math.min(samples.length - 1, index))][field][axis] * 1000
+  const values = samples.map(position)
+  const component = (index: number, axis: number) => values[Math.max(0, Math.min(samples.length - 1, index))][axis] * 1000
   for (let i = 0; i < samples.length - 1; i++) {
     for (let part = 0; part < subdivisions; part++) {
       const t = part / subdivisions
@@ -45,7 +72,7 @@ function smoothPositions(samples: OrbitSample[], field: 'ecef_km' | 'ground_ecef
       output.push(new Cartesian3(...[0, 1, 2].map((axis) => weights.reduce((sum, weight, offset) => sum + weight * component(i + offset - 1, axis), 0)) as [number, number, number]))
     }
   }
-  const last = samples[samples.length - 1][field]
+  const last = values[values.length - 1]
   output.push(Cartesian3.fromArray(last.map((km) => km * 1000)))
   return output
 }
@@ -132,10 +159,18 @@ export function createPathArrow(scene: Scene, times: number[], worldAt: (index: 
   }
 }
 
-export function createDirectionArrow(scene: Scene, { samples, times }: OrbitTrack) {
-  return createPathArrow(scene, times,
-    (index, result) => Cartesian3.fromElements(...samples[index].ecef_km.map((km) => km * 1000) as [number, number, number], result),
-    { leadTime: Math.max(100_000, (times[1] - times[0]) * 2) })
+export function createDirectionArrow(scene: Scene, track: OrbitTrack) {
+  const { samples, times } = track
+  const leadTime = Math.max(100_000, (times[1] - times[0]) * 2)
+  if (!turnsWithEarth(track)) {
+    return createPathArrow(scene, times,
+      (index, result) => Cartesian3.fromElements(...samples[index].ecef_km.map((km) => km * 1000) as [number, number, number], result),
+      { leadTime })
+  }
+  // Along the non-rotating ring (see turnsWithEarth), re-placed every frame as Earth turns.
+  let now = times[0]
+  const arrow = createPathArrow(scene, times, (index, result) => inertialAt(track, index, now, result), { leadTime, moving: true, offset: 50_000 })
+  return { ...arrow, update(time: number) { now = time; arrow.update(time) } }
 }
 
 export function trajectoryRequest(at: Date, periodMinutes: number, orbitClass: string) {
@@ -203,25 +238,37 @@ function polyline(positions: Cartesian3[], width: number, material: Material) {
   })
 }
 
-export function createOrbitPath({ samples, times }: OrbitTrack) {
+export function createOrbitPath(track: OrbitTrack) {
+  const { samples, times } = track
   const first = times[0]
+  const inertial = turnsWithEarth(track)
+  const scratch = new Cartesian3()
+  // Non-rotating samples in the Earth-fixed frame of the first sample; turned to the current time in setTime.
+  const orbitPosition = inertial
+    ? (_: OrbitSample, index: number) => { const p = inertialAt(track, index, first, scratch); return [p.x / 1000, p.y / 1000, p.z / 1000] }
+    : (sample: OrbitSample) => sample.ecef_km
   const duration = times[times.length - 1] - first
   // Dashes are laid out along the track itself (not in screen space), so they keep an even
   // spacing while the globe rotates or zooms. About 90 dash periods per orbit circumference.
   let lengthKm = 0
   let radiusSum = 0
-  samples.forEach(({ ecef_km: [x, y, z] }, index) => {
+  samples.forEach((sample, index) => {
+    const [x, y, z] = orbitPosition(sample, index)
     radiusSum += Math.hypot(x, y, z)
     if (index === 0) return
-    const [px, py, pz] = samples[index - 1].ecef_km
+    const [px, py, pz] = orbitPosition(samples[index - 1], index - 1)
     lengthKm += Math.hypot(x - px, y - py, z - pz)
   })
   const spacingKm = Math.max(120, (2 * Math.PI * radiusSum / samples.length) / 90)
   const dashCount = Math.min(600, Math.max(20, Math.round(lengthKm / spacingKm)))
   const material = createTrackMaterial(dashCount, Math.max(60_000, (times[1] - first) * 2) / duration)
+  const orbit = polyline(smoothPositions(samples, 'ecef_km', orbitPosition), 4, material)
   return {
-    orbit: polyline(smoothPositions(samples, 'ecef_km'), 4, material),
+    orbit,
     ground: polyline(smoothPositions(samples, 'ground_ecef_km'), 3, material),
-    setTime(time: number) { material.uniforms.current = (time - first) / duration },
+    setTime(time: number) {
+      material.uniforms.current = (time - first) / duration
+      if (inertial) earthTurnMatrix(first, time, orbit.modelMatrix)
+    },
   }
 }
