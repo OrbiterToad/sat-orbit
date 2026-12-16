@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
 import { ChevronRight, Database } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import { siteMission } from '../far/siteMissions'
 import { SurfaceIcon, surfaceLabel } from '../far/SurfaceIcons'
 import { sitesOn, formatLatLon, siteId, type SurfaceSite } from '../far/surfaceSites'
 import { planetName } from '../far/planetBodies'
+import { useWikipediaSummary } from '../far/wikipedia'
 import type { FarTarget } from '../lagrange'
 
 /** Landers and rovers at fixed landing sites on a body, oldest first. Pick one to fly to it. */
@@ -65,36 +65,9 @@ export function SurfaceSiteDetails({ site }: { site: SurfaceSite }) {
   </>
 }
 
-type WikiSummary = { extract?: string; type?: string; content_urls?: { desktop?: { page?: string } } }
-
-/** Shortens a Wikipedia intro to whole sentences, about as long as the satellites' mission summaries. */
-function shorten(text: string, limit = 600) {
-  if (text.length <= limit) return text
-  const cut = text.slice(0, limit)
-  const end = cut.lastIndexOf('. ')
-  return end > 200 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`
-}
-
-/** Mission summary from the intro of an English Wikipedia article, fetched straight from Wikipedia's REST API (it allows browser requests). */
+/** Mission summary from the intro of an English Wikipedia article. */
 function WikipediaSummary({ title }: { title: string }) {
-  const [result, setResult] = useState<{ summary: string; url: string } | null>(null)
-  const [state, setState] = useState<'loading' | 'missing' | 'error'>('loading')
-  useEffect(() => {
-    const controller = new AbortController()
-    const path = encodeURIComponent(title.replace(/ /g, '_'))
-    fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${path}`, { signal: controller.signal })
-      .then(async (response) => {
-        if (response.status === 404) { setState('missing'); return }
-        if (!response.ok) throw new Error('Wikipedia lookup failed')
-        const data = await response.json() as WikiSummary
-        const summary = data.type !== 'disambiguation' ? data.extract?.trim() : ''
-        if (!summary) { setState('missing'); return }
-        setResult({ summary: shorten(summary), url: data.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${path}` })
-      })
-      .catch(() => { if (!controller.signal.aborted) setState('error') })
-    return () => controller.abort()
-  }, [title])
-
+  const { result, state } = useWikipediaSummary(title)
   return <section className="about-card mission-card">
     <h3>Mission summary</h3>
     {result ? <>
