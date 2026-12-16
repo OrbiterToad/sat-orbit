@@ -131,6 +131,8 @@ type SceneData = {
   halos: Partial<Record<LagrangeClass, HaloOrbit>>
   selectedId: number | null
   showHalos: boolean
+  /** Trajectories of the catalogue's other L1/L2 spacecraft, drawn as faint dots. */
+  others?: Map<number, RotatingSeries>
 }
 
 /**
@@ -149,6 +151,8 @@ export class LagrangeScene {
   private pointMarkers: { name: LagrangeClass; point: PointPrimitive; label: Label }[] = []
   private haloMarkers: { halo: HaloOrbit; point: PointPrimitive }[] = []
   private selectedPath: { path: FarPath; series: RotatingSeries } | null = null
+  private dots: { id: number; series: RotatingSeries; point: PointPrimitive; label: Label }[] = []
+  private hovered: number | null = null
 
   constructor(private readonly scene: Scene) {
     for (const collection of [this.lines, this.markers, this.labels]) {
@@ -174,6 +178,7 @@ export class LagrangeScene {
     this.moving = []
     this.pointMarkers = []
     this.haloMarkers = []
+    this.dots = []
     this.selectedPath?.path.destroy()
     this.selectedPath = null
     const label = (text: string, position: Cartesian3, color: Color, id?: unknown) => this.labels.add({
@@ -234,6 +239,26 @@ export class LagrangeScene {
         label: label(spacecraft.name, kmToCartesian(series.positions[0]), selected ? colors.selected : colors.spacecraft, id),
       })
     }
+    // The catalogue's other spacecraft, when "Catalogue as dots" is on: small faint dots, named on hover.
+    for (const [craftId, series] of data.others ?? []) {
+      if (craftId === data.selectedId || !series.positions.length) continue
+      const name = data.list.find((item) => item.id === craftId)?.name
+      if (!name) continue
+      const id = { lagrangeId: craftId }
+      const start = kmToCartesian(series.positions[0])
+      this.dots.push({
+        id: craftId, series,
+        point: this.markers.add({ id, position: start, pixelSize: 4, color: colors.spacecraft.withAlpha(0.5), disableDepthTestDistance: Number.POSITIVE_INFINITY }),
+        label: label(name, start, colors.spacecraft.withAlpha(0.9), id),
+      })
+    }
+    this.scene.requestRender()
+  }
+
+  /** Names one catalogue dot (the one under the pointer), or none. */
+  hover(id: number | null) {
+    if (id === this.hovered) return
+    this.hovered = id
     this.scene.requestRender()
   }
 
@@ -248,6 +273,14 @@ export class LagrangeScene {
       if (!position) continue
       marker.point.position = kmToCartesian(position, marker.point.position)
       marker.label.position = marker.point.position
+    }
+    for (const dot of this.dots) {
+      const position = interpolateSeries(dot.series, time)
+      dot.point.show = Boolean(position)
+      dot.label.show = Boolean(position) && dot.id === this.hovered
+      if (!position) continue
+      dot.point.position = kmToCartesian(position, dot.point.position)
+      dot.label.position = dot.point.position
     }
     for (const marker of this.pointMarkers) {
       const series = this.data.points[marker.name]

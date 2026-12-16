@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { Cartesian2, Cartesian3, Matrix3, SceneMode, type Viewer } from 'cesium'
-import { isDeepTarget, isLagrangeTarget, rotatingToFixed, type FarTarget } from '../lagrange'
-import { presetRanges } from '../deepSpace'
+import { isDeepTarget, isLagrangeTarget, rotatingToFixed, type FarTarget, type RotatingSeries } from '../lagrange'
+import { presetRanges, type HelioSeries } from '../deepSpace'
 import { planetName, planetViewRange, PLANET_BODIES } from './planetBodies'
 import { siteById } from './surfaceSites'
 import { lagrangeLive } from '../LagrangeDetails'
@@ -24,6 +24,9 @@ type FarViewOptions = {
   deep: DeepSpaceData
   showHalos: boolean
   showPlanetOrbits: boolean
+  /** The catalogue's other far spacecraft, drawn as faint dots (empty when the setting is off). */
+  lagrangeOthers?: Map<number, RotatingSeries>
+  deepOthers?: Map<number, HelioSeries>
   /** The Moon display setting: Cesium's own Moon is hidden in the Sun-centred view, which draws its own. */
   showMoon: boolean
 }
@@ -36,7 +39,7 @@ type FarViewOptions = {
 export function useFarView(options: FarViewOptions) {
   const {
     globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
-    lagrange, deep, showHalos, showPlanetOrbits, showMoon,
+    lagrange, deep, showHalos, showPlanetOrbits, showMoon, lagrangeOthers, deepOthers,
   } = options
   const showMoonRef = useRef(showMoon)
   showMoonRef.current = showMoon
@@ -57,8 +60,9 @@ export function useFarView(options: FarViewOptions) {
       halos,
       selectedId: farTarget?.kind === 'spacecraft' ? farTarget.id : null,
       showHalos,
+      others: lagrangeOthers,
     })
-  }, [lagrangeList, lagrangeTrajectories, lagrangePoints, halos, farTarget, showHalos, globeAttempt, globeReady, lagrangeSceneRef])
+  }, [lagrangeList, lagrangeTrajectories, lagrangePoints, halos, farTarget, showHalos, lagrangeOthers, globeAttempt, globeReady, lagrangeSceneRef])
 
   useEffect(() => {
     deepSceneRef.current?.setData({
@@ -69,8 +73,9 @@ export function useFarView(options: FarViewOptions) {
       selectedId: deepSelectedId,
       local: deepLocal,
       showPlanetOrbits,
+      others: deepOthers,
     })
-  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, showPlanetOrbits, globeAttempt, globeReady, deepSceneRef])
+  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, showPlanetOrbits, deepOthers, globeAttempt, globeReady, deepSceneRef])
 
   // One loop drives both far scenes and the far camera, and switches to the Sun-centred frame when zooming far out.
   useEffect(() => {
@@ -208,7 +213,8 @@ export function useFarView(options: FarViewOptions) {
 
 /** The L1/L2 or deep-space spacecraft under a click in a far view, if any. */
 export function pickFarTarget(viewer: Viewer, position: Cartesian2): FarTarget | null {
-  const picked: unknown = viewer.scene.pick(position)
+  // A little slack, so small dots are easy to tap.
+  const picked: unknown = viewer.scene.pick(position, 14, 14)
   const pickedId = (picked as { id?: { lagrangeId?: number; deepId?: number; planet?: string } } | undefined)?.id
   if (typeof pickedId?.deepId === 'number') return { kind: 'deep', id: pickedId.deepId }
   if (typeof pickedId?.planet === 'string' && pickedId.planet in PLANET_BODIES) return { kind: 'planet', planet: pickedId.planet }

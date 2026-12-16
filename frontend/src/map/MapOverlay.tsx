@@ -134,7 +134,7 @@ export function MapOverlay(props: MapOverlayProps) {
         onClick={() => setLegendOpen((open) => !open)}><Info size={16} aria-hidden="true"/></button>
       <div id="map-legend" className="map-legend" role="group" aria-label="Orbit legend">
         <span><i className="legend-dot" aria-hidden="true"/> Satellite</span>
-        {showCatalogueDots && !farView && <span><i className="legend-dot" aria-hidden="true" style={{ background: catalogueDotColor, boxShadow: 'none', width: 5, height: 5 }}/> Catalogue</span>}
+        {showCatalogueDots && <span><i className="legend-dot" aria-hidden="true" style={{ background: catalogueDotColor, boxShadow: 'none', width: 5, height: 5 }}/> Catalogue</span>}
         <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>
         <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>
         {(!farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep') && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}

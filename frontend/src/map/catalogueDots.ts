@@ -60,7 +60,7 @@ type DotOptions = {
  * the dots glide between them. Hovering a dot names it; `pick` finds the dot under a click or tap.
  */
 export function useCatalogueDots(globe: Globe, options: DotOptions) {
-  const { viewerRef, farCameraRef, globeAttempt } = globe
+  const { viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef, globeAttempt } = globe
   const { ids, satellites, show, selectedId, dataSource, serverEpoch, speed, currentAnimationTimestamp, farTargetRef } = options
   const names = useMemo(() => new Map(satellites.map((satellite) => [satellite.id, satelliteDisplayName(satellite)])), [satellites])
   const state = useRef({ ids, names, show, selectedId, speed })
@@ -74,9 +74,9 @@ export function useCatalogueDots(globe: Globe, options: DotOptions) {
     const { scene } = viewer
     const points = scene.primitives.add(new PointPrimitiveCollection()) as PointPrimitiveCollection
     const labels = scene.primitives.add(new LabelCollection()) as LabelCollection
-    const color = Color.fromCssColorString(catalogueDotColor).withAlpha(0.85)
-    const outline = Color.fromCssColorString('#071018').withAlpha(0.7)
-    const scale = new NearFarScalar(2_000_000, 1.4, 60_000_000, 0.8)
+    const color = Color.fromCssColorString(catalogueDotColor).withAlpha(0.45)
+    const outline = Color.fromCssColorString('#071018').withAlpha(0.35)
+    const scale = new NearFarScalar(2_000_000, 1.3, 60_000_000, 0.8)
     const hoverLabel: Label = labels.add({
       show: false, position: new Cartesian3(), text: '', font: '500 13px DM Sans, sans-serif', fillColor: Color.fromCssColorString('#e3eef9'),
       outlineColor: Color.fromCssColorString('#071018'), outlineWidth: 3, style: LabelStyle.FILL_AND_OUTLINE,
@@ -96,7 +96,7 @@ export function useCatalogueDots(globe: Globe, options: DotOptions) {
       const wanted = new Set(state.current.ids)
       for (const [id, point] of dots) if (!wanted.has(id)) { points.remove(point); dots.delete(id) }
       for (const id of wanted) {
-        if (!dots.has(id)) dots.set(id, points.add({ id, pixelSize: 5, color, outlineColor: outline, outlineWidth: 1, scaleByDistance: scale, show: false }))
+        if (!dots.has(id)) dots.set(id, points.add({ id, pixelSize: 4, color, outlineColor: outline, outlineWidth: 1, scaleByDistance: scale, show: false }))
       }
     }
 
@@ -169,10 +169,28 @@ export function useCatalogueDots(globe: Globe, options: DotOptions) {
     pickRef.current = pickDot
     const handler = new ScreenSpaceEventHandler(scene.canvas)
     let lastMove = 0
+    let farHovered = false
     handler.setInputAction((event: ScreenSpaceEventHandler.MotionEvent) => {
       const now = performance.now()
       if (now - lastMove < 60) return
       lastMove = now
+      // In the L1/L2 and deep-space views the far scenes draw the dots; name the one under the pointer.
+      if (state.current.show && (farTargetRef.current || farCameraRef.current?.engaged)) {
+        const picked = scene.pick(event.endPosition, 14, 14) as { id?: { lagrangeId?: number; deepId?: number } } | undefined
+        const lagrangeId = picked?.id?.lagrangeId ?? null
+        const deepId = picked?.id?.deepId ?? null
+        lagrangeSceneRef.current?.hover(lagrangeId)
+        deepSceneRef.current?.hover(deepId)
+        farHovered = lagrangeId !== null || deepId !== null
+        scene.canvas.style.cursor = farHovered ? 'pointer' : ''
+        return
+      }
+      if (farHovered) {
+        farHovered = false
+        lagrangeSceneRef.current?.hover(null)
+        deepSceneRef.current?.hover(null)
+        scene.canvas.style.cursor = ''
+      }
       const id = pickDot(event.endPosition)
       if (id === hoveredId) return
       hoveredId = id
@@ -191,7 +209,7 @@ export function useCatalogueDots(globe: Globe, options: DotOptions) {
         scene.primitives.remove(labels)
       }
     }
-  }, [dataSource, serverEpoch, globeAttempt, currentAnimationTimestamp, viewerRef, farCameraRef, farTargetRef])
+  }, [dataSource, serverEpoch, globeAttempt, currentAnimationTimestamp, viewerRef, farCameraRef, farTargetRef, lagrangeSceneRef, deepSceneRef])
 
   // Nudge a render when the filter or toggle changes so a paused globe redraws.
   useEffect(() => { viewerRef.current?.scene.requestRender() }, [idsKey, show, selectedId, viewerRef])

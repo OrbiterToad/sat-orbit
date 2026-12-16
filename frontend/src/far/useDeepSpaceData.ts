@@ -147,7 +147,7 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   const flyby = flybys?.id === deepSelectedId ? flybys.list.find((item) => now >= item.start && now <= item.end) ?? null : null
 
   return {
-    setDeepWanted, deepList, deepListError, deepTrajectories, deepPlanets, planetOrbits, deepDataError, deepBlock, deepSelectedId,
+    setDeepWanted, deepActive, deepList, deepListError, deepTrajectories, deepPlanets, planetOrbits, deepDataError, deepBlock, deepSelectedId,
     deepLocal: localLoaded ?? flyby, deepLocalPending,
   }
 }

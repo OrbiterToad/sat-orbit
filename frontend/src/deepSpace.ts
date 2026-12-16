@@ -169,6 +169,8 @@ type DeepSceneData = {
   planets: Record<string, { name: string; series: HelioSeries }>
   orbits: Record<string, { name: string; positions_km: number[][] }>
   selectedId: number | null
+  /** Trajectories of the catalogue's other free-flying probes, drawn as faint dots. */
+  others?: Map<number, HelioSeries>
   /** Fine planet-centred samples for the selected spacecraft, when it orbits a planet. */
   local: LocalOrbit | null
   showPlanetOrbits: boolean
@@ -200,6 +202,8 @@ export class DeepSpaceScene {
   private readonly moonMatrix = new Matrix4()
   private moonOrbit: { line: Polyline; builtAt: number } | null = null
   private selectedPath: { path: FarPath; series: HelioSeries } | null = null
+  private dots: { id: number; series: HelioSeries; point: PointPrimitive; label: Label }[] = []
+  private hovered: number | null = null
 
   constructor(private readonly scene: Scene) {
     for (const collection of [this.lines, this.localLines, this.moonLines, this.markers, this.labels]) {
@@ -224,6 +228,7 @@ export class DeepSpaceScene {
     this.orbitLines = []
     this.moving = []
     this.planetMarkers = []
+    this.dots = []
     this.selectedPath?.path.destroy()
     this.selectedPath = null
     this.localPath?.path.destroy()
@@ -284,6 +289,26 @@ export class DeepSpaceScene {
       if (!selected && spacecraft.classification.startsWith('planet-orbiter:')) name.translucencyByDistance = new NearFarScalar(2e10, 1, 1e11, 0)
       this.moving.push({ series, point: marker, label: name })
     }
+    // The catalogue's other spacecraft, when "Catalogue as dots" is on: small faint dots, named on hover.
+    for (const [craftId, series] of data.others ?? []) {
+      if (craftId === data.selectedId || !series.positions.length) continue
+      const name = data.list.find((item) => item.id === craftId)?.name
+      if (!name) continue
+      const id = { deepId: craftId }
+      const start = kmToCartesian(series.positions[0])
+      this.dots.push({
+        id: craftId, series,
+        point: this.markers.add({ id, position: start, pixelSize: 4, color: colors.spacecraft.withAlpha(0.5), disableDepthTestDistance: Number.POSITIVE_INFINITY }),
+        label: label(name, start, colors.spacecraft.withAlpha(0.9), id),
+      })
+    }
+    this.scene.requestRender()
+  }
+
+  /** Names one catalogue dot (the one under the pointer), or none. */
+  hover(id: number | null) {
+    if (id === this.hovered) return
+    this.hovered = id
     this.scene.requestRender()
   }
 
@@ -327,6 +352,14 @@ export class DeepSpaceScene {
       if (!position) continue
       marker.point.position = kmToCartesian(position, marker.point.position)
       marker.label.position = marker.point.position
+    }
+    for (const dot of this.dots) {
+      const position = interpolateHelio(dot.series, time)
+      dot.point.show = Boolean(position)
+      dot.label.show = Boolean(position) && dot.id === this.hovered
+      if (!position) continue
+      dot.point.position = kmToCartesian(position, dot.point.position)
+      dot.label.position = dot.point.position
     }
     this.selectedPath?.path.update(time)
     this.updateLocalPath(time)
