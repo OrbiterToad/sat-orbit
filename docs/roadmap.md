@@ -141,7 +141,7 @@ Updated: 2026-12-16
 - [x] **Recently launched** — A collection of objects CelesTrak added in the last 30 days.
 - [ ] **Fly-along camera** — A subtle view that rides with a probe, looking back at Earth or ahead to its target.
 - [ ] **Moons of Jupiter and Saturn** — Show the Galilean moons and Saturn's larger moons as 3D globes.
-- [ ] **Sun entry** — Add the Sun with its facts and a live NASA SDO image.
+- [x] **Sun entry** — The Sun is first in the Planets tab (and **Go to planet**, `?far=planet:sun`): a glowing, true-size 3D Sun turning every 25.4 days, a live NASA SDO image with Visible, Corona, Chromosphere and Hot corona views (refreshed about every 15 minutes), NASA fact-sheet facts, its live distance and light time from Earth, and the spacecraft studying it.
 - [x] **Planet image and info** — Show an image and a short info text for each planet in the side panel.
 - [ ] **Data health page** — Show when each data source (CelesTrak, JPL Horizons, ESA DISCOS, NASA images) last synced and whether it failed.
 - [ ] **Faster first load** — Load the deep-space and planet code only when those views are opened.
