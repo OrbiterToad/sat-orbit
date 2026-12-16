@@ -95,7 +95,9 @@ export default function App() {
   const globe = useGlobe({
     settings, use2D, reducedMotion,
     onClick: (viewer, position) => {
-      if (farTargetRef.current && !stations.mapPickingRef.current) {
+      // The Sun-centred view reached by zooming out from Earth has no far target yet, but its spacecraft
+      // and planets are just as clickable.
+      if ((farTargetRef.current || globe.farCameraRef.current?.engaged) && !stations.mapPickingRef.current) {
         const target = pickFarTarget(viewer, position)
         if (target) setFarTarget(target)
         return
