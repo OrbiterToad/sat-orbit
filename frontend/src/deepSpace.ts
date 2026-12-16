@@ -240,8 +240,12 @@ export class DeepSpaceScene {
       id, position, pixelSize, color, outlineColor: colors.outline, outlineWidth: 2, disableDepthTestDistance: Number.POSITIVE_INFINITY,
     })
 
-    point(Cartesian3.ZERO, colors.sun, 12)
-    label('Sun', Cartesian3.ZERO, colors.sun)
+    // The Sun's dot gives way to its glowing globe up close, like the planets (see update).
+    this.planetMarkers.push({
+      key: 'sun', color: colors.sun,
+      point: point(Cartesian3.ZERO, colors.sun, 12, { planet: 'sun' }),
+      label: label('Sun', Cartesian3.ZERO, colors.sun, { planet: 'sun' }),
+    })
 
     if (data.showPlanetOrbits) {
       for (const [key, orbit] of Object.entries(data.orbits)) {
@@ -338,6 +342,8 @@ export class DeepSpaceScene {
       // The Moon's dot and name would sit on Earth's from afar, so they fade out with distance.
       // Titan's would sit on Saturn's until the camera is near Saturn.
       const far = key === 'moon' ? moonAlpha : key === 'titan' ? smoothstep(3, 10, radii.saturn ?? 0) : 1
+      // The Sun never moves, so nothing else turns its dot and name back on.
+      if (key === 'sun') point.show = label.show = true
       const dot = (1 - smoothstep(2, 5, radius)) * far
       const name = (1 - smoothstep(30, 60, radius)) * far
       point.show = point.show && dot > 0.01
@@ -351,6 +357,7 @@ export class DeepSpaceScene {
 
   /** A planet's heliocentric position (km) at `time`, from the loaded planet samples. */
   planetAt(key: string, time: number) {
+    if (key === 'sun') return [0, 0, 0]
     const planet = this.data.planets[key]
     return planet ? interpolateHelio(planet.series, time) : null
   }

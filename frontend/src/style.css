@@ -317,3 +317,7 @@
 .broken-link-notice small{color:#aab8c6;overflow-wrap:anywhere}
 .broken-link-notice button{padding:2px;color:#aab8c6;background:none;border:0;cursor:pointer}
 .planet-photo{margin:-13px -13px 12px;height:190px;display:block;padding:10px;box-sizing:border-box;background:#000;border-radius:7px 7px 0 0;overflow:hidden}.planet-photo img{width:100%;height:100%;object-fit:contain;display:block}.planet-photo-loading{background:#05090d}.planet-summary .planet-wiki{margin-top:9px}.planet-summary .metadata-credit{margin-top:9px}
+
+/* Sun in the Planets tab: live SDO image and its view switcher. */
+.sun-photo{height:auto;aspect-ratio:1;max-height:340px;display:flex;align-items:center;justify-content:center}.sun-photo a{display:block;height:100%;aspect-ratio:1}.sun-photo .data-empty{margin:0;padding:20px;text-align:center}
+.sun-views{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.sun-caption{font-size:12px;opacity:.8;margin:0 0 10px}.planet-summary h3 svg.lucide-sun{color:#ffd36b}
