@@ -20,6 +20,7 @@ from app.services import deep_space_service, far_distances, lagrange_service, su
 from app.services.cr3bp_service import get_halo
 from app.services.discos_service import get_discos_metadata_by_cospar
 from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
+from app.cache_headers import CacheHeadersMiddleware
 
 app = FastAPI(title="sat-orbit API", version="0.1.0", description="Satellite positions predicted from public orbital elements.")
 frontend_origins = [
@@ -27,6 +28,8 @@ frontend_origins = [
     for origin in getenv("FRONTEND_ORIGINS", "").split(",")
     if origin.strip()
 ]
+# Added first so CORS wraps it and adds its headers to cached and 304 responses too.
+app.add_middleware(CacheHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://localhost", *frontend_origins],
