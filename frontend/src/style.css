@@ -20,7 +20,7 @@
 .favorite-button{display:grid;place-items:center;width:34px;min-height:34px;margin:0 2px 0 0;padding:0;border:0;border-radius:4px;background:transparent;color:#91a1b4;cursor:pointer}
 .favorite-button:hover{background:#263443;color:#e7edf7}
 .favorite-button[aria-pressed=true]{color:#d8fa68}
-.catalogue-views{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:12px 0 0}
+.catalogue-views{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;margin:12px 0 0}
 .catalogue-views .filter{min-height:34px;padding:5px 3px}
 .catalogue-orbits{gap:4px;margin:8px 0 16px}
 .catalogue-orbits .filter{min-height:31px;padding:4px 5px}

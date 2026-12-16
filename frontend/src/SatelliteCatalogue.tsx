@@ -23,7 +23,8 @@ const orbitClassTitles: Record<string, string> = {
 const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
 const isPayload = (satellite: Satellite) => !satellite.object_kind || satellite.object_kind === 'payload'
-const catalogueViews = ['All', 'Featured', 'Favorites'] as const
+const catalogueViews = ['All', 'Featured', 'Recent', 'Favorites'] as const
+const viewTitles: Partial<Record<(typeof catalogueViews)[number], string>> = { Recent: 'Launched in the last 30 days' }
 type FarRow = Satellite & { far: { target: FarTarget; label: string; detail: string; surface?: SurfaceKind | null; site?: boolean; planet?: boolean } }
 const isFar = (satellite: Satellite): satellite is FarRow => 'far' in satellite
 
@@ -87,12 +88,17 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   // Rocket bodies and debris are always left out of the catalogue.
   const payloads = satellites.filter(isPayload)
   const allRows: Satellite[] = [...payloads, ...farRows]
+  // Newest launch first: the COSPAR ID (year-launch number) counts up with each launch.
+  const recentRows = allRows.filter((satellite) => satellite.recently_launched)
+    .sort((left, right) => (right.cospar_id ?? '').localeCompare(left.cospar_id ?? ''))
+  const availableViews = catalogueViews.filter((item) => item !== 'Recent' || recentRows.length > 0 || view === 'Recent')
   const availableClasses = orbitClasses.filter((item) => allRows.some((satellite) => satellite.category === item))
   const activeCategory = availableClasses.includes(category) ? category : 'ALL'
   const deepCategory = activeCategory === 'DS' || activeCategory === 'RV'
   const farCategory = activeCategory === 'L1' || activeCategory === 'L2' || deepCategory
   const scopedSatellites = view === 'Featured'
     ? [...featuredSatellites.keys()].flatMap((id) => allRows.filter((satellite) => satellite.id === id))
+    : view === 'Recent' ? recentRows
     : view === 'Favorites' ? allRows.filter((satellite) => favorites.has(satellite.id)) : allRows
   const visibleSatellites = rankSatellites(
     scopedSatellites.filter((satellite) =>
@@ -110,7 +116,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const message = loading ? 'Loading satellites…' : error ||
     (satellites.length === 0 ? 'No satellites are available from this source.' :
       view === 'Favorites' && favorites.size === 0 ? 'Star a satellite or spacecraft to add it to your favorites.' :
-        scopedSatellites.length === 0 ? `No ${view === 'Favorites' ? 'favorites' : 'featured satellites'} are available from this source.` :
+        scopedSatellites.length === 0 ? `No ${view === 'Favorites' ? 'favorites' : view === 'Recent' ? 'satellites launched in the last 30 days' : 'featured satellites'} are available from this source.` :
           visibleSatellites.length === 0 ? 'No satellites match these filters.' : '')
 
   function favoriteButton(id: number, name: string) {
@@ -162,7 +168,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     </div>
     <div className="catalogue-filters" id="catalogue-filters" data-open={filtersOpen}>
     <div className="catalogue-views" role="group" aria-label="Catalogue view">
-      {catalogueViews.map((item) => <button key={item} className="filter" aria-pressed={view === item}
+      {availableViews.map((item) => <button key={item} className="filter" aria-pressed={view === item} title={viewTitles[item]}
         onClick={() => { setView(item); setCategory('ALL') }}>{item}</button>)}
     </div>
     {availableMissions.length > 0 && <label className="mission-select">
@@ -186,7 +192,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     </div>
     </div>
     {hasFilters && <div className="active-filters" role="group" aria-label="Active search filters">
-      {view !== 'All' && filterChip(view, () => setView('All'))}
+      {view !== 'All' && filterChip(view === 'Recent' ? 'Launched in the last 30 days' : view, () => setView('All'))}
       {activeMission !== 'ALL' && filterChip(missionCollections[activeMission], () => setMission('ALL'))}
       {activeCategory !== 'ALL' && filterChip(activeCategory, () => setCategory('ALL'))}
       {activeTag !== 'ALL' && filterChip(activeTag, () => setOrbitTag('ALL'))}
@@ -219,6 +225,8 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         const fact = earthRowDetail(satellite)
         // Boxed badges, only for facts beyond where it is: orbit types and data or object warnings.
         const badges = [
+          satellite.recently_launched && <span key="new" className="row-badge row-badge-new"
+            title={`Launched in the last 30 days${satellite.cospar_id ? ` (launch ${satellite.cospar_id})` : ''}`}>New</span>,
           ...(satellite.orbit_tags ?? []).map((tag) => <span key={tag} className="row-badge" title={orbitTagInfo[tag].label}>{tag}</span>),
           satellite.object_kind === 'rocket-body' && <span key="rocket" className="row-badge">Rocket body</span>,
           satellite.object_kind === 'debris' && <span key="debris" className="row-badge">Debris</span>,

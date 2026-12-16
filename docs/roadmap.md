@@ -138,7 +138,7 @@ Updated: 2026-12-16
 - [x] **Moon missions** — A true-size, textured 3D Moon at its real position, turned with the IAU model so it always shows Earth the same face, with its orbit around Earth and a Moon entry in **Go to planet** and the Planets tab. Lunar orbiters (LRO, Chandrayaan-2, Danuri, ARTEMIS P1 and P2) are classified as orbiting the Moon and use the fine planet-centred paths. 23 landers and rovers, Apollo 11–17 in gold, sit at their published landing coordinates and are listed under **RV** and in the Planets tab (shared `far/surfaceSites.ts` format for fixed landing sites).
 - [x] **Icons in the catalogue** — Each catalogue row starts with a small icon for what it is: space station, telescope, navigation, weather or Earth-observation satellite, other satellites, L1 solar observers, L2 telescopes, deep-space probes, planet orbiters, rovers and landers.
 - [ ] **Show the whole catalogue as dots** — Draw every satellite in the current filter as light dots, not just the selected one, with a toggle to turn them off. Click or tap a dot to select that satellite.
-- [ ] **Recently launched** — A collection of objects CelesTrak added in the last 30 days.
+- [x] **Recently launched** — A collection of objects CelesTrak added in the last 30 days.
 - [ ] **Fly-along camera** — A subtle view that rides with a probe, looking back at Earth or ahead to its target.
 - [ ] **Moons of Jupiter and Saturn** — Show the Galilean moons and Saturn's larger moons as 3D globes.
 - [ ] **Sun entry** — Add the Sun with its facts and a live NASA SDO image.

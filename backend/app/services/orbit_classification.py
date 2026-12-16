@@ -26,6 +26,8 @@ MISSION_COLLECTION_GROUPS = {
     "stations": ("stations",),
     "science": ("science",),
 }
+# CelesTrak's group of objects launched (catalogued) in the last 30 days.
+RECENT_GROUP = "last-30-days"
 # Offline sample spacecraft keep their collections when CelesTrak group data is unavailable.
 SAMPLE_COLLECTIONS = {
     25544: ("stations",),
@@ -112,3 +114,7 @@ def mission_collections(norad_id: int, group_ids: dict[str, set[int]]) -> list[s
         if collection not in collections:
             collections.append(collection)
     return [collection for collection in MISSION_COLLECTION_GROUPS if collection in collections]
+
+
+def recently_launched(norad_id: int, group_ids: dict[str, set[int]]) -> bool:
+    return norad_id in group_ids.get(RECENT_GROUP, ())
