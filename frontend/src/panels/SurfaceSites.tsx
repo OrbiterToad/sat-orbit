@@ -7,6 +7,8 @@ import { sitesOn, formatLatLon, siteId, type SurfaceSite } from '../far/surfaceS
 import { planetName } from '../far/planetBodies'
 import { useWikipediaSummary } from '../far/wikipedia'
 import type { FarTarget } from '../lagrange'
+import type { DeepLive } from '../far/farLive'
+import { SignalDelaySection } from '../SignalDelay'
 
 /** Landers and rovers at fixed landing sites on a body, oldest first. Pick one to fly to it. */
 export function SurfaceSites({ body, name, onSelect }: { body: string; name: string; onSelect: (target: FarTarget) => void }) {
@@ -32,14 +34,9 @@ export function SurfaceSites({ body, name, onSelect }: { body: string; name: str
 }
 
 /** Details for a selected landing site: where it is, mission facts and a Wikipedia summary. It sits still, so there is no orbit or speed. */
-export function SurfaceSiteDetails({ site }: { site: SurfaceSite }) {
+export function SurfaceSiteDetails({ site, live, time }: { site: SurfaceSite; live: DeepLive; time: Date }) {
   const mission = siteMission(site.name)
-  const rows: [string, string][] = [
-    ['Type', site.crewed ? 'Crewed landing' : surfaceLabel(site.kind)],
-    ['Body', planetName(site.body)],
-    ['Landed', formatDate(site.landed)],
-    ['Location', formatLatLon(site)],
-  ]
+  // Type, body, landing date, distance and one-way signal delay are in the header, so they are not repeated here.
   return <>
     {mission && <section className="tle-card data-card">
       <div className="tle-heading"><span><Database size={13}/> Mission and spacecraft</span><span className="data-source-tag">Mission records</span></div>
@@ -49,16 +46,16 @@ export function SurfaceSiteDetails({ site }: { site: SurfaceSite }) {
         {mission.craft && <div className="metadata-wide"><small>Spacecraft</small><b>{mission.craft}</b></div>}
         {mission.crew && <div className="metadata-wide"><small>Crew on the surface</small><b>{mission.crew}</b></div>}
         <div><small>Launch</small><b>{formatDate(mission.launched)}</b></div>
-        <div><small>Landing</small><b>{formatDate(site.landed)}</b></div>
       </div>
-      <p className="lagrange-note">Status: {mission.status}</p>
+      <p className="lagrange-note"><b>Mission status:</b> {mission.status}</p>
       <div className="metadata-credit">Kept by hand from agency mission records; ESA DISCOS and JPL Horizons don’t cover this {site.kind}.</div>
     </section>}
     {mission && <WikipediaSummary key={mission.wiki} title={mission.wiki}/>}
+    <SignalDelaySection name={site.name} seconds={live?.lightSeconds ?? null} time={time}/>
     <section aria-labelledby="surface-site-heading">
       <h3 id="surface-site-heading" className="section-label details-label">Landing site</h3>
       <dl className="metric-grid">
-        {rows.map(([label, value]) => <div key={label} className="metric"><dt>{label}</dt><dd>{value}</dd></div>)}
+        <div className="metric"><dt>Location</dt><dd>{formatLatLon(site)}</dd><dd>North or south of the equator, east or west of the prime meridian.</dd></div>
       </dl>
       <p className="signal-note">{site.note}</p>
       <p className="metadata-credit">Published landing coordinates, drawn on the body’s rotating globe.</p>

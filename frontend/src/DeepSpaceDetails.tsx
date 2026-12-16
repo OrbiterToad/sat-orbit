@@ -1,10 +1,10 @@
 import { LocalTime } from './LocalTime'
 import { formatLatitude, formatLongitude } from './format'
 import { useEffect, useState } from 'react'
-import { LocateFixed, Orbit } from 'lucide-react'
-import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
+import { Orbit } from 'lucide-react'
+import { DiscosCard, MissionSummary, StatusMessage, type MetadataResponse } from './SpacecraftInfo'
 import { missionStatusText } from './far/missionStatus'
-import { AU_KM, formatAu, type DeepSpacecraft } from './deepSpace'
+import { type DeepSpacecraft } from './deepSpace'
 import { formatDistance } from './lagrange'
 import type { DeepLive } from './far/farLive'
 import { SurfaceIcon, surfaceLabel } from './far/SurfaceIcons'
@@ -17,7 +17,7 @@ type PlanetOrbit = {
   period_seconds: number | null; bound: boolean; tags: string[]
 }
 type SurfaceSite = {
-  kind: 'rover' | 'lander'; planet: string; latitude_deg: number; longitude_deg: number; altitude_km: number; ground_speed_km_h: number
+  kind: 'rover' | 'lander'; planet: string; latitude_deg: number; longitude_deg: number; altitude_km: number
 }
 type Detail = {
   metrics: { planet_orbit: PlanetOrbit | null; surface?: SurfaceSite | null }
@@ -25,9 +25,6 @@ type Detail = {
   discos_message: string | null
 }
 
-const formatGroundSpeed = (kmh: number) => kmh < 0.05 ? '0 km/h' : kmh < 10 ? `${(kmh * 1000).toFixed(0)} m/h` : `${kmh.toFixed(1)} km/h`
-
-const formatBoth = (km: number) => km >= 0.05 * AU_KM ? `${formatAu(km)} · ${formatDistance(km)}` : formatDistance(km)
 
 export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, message }: {
   spacecraft: DeepSpacecraft; live: DeepLive; time: Date; windowAt: string; fetchedAt: string | null; message: string
@@ -53,14 +50,8 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
   const orbit = detail?.metrics.planet_orbit
   const site = detail?.metrics.surface
   return <>
-    <div className="position-card">
-      <div className="card-head"><span><LocateFixed size={14}/> Ephemeris position</span><span className="live-text">Horizons</span></div>
-      <p className="status-message" role="status">{message || (live ? '' : 'Loading Horizons ephemeris…')}</p>
-      <div className="coords-grid">
-        <div><small>From Sun</small><strong>{live ? formatAu(live.fromSun) : '—'}</strong></div>
-        <div><small>From Earth</small><strong>{live ? formatAu(live.fromEarth) : '—'}</strong></div>
-      </div>
-    </div>
+    {/* From Earth, signal delay and From Sun are the header's three numbers, so they are not repeated here. */}
+    {(message || !live) && <StatusMessage message={message || 'Loading Horizons ephemeris…'} error={Boolean(message)}/>}
     <SignalDelaySection name={spacecraft.name} seconds={live?.lightSeconds ?? null} time={time}/>
     {site && <section aria-labelledby="surface-site-heading">
       <h2 id="surface-site-heading" className="section-label details-label surface-heading">
@@ -69,7 +60,6 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
       <dl className="metric-grid">
         <div className="metric"><dt>Latitude</dt><dd>{formatLatitude(site.latitude_deg)}</dd><dd>North or south of {site.planet}’s equator.</dd></div>
         <div className="metric"><dt>Longitude</dt><dd>{formatLongitude(site.longitude_deg)}</dd><dd>East or west of {site.planet}’s prime meridian.</dd></div>
-        <div className="metric"><dt>Ground speed</dt><dd>{formatGroundSpeed(site.ground_speed_km_h)}</dd><dd>Speed relative to {site.planet}’s surface. Horizons gives most rovers and landers a fixed site.</dd></div>
         <div className="metric"><dt>Height</dt><dd>{`${site.altitude_km.toFixed(1)} km`}</dd><dd>Above or below {site.planet}’s mean radius.</dd></div>
       </dl>
     </section>}
@@ -91,8 +81,6 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
     <section aria-labelledby="deep-details-heading">
       <h2 id="deep-details-heading" className="section-label details-label">Calculated from Horizons</h2>
       <dl className="metric-grid">
-        <div className="metric"><dt>From Sun</dt><dd>{live ? formatBoth(live.fromSun) : '—'}</dd><dd>Distance from the Sun’s centre.</dd></div>
-        <div className="metric"><dt>From Earth</dt><dd>{live ? formatBoth(live.fromEarth) : '—'}</dd><dd>Distance from Earth’s centre.</dd></div>
         <div className="metric"><dt>Speed around the Sun</dt><dd>{live?.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(2)} km/s` : '—'}</dd><dd>Heliocentric speed.</dd></div>
         <div className="metric"><dt>Speed from Earth</dt><dd>{live?.relativeSpeed != null ? `${live.relativeSpeed.toFixed(2)} km/s` : '—'}</dd><dd>Speed relative to Earth.</dd></div>
       </dl>

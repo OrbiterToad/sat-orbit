@@ -23,15 +23,14 @@ const formatArrival = (sentAt: Date, seconds: number, withSeconds: boolean) => {
   return `${clock}${days === 1 ? ' the next day' : days > 1 ? ` ${days} days later` : ''}`
 }
 
-/** One-way and round-trip radio delay between Earth and a spacecraft, following the simulation clock. */
+/** Round-trip radio delay and arrival times between Earth and a spacecraft, following the simulation clock. */
 export function SignalDelaySection({ name, seconds, time }: { name: string; seconds: number | null; time: Date }) {
+  if (seconds == null) return null
   return <section aria-labelledby="signal-delay-heading">
     <h2 id="signal-delay-heading" className="section-label details-label"><span className="signal-heading"><RadioTower size={14}/> Signal delay to Earth</span></h2>
-    <dl className="metric-grid">
-      <div className="metric"><dt>One way</dt><dd>{seconds != null ? formatSignalDelay(seconds) : '—'}</dd><dd>Time for a radio signal to cross the gap at light speed.</dd></div>
-      <div className="metric"><dt>Round trip</dt><dd>{seconds != null ? formatSignalDelay(2 * seconds) : '—'}</dd><dd>Shortest wait for a reply to a command.</dd></div>
-    </dl>
-    {seconds != null && <p className="signal-note">A command sent at {formatArrival(time, 0, seconds < 600)} reaches {name} at {formatArrival(time, seconds, seconds < 600)}.
-      What we see of it now left it {formatSignalDelay(seconds)} ago.</p>}
+    {/* The one-way delay is in the header strip; this adds the round trip and what it means at the current time. */}
+    <p className="signal-note">
+      The shortest wait for a reply to a command is <b>{formatSignalDelay(2 * seconds)}</b>, there and back at light speed.
+      A command sent at {formatArrival(time, 0, seconds < 600)} reaches {name} at {formatArrival(time, seconds, seconds < 600)}.</p>
   </section>
 }
