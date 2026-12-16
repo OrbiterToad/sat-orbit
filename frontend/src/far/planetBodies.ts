@@ -11,6 +11,7 @@ import {
  * with the IAU rotation model (pole direction and prime meridian), so axial tilt and spin follow the
  * simulation clock. Planets are drawn only once they would be more than about a pixel across, and their
  * textures load the first time they are drawn. Earth is the Cesium globe itself and is not drawn here.
+ * The large moons of Jupiter and Saturn are drawn the same way, at their planet's position plus their own offset.
  *
  * Textures: Solar System Scope (https://www.solarsystemscope.com/textures/), CC BY 4.0, built from NASA data.
  * Rotation: IAU WGCCRE 2015 report (Archinal et al. 2018), constant and linear terms only; Mars uses the IAU 2009
@@ -34,6 +35,8 @@ type PlanetBody = {
   ring?: { inner: number; outer: number; texture: string }
   /** Glows by itself instead of being lit by the Sun (the Sun itself). */
   emissive?: boolean
+  /** For a moon of Jupiter or Saturn: the planet it orbits, which lists it under its moons. */
+  parent?: string
   /** Pole (ra, dec) and prime meridian (degrees) at `days` since J2000, for bodies whose rotation has periodic terms. */
   orientation?: (days: number) => { ra: number; dec: number; w: number }
 }
@@ -63,6 +66,18 @@ export function moonOrientation(days: number) {
   return { ra, dec, w }
 }
 
+/** Mimas's IAU 2015 model: unlike the other moons, its periodic terms are large (W swings by up to ~45°). */
+function mimasOrientation(days: number) {
+  const T = days / 36_525
+  const S3 = 177.4 - 36_505.5 * T
+  const S5 = 316.45 + 506.2 * T
+  return {
+    ra: 40.66 - 0.036 * T + 13.56 * sin(S3),
+    dec: 83.52 - 0.004 * T - 1.53 * cos(S3),
+    w: 333.46 + 381.994555 * days - 13.48 * sin(S3) - 44.85 * sin(S5),
+  }
+}
+
 const sharp = (name: string) => new URL(`../assets/planets/${name}.webp`, import.meta.url).href
 const light = (name: string) => new URL(`../assets/planets/1k/${name}.webp`, import.meta.url).href
 
@@ -75,12 +90,25 @@ export const PLANET_BODIES: Record<string, PlanetBody> = {
   // IAU 2009 for Mars: the 2015 model needs its large slow periodic terms (0.4° to 1.6°) to be right.
   mars: { radii: [3396.19, 3376.2], pole: [317.68143, 52.8865], poleRate: [-0.1061, -0.0609], w0: 176.63, rate: 350.89198226, texture: 'mars' },
   jupiter: { radii: [71492, 66854], pole: [268.056595, 64.495303], w0: 284.95, rate: 870.536, texture: 'jupiter' },
+  // The Galilean moons. Mean radii; IAU 2015 constant and linear terms (their periodic terms are under 0.1°).
+  // Checked against Horizons: each keeps longitude 0 within ~3° of facing its planet (Iapetus ~7°).
+  // Textures: NASA 3D Resources (Voyager and Galileo maps); all four are tidally locked.
+  io: { radii: [1821.6, 1821.6], pole: [268.05, 64.5], w0: 200.39, rate: 203.4889538, texture: 'io', parent: 'jupiter' },
+  europa: { radii: [1560.8, 1560.8], pole: [268.08, 64.51], w0: 36.022, rate: 101.3747235, texture: 'europa', parent: 'jupiter' },
+  ganymede: { radii: [2631.2, 2631.2], pole: [268.2, 64.57], w0: 44.064, rate: 50.3176081, texture: 'ganymede', parent: 'jupiter' },
+  callisto: { radii: [2410.3, 2410.3], pole: [268.72, 64.83], w0: 259.51, rate: 21.5710715, texture: 'callisto', parent: 'jupiter' },
   saturn: {
     radii: [60268, 54364], pole: [40.589, 83.537], w0: 38.9, rate: 810.7939024, texture: 'saturn',
     ring: { inner: 74_500, outer: 140_220, texture: new URL('../assets/planets/saturn-ring.webp', import.meta.url).href },
   },
-  // Titan, Saturn's largest moon, for the Huygens landing site. Tidally locked; no texture yet (plain tint).
-  titan: { radii: [2574.73, 2574.73], pole: [39.4827, 83.4279], w0: 186.5855, rate: 22.5769768, texture: null, tint: '#d8a85e' },
+  // Saturn's round moons, all tidally locked. Textures: NASA 3D Resources (Voyager and Cassini maps); Titan's is its haze.
+  mimas: { radii: [198.2, 198.2], pole: [40.66, 83.52], w0: 333.46, rate: 381.994555, texture: 'mimas', parent: 'saturn', orientation: mimasOrientation },
+  enceladus: { radii: [252.1, 252.1], pole: [40.66, 83.52], w0: 6.32, rate: 262.7318996, texture: 'enceladus', parent: 'saturn' },
+  tethys: { radii: [531.1, 531.1], pole: [40.66, 83.52], w0: 8.95, rate: 190.6979085, texture: 'tethys', parent: 'saturn' },
+  dione: { radii: [561.4, 561.4], pole: [40.66, 83.52], w0: 357.6, rate: 131.5349316, texture: 'dione', parent: 'saturn' },
+  rhea: { radii: [763.5, 763.5], pole: [40.38, 83.55], w0: 235.16, rate: 79.6900478, texture: 'rhea', parent: 'saturn' },
+  titan: { radii: [2574.73, 2574.73], pole: [39.4827, 83.4279], w0: 186.5855, rate: 22.5769768, texture: 'titan', parent: 'saturn' },
+  iapetus: { radii: [734.5, 734.5], pole: [318.16, 75.03], w0: 355.2, rate: 4.5379572, texture: 'iapetus', parent: 'saturn' },
   uranus: { radii: [25559, 24973], pole: [257.311, -15.175], w0: 203.81, rate: -501.1600928, texture: 'uranus' },
   neptune: { radii: [24764, 24341], pole: [299.36, 43.46], w0: 249.978, rate: 541.1397757, texture: 'neptune' },
   pluto: { radii: [1188.3, 1188.3], pole: [132.993, -6.163], w0: 302.695, rate: 56.3625225, texture: null, tint: '#c8b39a' },
@@ -89,7 +117,13 @@ export const PLANET_BODIES: Record<string, PlanetBody> = {
 export const planetName = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`
 
 /** What kind of body a Planets-tab entry is, for headers. */
-export const bodyKind = (key: string) => key === 'sun' ? 'Star' : 'Planet'
+export const bodyKind = (key: string) => key === 'sun' ? 'Star' : PLANET_BODIES[key]?.parent ? `Moon of ${planetName(PLANET_BODIES[key].parent!)}` : 'Planet'
+
+/** The Sun, the planets, the Moon and Pluto: the bodies listed on their own, not under a planet. */
+export const MAIN_BODIES = Object.keys(PLANET_BODIES).filter((key) => !PLANET_BODIES[key].parent)
+
+/** The moons listed under a planet, inner to outer. */
+export const moonsOf = (planet: string) => Object.keys(PLANET_BODIES).filter((key) => PLANET_BODIES[key].parent === planet)
 
 /** Camera range (m) that frames a planet, with its rings, when flying to it. */
 export function planetViewRange(key: string) {
