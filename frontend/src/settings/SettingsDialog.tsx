@@ -20,7 +20,7 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, { settings: DisplayS
       event.currentTarget.close()
     }
   }}><header><h2 id="settings-title">Settings</h2><button className="icon-button" aria-label="Close settings" onClick={(event) => event.currentTarget.closest('dialog')?.close()}><X size={17}/></button></header><div className="settings-options">
-    <label><span><strong>Catalogue as dots</strong><small>Show every satellite in the catalogue's current filter as a small dot. Click or tap one to select it. Hidden at speeds above 300×.</small></span><input type="checkbox" checked={showCatalogueDots} onChange={(event)=>setShowCatalogueDots(event.target.checked)}/></label>
+    <label><span><strong>Catalogue as dots</strong><small>Show everything in the catalogue's current filter as faint dots, around Earth and in the L1/L2 and deep-space views. Click or tap one to select it. Earth dots hide above 300× speed.</small></span><input type="checkbox" checked={showCatalogueDots} onChange={(event)=>setShowCatalogueDots(event.target.checked)}/></label>
     <label><span><strong>Dark basemap</strong><small>Use a dark map when satellite imagery is off.</small></span><input type="checkbox" checked={darkBasemap} onChange={(event)=>setDarkBasemap(event.target.checked)}/></label>
     <label><span><strong>Satellite imagery</strong><small>Use the ArcGIS World Imagery basemap.</small></span><input type="checkbox" checked={showSatelliteImagery} onChange={(event)=>setShowSatelliteImagery(event.target.checked)}/></label>
     <label><span><strong>Country labels</strong><small>Show country names and borders on the map.</small></span><input type="checkbox" checked={showCountryLabels} onChange={(event)=>setShowCountryLabels(event.target.checked)}/></label>

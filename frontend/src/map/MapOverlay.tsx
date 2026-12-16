@@ -12,6 +12,7 @@ import { homeView, type Globe } from './useGlobe'
 import { stationColors, stationPinImage } from './stationMarkers'
 import { catalogueDotColor } from './catalogueDots'
 import { planetName } from '../far/planetBodies'
+import { ScaleBar } from './ScaleBar'
 
 /** Short name of the current view for the phone "View" menu button. */
 function viewName(farTarget: FarTarget | null, farView: boolean, use2D: boolean) {
@@ -134,7 +135,7 @@ export function MapOverlay(props: MapOverlayProps) {
         onClick={() => setLegendOpen((open) => !open)}><Info size={16} aria-hidden="true"/></button>
       <div id="map-legend" className="map-legend" role="group" aria-label="Orbit legend">
         <span><i className="legend-dot" aria-hidden="true"/> Satellite</span>
-        {showCatalogueDots && !farView && <span><i className="legend-dot" aria-hidden="true" style={{ background: catalogueDotColor, boxShadow: 'none', width: 5, height: 5 }}/> Catalogue</span>}
+        {showCatalogueDots && <span><i className="legend-dot" aria-hidden="true" style={{ background: catalogueDotColor, boxShadow: 'none', width: 5, height: 5 }}/> Catalogue</span>}
         <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>
         <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>
         {(!farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep') && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
@@ -153,8 +154,8 @@ export function MapOverlay(props: MapOverlayProps) {
         </div>
         <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
       </div>
-      {/* Latitude and longitude only mean something while the view is on Earth. */}
-      <div className="coordinates">{position && !farView ? `${Math.abs(position.latitude).toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
+      {/* Latitude and longitude only mean something on Earth; far views show a distance scale there instead. */}
+      {farView ? <ScaleBar globe={globe}/> : <div className="coordinates">{position ? `${Math.abs(position.latitude).toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>}
     </div>
   </>
 }

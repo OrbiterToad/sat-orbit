@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import time
 from os import getenv
 from typing import Literal
 
@@ -16,7 +17,7 @@ from app.services.gibs_service import get_gibs_imagery
 from app.services.satellite_images_service import get_satellite_images, site_aliases
 from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
-from app.services import deep_space_service, far_distances, lagrange_service, surface_craft
+from app.services import deep_space_service, far_distances, lagrange_service, surface_craft, usage_counts
 from app.services.cr3bp_service import get_halo
 from app.services.discos_service import get_discos_metadata_by_cospar
 from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
@@ -45,6 +46,27 @@ async def warm_up_far_data():
     from app.services import cr3bp_service, horizons_service
     asyncio.create_task(horizons_service.warm_up())
     asyncio.create_task(cr3bp_service.warm_up())
+    asyncio.create_task(usage_counts.load())
+    asyncio.create_task(usage_counts.run_periodic_saves())
+
+
+@app.on_event("shutdown")
+async def save_usage_counts():
+    await usage_counts.shutdown()
+
+
+@app.post("/api/usage/{event}", status_code=204)
+def count_usage(event: str):
+    """Add one to today's total for a feature. Nothing about the visitor is stored."""
+    if not usage_counts.record(event, time.monotonic()):
+        raise HTTPException(404, "Unknown feature.")
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/usage")
+def usage_summary(days: int = Query(30, ge=1, le=365)):
+    """How often each feature was used over the last `days` days (UTC), most used first."""
+    return usage_counts.counts.summary(days)
 
 @app.get("/api/health")
 def health():

@@ -7,6 +7,7 @@ import { StartupStatus, type StartupStep } from './StartupStatus'
 import { SelectionLoading, farLoadingSteps, satelliteLoadingSteps } from './SelectionLoading'
 import { loadLastSelection, saveLastSelection, useServerWakeUp } from './startup'
 import { featuredSatellites, satelliteDisplayName } from './satelliteSearch'
+import { tidyName } from './nameCasing'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from './lagrange'
 import { Walkthrough, walkthroughSeen } from './Walkthrough'
 import { StatusMessage } from './SpacecraftInfo'
@@ -15,6 +16,7 @@ import { useSimulationClock } from './timeline/useSimulationClock'
 import { Timeline } from './timeline/Timeline'
 import { useCesiumClock } from './timeline/useCesiumClock'
 import { useDisplaySettings } from './settings/useDisplaySettings'
+import { useUsageCounts } from './usage/usageCounts'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { useGlobe } from './map/useGlobe'
 import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker } from './map/mapLayers'
@@ -32,6 +34,7 @@ import { usePassPredictions } from './observation/usePassPredictions'
 import { useLagrangeData } from './far/useLagrangeData'
 import { useDeepSpaceData } from './far/useDeepSpaceData'
 import { describeFarSelection, pickFarTarget, useFarView } from './far/useFarView'
+import { useFarDots } from './far/useFarDots'
 import { selectedFarDetail } from './far/farRowDetail'
 import { siteById } from './far/surfaceSites'
 import { DetailsPanel, type DetailTab, type SelectedSatellite } from './panels/DetailsPanel'
@@ -109,7 +112,7 @@ export default function App() {
   })
   const { globeEl, globeReady, globeError } = globe
   useStationMarkers(globe, stations.groundStations, stations.groundStationId, farTarget)
-  const dots = useCatalogueDots(globe, { ids: dotIds, satellites, show: settings.showCatalogueDots, selectedId, dataSource, serverEpoch,
+  const dots = useCatalogueDots(globe, { ids: dotIds.filter((id) => id > 0), satellites, show: settings.showCatalogueDots, selectedId, dataSource, serverEpoch,
     speed: clock.speed, currentAnimationTimestamp, farTargetRef })
   const tracking = useSatelliteTracking({
     selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, currentAnimationTimestamp,
@@ -121,9 +124,10 @@ export default function App() {
   const lagrange = useLagrangeData(serverEpoch, farTarget, simulationTime)
   const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime)
   useCesiumClock(globe, currentAnimationTimestamp)
+  const farDots = useFarDots({ show: settings.showCatalogueDots, ids: dotIds, farTarget, lagrange, deep })
   const { autoInertial, goHome } = useFarView({
     globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
-    lagrange, deep, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showMoon: settings.showMoon,
+    lagrange, deep, ...farDots, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showMoon: settings.showMoon,
   })
   const far = describeFarSelection(farTarget, lagrange, deep, simulationTime)
   const brokenLink = useBrokenLink({ linkedId: sharedSatellite?.id, linkedFar: sharedSatellite?.far ?? null, satellites, catalogLoading,
@@ -134,7 +138,7 @@ export default function App() {
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack,
       showStars: settings.showStars, showStarNames: settings.showStarNames, showSun: settings.showSun, showMoon: settings.showMoon, showCountryLabels: settings.showCountryLabels,
       darkBasemap: settings.darkBasemap, showSatelliteImagery: settings.showSatelliteImagery, use2D,
-      showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showCatalogueDots: settings.showCatalogueDots, simulationSpeed: clock.speed,
+      showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, catalogueDotsOn: settings.showCatalogueDots, simulationSpeed: clock.speed,
       groundStationId: stations.activeGroundStation ?? initialPreferences.groundStationId,
     })
   }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, settings.showStars, settings.showStarNames, settings.showSun, settings.showMoon,
@@ -162,6 +166,8 @@ export default function App() {
   }, [mobilePanel])
 
   const { timeLinkParam } = clock
+  useUsageCounts({ selectedId, farTarget, tab: rightTab, timeLinkParam, speed: clock.speed, use2D,
+    showStarNames: settings.showStarNames, showCatalogueDots: settings.showCatalogueDots })
   useEffect(() => {
     const url = new URL(window.location.href)
     setSatelliteLinkParams(url, selectedId, dataSource, timeLinkParam, farTarget)
@@ -173,7 +179,7 @@ export default function App() {
   const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
   // Name the satellite before the catalogue or its position arrives.
   const selectedName = selectedSatellite ? satelliteDisplayName(selectedSatellite) : featuredSatellites.get(selectedId)?.name ??
-    selectedPosition?.name ?? (lastSelection?.id === selectedId ? lastSelection.name : `NORAD ${selectedId}`)
+    (selectedPosition ? tidyName(selectedPosition.name) : undefined) ?? (lastSelection?.id === selectedId ? lastSelection.name : `NORAD ${selectedId}`)
   const selection: SelectedSatellite = { selectedId, dataSource, selectedName, selectedSatellite, selectedPosition }
   const startupSteps: Record<'catalogue' | 'position' | 'orbit', StartupStep> = {
     catalogue: catalogLoading ? 'loading' : catalogError && satellites.length === 0 ? 'failed' : 'done',
@@ -207,7 +213,7 @@ export default function App() {
     if (!selectedPosition) return
     saveLastSelection({
       id: selectedId, source: dataSource,
-      name: selectedSatellite ? satelliteDisplayName(selectedSatellite) : featuredSatellites.get(selectedId)?.name ?? selectedPosition.name,
+      name: selectedSatellite ? satelliteDisplayName(selectedSatellite) : featuredSatellites.get(selectedId)?.name ?? tidyName(selectedPosition.name),
       periodMinutes: selectedPosition.orbital_parameters.orbital_period_minutes, category: selectedPosition.category,
     })
   }, [selectedId, dataSource, selectedSatellite, selectedPosition])
@@ -262,7 +268,7 @@ export default function App() {
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
           deep={deep.deepList} deepError={deep.deepListError} selectedFarDetail={selectedFarDetail(far)?.detail}
-          onSelectFar={(target) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }} onSelect={selectSatellite} onFavorite={toggleFavorite} onVisibleEarthIds={setDotIds}/>
+          onSelectFar={(target) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }} onSelect={selectSatellite} onFavorite={toggleFavorite} onVisibleIds={setDotIds}/>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help"
         onKeyDown={(event) => handleMapKeys(event, globe.viewerRef.current, {
@@ -293,7 +299,7 @@ export default function App() {
           use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={follow} onFollow={setFollow}
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
           hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={() => setFarFlight((value) => value + 1)}
-          onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && clock.speed <= MAX_DOT_SPEED}
+          onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && (farView || clock.speed <= MAX_DOT_SPEED)}
           showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe}
           orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}

@@ -32,6 +32,8 @@ type PlanetBody = {
   /** Plain colour for bodies without a texture map. */
   tint?: string
   ring?: { inner: number; outer: number; texture: string }
+  /** Glows by itself instead of being lit by the Sun (the Sun itself). */
+  emissive?: boolean
   /** Pole (ra, dec) and prime meridian (degrees) at `days` since J2000, for bodies whose rotation has periodic terms. */
   orientation?: (days: number) => { ra: number; dec: number; w: number }
 }
@@ -65,6 +67,8 @@ const sharp = (name: string) => new URL(`../assets/planets/${name}.webp`, import
 const light = (name: string) => new URL(`../assets/planets/1k/${name}.webp`, import.meta.url).href
 
 export const PLANET_BODIES: Record<string, PlanetBody> = {
+  // The Sun, at the heliocentric origin. IAU 2015: Carrington rotation, 25.38 days at the equator.
+  sun: { radii: [695_700, 695_700], pole: [286.13, 63.87], w0: 84.176, rate: 14.1844, texture: 'sun', emissive: true },
   mercury: { radii: [2440.53, 2438.26], pole: [281.0103, 61.4155], w0: 329.5988, rate: 6.1385108, texture: 'mercury' },
   venus: { radii: [6051.8, 6051.8], pole: [272.76, 67.16], w0: 160.2, rate: -1.4813688, texture: 'venus' },
   moon: { radii: [1737.4, 1737.4], pole: [269.9949, 66.5392], w0: 38.3213, rate: 13.17635815, texture: 'moon', orientation: moonOrientation },
@@ -83,6 +87,9 @@ export const PLANET_BODIES: Record<string, PlanetBody> = {
 }
 
 export const planetName = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`
+
+/** What kind of body a Planets-tab entry is, for headers. */
+export const bodyKind = (key: string) => key === 'sun' ? 'Star' : 'Planet'
 
 /** Camera range (m) that frames a planet, with its rings, when flying to it. */
 export function planetViewRange(key: string) {
@@ -124,6 +131,16 @@ czm_material czm_getMaterial(czm_materialInput materialInput) {
   float cosine = dot(normalize(materialInput.normalEC), sunEC);
   float lit = 0.025 + 0.975 * smoothstep(-0.04, 0.22, cosine) * (0.35 + 0.65 * clamp(cosine, 0.0, 1.0));
   material.diffuse = texture(image, materialInput.st).rgb * lit;
+  return material;
+}`
+
+// The Sun: unlit, with limb darkening so the disc looks round rather than flat.
+const sunSource = `
+czm_material czm_getMaterial(czm_materialInput materialInput) {
+  czm_material material = czm_getDefaultMaterial(materialInput);
+  float mu = clamp(dot(normalize(materialInput.normalEC), normalize(materialInput.positionToEyeEC)), 0.0, 1.0);
+  float limb = 1.0 - 0.6 * (1.0 - pow(mu, 0.5));
+  material.diffuse = min(texture(image, materialInput.st).rgb * vec3(1.35, 1.15, 0.9) * limb * 1.25, vec3(1.0));
   return material;
 }`
 
@@ -225,7 +242,7 @@ export class PlanetBodies {
     for (const [key, data] of Object.entries(PLANET_BODIES)) {
       const image = data.texture ? (this.sharp ? sharp(data.texture) : light(data.texture)) : tintTexture(data.tint ?? '#999999')
       const surface = new Material({
-        fabric: { type: `PlanetSurface-${key}`, uniforms: { image, sunDirectionWC: new Cartesian3(1, 0, 0) }, source: surfaceSource },
+        fabric: { type: `PlanetSurface-${key}`, uniforms: { image, sunDirectionWC: new Cartesian3(1, 0, 0) }, source: data.emissive ? sunSource : surfaceSource },
         translucent: false,
       })
       const [equatorial, polar] = data.radii
@@ -318,6 +335,7 @@ export class PlanetBodies {
       body.globe.modelMatrix = body.matrix
       if (body.ring) body.ring.modelMatrix = body.matrix
 
+      if (body.data.emissive) continue
       // The Sun sits at the heliocentric origin, which is `origin` in world coordinates.
       const sun = Cartesian3.normalize(Cartesian3.subtract(origin, world, scratchSun), scratchSun)
       const opacity = CesiumMath.clamp((extentPx - 0.75) / 1.5, 0, 1)
