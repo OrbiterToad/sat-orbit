@@ -136,12 +136,12 @@ export default function App() {
   useEffect(() => {
     savePreferences({
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack,
-      showStars: settings.showStars, showStarNames: settings.showStarNames, showSun: settings.showSun, showMoon: settings.showMoon, showCountryLabels: settings.showCountryLabels,
+      showStars: settings.showStars, showStarNames: settings.showStarNames, showCountryLabels: settings.showCountryLabels,
       darkBasemap: settings.darkBasemap, showSatelliteImagery: settings.showSatelliteImagery, use2D,
       showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, catalogueDotsOn: settings.showCatalogueDots, simulationSpeed: clock.speed,
       groundStationId: stations.activeGroundStation ?? initialPreferences.groundStationId,
     })
-  }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, settings.showStars, settings.showStarNames, settings.showSun, settings.showMoon,
+  }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, settings.showStars, settings.showStarNames,
     settings.showCountryLabels, settings.darkBasemap, settings.showSatelliteImagery, use2D, settings.showHalos, settings.showPlanetOrbits,
     settings.showCatalogueDots, clock.speed, stations.activeGroundStation, initialPreferences])
 

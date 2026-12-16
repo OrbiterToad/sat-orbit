@@ -154,6 +154,7 @@ Updated: 2026-12-16
 - [ ] **Asteroid and Kuiper belts** — Faint bands in the Sun-centred view. Low priority.
 - [ ] **Guided tours** — Short narrated tours such as "Voyager's journey", built on the walkthrough. Lowest priority.
 - [ ] **Historic moments** — Famous dates such as Apollo 11's landing that jump the clock and camera there. Lowest priority, like guided tours.
+- [x] **Tidier settings** — Group the settings into **Map** (Basemap: Light · Dark · Satellite, plus a Country labels switch), **Sky** (Stars: Off · Stars · Stars with names), **Catalogue** (dots switch) and **Deep space** (planet orbits, halo orbits). Use switches instead of checkboxes and a three-way picker where options exclude each other. Drop the Sun and Moon settings so they always show, like the planets (the Moon stays hidden in deep-space views). Carry saved choices over to the new options.
 
 ## Fixes from the live-site test (2026-12-15)
 
