@@ -17,8 +17,6 @@ const defaults = {
   showGroundTrack: false,
   showStars: true,
   showStarNames: false,
-  showSun: false,
-  showMoon: false,
   showCountryLabels: true,
   darkBasemap: false,
   showSatelliteImagery: false,
