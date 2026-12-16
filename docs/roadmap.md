@@ -188,7 +188,7 @@ Things that are alike should look and work alike. Found by comparing Earth satel
 - [ ] **One format for coordinates, units and dates** — "6.2193° N, 101.2109° W" vs "5.00° S, 351.00° E"; km/s vs km/h; "2021-02-18" vs "15 Dec 2026, 16:35 UTC". Use the shared format helpers.
 - [ ] **One word for what's listed** — The heading says "Satellites", search asks for a "NORAD ID", the map button is "Find satellite" or "Find spacecraft", and the map legend calls a rover "Satellite". Use neutral wording ("Catalogue", "Search name or ID…", one find button).
 - [ ] **Map marker matches the catalogue icon** — MMX has a rocket in the list but the satellite glyph on the map.
-- [ ] **Clearer orbit filter** — The row mixes orbit classes with rovers (RV), SSO/PO look like the other chips but act as separate toggles, and planet orbiters ("At Mars") sit under DS. Group into Earth orbit, Lagrange, Deep space, At a planet, On a surface, with SSO/PO styled as their own set.
+- [x] **Clearer orbit filter** — The row mixes orbit classes with rovers (RV), SSO/PO look like the other chips but act as separate toggles, and planet orbiters ("At Mars") sit under DS. Group into Earth orbit, Lagrange, Deep space, At a planet, On a surface, with SSO/PO styled as their own set.
 - [ ] **Same font on the phone bottom bar** — An Earth satellite's fact uses the normal font ("414 km · 7.67 km/s"), a far craft's uses monospace; it also rounds 413.5 km to 414 km.
 - [x] **Images tab for landing sites** — Showed the ISS's photos; now searches NASA and Wikimedia Commons for the lander or rover itself.
 - [x] **About tab for far craft and sites** — Explain JPL Horizons ephemerides for far spacecraft and the published landing coordinates for sites, in place of TLEs, SGP4 and the ground track.
