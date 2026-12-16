@@ -1,3 +1,4 @@
+import { formatLatLon as formatCoordinates } from '../format'
 import type { SurfaceKind } from '../deepSpace'
 
 /**
@@ -105,5 +106,4 @@ export function siteBodyFixed({ lat, lon }: Pick<SurfaceSite, 'lat' | 'lon'>, ra
   return [radius * Math.cos(phi) * Math.cos(lambda), radius * Math.cos(phi) * Math.sin(lambda), radius * Math.sin(phi)]
 }
 
-export const formatLatLon = ({ lat, lon }: Pick<SurfaceSite, 'lat' | 'lon'>) =>
-  `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`
+export const formatLatLon = ({ lat, lon }: Pick<SurfaceSite, 'lat' | 'lon'>) => formatCoordinates(lat, lon)

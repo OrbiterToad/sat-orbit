@@ -2,6 +2,7 @@ import { CloudSun, Earth, Navigation, Orbit, Rocket, Satellite as SatelliteIcon,
 import type { MissionCollection, Satellite } from '../satelliteSearch'
 import type { SurfaceKind } from '../deepSpace'
 import { SurfaceIcon } from '../far/SurfaceIcons'
+import type { FarSelection } from '../far/useFarView'
 
 /** A space station: a long truss with two pairs of solar wings and a module in the middle. */
 function StationIcon({ size = 16 }: { size?: number }) {
@@ -38,8 +39,8 @@ const titles: Record<Exclude<CatalogueIconKind, MissionCollection>, string> = {
   deep: 'Deep-space probe', planet: 'Orbiter at another planet', rover: 'Rover', lander: 'Lander',
 }
 
-function Glyph({ kind }: { kind: CatalogueIconKind }) {
-  const size = 16
+/** The glyph for a kind, shared by catalogue rows and the map marker. */
+export function CatalogueGlyph({ kind, size = 16 }: { kind: CatalogueIconKind; size?: number }) {
   switch (kind) {
     case 'stations': return <StationIcon size={size}/>
     case 'science': case 'L2': return <Telescope size={size} aria-hidden="true"/>
@@ -57,5 +58,13 @@ function Glyph({ kind }: { kind: CatalogueIconKind }) {
 /** The small type icon at the start of each catalogue row. */
 export function CatalogueIcon({ kind }: { kind: CatalogueIconKind }) {
   const title = kind in missionTitles ? missionTitles[kind as MissionCollection] : titles[kind as keyof typeof titles]
-  return <span className="catalogue-icon" data-kind={kind} title={title} role="img" aria-label={title}><Glyph kind={kind}/></span>
+  return <span className="catalogue-icon" data-kind={kind} title={title} role="img" aria-label={title}><CatalogueGlyph kind={kind}/></span>
+}
+
+/** The selected object's kind, so its map marker shows the same glyph as its catalogue row. */
+export function selectedIconKind(far: Pick<FarSelection, 'deepSpacecraft' | 'farSpacecraft' | 'surfaceSite'>, satellite: Satellite | undefined): CatalogueIconKind {
+  if (far.surfaceSite) return far.surfaceSite.kind
+  if (far.deepSpacecraft) return far.deepSpacecraft.surface ?? (far.deepSpacecraft.classification !== 'deep-space' ? 'planet' : 'deep')
+  if (far.farSpacecraft) return far.farSpacecraft.classification
+  return satellite ? catalogueIconKind(satellite) : 'satellite'
 }

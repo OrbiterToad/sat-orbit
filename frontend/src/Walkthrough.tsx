@@ -43,8 +43,8 @@ const steps: Step[] = [
   },
   {
     title: 'Find a satellite',
-    body: 'Search the catalogue by name or NORAD ID, or narrow it by orbit and mission. Select a row to show that satellite on the globe. You can also press / at any time to jump straight to a satellite.',
-    phoneBody: 'Tap Catalogue to search by name or NORAD ID, or narrow the list by orbit and mission. Select a row to show that satellite on the globe.',
+    body: 'Search the catalogue by name or ID, or narrow it by orbit and mission. Select a row to show it on the globe. You can also press / at any time to jump straight to a satellite.',
+    phoneBody: 'Tap Catalogue to search by name or ID, or narrow the list by orbit and mission. Select a row to show it on the globe.',
     targets: ['#satellite-catalogue .search', '.switcher-trigger'],
     phoneTargets: ['.mobile-panels [aria-controls="satellite-catalogue"]', '.switcher-trigger'],
   },
@@ -56,7 +56,7 @@ const steps: Step[] = [
   },
   {
     title: 'Keep the satellite in view',
-    body: 'Follow keeps the camera on the satellite, Fit orbit frames its whole path, and Find satellite brings it back when it drifts off-screen or behind the Earth. Switch between 3D and a flat 2D map here too.',
+    body: 'Follow keeps the camera on the satellite, Fit orbit frames its whole path, and Find selected brings it back when it drifts off-screen or behind the Earth. Switch between 3D and a flat 2D map here too.',
     targets: ['.map-toolbar'],
   },
   {

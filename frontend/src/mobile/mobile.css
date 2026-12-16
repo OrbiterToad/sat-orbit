@@ -25,7 +25,7 @@
   .sheet-summary-text{display:flex;flex-direction:column;min-width:0;line-height:1.15}
   .sheet-summary-text strong,.sheet-summary-text small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .sheet-summary-text strong{color:#e7edf7;font-size:.8125rem}
-  .sheet-summary-text small{color:#8796a6;font:400 .6875rem 'DM Mono';font-variant-numeric:tabular-nums}
+  .sheet-summary-text small{color:#8796a6;font:400 .6875rem 'DM Mono',monospace;font-variant-numeric:tabular-nums}
   .globe-only .mobile-panels.sheet-bar{display:none}
 
   .workspace .sidebar{position:absolute;inset:auto 0 0;width:100%;height:calc(var(--sheet-h) - var(--sheet-bar));min-height:0;padding:6px 12px 10px;border:0;border-radius:0;box-shadow:none;z-index:3}

@@ -1,3 +1,4 @@
+import { formatLatLon } from '../format'
 import { Activity, LocateFixed, MapPin, Radio, Trash2 } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import { UpcomingPasses } from '../UpcomingPasses'
@@ -11,7 +12,7 @@ export function ObservationTab({ stations, passes, satelliteName, farName, globe
   stations: GroundStations
   passes: PassPredictions
   satelliteName: string | undefined
-  /** Set when a far spacecraft or far view is selected; passes don't apply to it. */
+  /** Set when a far spacecraft or far view is selected: the note saying why passes don't apply to it. */
   farName: string | null
   globeReady: boolean
   /** Picking a location on the map has started. */
@@ -28,9 +29,9 @@ export function ObservationTab({ stations, passes, satelliteName, farName, globe
     <h2 className="tab-heading">Ground stations</h2><p className="tab-description">{farName ? 'Choose an observer location for the sky chart and pass predictions of Earth-orbiting satellites.' : <>Choose an observer location to calculate when {satelliteName??'the selected satellite'} rises above the horizon.</>}</p>
     <button ref={mapPickButton} disabled={!globeReady} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;setPicking(next);if(next)onStartPicking()}}><MapPin size={15}/>{pickingStationLocation?'Click the globe to set location':'Pick location on map'}</button>
     <UseMyLocationButton stations={stations}/>
-    <div className="position-card observer-card"><label className="station-label">Active station<select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {station.latitude.toFixed(2)}°, {station.longitude.toFixed(2)}°</option>)}</select></label>
+    <div className="position-card observer-card"><label className="station-label">Active station<select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {formatLatLon(station.latitude, station.longitude)}</option>)}</select></label>
       <StatusMessage message={stationsLoading ? 'Loading observer locations…' : stationsError || (groundStations.length === 0 ? 'No observer locations saved.' : '')} error={Boolean(stationsError)}/>
-      {groundStationId!==''&&(()=>{const station=groundStations.find((item)=>item.id===groundStationId);return station?<div className="station-summary"><MapPin size={15}/><span><strong>{station.name}</strong><small>{station.latitude.toFixed(4)}°, {station.longitude.toFixed(4)}° · min elevation {station.min_elevation_deg}°</small></span><button className="station-delete" type="button" aria-label={`Delete ${station.name}`} title="Delete station" onClick={()=>deleteGroundStation(station.id)}><Trash2 size={15}/></button></div>:null})()}
+      {groundStationId!==''&&(()=>{const station=groundStations.find((item)=>item.id===groundStationId);return station?<div className="station-summary"><MapPin size={15}/><span><strong>{station.name}</strong><small>{formatLatLon(station.latitude, station.longitude)} · min elevation {station.min_elevation_deg}°</small></span><button className="station-delete" type="button" aria-label={`Delete ${station.name}`} title="Delete station" onClick={()=>deleteGroundStation(station.id)}><Trash2 size={15}/></button></div>:null})()}
       <button className="station-add" onClick={()=>setShowStationForm(!showStationForm)}><LocateFixed size={13}/>{showStationForm?'Cancel':'Add ground station'}</button>
     </div>
     {showStationForm&&<form className="station-form" onSubmit={saveGroundStation} aria-labelledby="station-form-title">
@@ -49,7 +50,7 @@ export function ObservationTab({ stations, passes, satelliteName, farName, globe
         <div className="pass-heading"><small>Upcoming visible passes</small>
           <button title="Refresh predictions" aria-label="Refresh predictions" hidden={Boolean(farName)} disabled={groundStationId === '' || passLoading} onClick={refreshPasses}><Activity size={13}/></button>
         </div>
-        {farName ? <FarPassesNotice name={farName}/> : <>
+        {farName ? <FarPassesNotice note={farName}/> : <>
         <StatusMessage className="pass-result" message={passLoading ? 'Calculating upcoming passes…' : passError || (
           groundStationId === '' ? (!stationsLoading && !stationsError ? 'Choose or add an observer to predict passes.' : '')
             : passWindow && passWindow.passes.length === 0 ? 'No pass above the elevation mask in 24h.' : ''

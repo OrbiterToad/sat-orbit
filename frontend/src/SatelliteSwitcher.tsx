@@ -82,16 +82,16 @@ export function SatelliteSwitcher({ satellites, recentIds, currentId, loading, o
       </header>
       <div className="search switcher-search">
         <Search size={16} aria-hidden="true"/>
-        <input ref={input} role="combobox" aria-label="Find a satellite by name or NORAD ID"
+        <input ref={input} role="combobox" aria-label="Search the catalogue by name or ID"
           aria-autocomplete="list" aria-expanded="true" aria-controls="switcher-results"
           aria-activedescendant={active ? `switcher-option-${active.id}` : undefined}
-          placeholder="Search name or NORAD ID…" value={query}
+          placeholder="Search name or ID…" value={query}
           onChange={(event) => { setQuery(event.target.value); setActiveIndex(0) }} onKeyDown={handleSearchKeys}/>
       </div>
       <p className="status-message" role="status">
-        {loading ? 'Loading satellites…' : matches.length ? (query.trim() ? '' : 'Recent satellites') : 'No satellites match this search.'}
+        {loading ? 'Loading the catalogue…' : matches.length ? (query.trim() ? '' : 'Recently viewed') : 'Nothing matches this search.'}
       </p>
-      <ul id="switcher-results" className="switcher-results" role="listbox" aria-label="Satellites">
+      <ul id="switcher-results" className="switcher-results" role="listbox" aria-label="Catalogue matches">
         {matches.map((satellite) => <li key={satellite.id} id={`switcher-option-${satellite.id}`}
           role="option" aria-selected={satellite.id === active?.id} onClick={() => choose(satellite.id)}>
           <strong><SearchMatch text={satelliteDisplayName(satellite)} query={query}/></strong>

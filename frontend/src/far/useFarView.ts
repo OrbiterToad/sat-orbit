@@ -129,7 +129,7 @@ export function useFarView(options: FarViewOptions) {
         rotatingToFixed(time, rotation)
         // Follow an L1/L2 spacecraft only while flying to it. Afterwards the view holds still in the rotating frame,
         // where the orbit barely moves, so simulated time shows the spacecraft travelling along its orbit.
-        // "Find spacecraft" flies to it again.
+        // "Find selected" flies to it again.
         if (updateCamera) farCamera.update({ rotation, origin: Cartesian3.ZERO }, () => !isLagrangeTarget(target) ? [0, 0, 0]
           : target.kind === 'spacecraft' && !farCamera.flying ? null : lagrangeScene.positionOf(target, time))
       } else if (deepMode) {

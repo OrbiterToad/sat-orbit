@@ -1,7 +1,7 @@
+import { formatLatLon } from '../format'
 import { useEffect, useState, type RefObject } from 'react'
-import type { SurfaceKind } from '../deepSpace'
-import { SurfaceIcon } from '../far/SurfaceIcons'
-import { ChevronDown, Crosshair, Info, Layers, LocateFixed, MapPin, Satellite, ZoomIn, ZoomOut } from 'lucide-react'
+import { CatalogueGlyph, type CatalogueIconKind } from '../catalogue/CatalogueIcon'
+import { ChevronDown, Crosshair, Info, Layers, LocateFixed, MapPin, ZoomIn, ZoomOut } from 'lucide-react'
 import { orbitColors } from '../orbitPath'
 import { isLagrangeTarget, type FarTarget } from '../lagrange'
 import { PlanetPicker } from './PlanetPicker'
@@ -29,7 +29,7 @@ type MapOverlayProps = {
   globe: Globe
   markerRef: RefObject<HTMLDivElement>
   /** Rovers and landers get their own marker icon. */
-  markerSurface?: SurfaceKind | null
+  markerKind: CatalogueIconKind
   markerLabel: string
   pickingStationLocation: boolean
   farTarget: FarTarget | null
@@ -67,7 +67,7 @@ type MapOverlayProps = {
 /** Everything drawn over the globe once it is running: the spacecraft marker, map toolbar, legend and map status. */
 export function MapOverlay(props: MapOverlayProps) {
   const {
-    globe, markerRef, markerSurface, markerLabel, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
+    globe, markerRef, markerKind, markerLabel, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
     use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap,
     orbitMessage, orbitError, position,
@@ -87,7 +87,7 @@ export function MapOverlay(props: MapOverlayProps) {
   }, [viewMenuOpen])
   return <>
     <div key={markerLabel} ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
-      <span className="spacecraft-marker-icon">{markerSurface ? <SurfaceIcon kind={markerSurface} size={14}/> : <Satellite size={14}/>}</span>
+      <span className="spacecraft-marker-icon"><CatalogueGlyph kind={markerKind} size={14}/></span>
       <span className="spacecraft-marker-label">{markerLabel}</span>
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
@@ -126,7 +126,7 @@ export function MapOverlay(props: MapOverlayProps) {
         <button type="button" className="find-satellite" disabled={farTarget ? farTarget.kind !== 'spacecraft' && farTarget.kind !== 'deep' : autoInertial || !hasPosition} onClick={() => {
           if (!farTarget) return onFindSatellite()
           onFindSpacecraft()
-        }}>{farTarget ? 'Find spacecraft' : 'Find satellite'}</button>
+        }}>Find selected</button>
       </div>
     </div>
     <div className="map-footer" data-legend-open={legendOpen}>
@@ -134,7 +134,7 @@ export function MapOverlay(props: MapOverlayProps) {
         aria-label={legendOpen ? 'Hide legend' : 'Show legend'} title={legendOpen ? 'Hide legend' : 'Show legend'}
         onClick={() => setLegendOpen((open) => !open)}><Info size={16} aria-hidden="true"/></button>
       <div id="map-legend" className="map-legend" role="group" aria-label="Orbit legend">
-        <span><i className="legend-dot" aria-hidden="true"/> Satellite</span>
+        <span><i className="legend-dot" aria-hidden="true"/> Selected</span>
         {showCatalogueDots && <span><i className="legend-dot" aria-hidden="true" style={{ background: catalogueDotColor, boxShadow: 'none', width: 5, height: 5 }}/> Catalogue</span>}
         <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>
         <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>
@@ -155,7 +155,7 @@ export function MapOverlay(props: MapOverlayProps) {
         <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
       </div>
       {/* Latitude and longitude only mean something on Earth; far views show a distance scale there instead. */}
-      {farView ? <ScaleBar globe={globe}/> : <div className="coordinates">{position ? `${Math.abs(position.latitude).toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>}
+      {farView ? <ScaleBar globe={globe}/> : <div className="coordinates">{position ? formatLatLon(position.latitude, position.longitude) : ''}</div>}
     </div>
   </>
 }

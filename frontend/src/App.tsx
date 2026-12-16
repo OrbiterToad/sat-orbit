@@ -44,10 +44,11 @@ import { ObjectTab } from './panels/ObjectTab'
 import { ImagesTab } from './panels/ImagesTab'
 import { ObservationTab } from './panels/ObservationTab'
 import { PassAlertToasts } from './observation/PassAlerts'
-import { farPassesSubject } from './panels/FarSource'
+import { farPassesNote } from './panels/FarSource'
 import { AboutTab } from './panels/AboutTab'
 import { useMobileSheet } from './mobile/useMobileSheet'
 import { MobileSheetBar, sheetSummary } from './mobile/MobileSheetBar'
+import { selectedIconKind } from './catalogue/CatalogueIcon'
 
 export default function App() {
   const [initialPreferences] = useState(loadPreferences)
@@ -294,7 +295,7 @@ export default function App() {
           steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
         {globe.selectedStar !== null && <StarInfoCard key={globe.selectedStar} index={globe.selectedStar} station={stations.activeStation}
           time={simulationTime} onClose={() => globe.setSelectedStar(null)}/>}
-        {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerSurface={far.deepSpacecraft?.surface ?? far.surfaceSite?.kind}
+        {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerKind={selectedIconKind(far, selectedSatellite)}
           markerLabel={far.deepSpacecraft?.name ?? far.surfaceSite?.name ?? far.farSpacecraft?.name ?? selectedName}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}
           inertialView={inertialView} farView={farView} autoInertial={autoInertial}
@@ -316,7 +317,7 @@ export default function App() {
         planets={<PlanetsTab farTarget={farTarget} onFarTarget={(target) => { setFarTarget(target); setMobilePanel(null) }} deep={deep} simulationTime={simulationTime}
           onSelectSpacecraft={(id) => { setFarTarget({ kind: 'deep', id }); setRightTab('object'); setMobilePanel(null) }}/>}
         observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedName}
-          farName={farTarget ? farPassesSubject(farTarget, far) : null} globeReady={globeReady}
+          farName={farTarget ? farPassesNote(farTarget, far) : null} globeReady={globeReady}
           onStartPicking={() => globeEl.current?.focus()} simulationTime={simulationTime}/>}
         about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}
           onDataSource={(source) => {

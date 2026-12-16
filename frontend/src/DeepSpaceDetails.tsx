@@ -1,4 +1,5 @@
 import { LocalTime } from './LocalTime'
+import { formatLatitude, formatLongitude } from './format'
 import { useEffect, useState } from 'react'
 import { LocateFixed, Orbit } from 'lucide-react'
 import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
@@ -24,9 +25,6 @@ type Detail = {
   discos_message: string | null
 }
 
-const formatLatitude = (deg: number) => `${Math.abs(deg).toFixed(2)}° ${deg < 0 ? 'S' : 'N'}`
-// Planetocentric east longitude (0–360°), shown as east or west of the prime meridian.
-const formatLongitude = (deg: number) => deg > 180 ? `${(360 - deg).toFixed(2)}° W` : `${deg.toFixed(2)}° E`
 const formatGroundSpeed = (kmh: number) => kmh < 0.05 ? '0 km/h' : kmh < 10 ? `${(kmh * 1000).toFixed(0)} m/h` : `${kmh.toFixed(1)} km/h`
 
 const formatBoth = (km: number) => km >= 0.05 * AU_KM ? `${formatAu(km)} · ${formatDistance(km)}` : formatDistance(km)
