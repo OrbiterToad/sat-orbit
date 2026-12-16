@@ -144,7 +144,7 @@ Updated: 2026-12-16
 - [x] **Sun entry** — The Sun is first in the Planets tab (and **Go to planet**, `?far=planet:sun`): a glowing, true-size 3D Sun turning every 25.4 days, a live NASA SDO image with Visible, Corona, Chromosphere and Hot corona views (refreshed about every 15 minutes), NASA fact-sheet facts, its live distance and light time from Earth, and the spacecraft studying it.
 - [x] **Planet image and info** — Show an image and a short info text for each planet in the side panel.
 - [ ] **Data health page** — Show when each data source (CelesTrak, JPL Horizons, ESA DISCOS, NASA images) last synced and whether it failed.
-- [ ] **Faster first load** — Load the deep-space and planet code only when those views are opened.
+- [x] **Faster first load** — Load the deep-space and planet code only when those views are opened. The far-view scenes, planet textures and far-space panels now load on first use, so the Earth view downloads about 1.5 MB less on desktop (about 0.5 MB on phones).
 - [ ] **Install as an app** — Make the site installable on phones, offered subtly in the About tab.
 - [ ] **Constellation families** — Group navigation satellites by family (GPS, Galileo, GLONASS, BeiDou) and show their orbital planes.
 - [x] **Distance scale bar** — A scale on the deep-space and planet views in km, AU and light-minutes. Every far view (planets, Sun-centred presets, deep-space craft, L1/L2) shows a bar in the bottom-right corner, measured at the distance of the object in the centre. It rounds to 1, 2 or 5 of km, or of AU from half an AU up; AU is dropped below 0.001 AU and light-seconds stand in under a light-minute.

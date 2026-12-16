@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArcGisMapServerImageryProvider, buildModuleUrl, Cartesian2, Cartesian3, Color, Credit, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { API } from '../api'
-import { FarCamera, LagrangeScene, preloadEarthOrientation } from '../lagrange'
-import { DeepSpaceScene } from '../deepSpace'
+import { FarCamera, preloadEarthOrientation } from '../lagrange'
+import type { DeepSpaceScene, LagrangeScene } from '../far/farScenes'
 import { installStarSkyBox } from './starSkyBox'
 import { StarLabels } from './starLabels'
 import type { DisplaySettings } from '../settings/useDisplaySettings'
@@ -78,6 +78,10 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   const [basemapReady, setBasemapReady] = useState(false)
   const [basemapError, setBasemapError] = useState('')
   const [tilesLoading, setTilesLoading] = useState(false)
+  // The far views' scenes (and the planet textures they use) load the first time a far view is needed.
+  const [farScenesWanted, setFarScenesWanted] = useState(false)
+  const [farScenesReady, setFarScenesReady] = useState(false)
+  const loadFarScenes = useCallback(() => setFarScenesWanted(true), [])
 
   useEffect(() => {
     const container = globeEl.current
@@ -139,8 +143,6 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     // Keep L1/L2 (~1.5 million km) and Voyager (~170 AU, ~2.6e13 m) inside the view frustum.
     viewer.camera.frustum.far = 5e14
     preloadEarthOrientation(viewer.scene)
-    lagrangeSceneRef.current = new LagrangeScene(viewer.scene)
-    deepSceneRef.current = new DeepSpaceScene(viewer.scene)
     farCameraRef.current = new FarCamera(viewer.camera)
     if (use2D) viewer.scene.morphTo2D(0)
     const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
@@ -204,6 +206,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
       lagrangeSceneRef.current = null
       deepSceneRef.current?.destroy()
       deepSceneRef.current = null
+      setFarScenesReady(false)
       farCameraRef.current = null
       viewer.destroy()
       viewerRef.current = null
@@ -214,6 +217,23 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     // The viewer is rebuilt only on a retry; the initial 2D mode is read once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [globeAttempt, globeError])
+
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!farScenesWanted || !globeReady || !viewer || lagrangeSceneRef.current) return
+    let cancelled = false
+    import('../far/farScenes').then(({ LagrangeScene, DeepSpaceScene }) => {
+      if (cancelled || viewer.isDestroyed()) return
+      lagrangeSceneRef.current = new LagrangeScene(viewer.scene)
+      deepSceneRef.current = new DeepSpaceScene(viewer.scene)
+      setFarScenesReady(true)
+      viewer.scene.requestRender()
+    }).catch(() => {
+      // Offline or a stale deploy: ask again the next time a far view is opened.
+      if (!cancelled) setFarScenesWanted(false)
+    })
+    return () => { cancelled = true }
+  }, [farScenesWanted, globeReady, globeAttempt])
 
   useEffect(() => {
     const scene = viewerRef.current?.scene
@@ -303,7 +323,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
   const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
   return {
-    globeEl, retryGlobeButton, viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef,
+    globeEl, retryGlobeButton, viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef, farScenesReady, loadFarScenes,
     globeAttempt, globeReady, globeError, retryGlobe, selectedStar, setSelectedStar,
     imageryError, imageryReady, tilesLoading, countryLabelsError, countryLabelsReady,
     mapError: imageryProblem || (showCountryLabels ? countryLabelsError : ''),

@@ -1,13 +1,11 @@
 import { LocalTime } from './LocalTime'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { LocateFixed, Orbit } from 'lucide-react'
 import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
 import { missionStatusText } from './far/missionStatus'
-import {
-  distanceBetween, formatDistance, interpolateSeries, magnitude,
-  type LagrangeClass, type LagrangeSpacecraft, type RotatingSeries,
-} from './lagrange'
-import { SignalDelaySection, formatSignalDelay, signalSeconds } from './SignalDelay'
+import { formatDistance, type LagrangeSpacecraft } from './lagrange'
+import type { LagrangeLive } from './far/farLive'
+import { SignalDelaySection, signalSeconds } from './SignalDelay'
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -18,44 +16,6 @@ type Detail = {
 }
 
 const ageHours = (value: string, now: number) => Math.max(0, (now - Date.parse(value)) / 3_600_000)
-
-export type LagrangeLive = { distanceFromEarth: number; distanceFromL1: number | null; distanceFromL2: number | null; speed: number | null } | null
-
-export function lagrangeLive(
-  series: RotatingSeries | undefined, speeds: RotatingSeries | undefined,
-  points: Partial<Record<LagrangeClass, RotatingSeries>>, time: number,
-): LagrangeLive {
-  const position = series && interpolateSeries(series, time)
-  if (!position) return null
-  const l1 = points.L1 && interpolateSeries(points.L1, time)
-  const l2 = points.L2 && interpolateSeries(points.L2, time)
-  const speed = speeds && interpolateSeries(speeds, time)
-  return {
-    distanceFromEarth: magnitude(position),
-    distanceFromL1: l1 ? distanceBetween(position, l1) : null,
-    distanceFromL2: l2 ? distanceBetween(position, l2) : null,
-    speed: speed ? speed[0] : null,
-  }
-}
-
-export function LagrangeHeader({ spacecraft, live, share }: { spacecraft: LagrangeSpacecraft; live: LagrangeLive; share?: ReactNode }) {
-  const pointDistance = spacecraft.classification === 'L1' ? live?.distanceFromL1 : live?.distanceFromL2
-  return <>
-    <div className="object-title">
-      <div>
-        <h1>{spacecraft.name}</h1>
-        <div className="object-sub">Horizons {spacecraft.id} <i>·</i> Sun–Earth {spacecraft.classification}
-          {spacecraft.cospar_id && <> <i>·</i> {spacecraft.cospar_id}</>}</div>
-      </div>
-      {share}
-    </div>
-    <dl className="object-measurements">
-      <div><dt>From Earth</dt><dd>{live ? formatDistance(live.distanceFromEarth) : '—'}</dd></div>
-      <div><dt>Signal delay</dt><dd>{live ? formatSignalDelay(signalSeconds(live.distanceFromEarth)) : '—'}</dd></div>
-      <div><dt>From {spacecraft.classification}</dt><dd>{pointDistance != null ? formatDistance(pointDistance) : '—'}</dd></div>
-    </dl>
-  </>
-}
 
 export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, trajectoryError }: {
   spacecraft: LagrangeSpacecraft
