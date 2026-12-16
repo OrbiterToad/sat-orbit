@@ -25,7 +25,8 @@ const defaults = {
   use2D: false,
   showHalos: true,
   showPlanetOrbits: true,
-  showCatalogueDots: true,
+  // Renamed from showCatalogueDots when the default became off, so the old saved "on" doesn't carry over.
+  catalogueDotsOn: false,
 }
 
 type Preferences = typeof defaults
