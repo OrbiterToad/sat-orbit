@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 
 from app.services.tle_service import get_catalog_with_freshness, get_tle, group_membership
-from app.services.orbit_classification import mission_collections
+from app.services.orbit_classification import mission_collections, recently_launched
 from app.services.orbital_engine import catalogue_positions, position_at, orbit_at, orbital_parameters, orbit_summary
 from app.services.orbital_engine import passes_for_station
 from app.services.discos_service import get_discos_metadata
@@ -61,7 +61,7 @@ async def satellites(
     try:
         catalogue = await get_catalog_with_freshness(source)
         groups = group_membership()
-        entries = [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "orbit_tags": tle.orbit_tags, "mission_collections": mission_collections(tle.norad_id, groups), "object_kind": tle.object_kind, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo, **orbit_summary(tle)} for tle in catalogue.entries]
+        entries = [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "orbit_tags": tle.orbit_tags, "mission_collections": mission_collections(tle.norad_id, groups), "recently_launched": recently_launched(tle.norad_id, groups), "cospar_id": tle.cospar_id, "object_kind": tle.object_kind, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo, **orbit_summary(tle)} for tle in catalogue.entries]
         if not include_freshness:
             return entries
         return {

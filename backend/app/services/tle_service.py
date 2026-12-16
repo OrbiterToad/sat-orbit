@@ -31,6 +31,8 @@ CELESTRAK_GROUPS = tuple(dict.fromkeys(
         os.getenv("CELESTRAK_EXTRA_GROUPS", "gps-ops,geo,gpz-plus"),
         # Groups behind the mission collections (weather, Earth observation, navigation, stations, science).
         os.getenv("CELESTRAK_MISSION_GROUPS", "weather,resource,gnss,stations,science"),
+        # Everything CelesTrak added in the last 30 days, behind the "Recent" catalogue view.
+        os.getenv("CELESTRAK_RECENT_GROUP", "last-30-days"),
     )).split(",")
     if group.strip()
 ))
