@@ -147,7 +147,7 @@ Updated: 2026-12-16
 - [ ] **Faster first load** — Load the deep-space and planet code only when those views are opened.
 - [ ] **Install as an app** — Make the site installable on phones, offered subtly in the About tab.
 - [ ] **Constellation families** — Group navigation satellites by family (GPS, Galileo, GLONASS, BeiDou) and show their orbital planes.
-- [ ] **Distance scale bar** — A scale on the deep-space and planet views in km, AU and light-minutes.
+- [x] **Distance scale bar** — A scale on the deep-space and planet views in km, AU and light-minutes. Every far view (planets, Sun-centred presets, deep-space craft, L1/L2) shows a bar in the bottom-right corner, measured at the distance of the object in the centre. It rounds to 1, 2 or 5 of km, or of AU from half an AU up; AU is dropped below 0.001 AU and light-seconds stand in under a light-minute.
 - [ ] **Dwarf planets** — Add Ceres, Eris and Makemake, plus Pluto's moon Charon.
 - [x] **Cache headers** — Let the browser and a CDN cache orbit and catalogue responses, for faster repeat visits and less load on the backend. Each API response now says how long it stays fresh (a day for photos and summaries, minutes for "now" data) and carries an ETag so expired copies are revalidated cheaply; errors are never cached.
 - [x] **Privacy-friendly usage counts** — Count which features get used without tracking visitors, shown subtly in the About tab.

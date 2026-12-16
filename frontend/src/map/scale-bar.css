@@ -1,0 +1,6 @@
+.scale-bar{grid-area:coordinates;justify-self:end;align-self:end;display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding:5px 8px;border:1px solid #324252;border-radius:5px;background:#0b121cf2;color:#e0e8f1;font:0.75rem 'DM Mono';letter-spacing:.3px;pointer-events:none}
+.scale-bar-label{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 6px}
+.scale-bar-label span+span::before{content:'·';margin-right:6px;color:#68798b}
+.scale-bar-label span:first-child{color:#d8fa68}
+.scale-bar-line{display:block;height:6px;border:2px solid #e0e8f1;border-top:0;box-sizing:border-box}
+@media(max-width:879px){.scale-bar{font-size:.6875rem;padding:4px 6px;max-width:calc(100vw - 80px)}}

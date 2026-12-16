@@ -12,6 +12,7 @@ import { homeView, type Globe } from './useGlobe'
 import { stationColors, stationPinImage } from './stationMarkers'
 import { catalogueDotColor } from './catalogueDots'
 import { planetName } from '../far/planetBodies'
+import { ScaleBar } from './ScaleBar'
 
 /** Short name of the current view for the phone "View" menu button. */
 function viewName(farTarget: FarTarget | null, farView: boolean, use2D: boolean) {
@@ -153,8 +154,8 @@ export function MapOverlay(props: MapOverlayProps) {
         </div>
         <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
       </div>
-      {/* Latitude and longitude only mean something while the view is on Earth. */}
-      <div className="coordinates">{position && !farView ? `${Math.abs(position.latitude).toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>
+      {/* Latitude and longitude only mean something on Earth; far views show a distance scale there instead. */}
+      {farView ? <ScaleBar globe={globe}/> : <div className="coordinates">{position ? `${Math.abs(position.latitude).toFixed(2)}° ${position.latitude >= 0?'N':'S'}  /  ${Math.abs(position.longitude).toFixed(2)}° ${position.longitude >= 0?'E':'W'}` : ''}</div>}
     </div>
   </>
 }
