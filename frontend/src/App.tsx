@@ -7,6 +7,7 @@ import { StartupStatus, type StartupStep } from './StartupStatus'
 import { SelectionLoading, farLoadingSteps, satelliteLoadingSteps } from './SelectionLoading'
 import { loadLastSelection, saveLastSelection, useServerWakeUp } from './startup'
 import { featuredSatellites, satelliteDisplayName } from './satelliteSearch'
+import { tidyName } from './nameCasing'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from './lagrange'
 import { Walkthrough, walkthroughSeen } from './Walkthrough'
 import { StatusMessage } from './SpacecraftInfo'
@@ -15,6 +16,7 @@ import { useSimulationClock } from './timeline/useSimulationClock'
 import { Timeline } from './timeline/Timeline'
 import { useCesiumClock } from './timeline/useCesiumClock'
 import { useDisplaySettings } from './settings/useDisplaySettings'
+import { useUsageCounts } from './usage/usageCounts'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { useGlobe } from './map/useGlobe'
 import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker } from './map/mapLayers'
@@ -164,6 +166,8 @@ export default function App() {
   }, [mobilePanel])
 
   const { timeLinkParam } = clock
+  useUsageCounts({ selectedId, farTarget, tab: rightTab, timeLinkParam, speed: clock.speed, use2D,
+    showStarNames: settings.showStarNames, showCatalogueDots: settings.showCatalogueDots })
   useEffect(() => {
     const url = new URL(window.location.href)
     setSatelliteLinkParams(url, selectedId, dataSource, timeLinkParam, farTarget)
@@ -175,7 +179,7 @@ export default function App() {
   const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
   // Name the satellite before the catalogue or its position arrives.
   const selectedName = selectedSatellite ? satelliteDisplayName(selectedSatellite) : featuredSatellites.get(selectedId)?.name ??
-    selectedPosition?.name ?? (lastSelection?.id === selectedId ? lastSelection.name : `NORAD ${selectedId}`)
+    (selectedPosition ? tidyName(selectedPosition.name) : undefined) ?? (lastSelection?.id === selectedId ? lastSelection.name : `NORAD ${selectedId}`)
   const selection: SelectedSatellite = { selectedId, dataSource, selectedName, selectedSatellite, selectedPosition }
   const startupSteps: Record<'catalogue' | 'position' | 'orbit', StartupStep> = {
     catalogue: catalogLoading ? 'loading' : catalogError && satellites.length === 0 ? 'failed' : 'done',
@@ -209,7 +213,7 @@ export default function App() {
     if (!selectedPosition) return
     saveLastSelection({
       id: selectedId, source: dataSource,
-      name: selectedSatellite ? satelliteDisplayName(selectedSatellite) : featuredSatellites.get(selectedId)?.name ?? selectedPosition.name,
+      name: selectedSatellite ? satelliteDisplayName(selectedSatellite) : featuredSatellites.get(selectedId)?.name ?? tidyName(selectedPosition.name),
       periodMinutes: selectedPosition.orbital_parameters.orbital_period_minutes, category: selectedPosition.category,
     })
   }, [selectedId, dataSource, selectedSatellite, selectedPosition])

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigation } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import type { GroundStations } from '../observation/useGroundStations'
+import { countUse } from '../usage/usageCounts'
 
 /** Coordinates are rounded to about 10 m, well beyond what pass predictions need. */
 const PRECISION = 4
@@ -28,6 +29,7 @@ export function UseMyLocationButton({ stations }: { stations: GroundStations }) 
     setLocating(true)
     setMessage('')
     navigator.geolocation.getCurrentPosition((position) => {
+      countUse('use_my_location')
       const latitude = round(position.coords.latitude)
       const longitude = round(position.coords.longitude)
       // Reuse a saved station at the same spot instead of adding a duplicate.

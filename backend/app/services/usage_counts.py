@@ -1,0 +1,282 @@
+"""Privacy-friendly feature usage counts.
+
+The frontend reports a feature name from a fixed list, at most once per page
+visit. Nothing about the visitor is kept: no cookies, IP addresses, user agents
+or identifiers. The only data is a total per feature per UTC day.
+
+Counts live in memory, are written to $DATA_DIR/usage_counts.json, and, when
+USAGE_GITHUB_TOKEN is set, are saved to usage_counts.json on the repository's
+`usage-data` branch so they survive Render redeploys and sleeps (the free plan
+loses its disk on both).
+"""
+
+import asyncio
+import base64
+import json
+import logging
+import os
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import httpx
+
+log = logging.getLogger(__name__)
+
+# The only names the backend accepts. Keep in sync with frontend/src/usage/usageCounts.ts.
+EVENTS: dict[str, str] = {
+    "visit": "Visits",
+    "satellite": "Opened an Earth satellite",
+    "lagrange": "Opened an L1/L2 spacecraft",
+    "deep_space": "Opened a deep-space spacecraft",
+    "planet": "Opened a planet",
+    "landing_site": "Opened a lander or rover",
+    "solar_system": "Opened a solar-system view",
+    "images_tab": "Images tab",
+    "planets_tab": "Planets tab",
+    "observation_tab": "Observation point tab",
+    "about_tab": "About tab",
+    "ground_station": "Added a ground station",
+    "use_my_location": "Used my location",
+    "pass_alert": "Set a pass alert",
+    "share_link": "Shared a link",
+    "time_travel": "Moved the time",
+    "speed": "Changed the speed",
+    "map_2d": "Switched to the 2D map",
+    "star_names": "Turned on star names",
+    "catalogue_dots": "Turned on catalogue dots",
+    "walkthrough": "Replayed the walkthrough",
+}
+
+KEEP_DAYS = 400
+# A ceiling per feature per day, so a script can't grow the file without bound.
+DAILY_CAP = 100_000
+SAVE_TO_DISK_EVERY = 60  # seconds
+SAVE_TO_GITHUB_EVERY = 30 * 60  # seconds
+
+LOCAL_PATH = Path(os.getenv("USAGE_COUNTS_PATH", str(Path(os.getenv("DATA_DIR", "/data")) / "usage_counts.json")))
+GITHUB_REPO = os.getenv("USAGE_GITHUB_REPO", "OrbiterToad/sat-orbit")
+GITHUB_BRANCH = os.getenv("USAGE_GITHUB_BRANCH", "usage-data")
+GITHUB_FILE = "usage_counts.json"
+GITHUB_API = "https://api.github.com"
+
+
+def _today() -> date:
+    return datetime.now(timezone.utc).date()
+
+
+class UsageCounts:
+    def __init__(self) -> None:
+        self.days: dict[str, dict[str, int]] = {}
+        self.since: str | None = None
+        self.dirty_disk = False
+        self.dirty_remote = False
+        self.last_disk_save = 0.0
+        self.remote_sha: str | None = None
+        self.loaded = False
+
+    # --- counting -----------------------------------------------------------
+    def record(self, event: str, today: date | None = None) -> bool:
+        if event not in EVENTS:
+            return False
+        day = (today or _today()).isoformat()
+        if self.since is None or day < self.since:
+            self.since = day
+        bucket = self.days.setdefault(day, {})
+        if bucket.get(event, 0) >= DAILY_CAP:
+            return True
+        bucket[event] = bucket.get(event, 0) + 1
+        self.dirty_disk = self.dirty_remote = True
+        self._prune(today or _today())
+        return True
+
+    def _prune(self, today: date) -> None:
+        oldest = (today - timedelta(days=KEEP_DAYS)).isoformat()
+        for day in [day for day in self.days if day < oldest]:
+            del self.days[day]
+
+    def summary(self, days: int = 30, today: date | None = None) -> dict:
+        today = today or _today()
+        first = (today - timedelta(days=days - 1)).isoformat()
+        totals = {event: 0 for event in EVENTS}
+        for day, counts in self.days.items():
+            if day >= first:
+                for event, count in counts.items():
+                    if event in totals:
+                        totals[event] += count
+        features = sorted(
+            ({"id": event, "label": EVENTS[event], "count": count} for event, count in totals.items() if event != "visit" and count > 0),
+            key=lambda item: (-item["count"], item["label"]),
+        )
+        return {
+            "days": days,
+            "since": max(self.since, first) if self.since else None,
+            "visits": totals["visit"],
+            "features": features,
+        }
+
+    # --- storage ------------------------------------------------------------
+    def to_json(self) -> dict:
+        return {"since": self.since, "days": dict(sorted(self.days.items()))}
+
+    def merge(self, saved: dict) -> None:
+        """Fold saved counts in, keeping the larger total for each day and feature."""
+        days = saved.get("days") if isinstance(saved, dict) else None
+        if not isinstance(days, dict):
+            return
+        for day, counts in days.items():
+            if not isinstance(counts, dict):
+                continue
+            bucket = self.days.setdefault(str(day), {})
+            for event, count in counts.items():
+                if event in EVENTS and isinstance(count, int) and count > bucket.get(event, 0):
+                    bucket[event] = count
+        since = saved.get("since")
+        if isinstance(since, str) and (self.since is None or since < self.since):
+            self.since = since
+
+    def load_local(self) -> None:
+        try:
+            self.merge(json.loads(LOCAL_PATH.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+
+    def save_local(self, now: float) -> None:
+        self.last_disk_save = now
+        self.dirty_disk = False
+        try:
+            LOCAL_PATH.parent.mkdir(parents=True, exist_ok=True)
+            temporary = LOCAL_PATH.with_suffix(".json.tmp")
+            temporary.write_text(json.dumps(self.to_json(), separators=(",", ":")), encoding="utf-8")
+            os.replace(temporary, LOCAL_PATH)
+        except OSError:
+            pass
+
+
+counts = UsageCounts()
+_lock = asyncio.Lock()
+
+
+def _token() -> str:
+    return os.getenv("USAGE_GITHUB_TOKEN", "").strip()
+
+
+def _headers() -> dict[str, str]:
+    return {
+        "Authorization": f"Bearer {_token()}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "sat-orbit-usage-counts",
+    }
+
+
+async def _fetch_remote(client: httpx.AsyncClient) -> dict | None:
+    """Read the saved counts from the data branch, remembering the file's sha. None if absent."""
+    response = await client.get(f"{GITHUB_API}/repos/{GITHUB_REPO}/contents/{GITHUB_FILE}", params={"ref": GITHUB_BRANCH}, headers=_headers())
+    if response.status_code == 404:
+        counts.remote_sha = None
+        return None
+    response.raise_for_status()
+    body = response.json()
+    counts.remote_sha = body.get("sha")
+    return json.loads(base64.b64decode(body.get("content", "")).decode("utf-8"))
+
+
+async def _ensure_branch(client: httpx.AsyncClient) -> None:
+    branch = await client.get(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/ref/heads/{GITHUB_BRANCH}", headers=_headers())
+    if branch.status_code != 404:
+        branch.raise_for_status()
+        return
+    repo = await client.get(f"{GITHUB_API}/repos/{GITHUB_REPO}", headers=_headers())
+    repo.raise_for_status()
+    base = await client.get(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/ref/heads/{repo.json()['default_branch']}", headers=_headers())
+    base.raise_for_status()
+    created = await client.post(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/refs", headers=_headers(),
+                                json={"ref": f"refs/heads/{GITHUB_BRANCH}", "sha": base.json()["object"]["sha"]})
+    if created.status_code != 422:  # 422: someone else created it first
+        created.raise_for_status()
+
+
+async def _push_remote(client: httpx.AsyncClient) -> None:
+    payload = {
+        "message": "Update usage counts",
+        "content": base64.b64encode((json.dumps(counts.to_json(), indent=1) + "\n").encode("utf-8")).decode("ascii"),
+        "branch": GITHUB_BRANCH,
+    }
+    if counts.remote_sha:
+        payload["sha"] = counts.remote_sha
+    response = await client.put(f"{GITHUB_API}/repos/{GITHUB_REPO}/contents/{GITHUB_FILE}", headers=_headers(), json=payload)
+    if response.status_code in (409, 422):
+        # The file changed underneath us (another instance): merge theirs and retry once.
+        saved = await _fetch_remote(client)
+        if saved:
+            counts.merge(saved)
+        payload["content"] = base64.b64encode((json.dumps(counts.to_json(), indent=1) + "\n").encode("utf-8")).decode("ascii")
+        payload.pop("sha", None)
+        if counts.remote_sha:
+            payload["sha"] = counts.remote_sha
+        response = await client.put(f"{GITHUB_API}/repos/{GITHUB_REPO}/contents/{GITHUB_FILE}", headers=_headers(), json=payload)
+    response.raise_for_status()
+    counts.remote_sha = response.json()["content"]["sha"]
+    counts.dirty_remote = False
+
+
+async def load() -> None:
+    """Load saved counts at startup: the local file and the data branch.
+
+    Both hold the same history, so they combine by the larger value; anything
+    counted while they were loading is then added on top.
+    """
+    base = UsageCounts()
+    base.load_local()
+    if _token():
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                saved = await _fetch_remote(client)
+                if saved:
+                    base.merge(saved)
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            log.warning("Could not load usage counts from GitHub: %s", exc)
+    pending = counts.days
+    counts.days, counts.since = base.days, base.since
+    for day, bucket in pending.items():
+        target = counts.days.setdefault(day, {})
+        for event, count in bucket.items():
+            target[event] = target.get(event, 0) + count
+        if counts.since is None or day < counts.since:
+            counts.since = day
+    counts.loaded = True
+
+
+async def save_to_github() -> None:
+    if not _token() or not counts.dirty_remote:
+        return
+    async with _lock:
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                await _ensure_branch(client)
+                if counts.remote_sha is None:
+                    saved = await _fetch_remote(client)
+                    if saved:
+                        counts.merge(saved)
+                await _push_remote(client)
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            log.warning("Could not save usage counts to GitHub: %s", exc)
+
+
+async def run_periodic_saves() -> None:
+    while True:
+        await asyncio.sleep(SAVE_TO_GITHUB_EVERY)
+        await save_to_github()
+
+
+def record(event: str, now: float) -> bool:
+    accepted = counts.record(event)
+    if accepted and counts.dirty_disk and now - counts.last_disk_save >= SAVE_TO_DISK_EVERY:
+        counts.save_local(now)
+    return accepted
+
+
+async def shutdown() -> None:
+    if counts.dirty_disk:
+        counts.save_local(0)
+    await save_to_github()

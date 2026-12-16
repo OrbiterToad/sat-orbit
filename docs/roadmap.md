@@ -150,7 +150,7 @@ Updated: 2026-12-16
 - [ ] **Distance scale bar** — A scale on the deep-space and planet views in km, AU and light-minutes.
 - [ ] **Dwarf planets** — Add Ceres, Eris and Makemake, plus Pluto's moon Charon.
 - [x] **Cache headers** — Let the browser and a CDN cache orbit and catalogue responses, for faster repeat visits and less load on the backend. Each API response now says how long it stays fresh (a day for photos and summaries, minutes for "now" data) and carries an ETag so expired copies are revalidated cheaply; errors are never cached.
-- [ ] **Privacy-friendly usage counts** — Count which features get used without tracking visitors, shown subtly in the About tab.
+- [x] **Privacy-friendly usage counts** — Count which features get used without tracking visitors, shown subtly in the About tab.
 - [ ] **Asteroid and Kuiper belts** — Faint bands in the Sun-centred view. Low priority.
 - [ ] **Guided tours** — Short narrated tours such as "Voyager's journey", built on the walkthrough. Lowest priority.
 - [ ] **Historic moments** — Famous dates such as Apollo 11's landing that jump the clock and camera there. Lowest priority, like guided tours.
@@ -180,7 +180,7 @@ Things that are alike should look and work alike. Found by comparing Earth satel
 - [x] **One catalogue row layout** — Every row's second line is now where it is (one coloured style) · ID, e.g. "Low Earth orbit · NORAD 694", "Deep space · Horizons -239", "Lander on Venus".
 - [x] **Badges only for extra facts** — SSO, PO, Stale TLE, Sample, Rocket body and Debris all use the same boxed badge, after the row's live fact.
 - [x] **One live fact on every row** — Earth satellites show altitude · period ("414 km · 92.9 min"), every far craft (deep space, L1/L2, planet orbiters, tracked rovers) shows distance from Earth · signal delay, sites show the landing date.
-- [ ] **Tidy name casing** — Earth satellites are ALL CAPS from CelesTrak ("ATLAS CENTAUR 2"), far craft are Title Case. Show tidied display names and keep the raw name searchable.
+- [x] **Tidy name casing** — Earth satellites are ALL CAPS from CelesTrak ("ATLAS CENTAUR 2"), far craft are Title Case. Show tidied display names and keep the raw name searchable.
 - [ ] **Same details header for every type** — The subtitle differs ("NORAD 25544 · LEO", "Horizons -239 · Deep space · 2026-236A", "Rover on Mars · landed …"). Match the catalogue row and show the launch ID for all types or none.
 - [ ] **Stop repeating numbers in the details panel** — MMX shows From Sun/From Earth three times, ACE shows From L1 three times; landing sites have no stat strip. Three headline stats per type, the rest in one detail section.
 - [ ] **Landing sites get the same sections** — Add mission summary, signal delay (a Mars rover is as far as MRO) and mission status; drop "Ground speed 0 km/h".
