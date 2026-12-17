@@ -26,20 +26,23 @@ _RULES: list[tuple[re.Pattern[str], int, int, int]] = [
     # Catalogue: elements refresh from CelesTrak about every two hours.
     (re.compile(r"^/api/satellites$"), 5 * MINUTE, 5 * MINUTE, HOUR),
     (re.compile(r"^/api/satellites/\d+$"), 10 * MINUTE, 10 * MINUTE, HOUR),
+    # Bulk catalogue positions for the globe's dots: a short window of moments.
+    (re.compile(r"^/api/satellites/positions$"), 5 * MINUTE, MINUTE, 0),
     # Positions, orbits and passes for a satellite.
     (re.compile(r"^/api/satellites/\d+/position$"), 5 * MINUTE, 10, 0),
     (re.compile(r"^/api/satellites/\d+/(orbit|passes)$"), 10 * MINUTE, MINUTE, 0),
     # Facts, summaries and photos change rarely.
     (re.compile(r"^/api/satellites/\d+/(metadata|mission-summary|images|spacecraft-image)$"), DAY, DAY, 7 * DAY),
     (re.compile(r"^/api/satellites/\d+/imagery$"), HOUR, HOUR, DAY),
-    (re.compile(r"^/api/far/(spacecraft/\d+/(mission-summary|images)|sites/images)$"), DAY, DAY, 7 * DAY),
+    (re.compile(r"^/api/far/(spacecraft/-?\d+/(mission-summary|images)|sites/images)$"), DAY, DAY, 7 * DAY),
     # Precomputed shapes: halo orbits and the planets' orbit lines.
     (re.compile(r"^/api/lagrange/halo$"), DAY, DAY, 7 * DAY),
     (re.compile(r"^/api/deep-space/planets/orbits$"), DAY, DAY, 7 * DAY),
     # Far-spacecraft lists carry "now" distances.
     (re.compile(r"^/api/(lagrange|deep-space)/spacecraft$"), 2 * MINUTE, 2 * MINUTE, 10 * MINUTE),
     # Far-spacecraft details, trajectories, flybys; Lagrange points and planet positions.
-    (re.compile(r"^/api/(lagrange|deep-space)/spacecraft/\d+(/[a-z-]+)?$"), HOUR, 2 * MINUTE, HOUR),
+    # Horizons IDs for spacecraft are negative (JWST is -170).
+    (re.compile(r"^/api/(lagrange|deep-space)/spacecraft/-?\d+(/[a-z-]+)?$"), HOUR, 2 * MINUTE, HOUR),
     (re.compile(r"^/api/(lagrange/points|deep-space/planets)$"), HOUR, 5 * MINUTE, HOUR),
     # Moon positions for a fixed 10-day block (the frontend always asks with ?at= the block's middle).
     (re.compile(r"^/api/deep-space/moons$"), DAY, 5 * MINUTE, DAY),
