@@ -237,8 +237,8 @@ Three find-only checks of the live site and backend: backend and data, performan
 ### Features and interface
 
 - [ ] **High · Follow doesn't centre some satellites from a link** — `?sat=20580` (Hubble) puts the marker at the edge with its label cut, and Earth isn't drawn for over 20 s.
-- [ ] **High · Quick switch finds only Earth satellites** — Voyager, JWST, rovers and planets give "Nothing matches", though the catalogue search finds them.
-- [ ] **Medium · Generic planet and Moon details** — `?far=planet:mars` shows the general Sun-centred text and a Voyager fact, not the planet's facts. The Moon is labelled "Planet".
+- [x] **High · Quick switch finds only Earth satellites** — Voyager, JWST, rovers and planets give "Nothing matches", though the catalogue search finds them.
+- [x] **Medium · Generic planet and Moon details** — `?far=planet:mars` shows the general Sun-centred text and a Voyager fact, not the planet's facts. The Moon is labelled "Planet".
 - [ ] **Medium · Timeline doesn't follow fast playback** — At 1 h/s and 1 day/s the scrubber stays at ±30 min with its thumb pinned right, and at 1 day/s the upcoming orbit line disappears.
 - [ ] **Medium · Pass countdown points at the wrong pass** — Sorted by "Highest peak", the "Rises in" header describes a different pass than the one listed first.
 - [ ] **Medium · "Visible passes" include daylight ones** — They are above-horizon passes, not visible ones.
@@ -246,7 +246,7 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [ ] **Medium · Phone: selected label cut and hidden under controls** — Labels clip, and with the sheet half open the marker sits under the zoom and Find selected row.
 - [ ] **Medium · Voyager view: inner planets under the map controls** — At smaller widths, Go to planet and zoom cover the Sun and planets.
 - [ ] **Low · Zoom buttons barely work while following.**
-- [ ] **Low · Search matches inside words** — "iss" also finds Hope and MRO.
+- [x] **Low · Search matches inside words** — "iss" also finds Hope and MRO.
 - [ ] **Low · Inconsistent counts** — "11 / 11" and "140 / 140", but "x / 1267" for the Where filters.
 - [ ] **Low · Basemap error banner over far views** — On phone it also covers the selected marker.
 - [ ] **Low · Legend shows Selected / Past / Upcoming in planet views** — Nothing is selected there.

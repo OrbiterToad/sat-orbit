@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadPreferences, savePreferences } from './preferences'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, setSatelliteLinkParams } from './SatelliteShare'
@@ -12,6 +12,7 @@ import { isDeepTarget, isLagrangeTarget, type FarTarget } from './lagrange'
 import { Walkthrough, walkthroughSeen } from './Walkthrough'
 import { StatusMessage } from './SpacecraftInfo'
 import { TopBar } from './TopBar'
+import { buildFarRows } from './catalogue/farRows'
 import { useSimulationClock } from './timeline/useSimulationClock'
 import { Timeline } from './timeline/Timeline'
 import { useCesiumClock } from './timeline/useCesiumClock'
@@ -160,6 +161,9 @@ export default function App() {
     if (fromMobileCatalogue) requestAnimationFrame(() => globeEl.current?.focus({ preventScroll: true }))
   }, [setCatalogNotice, globeEl])
 
+  const selectFar = useCallback((target: FarTarget) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }, [setMobilePanel])
+  const switcherFarRows = useMemo(() => buildFarRows(lagrange.lagrangeList, deep.deepList), [lagrange.lagrangeList, deep.deepList])
+
   const toggleFavorite = useCallback((id: number) => {
     setFavoriteIds((saved) => saved.includes(id) ? saved.filter((item) => item !== id) : [...saved, id])
   }, [])
@@ -259,8 +263,9 @@ export default function App() {
       }}>Skip to information panels</a>
       <a href="#simulation-controls">Skip to simulation controls</a>
     </div>
-    <TopBar clock={clock} satellites={satellites} recentIds={recentIds} selectedId={selectedId} catalogLoading={catalogLoading}
+    <TopBar clock={clock} satellites={satellites} farRows={switcherFarRows} recentIds={recentIds} selectedId={selectedId} catalogLoading={catalogLoading}
       onSelect={(id) => { selectSatellite(id); setRightTab('object') }}
+      onSelectFar={selectFar}
       globeReady={globeReady} globeOnly={globeOnly} onToggleGlobeOnly={() => setGlobeOnly((value) => !value)}
       onOpenSettings={() => settingsDialog.current?.showModal()}/>
     <section className={`workspace sheet-${sheet.size} ${sheet.dragHeight !== null ? 'sheet-dragging' : ''}`}
@@ -271,7 +276,7 @@ export default function App() {
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
           deep={deep.deepList} deepError={deep.deepListError} selectedFarDetail={selectedFarDetail(far)?.detail}
-          onSelectFar={(target) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }} onSelect={selectSatellite} onFavorite={toggleFavorite} onVisibleIds={setDotIds}/>
+          onSelectFar={selectFar} onSelect={selectSatellite} onFavorite={toggleFavorite} onVisibleIds={setDotIds}/>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help"
         onKeyDown={(event) => handleMapKeys(event, globe.viewerRef.current, {

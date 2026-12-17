@@ -17,6 +17,7 @@ function lazyPanel<P extends object>(load: () => Promise<ComponentType<P>>) {
 }
 
 export const PlanetsTab = lazyPanel(() => import('./PlanetsTab').then((module) => module.PlanetsTab))
+export const BodyDetails = lazyPanel(() => import('./PlanetsTab').then((module) => module.BodyDetails))
 export const DeepSpaceDetails = lazyPanel(() => import('../DeepSpaceDetails').then((module) => module.DeepSpaceDetails))
 export const LagrangeDetails = lazyPanel(() => import('../LagrangeDetails').then((module) => module.LagrangeDetails))
 export const SurfaceSiteDetails = lazyPanel(() => import('./SurfaceSites').then((module) => module.SurfaceSiteDetails))

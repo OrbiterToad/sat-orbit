@@ -38,10 +38,20 @@ export function PlanetsTab({ farTarget, onFarTarget, onSelectSpacecraft, deep, s
           onClick={() => onFarTarget({ kind: 'planet', planet: key })}>{planetName(key)}</button>)}
       </div>
     </div>}
-    {selected === 'sun' ? <SunDetails deep={deep} simulationTime={simulationTime} onSelectSpacecraft={onSelectSpacecraft} onFarTarget={onFarTarget}/>
-      : selected ? <PlanetDetails planet={selected} deep={deep} simulationTime={simulationTime} onSelectSpacecraft={onSelectSpacecraft} onFarTarget={onFarTarget}/>
+    {selected ? <BodyDetails planet={selected} deep={deep} simulationTime={simulationTime} onSelectSpacecraft={onSelectSpacecraft} onFarTarget={onFarTarget}/>
       : <p className="data-empty">No planet selected.</p>}
   </>
+}
+
+/** Facts, live distances and spacecraft for the Sun, a planet or a moon; also shown in the Selected object tab. */
+export function BodyDetails({ planet, ...props }: {
+  planet: string
+  onFarTarget: (target: FarTarget) => void
+  deep: DeepSpaceData
+  simulationTime: Date
+  onSelectSpacecraft: (id: number) => void
+}) {
+  return planet === 'sun' ? <SunDetails {...props}/> : <PlanetDetails planet={planet} {...props}/>
 }
 
 function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFarTarget }: {
