@@ -22,8 +22,8 @@ export function DeepSpaceHeader({ spacecraft, live, share }: { spacecraft: DeepS
       id={`Horizons ${spacecraft.id}`} share={share}/>
     <Measurements items={[
       { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null, title: live ? farDistanceTitle(live.fromEarth) : undefined },
-      { label: 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
       { label: 'From Sun', value: live ? farDistance(live.fromSun) : null, title: live ? farDistanceTitle(live.fromSun) : undefined },
+      { label: 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
     ]}/>
   </>
 }
@@ -34,8 +34,8 @@ export function LagrangeHeader({ spacecraft, live, share }: { spacecraft: Lagran
     <ObjectTitle name={spacecraft.name} where={`Sun–Earth ${spacecraft.classification}`} id={`Horizons ${spacecraft.id}`} share={share}/>
     <Measurements items={[
       { label: 'From Earth', value: live ? formatDistance(live.distanceFromEarth) : null },
-      { label: 'Signal delay', value: live ? formatSignalDelay(signalSeconds(live.distanceFromEarth)) : null },
       { label: `From ${spacecraft.classification}`, value: pointDistance != null ? formatDistance(pointDistance) : null },
+      { label: 'Signal delay', value: live ? formatSignalDelay(signalSeconds(live.distanceFromEarth)) : null },
     ]}/>
   </>
 }
@@ -46,13 +46,13 @@ export function SurfaceSiteHeader({ site, live, share }: { site: SurfaceSite; li
     <ObjectTitle name={site.name} where={`${site.crewed ? 'Crewed landing' : surfaceLabel(site.kind)} on ${bodyInSentence(site.body)}`} share={share}/>
     <Measurements items={[
       { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null, title: live ? farDistanceTitle(live.fromEarth) : undefined },
-      { label: 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
       { label: 'Landed', value: formatDate(site.landed) },
+      { label: 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
     ]}/>
   </>
 }
 
-/** The Sun, a planet or a moon: its kind, then distance from Earth, signal (or light) delay and distance from the Sun or its planet. */
+/** The Sun, a planet or a moon: its kind, then distance from Earth, distance from the Sun or its planet, and signal (or light) delay. */
 export function BodyHeader({ planet, title, kind, live, parentDistance, share }: {
   planet: string; title: string; kind: string; live: DeepLive
   /** A moon of Jupiter or Saturn: km from its planet's centre. */
@@ -64,10 +64,10 @@ export function BodyHeader({ planet, title, kind, live, parentDistance, share }:
     <ObjectTitle name={title} where={kind} share={share}/>
     <Measurements items={[
       { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null, title: live ? farDistanceTitle(live.fromEarth) : undefined },
-      { label: sun ? 'Light time' : 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
       parentDistance ? { label: `From ${parentDistance.name}`, value: formatDistance(parentDistance.km) }
         : sun ? { label: 'Diameter', value: '1.39 million km' }
         : { label: 'From Sun', value: live ? farDistance(live.fromSun) : null, title: live ? farDistanceTitle(live.fromSun) : undefined },
+      { label: sun ? 'Light time' : 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
     ]}/>
   </>
 }

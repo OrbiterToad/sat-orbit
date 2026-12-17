@@ -51,7 +51,6 @@ export function SurfaceSiteDetails({ site, live, time }: { site: SurfaceSite; li
       <div className="metadata-credit">Kept by hand from agency mission records; ESA DISCOS and JPL Horizons don’t cover this {site.kind}.</div>
     </section>}
     {mission && <WikipediaSummary key={mission.wiki} title={mission.wiki}/>}
-    <SignalDelaySection name={site.name} seconds={live?.lightSeconds ?? null} time={time}/>
     <section aria-labelledby="surface-site-heading">
       <h3 id="surface-site-heading" className="section-label details-label">Landing site</h3>
       <dl className="metric-grid">
@@ -60,6 +59,7 @@ export function SurfaceSiteDetails({ site, live, time }: { site: SurfaceSite; li
       <p className="signal-note">{site.note}</p>
       <p className="metadata-credit">Published landing coordinates, drawn on the body’s rotating globe.</p>
     </section>
+    <SignalDelaySection name={site.name} seconds={live?.lightSeconds ?? null} time={time}/>
   </>
 }
 

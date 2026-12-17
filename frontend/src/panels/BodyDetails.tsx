@@ -62,21 +62,6 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
 
   return <>
     <PlanetIntro planet={planet} title={title} summary={facts.summary}/>
-    <section aria-labelledby="planet-live-heading">
-      <h3 id="planet-live-heading" className="section-label details-label">Now, from JPL Horizons</h3>
-      {deep.deepDataError ? <p className="error-message">{deep.deepDataError}</p>
-        : !loaded || moonPending ? <p className="data-empty">Loading {isMoon ? 'moon' : 'planet'} positions…</p>
-        : !live ? <p className="data-empty">This time is outside the loaded Horizons window.</p>
-        : <dl className="metric-grid">
-          {/* Distance from Earth, signal delay and distance from the Sun (or its planet) are in the header above. */}
-          <div className="metric"><dt>Round-trip signal</dt><dd>{formatSignalDelay(2 * live.lightSeconds)}</dd><dd>There and back at light speed, to craft here.</dd></div>
-          {localAt && parent && localSpeed
-            ? <div className="metric"><dt>Speed around {planetName(parent)}</dt><dd>{Math.hypot(localSpeed[0], localSpeed[1], localSpeed[2]).toFixed(1)} km/s</dd><dd>Relative to {planetName(parent)}’s centre.</dd></div>
-            : planet === 'moon'
-              ? <div className="metric"><dt>Speed around Earth</dt><dd>{live.relativeSpeed != null ? `${live.relativeSpeed.toFixed(2)} km/s` : '—'}</dd><dd>Relative to Earth’s centre.</dd></div>
-              : <div className="metric"><dt>Orbital speed</dt><dd>{live.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(1)} km/s` : '—'}</dd><dd>Speed around the Sun.</dd></div>}
-        </dl>}
-    </section>
     <section aria-labelledby="planet-facts-heading">
       <h3 id="planet-facts-heading" className="section-label details-label">Facts</h3>
       <dl className="metric-grid">
@@ -92,6 +77,21 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
         <div className="metric"><dt>Mean temperature</dt><dd>{facts.meanTempC} °C</dd><dd>At the surface or cloud tops.</dd></div>
       </dl>
       <p className="metadata-credit"><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noreferrer">NASA Planetary Fact Sheet</a></p>
+    </section>
+    <section aria-labelledby="planet-live-heading">
+      <h3 id="planet-live-heading" className="section-label details-label">Now, from JPL Horizons</h3>
+      {deep.deepDataError ? <p className="error-message">{deep.deepDataError}</p>
+        : !loaded || moonPending ? <p className="data-empty">Loading {isMoon ? 'moon' : 'planet'} positions…</p>
+        : !live ? <p className="data-empty">This time is outside the loaded Horizons window.</p>
+        : <dl className="metric-grid">
+          {/* Distance from Earth, signal delay and distance from the Sun (or its planet) are in the header above. */}
+          {localAt && parent && localSpeed
+            ? <div className="metric"><dt>Speed around {planetName(parent)}</dt><dd>{Math.hypot(localSpeed[0], localSpeed[1], localSpeed[2]).toFixed(1)} km/s</dd><dd>Relative to {planetName(parent)}’s centre.</dd></div>
+            : planet === 'moon'
+              ? <div className="metric"><dt>Speed around Earth</dt><dd>{live.relativeSpeed != null ? `${live.relativeSpeed.toFixed(2)} km/s` : '—'}</dd><dd>Relative to Earth’s centre.</dd></div>
+              : <div className="metric"><dt>Orbital speed</dt><dd>{live.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(1)} km/s` : '—'}</dd><dd>Speed around the Sun.</dd></div>}
+          <div className="metric"><dt>Round-trip signal</dt><dd>{formatSignalDelay(2 * live.lightSeconds)}</dd><dd>There and back at light speed, to craft here.</dd></div>
+        </dl>}
     </section>
     <section aria-labelledby="planet-spacecraft-heading">
       <h3 id="planet-spacecraft-heading" className="section-label details-label">Spacecraft at {name} <span>{deep.deepList ? spacecraft.length : ''}</span></h3>

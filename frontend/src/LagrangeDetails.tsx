@@ -48,7 +48,6 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
   return <>
     {/* From Earth, signal delay and the distance from its point are the header's three numbers, so they are not repeated here. */}
     {(trajectoryError || !live) && <StatusMessage message={trajectoryError || 'Loading Horizons ephemeris…'} error={Boolean(trajectoryError)}/>}
-    <SignalDelaySection name={spacecraft.name} seconds={live ? signalSeconds(live.distanceFromEarth) : null} time={time}/>
     <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
       message={detailError || detail?.discos_message ||
         (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}
@@ -62,6 +61,7 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
         <div className="metric"><dt>Depth</dt><dd>{extent ? formatDistance(extent.x) : '—'}</dd><dd>Extent along the Sun–Earth line over the same window.</dd></div>
       </dl>
     </section>
+    <SignalDelaySection name={spacecraft.name} seconds={live ? signalSeconds(live.distanceFromEarth) : null} time={time}/>
     <section className="about-card">
       <h3><Orbit size={14}/> Sun–Earth rotating view</h3>
       <p>The camera turns with the line from the Sun to Earth, so L1 and L2 stay put and halo orbits appear as loops. The path is a JPL Horizons ephemeris, interpolated between hourly samples.</p>

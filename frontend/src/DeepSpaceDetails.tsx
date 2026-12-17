@@ -52,7 +52,11 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
   return <>
     {/* From Earth, signal delay and From Sun are the header's three numbers, so they are not repeated here. */}
     {(message || !live) && <StatusMessage message={message || 'Loading Horizons ephemeris…'} error={Boolean(message)}/>}
-    <SignalDelaySection name={spacecraft.name} seconds={live?.lightSeconds ?? null} time={time}/>
+    <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
+      message={detailError || detail?.discos_message ||
+        (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}
+      note={<p className="lagrange-note">{missionStatusText(spacecraft.id, metadata?.active)} Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
+    <MissionSummary url={`${API}/far/spacecraft/${spacecraft.id}/mission-summary`}/>
     {site && <section aria-labelledby="surface-site-heading">
       <h2 id="surface-site-heading" className="section-label details-label surface-heading">
         <SurfaceIcon kind={site.kind} size={14}/> {surfaceLabel(site.kind)} on {site.planet}
@@ -73,11 +77,6 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
         <div className="metric"><dt>Inclination</dt><dd>{orbit.inclination_deg != null ? `${orbit.inclination_deg.toFixed(2)}°` : '—'}</dd><dd>Tilt relative to {orbit.planet}’s equator.</dd></div>
       </dl>
     </section>}
-    <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
-      message={detailError || detail?.discos_message ||
-        (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}
-      note={<p className="lagrange-note">{missionStatusText(spacecraft.id, metadata?.active)} Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
-    <MissionSummary url={`${API}/far/spacecraft/${spacecraft.id}/mission-summary`}/>
     <section aria-labelledby="deep-details-heading">
       <h2 id="deep-details-heading" className="section-label details-label">Calculated from Horizons</h2>
       <dl className="metric-grid">
@@ -85,6 +84,7 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
         <div className="metric"><dt>Speed from Earth</dt><dd>{live?.relativeSpeed != null ? `${live.relativeSpeed.toFixed(2)} km/s` : '—'}</dd><dd>Speed relative to Earth.</dd></div>
       </dl>
     </section>
+    <SignalDelaySection name={spacecraft.name} seconds={live?.lightSeconds ?? null} time={time}/>
     <section className="about-card">
       <h3><Orbit size={14}/> Sun-centred view</h3>
       <p>The camera follows a frame fixed to the stars and centred on the Sun, so far-away paths are not smeared by Earth’s rotation. Distances are real; markers are drawn at a fixed size so they stay visible.</p>
