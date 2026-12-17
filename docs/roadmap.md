@@ -236,7 +236,7 @@ Three find-only checks of the live site and backend: backend and data, performan
 
 ### Features and interface
 
-- [ ] **High · Follow doesn't centre some satellites from a link** — `?sat=20580` (Hubble) puts the marker at the edge with its label cut, and Earth isn't drawn for over 20 s.
+- [x] **High · Follow doesn't centre some satellites from a link** — `?sat=20580` (Hubble) puts the marker at the edge with its label cut, and Earth isn't drawn for over 20 s. Fixed what could be traced: with the system's reduce-motion setting on, a linked satellite was never framed (it could sit behind Earth); it is now framed once without animation. A restarted globe also frames afresh. Not reproduced otherwise (desktop, phone, cleared cache, tour).
 - [x] **High · Quick switch finds only Earth satellites** — Voyager, JWST, rovers and planets give "Nothing matches", though the catalogue search finds them.
 - [x] **Medium · Generic planet and Moon details** — `?far=planet:mars` shows the general Sun-centred text and a Voyager fact, not the planet's facts. The Moon is labelled "Planet".
 - [x] **Medium · Timeline doesn't follow fast playback** — The scrubber now widens with the speed (±30 min at 1× up to ±5 years at 30 d/s) and re-centres when playback runs past its end.
