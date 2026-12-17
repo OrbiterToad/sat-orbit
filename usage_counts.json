@@ -1,0 +1,25 @@
+{
+ "since": "2026-12-17",
+ "saved_at": "2026-12-17T23:07:04.081419+00:00",
+ "days": {
+  "2026-12-17": {
+   "images_tab": 4,
+   "deep_space": 3,
+   "visit": 161,
+   "observation_tab": 11,
+   "about_tab": 5,
+   "use_my_location": 4,
+   "ground_station": 4,
+   "pass_alert": 1,
+   "share_link": 2,
+   "time_travel": 35,
+   "speed": 15,
+   "satellite": 4,
+   "map_2d": 2,
+   "star_names": 1,
+   "catalogue_dots": 1,
+   "planets_tab": 1,
+   "planet": 1
+  }
+ }
+}
