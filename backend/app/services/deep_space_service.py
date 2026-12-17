@@ -92,14 +92,35 @@ def _series(vectors: dict) -> dict:
 
 
 async def planets_trajectory(at: datetime) -> dict:
+    """Daily heliocentric samples for every planet over the 2-year window around `at`.
+
+    All bodies share one sampling grid, so `times` is given once at the top level and each planet
+    only carries its own `times` if its grid differs. Positions are rounded to 1 km and velocities
+    to 0.1 m/s, far below what the Sun-centred view can show, which keeps the response small.
+    """
     start, stop = window_for(at)
     planets = {}
+    shared_times = None
     fetched_at = None
     for planet in PLANETS:
         vectors = await heliocentric(planet["id"], start, stop, "1 d", PLANET_CACHE_TTL_SECONDS)
         fetched_at = vectors["fetched_at"]
-        planets[planet["key"]] = {"name": planet["name"], **_series(vectors)}
-    return {"start": _iso(start), "end": _iso(stop), "frame": "heliocentric-ecliptic-j2000", "fetched_at": fetched_at, "planets": planets}
+        samples = vectors["samples"]
+        times = [sample["t"] for sample in samples]
+        if shared_times is None:
+            shared_times = times
+        entry = {
+            "name": planet["name"],
+            "positions_km": [[round(value) for value in sample["r"]] for sample in samples],
+            "velocities_km_s": [[round(value, 4) for value in sample["v"]] for sample in samples],
+        }
+        if times != shared_times:
+            entry["times"] = times
+        planets[planet["key"]] = entry
+    return {
+        "start": _iso(start), "end": _iso(stop), "frame": "heliocentric-ecliptic-j2000", "fetched_at": fetched_at,
+        "times": shared_times or [], "planets": planets,
+    }
 
 
 async def planet_orbits() -> dict:

@@ -30,6 +30,9 @@ const SHARP: Record<Face, string> = {
 
 const SHARP_SIZE = 4096
 const UPGRADE_DELAY_MS = 2500
+// A cube face spans 90°, so the 2048 px set gives ~23 px per degree. With Cesium's 60° field of
+// view that matches a map about 1365 device pixels wide; the sharp set only shows on wider maps.
+const SHARP_MIN_CANVAS_PX = 1700
 
 function toSources(urls: Record<Face, string>) {
   return Object.fromEntries(FACES.map((face) => [CESIUM_FACE[face], urls[face]])) as Record<(typeof CESIUM_FACE)[Face], string>
@@ -106,12 +109,26 @@ export function installStarSkyBox(scene: Scene): () => void {
   if (!canUseSharpStars(scene)) return () => {}
 
   let cancelled = false
+  let started = false
   let idleHandle: number | undefined
-  const timer = window.setTimeout(() => {
+  // Small maps (most laptop and 1080p windows) can't show more than the standard set, so the 4.9 MB
+  // download waits until the map is wide enough in device pixels, if it ever is.
+  const wideEnough = () => Math.max(scene.canvas.width, scene.canvas.height) >= SHARP_MIN_CANVAS_PX
+  const tryUpgrade = () => {
+    if (started || cancelled || !wideEnough()) return
+    started = true
+    window.removeEventListener('resize', onResize)
     const start = () => { void upgrade() }
     if ('requestIdleCallback' in window) idleHandle = window.requestIdleCallback(start, { timeout: 5000 })
     else start()
-  }, UPGRADE_DELAY_MS)
+  }
+  let resizeTimer: number | undefined
+  const onResize = () => {
+    window.clearTimeout(resizeTimer)
+    resizeTimer = window.setTimeout(tryUpgrade, 1000)
+  }
+  window.addEventListener('resize', onResize)
+  const timer = window.setTimeout(tryUpgrade, UPGRADE_DELAY_MS)
 
   async function upgrade() {
     try {
@@ -128,6 +145,8 @@ export function installStarSkyBox(scene: Scene): () => void {
   return () => {
     cancelled = true
     window.clearTimeout(timer)
+    window.clearTimeout(resizeTimer)
+    window.removeEventListener('resize', onResize)
     if (idleHandle !== undefined) window.cancelIdleCallback(idleHandle)
   }
 }

@@ -229,10 +229,10 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [x] **High · Earth waits on the backend** — `useGlobe.ts` fetches `/api/map/config` (no-store, no timeout) before any basemap tile. On a cold start the globe is invisible or shows "Loading map imagery…" for 8–24 s, and every visit pays an extra round trip.
 - [x] **High · Fast playback floods the API** — At 1 h/s and faster the site makes about 60 position and 60 orbit requests a minute (~1.1 MB). Exact timestamps make every one uncacheable.
 - [x] **Medium · Globe redraws every frame while idle** — Cesium's request-render mode is off, so the GPU stays busy, costing battery and heat.
-- [ ] **Medium · Heavy first download** — 10.5 MB on desktop (Cesium 1.8 MB, 2K skybox 3.1 MB, 4K skybox 5 MB) and 5.4 MB on phone. Pages' max-age=600 revalidates about 20 assets after 10 minutes.
-- [ ] **Low · Deep-space planets response is large** — `/api/deep-space/planets` is 736 kB, repeating the same 731 timestamps for each of 11 bodies.
-- [ ] **Low · Catalogue dots cost ~25% frame rate** — Relative measurement in software GL.
-- [ ] **Low · Whole app re-renders every second** — `useSimulationClock` updates state at App level.
+- [x] **Medium · Heavy first download** — 10.5 MB on desktop (Cesium 1.8 MB, 2K skybox 3.1 MB, 4K skybox 5 MB) and 5.4 MB on phone. Pages' max-age=600 revalidates about 20 assets after 10 minutes. Fixed (2026-12-17): the 4K stars load only on maps at least 1700 px wide, so most desktops now download 6.1 MB. Left as is: Cesium's 1.8 MB (needs a custom Cesium build) and Pages' 10-minute cache (set by GitHub).
+- [x] **Low · Deep-space planets response is large** — `/api/deep-space/planets` is 736 kB, repeating the same 731 timestamps for each of 11 bodies. Fixed (2026-12-17): one shared time list and 1 km rounding, now ~470 kB (−36%).
+- [x] **Low · Catalogue dots cost ~25% frame rate** — Relative measurement in software GL. Checked (2026-12-17): the dots add ~4.5 ms of script per second and no frame-rate drop with the new frame pacing; the earlier drop came from software rendering. No change needed.
+- [x] **Low · Whole app re-renders every second** — `useSimulationClock` updates state at App level. Checked (2026-12-17): all page script, including these re-renders, takes ~32 ms per second. Not worth restructuring the shared `App.tsx`.
 
 ### Features and interface
 
