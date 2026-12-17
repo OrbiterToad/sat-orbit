@@ -11,7 +11,7 @@ one the frontend uses to turn the 3D planets, so a craft's marker stays on the r
 
 import os
 from datetime import datetime, timezone
-from math import asin, atan2, degrees, radians
+from math import asin, atan2, cos, degrees, radians, sin
 
 import numpy as np
 
@@ -39,7 +39,29 @@ ROTATION = {
     "uranus": {"radius_km": 25362.0, "pole": (257.311, -15.175), "w0": 203.81, "rate": -501.1600928},
     "neptune": {"radius_km": 24622.0, "pole": (299.36, 43.46), "w0": 249.978, "rate": 541.1397757},
     "pluto": {"radius_km": 1188.3, "pole": (132.993, -6.163), "w0": 302.695, "rate": 56.3625225},
+    # The Moon's pole and prime meridian wobble by several degrees, so it uses the full IAU 2015 model
+    # (moon_orientation below, the same terms as the frontend's moonOrientation in far/planetBodies.ts).
+    "moon": {"radius_km": 1737.4, "pole": (269.9949, 66.5392), "w0": 38.3213, "rate": 13.17635815},
 }
+
+
+def moon_orientation(days: float) -> tuple[float, float, float]:
+    """The Moon's IAU 2015 pole right ascension, declination and prime meridian (degrees), `days` after J2000."""
+    T = days / 36_525
+    E = [0, 125.045 - 0.0529921 * days, 250.089 - 0.1059842 * days, 260.008 + 13.0120009 * days,
+         176.625 + 13.3407154 * days, 357.529 + 0.9856003 * days, 311.589 + 26.4057084 * days,
+         134.963 + 13.064993 * days, 276.617 + 0.3287146 * days, 34.226 + 1.7484877 * days,
+         15.134 - 0.1589763 * days, 119.743 + 0.0036096 * days, 239.961 + 0.1643573 * days, 25.053 + 12.9590088 * days]
+    s = [sin(radians(value)) for value in E]
+    c = [cos(radians(value)) for value in E]
+    ra = (269.9949 + 0.0031 * T - 3.8787 * s[1] - 0.1204 * s[2] + 0.07 * s[3] - 0.0172 * s[4]
+          + 0.0072 * s[6] - 0.0052 * s[10] + 0.0043 * s[13])
+    dec = (66.5392 + 0.013 * T + 1.5419 * c[1] + 0.0239 * c[2] - 0.0278 * c[3] + 0.0068 * c[4]
+           - 0.0029 * c[6] + 0.0009 * c[7] + 0.0008 * c[10] - 0.0009 * c[13])
+    w = (38.3213 + 13.17635815 * days - 1.4e-12 * days * days + 3.561 * s[1] + 0.1208 * s[2] - 0.0642 * s[3]
+         + 0.0158 * s[4] + 0.0252 * s[5] - 0.0066 * s[6] - 0.0047 * s[7] - 0.0046 * s[8]
+         + 0.0028 * s[9] + 0.0052 * s[10] + 0.004 * s[11] + 0.0019 * s[12] - 0.0044 * s[13])
+    return ra, dec, w
 J2000 = datetime(2000, 1, 1, 12, tzinfo=timezone.utc)
 # TDB runs ahead of UTC by 69.184 s (32.184 s plus 37 leap seconds, unchanged since 2017). At Jupiter's spin
 # that is 0.7° of rotation, so it matters.
@@ -77,9 +99,12 @@ def body_to_icrf(planet_key: str, at: datetime) -> np.ndarray:
     body = ROTATION[planet_key]
     days = ((at - J2000).total_seconds() + TDB_MINUS_UTC_SECONDS) / 86_400
     centuries = days / 36_525
-    ra_rate, dec_rate = body.get("pole_rate", (0.0, 0.0))
-    ra, dec = body["pole"][0] + ra_rate * centuries, body["pole"][1] + dec_rate * centuries
-    w = body["w0"] + body["rate"] * days
+    if planet_key == "moon":
+        ra, dec, w = moon_orientation(days)
+    else:
+        ra_rate, dec_rate = body.get("pole_rate", (0.0, 0.0))
+        ra, dec = body["pole"][0] + ra_rate * centuries, body["pole"][1] + dec_rate * centuries
+        w = body["w0"] + body["rate"] * days
     return _rz(radians(ra + 90)) @ _rx(radians(90 - dec)) @ _rz(radians(w % 360))
 
 
