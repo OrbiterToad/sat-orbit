@@ -37,7 +37,9 @@ async def build() -> dict:
     async def add(command, start, stop, step, center, ref_plane):
         key = series_key(command, center, ref_plane, step)
         try:
-            vectors = await horizons_service.get_vectors(command, start, stop, step, center=center, ref_plane=ref_plane, use_precomputed=False)
+            vectors = await horizons_service.with_retries(lambda: horizons_service.get_vectors(
+                command, start, stop, step, center=center, ref_plane=ref_plane, use_precomputed=False,
+            ))
         except NoEphemeris:
             missing.append(key)
             return
@@ -62,7 +64,8 @@ async def build() -> dict:
     for planet in deep_space_service.PLANETS:
         if not planet.get("orbit", True):
             continue
-        await add(planet["id"], orbit_start, orbit_start + timedelta(days=planet["period_days"]), "360", HELIOCENTRIC, "ECLIPTIC")
+        # Same ID as deep_space_service.planet_orbits asks for (Pluto's orbit line uses its barycentre, 9).
+        await add(planet.get("orbit_id", planet["id"]), orbit_start, orbit_start + timedelta(days=planet["period_days"]), "360", HELIOCENTRIC, "ECLIPTIC")
 
     return {
         "version": 1,

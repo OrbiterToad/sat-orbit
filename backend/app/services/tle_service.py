@@ -44,6 +44,7 @@ STALE_AFTER_HOURS = float(os.getenv("TLE_STALE_AFTER_HOURS", "72"))
 CACHE_PATH = Path(os.getenv("TLE_CACHE_PATH", str(Path(os.getenv("DATA_DIR", "/data")) / "tle_catalog.json")))
 SNAPSHOT_URL = os.getenv("TLE_SNAPSHOT_URL", "")
 SNAPSHOT_CHECK_SECONDS = 300
+FETCH_RETRY_DELAYS_SECONDS = tuple(float(value) for value in os.getenv("TLE_FETCH_RETRY_DELAYS_SECONDS", "10,30").split(",") if value.strip())
 
 
 @dataclass
@@ -259,11 +260,20 @@ async def _fetch(url: str, params: dict[str, str]) -> str:
         elapsed = time.monotonic() - _last_request_started
         if _last_request_started and elapsed < MIN_REQUEST_INTERVAL_SECONDS:
             await asyncio.sleep(MIN_REQUEST_INTERVAL_SECONDS - elapsed)
-        _last_request_started = time.monotonic()
-        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
-            response = await client.get(url, params=params)
-            response.raise_for_status()
-            return response.text
+        # Connection timeouts and resets are usually brief, so try again before giving up.
+        for attempt, delay in enumerate((*FETCH_RETRY_DELAYS_SECONDS, None)):
+            _last_request_started = time.monotonic()
+            try:
+                async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+                    response = await client.get(url, params=params)
+                    response.raise_for_status()
+                    return response.text
+            except httpx.TransportError as exc:
+                if delay is None:
+                    raise
+                logger.warning("CelesTrak request failed (attempt %d), retrying in %ss: %r", attempt + 1, delay, exc)
+                await asyncio.sleep(delay)
+        raise AssertionError("unreachable")
 
 
 async def _refresh_snapshot() -> None:

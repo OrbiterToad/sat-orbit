@@ -14,6 +14,23 @@ from app.services.orbit_classification import (
 
 iers.conf.auto_download = False
 
+# The first satellite launched on 4 October 1957; SGP4 elements say nothing useful a century ahead either.
+FIRST_LAUNCH = datetime(1957, 10, 4, tzinfo=timezone.utc)
+LATEST_TIME = datetime(2100, 1, 1, tzinfo=timezone.utc)
+SGP4_FAILURE = ("These orbital elements can't place the satellite at this time: it may have re-entered, "
+                "or the time is too far from when the elements were measured.")
+
+
+def check_time(tle, start: datetime, end: datetime | None = None) -> None:
+    """Refuse times before the satellite's launch year or after 2100, instead of inventing a position."""
+    end = end or start
+    launch_year = int(tle.cospar_id[:4]) if getattr(tle, "cospar_id", None) else None
+    earliest = max(FIRST_LAUNCH, datetime(launch_year, 1, 1, tzinfo=timezone.utc)) if launch_year else FIRST_LAUNCH
+    if start < earliest:
+        raise ValueError(f"No position before {earliest.year}: the satellite hadn't been launched yet.")
+    if end >= LATEST_TIME:
+        raise ValueError("Positions are only predicted up to the year 2100.")
+
 def orbital_parameters(tle) -> dict:
     """Derive useful osculating-scale estimates from the TLE mean motion."""
     inclination, raan, eccentricity, mean_motion_rev_day = mean_elements(tle.line2)
@@ -77,11 +94,12 @@ def position_at(tle, at: datetime, satellite=None) -> dict:
     if at.tzinfo is None:
         at = at.replace(tzinfo=timezone.utc)
     at = at.astimezone(timezone.utc)
+    check_time(tle, at)
     satellite = satellite or Satrec.twoline2rv(tle.line1, tle.line2)
     jd, fr = jday(at.year, at.month, at.day, at.hour, at.minute, at.second + at.microsecond / 1e6)
     error, r, v = satellite.sgp4(jd, fr)
     if error:
-        raise ValueError(f"SGP4 propagation failed with error code {error}.")
+        raise ValueError(SGP4_FAILURE)
     obstime = Time(at)
     teme = TEME(CartesianRepresentation(*(component * u.km for component in r)), obstime=obstime)
     itrs = teme.transform_to(ITRS(obstime=obstime))
@@ -101,7 +119,7 @@ def _earth_fixed_positions(tle, times):
     errors, positions, velocities = satellite.sgp4_array(days, fractions)
     failed = np.flatnonzero(errors)
     if failed.size:
-        raise ValueError(f"SGP4 propagation failed with error code {int(errors[failed[0]])}.")
+        raise ValueError(SGP4_FAILURE)
     obstimes = Time(times)
     teme = TEME(CartesianRepresentation(positions.T * u.km), obstime=obstimes)
     return teme.transform_to(ITRS(obstime=obstimes)), velocities
@@ -111,6 +129,7 @@ def orbit_at(tle, start: datetime, minutes: int, step_seconds: int) -> list[dict
     if start.tzinfo is None:
         start = start.replace(tzinfo=timezone.utc)
     start = start.astimezone(timezone.utc)
+    check_time(tle, start, start + timedelta(minutes=minutes) if start < LATEST_TIME else start)
     times = [start + timedelta(seconds=offset) for offset in range(0, minutes * 60 + 1, step_seconds)]
     if not times:
         return []
@@ -217,6 +236,7 @@ def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, ste
     if start.tzinfo is None:
         start = start.replace(tzinfo=timezone.utc)
     start = start.astimezone(timezone.utc)
+    check_time(tle, start, start + timedelta(hours=hours) if start < LATEST_TIME else start)
     threshold = station["min_elevation_deg"]
     total_seconds = hours * 3600
     offsets = list(range(0, total_seconds, step_seconds))

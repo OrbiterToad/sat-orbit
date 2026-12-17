@@ -282,7 +282,24 @@ async def run_periodic_saves() -> None:
         await save_to_github()
 
 
+# A ceiling per feature per minute across all visitors, so a script can't inflate the totals in bulk.
+# Nothing about the sender is looked at; real use is a few counts a minute at most.
+MINUTE_CAP = int(os.getenv("USAGE_MINUTE_CAP", "120"))
+_minute: list = [None, {}]  # [minute number, {event: count this minute}]
+
+
+def _over_minute_cap(event: str, now: float) -> bool:
+    minute = int(now // 60)
+    if _minute[0] != minute:
+        _minute[0], _minute[1] = minute, {}
+    seen = _minute[1].get(event, 0)
+    _minute[1][event] = seen + 1
+    return seen >= MINUTE_CAP
+
+
 def record(event: str, now: float) -> bool:
+    if event in EVENTS and _over_minute_cap(event, now):
+        return True
     accepted = counts.record(event)
     if accepted and counts.dirty_disk and now - counts.last_disk_save >= SAVE_TO_DISK_EVERY:
         counts.save_local(now)

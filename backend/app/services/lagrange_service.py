@@ -90,12 +90,15 @@ def _iso(value: datetime) -> str:
 async def discover(progress: dict | None = None) -> dict:
     """Build the registry: every Horizons spacecraft, classified by its current position."""
     now = _utc_now().replace(second=0, microsecond=0)
-    bodies = await horizons_service.list_spacecraft()
+    # A single Horizons timeout used to abort the whole weekly run; each call is retried after a pause.
+    retry = horizons_service.with_retries
+    bodies = await retry(horizons_service.list_spacecraft)
     from app.services.deep_space_service import planet_distance, planet_states_geocentric
     from app.services.surface_craft import near_surface
 
     points = {
-        name: np.array((await horizons_service.get_state(body_id, now))["r"]) for name, body_id in POINT_IDS.items()
+        name: np.array((await retry(lambda body_id=body_id: horizons_service.get_state(body_id, now)))["r"])
+        for name, body_id in POINT_IDS.items()
     }
     planets = await planet_states_geocentric(now)
     entries = []
@@ -110,7 +113,7 @@ async def discover(progress: dict | None = None) -> dict:
             "excluded": body.id in EXCLUDE_IDS,
         }
         try:
-            state = await horizons_service.get_state(body.id, now)
+            state = await retry(lambda: horizons_service.get_state(body.id, now))
             position = np.array(state["r"])
             classification, distance = classify(position, points["L1"], points["L2"])
             # Lunar orbiters sit inside the near-Earth range, so the Moon is checked for those too.
@@ -310,7 +313,12 @@ def _interpolate(times: list[str], values: np.ndarray, at: datetime) -> np.ndarr
 
 
 async def spacecraft_metrics(spacecraft_id: int, at: datetime, window_at: datetime | None = None) -> dict:
-    # Reuse the trajectory window the map already loaded (window_at), so no extra Horizons queries are needed.
+    # Reuse the trajectory window the map already loaded (window_at), so no extra Horizons queries are needed,
+    # unless `at` falls outside it: the samples would then be clamped to the window's edge.
+    if window_at is not None:
+        start, stop = window_for(window_at)
+        if not start <= at <= stop:
+            window_at = None
     trajectory = await spacecraft_trajectory(spacecraft_id, window_at or at)
     points = await points_trajectory(window_at or at)
     rotating = np.array(trajectory["rotating_km"])

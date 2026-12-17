@@ -25,7 +25,9 @@ logger = logging.getLogger(__name__)
 
 HORIZONS_URL = os.getenv("HORIZONS_URL", "https://ssd.jpl.nasa.gov/api/horizons.api")
 MIN_REQUEST_INTERVAL_SECONDS = float(os.getenv("HORIZONS_MIN_REQUEST_INTERVAL_SECONDS", "1"))
-ERROR_COOLDOWN_SECONDS = int(os.getenv("HORIZONS_ERROR_COOLDOWN_SECONDS", "600"))
+ERROR_COOLDOWN_SECONDS = int(os.getenv("HORIZONS_ERROR_COOLDOWN_SECONDS", "120"))
+# One timeout is often a blip; only this many failures in a row start the cooldown.
+FAILURES_BEFORE_COOLDOWN = int(os.getenv("HORIZONS_FAILURES_BEFORE_COOLDOWN", "3"))
 CACHE_TTL_SECONDS = int(os.getenv("HORIZONS_CACHE_TTL_SECONDS", "86400"))
 CACHE_DIR = Path(os.getenv("DATA_DIR", "/data")) / "horizons"
 
@@ -40,6 +42,7 @@ HELIOCENTRIC = "500@10"
 _request_lock = asyncio.Lock()
 _last_request_started = 0.0
 _cooldown_until = 0.0
+_consecutive_failures = 0
 _cache_locks: dict[str, asyncio.Lock] = {}
 
 
@@ -65,7 +68,7 @@ def _quote(value: str) -> str:
 
 async def _request(params: dict[str, str]) -> str:
     """Send one Horizons API request and return its text result."""
-    global _last_request_started, _cooldown_until
+    global _last_request_started, _cooldown_until, _consecutive_failures
     async with _request_lock:
         now = time.monotonic()
         if now < _cooldown_until:
@@ -81,10 +84,13 @@ async def _request(params: dict[str, str]) -> str:
                 response.raise_for_status()
             payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            _cooldown_until = time.monotonic() + ERROR_COOLDOWN_SECONDS
-            logger.warning("Horizons request failed: %r", exc)
+            _consecutive_failures += 1
+            if _consecutive_failures >= FAILURES_BEFORE_COOLDOWN:
+                _cooldown_until = time.monotonic() + ERROR_COOLDOWN_SECONDS
+            logger.warning("Horizons request failed (%d in a row): %r", _consecutive_failures, exc)
             source_health.failed("horizons", source_health.describe(exc))
             raise HorizonsUnavailable("JPL Horizons is temporarily unavailable.") from exc
+        _consecutive_failures = 0
     source_health.ok("horizons")
     if "error" in payload:
         raise NoEphemeris(str(payload["error"]))
@@ -293,6 +299,28 @@ async def precomputed_position(
     # Cubic Hermite with the sampled velocities, the same curve the frontend's interpolateHelio draws.
     h00, h10, h01, h11 = 2 * t**3 - 3 * t**2 + 1, t**3 - 2 * t**2 + t, -2 * t**3 + 3 * t**2, t**3 - t**2
     return [h00 * before[axis] + h10 * span * before[axis + 3] + h01 * after[axis] + h11 * span * after[axis + 3] for axis in (1, 2, 3)]
+
+
+def precomputed_no_ephemeris() -> set[str]:
+    """Series keys the weekly job found no ephemeris for (empty until the trajectory file is loaded)."""
+    try:
+        return set(_precomputed.get("no_ephemeris", [])) if _precomputed else set()
+    except (AttributeError, TypeError):
+        return set()
+
+
+async def with_retries(call, attempts: int = 3, wait_seconds: float = 20):
+    """Run `call()` again after a Horizons outage (waiting out any cooldown), for the weekly batch jobs.
+
+    NoEphemeris is an answer, not an outage, so it is raised straight away.
+    """
+    for attempt in range(attempts):
+        try:
+            return await call()
+        except HorizonsUnavailable:
+            if attempt == attempts - 1:
+                raise
+            await asyncio.sleep(max(wait_seconds, _cooldown_until - time.monotonic()))
 
 
 def trajectories_generated_at() -> datetime | None:

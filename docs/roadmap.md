@@ -201,32 +201,32 @@ Three find-only checks of the live site and backend: backend and data, performan
 
 ### Backend and data
 
-- [ ] **High · CelesTrak refresh runs rarely** — The hourly `orbital-data.yml` ran on schedule only 5 times in 3 days, with gaps of up to 19 h. A CelesTrak timeout failed one run with no retry, so elements are often 6–18 h old and Data health shows them as stale.
-- [ ] **High · Far spacecraft get no cache headers** — The rules in `cache_headers.py` match only `\d+`, and far craft IDs are negative (-170, -31). Their details, trajectories, flybys, summaries and images get no Cache-Control, while nonsense positive IDs do.
-- [ ] **Medium · DART listed but can't open** — -135 is in the deep-space list, but its details and trajectory return 404 because it is in the trajectory file's `no_ephemeris` list.
-- [ ] **Medium · Trajectory routes proxy any ID to Horizons** — `/lagrange/…/{id}/trajectory` and `/deep-space/…/{id}/trajectory` don't check the registry. 399 returns Earth, and random IDs make live Horizons calls behind one shared lock with a 45 s timeout.
-- [ ] **Medium · One Horizons error blocks far data for 10 min** — Any single failure in `horizons_service._request` starts a 600 s cooldown for all uncached far requests.
-- [ ] **Medium · One Horizons error fails the weekly registry job** — `discover()` catches only NoEphemeris for each craft. A single timeout aborts the run and nothing is published, leaving the 7-day registry and 8-day trajectory files to run out.
-- [ ] **Medium · Pluto orbit line always calls Horizons live** — `planet_orbits()` asks for ID 9, but the precomputed file stores 999.
-- [ ] **Medium · Satellite metadata accepts any number** — `/satellites/-1/metadata` and `/0/metadata` query ESA DISCOS and save the empty answer to disk.
-- [ ] **Low · Positions before launch** — `?at=1950-01-01` gives a plausible ISS position from before it existed, and the time picker has no lower limit.
-- [ ] **Low · Far-future orbit crashes** — `/orbit?at=9999-12-31T23:00:00Z&minutes=4320` returns a 500 server error instead of a 422.
-- [ ] **Low · Raw SGP4 error text** — Decayed or far-future requests answer "SGP4 propagation failed with error code 1".
-- [ ] **Low · L1/L2 details freeze outside their window** — When `at` is outside `window_at`'s ±60 days, the same position is returned, labelled with the requested time.
-- [ ] **Low · L1/L2 details accept deep-space craft** — `/lagrange/spacecraft/-31` (Voyager 1) returns L1/L2 distances.
-- [ ] **Low · Bulk positions uncached** — `/api/satellites/positions` (catalogue dots) has no cache rule.
-- [ ] **Low · Wikimedia Commons rate limits** — Commons returned HTTP 429 during a burst of requests, and its User-Agent has no contact URL.
-- [ ] **Low · GIBS preview stretched** — A 640×320 image of the square EPSG:3857 world comes out at twice its width.
-- [ ] **Low · Off-topic photos** — Hubble's results are all "History of HST" and start with a star field, Apollo 11's first is an anniversary event, and Voyager 1's is likely an illustration.
-- [ ] **Low · Orbit responses repeat satellite details** — About 670 bytes per sample, so a 1-day path at 10 s steps took 9 s to load.
-- [ ] **Low · Usage counts** — `POST /api/usage` has no rate limit, and the `usage-data` branch holds a full copy of master.
-- [ ] **Low · Missing mission status** — No status for the lunar orbiters (LRO, Chandrayaan-2, Danuri, THEMIS-B/C), rocket stages or the Roadster.
-- [ ] **Low · Moon landers would count as orbiters** — `surface_craft.ROTATION` has no Moon entry. No such lander is in the registry yet.
+- [x] **High · CelesTrak refresh runs rarely** — The hourly `orbital-data.yml` ran on schedule only 5 times in 3 days, with gaps of up to 19 h. A CelesTrak timeout failed one run with no retry, so elements are often 6–18 h old and Data health shows them as stale.
+- [x] **High · Far spacecraft get no cache headers** — The rules in `cache_headers.py` match only `\d+`, and far craft IDs are negative (-170, -31). Their details, trajectories, flybys, summaries and images get no Cache-Control, while nonsense positive IDs do.
+- [x] **Medium · DART listed but can't open** — -135 is in the deep-space list, but its details and trajectory return 404 because it is in the trajectory file's `no_ephemeris` list.
+- [x] **Medium · Trajectory routes proxy any ID to Horizons** — `/lagrange/…/{id}/trajectory` and `/deep-space/…/{id}/trajectory` don't check the registry. 399 returns Earth, and random IDs make live Horizons calls behind one shared lock with a 45 s timeout.
+- [x] **Medium · One Horizons error blocks far data for 10 min** — Any single failure in `horizons_service._request` starts a 600 s cooldown for all uncached far requests.
+- [x] **Medium · One Horizons error fails the weekly registry job** — `discover()` catches only NoEphemeris for each craft. A single timeout aborts the run and nothing is published, leaving the 7-day registry and 8-day trajectory files to run out.
+- [x] **Medium · Pluto orbit line always calls Horizons live** — `planet_orbits()` asks for ID 9, but the precomputed file stores 999.
+- [x] **Medium · Satellite metadata accepts any number** — `/satellites/-1/metadata` and `/0/metadata` query ESA DISCOS and save the empty answer to disk.
+- [x] **Low · Positions before launch** — `?at=1950-01-01` gives a plausible ISS position from before it existed, and the time picker has no lower limit.
+- [x] **Low · Far-future orbit crashes** — `/orbit?at=9999-12-31T23:00:00Z&minutes=4320` returns a 500 server error instead of a 422.
+- [x] **Low · Raw SGP4 error text** — Decayed or far-future requests answer "SGP4 propagation failed with error code 1".
+- [x] **Low · L1/L2 details freeze outside their window** — When `at` is outside `window_at`'s ±60 days, the same position is returned, labelled with the requested time.
+- [x] **Low · L1/L2 details accept deep-space craft** — `/lagrange/spacecraft/-31` (Voyager 1) returns L1/L2 distances.
+- [x] **Low · Bulk positions uncached** — `/api/satellites/positions` (catalogue dots) has no cache rule.
+- [x] **Low · Wikimedia Commons rate limits** — Commons returned HTTP 429 during a burst of requests, and its User-Agent has no contact URL.
+- [x] **Low · GIBS preview stretched** — A 640×320 image of the square EPSG:3857 world comes out at twice its width.
+- [x] **Low · Off-topic photos** — Hubble's results are all "History of HST" and start with a star field, Apollo 11's first is an anniversary event, and Voyager 1's is likely an illustration.
+- [ ] **Low · Orbit responses repeat satellite details** — About 670 bytes per sample, so a 1-day path at 10 s steps took 9 s to load. Left to the performance work, since it changes the response shape.
+- [ ] **Low · Usage counts** — `POST /api/usage` has no rate limit, and the `usage-data` branch holds a full copy of master. Now capped at 120 counts per feature per minute; the branch history is left as it is.
+- [x] **Low · Missing mission status** — No status for the lunar orbiters (LRO, Chandrayaan-2, Danuri, THEMIS-B/C), rocket stages or the Roadster.
+- [ ] **Low · Moon landers would count as orbiters** — `surface_craft.ROTATION` has no Moon entry. No such lander is in the registry yet. Left for when a lunar lander appears, since it needs a Moon rotation model on both ends.
 
 ### Performance
 
-- [ ] **High · Backend cold start blocks everything for ~22 s** — With Render asleep, the first ISS position took 22.6 s, against 2 s when warm.
-- [ ] **High · Earth waits on the backend** — `useGlobe.ts` fetches `/api/map/config` (no-store, no timeout) before any basemap tile. On a cold start the globe is invisible or shows "Loading map imagery…" for 8–24 s, and every visit pays an extra round trip.
+- [x] **High · Backend cold start blocks everything for ~22 s** — With Render asleep, the first ISS position took 22.6 s, against 2 s when warm. Accepted (2026-12-17): the free Render plan stays; Earth now draws while it wakes.
+- [x] **High · Earth waits on the backend** — `useGlobe.ts` fetches `/api/map/config` (no-store, no timeout) before any basemap tile. On a cold start the globe is invisible or shows "Loading map imagery…" for 8–24 s, and every visit pays an extra round trip.
 - [x] **High · Fast playback floods the API** — At 1 h/s and faster the site makes about 60 position and 60 orbit requests a minute (~1.1 MB). Exact timestamps make every one uncacheable.
 - [ ] **Medium · Globe redraws every frame while idle** — Cesium's request-render mode is off, so the GPU stays busy, costing battery and heat.
 - [ ] **Medium · Heavy first download** — 10.5 MB on desktop (Cesium 1.8 MB, 2K skybox 3.1 MB, 4K skybox 5 MB) and 5.4 MB on phone. Pages' max-age=600 revalidates about 20 assets after 10 minutes.
