@@ -1,11 +1,14 @@
 import { formatDistance } from '../lagrange'
-import { formatAu } from '../deepSpace'
+import { AU_KM, formatAu } from '../deepSpace'
 import { formatNumber } from '../format'
 import { formatSignalDelay, signalSeconds } from '../SignalDelay'
 import type { FarSelection } from './useFarView'
 
+/** A far distance: AU from 0.05 AU out, km closer in (the Moon, L1/L2), as in the details header. */
+export const farDistance = (km: number) => km >= 0.05 * AU_KM ? formatAu(km) : formatDistance(km)
+
 /** The distance line under a deep-space row: the same formatting as the details panel's "From Earth". */
-export const deepRowDetail = (fromEarthKm: number) => `${formatAu(fromEarthKm)} · signal ${formatSignalDelay(signalSeconds(fromEarthKm))}`
+export const deepRowDetail = (fromEarthKm: number) => `${farDistance(fromEarthKm)} · signal ${formatSignalDelay(signalSeconds(fromEarthKm))}`
 
 /** The distance line under an L1/L2 row: distance from Earth and signal delay, like deep-space rows, in the panel's units. */
 export const lagrangeRowDetail = (fromEarthKm: number) => `${formatDistance(fromEarthKm)} · signal ${formatSignalDelay(signalSeconds(fromEarthKm))}`

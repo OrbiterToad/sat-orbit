@@ -166,6 +166,8 @@ export default function App() {
     if (fromMobileCatalogue) requestAnimationFrame(() => globeEl.current?.focus({ preventScroll: true }))
   }, [setCatalogNotice, globeEl])
 
+  const { setSize: setSheetSize } = sheet
+  const openFullSheet = useCallback(() => { if (window.matchMedia('(max-width: 879px)').matches) setSheetSize('full') }, [setSheetSize])
   const selectFar = useCallback((target: FarTarget) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }, [setMobilePanel])
   const switcherFarRows = useMemo(() => buildFarRows(lagrange.lagrangeList, deep.deepList), [lagrange.lagrangeList, deep.deepList])
 
@@ -296,7 +298,7 @@ export default function App() {
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
           deep={deep.deepList} deepError={deep.deepListError} selectedFarDetail={selectedFarDetail(far)?.detail}
-          onSelectFar={selectFar} onSelect={selectSatellite} onFavorite={toggleFavorite} onVisibleIds={setDotIds}/>
+          onSelectFar={selectFar} onSelect={selectSatellite} onFavorite={toggleFavorite} onVisibleIds={setDotIds} onOpenFilters={openFullSheet}/>
       </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help"
         onKeyDown={(event) => handleMapKeys(event, globe.viewerRef.current, {
@@ -320,6 +322,7 @@ export default function App() {
           steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
         {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerKind={selectedIconKind(far, selectedSatellite)}
           markerLabel={far.deepSpacecraft?.name ?? far.surfaceSite?.name ?? far.farSpacecraft?.name ?? selectedName}
+          onMarkerClick={() => { setRightTab('object'); setMobilePanel('details') }}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}
           inertialView={inertialView} farView={farView} autoInertial={autoInertial}
           use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={follow} onFollow={setFollow}

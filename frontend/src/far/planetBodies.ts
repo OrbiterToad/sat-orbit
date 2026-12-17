@@ -115,6 +115,8 @@ export const PLANET_BODIES: Record<string, PlanetBody> = {
 }
 
 export const planetName = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`
+/** The name as it reads inside a sentence: "on the Moon", "on Mars". */
+export const bodyInSentence = (key: string) => key === 'moon' || key === 'sun' ? `the ${planetName(key)}` : planetName(key)
 
 /** What kind of body a Planets-tab entry is, for headers. */
 export const bodyKind = (key: string) => key === 'sun' ? 'Star' : key === 'moon' ? 'Moon of Earth' : PLANET_BODIES[key]?.parent ? `Moon of ${planetName(PLANET_BODIES[key].parent!)}` : 'Planet'

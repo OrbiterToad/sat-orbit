@@ -44,11 +44,13 @@ type CatalogueProps = {
   selectedFarDetail?: string
   /** Reports the ids the list currently shows (NORAD ids, and negative Horizons ids for far spacecraft), for the globe's catalogue dots. */
   onVisibleIds?: (ids: number[]) => void
+  /** Phones grow the sheet so the list still shows under the opened filters. */
+  onOpenFilters?: () => void
 }
 
 export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   satellites, loading, error, notice, selectedId, favoriteIds, onSelect, onFavorite,
-  lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar, selectedFarDetail, onVisibleIds,
+  lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar, selectedFarDetail, onVisibleIds, onOpenFilters,
 }: CatalogueProps) {
   const [view, setView] = useState<(typeof catalogueViews)[number]>('All')
   const [query, setQuery] = useState('')
@@ -166,7 +168,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       }}><X size={15} aria-hidden="true"/></button>}
     </form>
     <button type="button" className="filter filters-toggle" aria-expanded={filtersOpen} aria-controls="catalogue-filters"
-      onClick={() => setFiltersOpen((open) => !open)}>
+      onClick={() => { if (!filtersOpen) onOpenFilters?.(); setFiltersOpen((open) => !open) }}>
       <SlidersHorizontal size={14} aria-hidden="true"/> Filters{activeFilterCount > 0 && <span className="filters-count">{activeFilterCount}</span>}
     </button>
     </div>
@@ -196,7 +198,9 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     {notice && <p className="status-message catalogue-notice" role="status">{notice}</p>}
     <div className="satellite-list" ref={listRef}>
       <p className={`status-message empty-list ${error || farError ? 'status-message-error' : ''}`} role="status">{farStatus || message}</p>
+      {/* An empty Favorites list has nothing to clear; its message says how to add one. */}
       {!loading && !error && hasFilters && satellites.length > 0 && visibleSatellites.length === 0 &&
+        !(view === 'Favorites' && activeFilterCount === 1 && !query.trim()) &&
         <button className="filter clear-filters" onClick={clearFilters}>{query.trim() ? 'Search the whole catalogue' : 'Clear filters'}</button>}
       {!loading && visibleSatellites.map((satellite) => {
         if (isFar(satellite)) {

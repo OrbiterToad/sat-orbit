@@ -1,19 +1,19 @@
 import { formatDate } from '../format'
 import type { ReactNode } from 'react'
-import { AU_KM, deepGroupLabel, formatAu, type DeepSpacecraft } from '../deepSpace'
+import { AU_KM, deepGroupLabel, type DeepSpacecraft } from '../deepSpace'
 import { formatDistance, type LagrangeSpacecraft } from '../lagrange'
 import { formatSignalDelay, signalSeconds } from '../SignalDelay'
 import type { DeepLive, LagrangeLive } from '../far/farLive'
 import type { SurfaceSite } from '../far/surfaceSites'
 import { surfaceLabel } from '../far/SurfaceIcons'
-import { planetName } from '../far/planetBodies'
+import { bodyInSentence } from '../far/planetBodies'
 import { Measurements, ObjectTitle } from './HeaderParts'
+import { farDistance } from '../far/farRowDetail'
 
 // Headers for far spacecraft and landing sites, shown above the tabs; their detail panels load on demand.
 // Line 2 matches the catalogue row ("Deep space · Horizons -239"); the strip holds three headline numbers.
 
 /** A far distance: AU from 0.05 AU out, km closer in (the Moon, L1/L2). The other unit is the tooltip. */
-const farDistance = (km: number) => km >= 0.05 * AU_KM ? formatAu(km) : formatDistance(km)
 const farDistanceTitle = (km: number) => km >= 0.05 * AU_KM ? formatDistance(km) : undefined
 
 export function DeepSpaceHeader({ spacecraft, live, share }: { spacecraft: DeepSpacecraft; live: DeepLive; share?: ReactNode }) {
@@ -43,7 +43,7 @@ export function LagrangeHeader({ spacecraft, live, share }: { spacecraft: Lagran
 /** A landing site: same header as a tracked rover, with its distance from its body's live position. */
 export function SurfaceSiteHeader({ site, live, share }: { site: SurfaceSite; live: DeepLive; share?: ReactNode }) {
   return <>
-    <ObjectTitle name={site.name} where={`${surfaceLabel(site.kind)} on ${planetName(site.body)}`} share={share}/>
+    <ObjectTitle name={site.name} where={`${site.crewed ? 'Crewed landing' : surfaceLabel(site.kind)} on ${bodyInSentence(site.body)}`} share={share}/>
     <Measurements items={[
       { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null, title: live ? farDistanceTitle(live.fromEarth) : undefined },
       { label: 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },

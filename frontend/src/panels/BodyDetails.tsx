@@ -72,7 +72,9 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
           <div className="metric"><dt>Round-trip signal</dt><dd>{formatSignalDelay(2 * live.lightSeconds)}</dd><dd>There and back at light speed, to craft here.</dd></div>
           {localAt && parent && localSpeed
             ? <div className="metric"><dt>Speed around {planetName(parent)}</dt><dd>{Math.hypot(localSpeed[0], localSpeed[1], localSpeed[2]).toFixed(1)} km/s</dd><dd>Relative to {planetName(parent)}’s centre.</dd></div>
-            : <div className="metric"><dt>Orbital speed</dt><dd>{live.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(1)} km/s` : '—'}</dd><dd>Speed around the Sun.</dd></div>}
+            : planet === 'moon'
+              ? <div className="metric"><dt>Speed around Earth</dt><dd>{live.relativeSpeed != null ? `${live.relativeSpeed.toFixed(2)} km/s` : '—'}</dd><dd>Relative to Earth’s centre.</dd></div>
+              : <div className="metric"><dt>Orbital speed</dt><dd>{live.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(1)} km/s` : '—'}</dd><dd>Speed around the Sun.</dd></div>}
         </dl>}
     </section>
     <section aria-labelledby="planet-facts-heading">

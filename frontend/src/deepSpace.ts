@@ -141,6 +141,6 @@ export function formatAu(km: number) {
 export function deepGroupLabel(classification: string, surface?: SurfaceKind | null) {
   if (classification === 'deep-space') return 'Deep space'
   const planet = classification.split(':')[1] ?? ''
-  const name = `${planet.charAt(0).toUpperCase()}${planet.slice(1)}`
+  const name = planet === 'moon' ? 'the Moon' : `${planet.charAt(0).toUpperCase()}${planet.slice(1)}`
   return surface ? `${surface === 'rover' ? 'Rover' : 'Lander'} on ${name}` : `At ${name}`
 }

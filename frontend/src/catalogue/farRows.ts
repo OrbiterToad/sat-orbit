@@ -4,7 +4,7 @@ import type { FarTarget, LagrangeList } from '../lagrange'
 import { deepGroupLabel, type DeepList, type SurfaceKind } from '../deepSpace'
 import { surfaceLabel } from '../far/SurfaceIcons'
 import { SURFACE_SITES, siteId } from '../far/surfaceSites'
-import { bodyKind, PLANET_BODIES, planetName } from '../far/planetBodies'
+import { bodyKind, PLANET_BODIES, bodyInSentence, planetName } from '../far/planetBodies'
 import { deepRowDetail, lagrangeRowDetail } from '../far/farRowDetail'
 import { farPlace, type Place } from './orbitFilter'
 
@@ -30,7 +30,7 @@ export function buildFarRows(lagrange: LagrangeList | null, deep: DeepList | nul
     ...SURFACE_SITES.map((site, index) => ({
       id: -2_000_000 - index, norad_id: -2_000_000 - index, name: site.name, category: 'RV', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
       far: { target: { kind: 'site', site: siteId(site) } as FarTarget, place: { region: 'surface', sub: site.body } as Place, surface: site.kind, site: true,
-        label: `${surfaceLabel(site.kind)} on ${planetName(site.body)}`, detail: `landed ${formatDate(site.landed)}` },
+        label: `${site.crewed ? 'Crewed landing' : surfaceLabel(site.kind)} on ${bodyInSentence(site.body)}`, detail: `landed ${formatDate(site.landed)}` },
     })),
   ]
 }

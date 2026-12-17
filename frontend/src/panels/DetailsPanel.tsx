@@ -7,7 +7,7 @@ import type { Satellite as CatalogueSatellite } from '../satelliteSearch'
 export const detailTabs = [
   { id: 'object', label: 'Selected object', Icon: Satellite },
   { id: 'images', label: 'Images', Icon: Images },
-  { id: 'observation', label: 'Observation point', Icon: MapPin },
+  { id: 'observation', label: 'Ground stations and passes', Icon: MapPin },
   { id: 'about', label: 'About', Icon: Info },
 ] as const
 export type DetailTab = (typeof detailTabs)[number]['id']
