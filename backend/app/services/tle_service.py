@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import csv
 import io
 import json
@@ -44,6 +45,16 @@ STALE_AFTER_HOURS = float(os.getenv("TLE_STALE_AFTER_HOURS", "72"))
 CACHE_PATH = Path(os.getenv("TLE_CACHE_PATH", str(Path(os.getenv("DATA_DIR", "/data")) / "tle_catalog.json")))
 SNAPSHOT_URL = os.getenv("TLE_SNAPSHOT_URL", "")
 SNAPSHOT_CHECK_SECONDS = 300
+# GitHub often skips the scheduled job that publishes the snapshot (none ran for 9 hours on 17 Dec 2026).
+# When the newest data is older than this, the backend fetches the CelesTrak groups itself, in the
+# background and at most once per TLE_DIRECT_FALLBACK_EVERY_SECONDS, using the same spacing and parser.
+DIRECT_FALLBACK_AFTER_SECONDS = int(os.getenv("TLE_DIRECT_FALLBACK_AFTER_SECONDS", str(4 * 3600)))
+DIRECT_FALLBACK_EVERY_SECONDS = int(os.getenv("TLE_DIRECT_FALLBACK_EVERY_SECONDS", str(2 * 3600)))
+# Render's disk is wiped on every restart, so a fallback's result is also published to the snapshot's
+# branch (when a GitHub token with Contents write access is set); otherwise each wake-up would fetch again.
+SNAPSHOT_GITHUB_REPO = os.getenv("TLE_SNAPSHOT_GITHUB_REPO", "OrbiterToad/sat-orbit")
+SNAPSHOT_GITHUB_BRANCH = os.getenv("TLE_SNAPSHOT_GITHUB_BRANCH", "orbital-data")
+SNAPSHOT_GITHUB_FILE = "tle_catalog.json"
 FETCH_RETRY_DELAYS_SECONDS = tuple(float(value) for value in os.getenv("TLE_FETCH_RETRY_DELAYS_SECONDS", "10,30").split(",") if value.strip())
 
 
@@ -140,6 +151,8 @@ _last_fetch_error: Exception | None = None
 _last_request_started = 0.0
 _disk_cache_loaded = False
 _next_snapshot_check = 0.0
+_last_direct_fallback = 0.0
+_direct_fallback_task: asyncio.Task | None = None
 
 
 def _parse_gp_csv(body: str) -> list[TLE]:
@@ -231,22 +244,26 @@ def _restore_cache(payload: dict) -> bool:
     return bool(restored_groups)
 
 
+def _cache_payload() -> dict:
+    return {
+        "version": 2,
+        "configured_groups": list(CELESTRAK_GROUPS),
+        "groups": {
+            group: {"ids": _group_ids[group], "fetched_at": fetched_at.isoformat()}
+            for group, fetched_at in _group_fetched_at.items()
+        },
+        "last_fetch_error_at": _last_fetch_error_at.isoformat() if _last_fetch_error_at else None,
+        "records": [
+            {"name": item.name, "line1": item.line1, "line2": item.line2, "is_demo": item.is_demo}
+            for item in _cache_by_id.values()
+        ],
+    }
+
+
 def _save_disk_cache() -> None:
     try:
         CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "version": 2,
-            "configured_groups": list(CELESTRAK_GROUPS),
-            "groups": {
-                group: {"ids": _group_ids[group], "fetched_at": fetched_at.isoformat()}
-                for group, fetched_at in _group_fetched_at.items()
-            },
-            "last_fetch_error_at": _last_fetch_error_at.isoformat() if _last_fetch_error_at else None,
-            "records": [
-                {"name": item.name, "line1": item.line1, "line2": item.line2, "is_demo": item.is_demo}
-                for item in _cache_by_id.values()
-            ],
-        }
+        payload = _cache_payload()
         temporary_path = CACHE_PATH.with_suffix(CACHE_PATH.suffix + ".tmp")
         temporary_path.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
         os.replace(temporary_path, CACHE_PATH)
@@ -294,6 +311,96 @@ async def _refresh_snapshot() -> None:
         source_health.failed("celestrak", source_health.describe(exc))
 
 
+async def _fetch_group(group: str) -> list[TLE]:
+    query = {"SPECIAL": group} if group == "gpz-plus" else {"GROUP": group}
+    fresh = _parse_gp_csv(await _fetch(CELESTRAK_BASE, {**query, "FORMAT": "csv"}))
+    if group == "gpz-plus":
+        # Keep Molniya spacecraft from this wider feed of payloads and debris.
+        fresh = [item for item in fresh if item.category == "HEO" and MOLNIYA_SPACECRAFT.fullmatch(item.name)]
+    if not fresh:
+        raise ValueError(f"CelesTrak returned an empty catalogue for {group}.")
+    return fresh
+
+
+def _apply_group(group: str, fresh: list[TLE], fetched_at: datetime) -> None:
+    _group_ids[group] = [item.norad_id for item in fresh]
+    _group_fetched_at[group] = fetched_at
+    for item in fresh:
+        cached = _cache_by_id.get(item.norad_id)
+        if cached is None or cached.is_demo or item.epoch >= cached.epoch:
+            _cache_by_id[item.norad_id] = item
+
+
+async def _direct_fallback() -> None:
+    """Fetch every CelesTrak group straight from CelesTrak, then fold them into the catalogue in one step.
+
+    Runs in the background, so requests keep being answered from the older data while it works.
+    """
+    fetched: dict[str, tuple[list[TLE], datetime]] = {}
+    for group in CELESTRAK_GROUPS:
+        try:
+            fetched[group] = (await _fetch_group(group), datetime.now(timezone.utc))
+            source_health.ok("celestrak")
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.warning("CelesTrak fallback for group %s failed: %r", group, exc)
+            source_health.failed("celestrak", source_health.describe(exc))
+            break
+    if not fetched:
+        return
+    async with _catalog_lock:
+        for group, (fresh, fetched_at) in fetched.items():
+            if group not in _group_fetched_at or fetched_at > _group_fetched_at[group]:
+                _apply_group(group, fresh, fetched_at)
+        _merge_catalog()
+        _save_disk_cache()
+        payload = _cache_payload()
+    logger.info("CelesTrak fallback refreshed %d of %d groups.", len(fetched), len(CELESTRAK_GROUPS))
+    await _publish_snapshot(payload)
+
+
+def _github_token() -> str:
+    return (os.getenv("TLE_GITHUB_TOKEN") or os.getenv("USAGE_GITHUB_TOKEN") or "").strip()
+
+
+async def _publish_snapshot(payload: dict) -> None:
+    """Commit the refreshed catalogue to the snapshot branch, as the scheduled job would."""
+    token = _github_token()
+    if not token:
+        return
+    url = f"https://api.github.com/repos/{SNAPSHOT_GITHUB_REPO}/contents/{SNAPSHOT_GITHUB_FILE}"
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "sat-orbit-celestrak-fallback"}
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            current = await client.get(url, params={"ref": SNAPSHOT_GITHUB_BRANCH}, headers=headers)
+            current.raise_for_status()
+            content = base64.b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii")
+            response = await client.put(url, headers=headers, json={
+                "message": "Refresh CelesTrak catalogue (backend fallback)",
+                "content": content, "branch": SNAPSHOT_GITHUB_BRANCH, "sha": current.json()["sha"],
+            })
+            response.raise_for_status()
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        # 409/422 means the scheduled job published at the same moment; its copy is just as fresh.
+        logger.warning("Could not publish the CelesTrak fallback snapshot: %r", exc)
+        return
+    logger.info("Published the CelesTrak fallback snapshot to %s.", SNAPSHOT_GITHUB_BRANCH)
+
+
+def _maybe_start_direct_fallback() -> None:
+    """Start the background CelesTrak fetch when the snapshot data has gone stale (call under _catalog_lock)."""
+    global _last_direct_fallback, _direct_fallback_task
+    if DIRECT_FALLBACK_AFTER_SECONDS <= 0 or (_direct_fallback_task and not _direct_fallback_task.done()):
+        return
+    newest = max(_group_fetched_at.values()) if _group_fetched_at else None
+    if newest and (datetime.now(timezone.utc) - newest).total_seconds() < DIRECT_FALLBACK_AFTER_SECONDS:
+        return
+    if _last_direct_fallback and time.monotonic() - _last_direct_fallback < DIRECT_FALLBACK_EVERY_SECONDS:
+        return
+    _last_direct_fallback = time.monotonic()
+    _direct_fallback_task = asyncio.create_task(_direct_fallback())
+
+
 def last_synced_at() -> datetime | None:
     """When the newest CelesTrak group in the catalogue was fetched (from the saved cache after a restart)."""
     _load_disk_cache()
@@ -320,23 +427,14 @@ async def get_catalog_with_freshness(source: str = "auto") -> Catalogue:
         refreshed_groups = 0
         if SNAPSHOT_URL:
             await _refresh_snapshot()
+            _maybe_start_direct_fallback()
         elif not in_cooldown:
             for group in CELESTRAK_GROUPS:
                 fetched_at = _group_fetched_at.get(group)
                 if fetched_at and (now - fetched_at).total_seconds() < REFRESH_SECONDS:
                     continue
                 try:
-                    query = {"SPECIAL": group} if group == "gpz-plus" else {"GROUP": group}
-                    body = await _fetch(CELESTRAK_BASE, {**query, "FORMAT": "csv"})
-                    fresh = _parse_gp_csv(body)
-                    if group == "gpz-plus":
-                        # Keep Molniya spacecraft from this wider feed of payloads and debris.
-                        fresh = [
-                            item for item in fresh
-                            if item.category == "HEO" and MOLNIYA_SPACECRAFT.fullmatch(item.name)
-                        ]
-                    if not fresh:
-                        raise ValueError(f"CelesTrak returned an empty catalogue for {group}.")
+                    fresh = await _fetch_group(group)
                 except (httpx.HTTPError, ValueError) as exc:
                     _last_fetch_error_at = datetime.now(timezone.utc)
                     _last_fetch_error = exc
@@ -344,14 +442,9 @@ async def get_catalog_with_freshness(source: str = "auto") -> Catalogue:
                     source_health.failed("celestrak", source_health.describe(exc))
                     _save_disk_cache()
                     break
-                _group_ids[group] = [item.norad_id for item in fresh]
-                _group_fetched_at[group] = datetime.now(timezone.utc)
+                _apply_group(group, fresh, datetime.now(timezone.utc))
                 refreshed_groups += 1
                 source_health.ok("celestrak")
-                for item in fresh:
-                    cached = _cache_by_id.get(item.norad_id)
-                    if cached is None or cached.is_demo or item.epoch >= cached.epoch:
-                        _cache_by_id[item.norad_id] = item
                 _last_fetch_error_at = None
                 _last_fetch_error = None
                 _merge_catalog()
