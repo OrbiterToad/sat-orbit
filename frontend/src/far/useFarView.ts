@@ -133,13 +133,15 @@ export function useFarView(options: FarViewOptions) {
         if (updateCamera) farCamera.update({ rotation, origin: Cartesian3.ZERO }, () => !isLagrangeTarget(target) ? [0, 0, 0]
           : target.kind === 'spacecraft' && !farCamera.flying ? null : lagrangeScene.positionOf(target, time))
       } else if (deepMode) {
-        deepScene.update(time, distance)
-        if (deepScene.nearGiantPlanet) setMoonsWanted(true)
+        // Move the camera first: the scene sizes each globe from the camera's distance, and the Earth-fixed world
+        // turns ~1,600 km per frame out at Saturn, which would make a small moon look ten times too far away.
         const frame = deepScene.frameAt(time)
         if (frame && updateCamera) farCamera.update(frame, () => target?.kind === 'deep' ? deepScene.positionOf(target.id, time)
           : target?.kind === 'site' ? deepScene.sitePosition(target.site, time)
           : target?.kind === 'planet' ? deepScene.planetAt(target.planet, time)
           : target?.kind === 'preset' ? [0, 0, 0] : deepScene.earthAt(time))
+        deepScene.update(time, distance)
+        if (deepScene.nearGiantPlanet) setMoonsWanted(true)
       }
     })
     // Scene refs are rebuilt with the globe, which globeAttempt and globeReady track.
