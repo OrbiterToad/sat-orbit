@@ -45,9 +45,10 @@ STALE_AFTER_HOURS = float(os.getenv("TLE_STALE_AFTER_HOURS", "72"))
 CACHE_PATH = Path(os.getenv("TLE_CACHE_PATH", str(Path(os.getenv("DATA_DIR", "/data")) / "tle_catalog.json")))
 SNAPSHOT_URL = os.getenv("TLE_SNAPSHOT_URL", "")
 SNAPSHOT_CHECK_SECONDS = 300
-# GitHub often skips the scheduled job that publishes the snapshot (none ran for 9 hours on 17 Dec 2026).
-# When the newest data is older than this, the backend fetches the CelesTrak groups itself, in the
-# background and at most once per TLE_DIRECT_FALLBACK_EVERY_SECONDS, using the same spacing and parser.
+# GitHub often skips the scheduled job that publishes the snapshot (none ran for 12 hours on 17 Dec 2026).
+# When the newest data is older than this, the backend starts that job itself (on-demand runs do start),
+# or, without a token that may, fetches the CelesTrak groups directly, in the background and at most once
+# per TLE_DIRECT_FALLBACK_EVERY_SECONDS. Direct fetches from Render timed out on 17 Dec 2026.
 DIRECT_FALLBACK_AFTER_SECONDS = int(os.getenv("TLE_DIRECT_FALLBACK_AFTER_SECONDS", str(4 * 3600)))
 DIRECT_FALLBACK_EVERY_SECONDS = int(os.getenv("TLE_DIRECT_FALLBACK_EVERY_SECONDS", str(2 * 3600)))
 # Render's disk is wiped on every restart, so a fallback's result is also published to the snapshot's
@@ -55,6 +56,9 @@ DIRECT_FALLBACK_EVERY_SECONDS = int(os.getenv("TLE_DIRECT_FALLBACK_EVERY_SECONDS
 SNAPSHOT_GITHUB_REPO = os.getenv("TLE_SNAPSHOT_GITHUB_REPO", "OrbiterToad/sat-orbit")
 SNAPSHOT_GITHUB_BRANCH = os.getenv("TLE_SNAPSHOT_GITHUB_BRANCH", "orbital-data")
 SNAPSHOT_GITHUB_FILE = "tle_catalog.json"
+SNAPSHOT_WORKFLOW = os.getenv("TLE_SNAPSHOT_WORKFLOW", "orbital-data.yml")
+SNAPSHOT_WORKFLOW_REF = os.getenv("TLE_SNAPSHOT_WORKFLOW_REF", "master")
+SNAPSHOT_AFTER_DISPATCH_SECONDS = 180
 FETCH_RETRY_DELAYS_SECONDS = tuple(float(value) for value in os.getenv("TLE_FETCH_RETRY_DELAYS_SECONDS", "10,30").split(",") if value.strip())
 
 
@@ -331,11 +335,37 @@ def _apply_group(group: str, fresh: list[TLE], fetched_at: datetime) -> None:
             _cache_by_id[item.norad_id] = item
 
 
+async def _dispatch_refresh_workflow() -> bool:
+    """Ask GitHub to run the snapshot job now. Scheduled runs are often skipped, but on-demand runs start
+    within a minute or two, and GitHub's runners can reach CelesTrak where Render's servers time out.
+
+    Needs a token with Actions write access; returns False when there is none or GitHub refuses.
+    """
+    token = _github_token()
+    if not token:
+        return False
+    url = f"https://api.github.com/repos/{SNAPSHOT_GITHUB_REPO}/actions/workflows/{SNAPSHOT_WORKFLOW}/dispatches"
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.post(url, headers=_github_headers(token), json={"ref": SNAPSHOT_WORKFLOW_REF})
+            response.raise_for_status()
+    except httpx.HTTPError as exc:
+        logger.warning("Could not start the CelesTrak refresh workflow: %r", exc)
+        return False
+    global _next_snapshot_check
+    # Look for the new snapshot once the job has had time to publish it.
+    _next_snapshot_check = time.monotonic() + SNAPSHOT_AFTER_DISPATCH_SECONDS
+    logger.info("Started the CelesTrak refresh workflow on GitHub.")
+    return True
+
+
 async def _direct_fallback() -> None:
-    """Fetch every CelesTrak group straight from CelesTrak, then fold them into the catalogue in one step.
+    """Refresh stale data: start the GitHub snapshot job, or else fetch CelesTrak straight from here.
 
     Runs in the background, so requests keep being answered from the older data while it works.
     """
+    if await _dispatch_refresh_workflow():
+        return
     fetched: dict[str, tuple[list[TLE], datetime]] = {}
     for group in CELESTRAK_GROUPS:
         try:
@@ -358,6 +388,11 @@ async def _direct_fallback() -> None:
     await _publish_snapshot(payload)
 
 
+def _github_headers(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "sat-orbit-celestrak-fallback"}
+
+
 def _github_token() -> str:
     return (os.getenv("TLE_GITHUB_TOKEN") or os.getenv("USAGE_GITHUB_TOKEN") or "").strip()
 
@@ -368,8 +403,7 @@ async def _publish_snapshot(payload: dict) -> None:
     if not token:
         return
     url = f"https://api.github.com/repos/{SNAPSHOT_GITHUB_REPO}/contents/{SNAPSHOT_GITHUB_FILE}"
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-               "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "sat-orbit-celestrak-fallback"}
+    headers = _github_headers(token)
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             current = await client.get(url, params={"ref": SNAPSHOT_GITHUB_BRANCH}, headers=headers)

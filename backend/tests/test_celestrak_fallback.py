@@ -36,12 +36,21 @@ class DirectFallbackTests(unittest.TestCase):
         recent = tle_service.time.monotonic() - 60
         self.assertFalse(run_with_state(9, last_fallback=recent))
 
+    def test_starting_the_github_job_skips_the_direct_fetch(self):
+        # CelesTrak connections from Render timed out, so the GitHub job is asked to refresh first.
+        fetch = AsyncMock()
+        with patch.object(tle_service, "_dispatch_refresh_workflow", AsyncMock(return_value=True)), \
+                patch.object(tle_service, "_fetch_group", fetch):
+            asyncio.run(tle_service._direct_fallback())
+        fetch.assert_not_awaited()
+
     def test_fallback_applies_groups_and_publishes(self):
         fresh = [DEMO_TLES[0]]
         publish = AsyncMock()
         with patch.object(tle_service, "CELESTRAK_GROUPS", ("stations",)), \
                 patch.object(tle_service, "_fetch_group", AsyncMock(return_value=fresh)), \
                 patch.object(tle_service, "_publish_snapshot", publish), \
+                patch.object(tle_service, "_dispatch_refresh_workflow", AsyncMock(return_value=False)), \
                 patch.object(tle_service, "_group_ids", {}), patch.object(tle_service, "_group_fetched_at", {}), \
                 patch.object(tle_service, "_save_disk_cache"):
             asyncio.run(tle_service._direct_fallback())
