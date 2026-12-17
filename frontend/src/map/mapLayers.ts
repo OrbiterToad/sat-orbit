@@ -18,7 +18,7 @@ export function useOrbitPath(globe: Globe, orbitTrack: OrbitTrack | null, orbitK
     const path = createOrbitPath(orbitTrack)
     const direction = createDirectionArrow(scene, orbitTrack)
     path.setTime(currentAnimationTimestamp())
-    path.ground.show = showGroundTrackRef.current
+    path.ground.show = showGroundTrackRef.current && !orbitTrack.ring
     scene.primitives.add(path.orbit)
     scene.primitives.add(path.ground)
     scene.primitives.add(direction.collection)
@@ -28,9 +28,10 @@ export function useOrbitPath(globe: Globe, orbitTrack: OrbitTrack | null, orbitK
       const far = Boolean(farTargetRef.current) || Boolean(farCameraRef.current?.engaged)
       path.setTime(time)
       path.orbit.show = !far
-      path.ground.show = showGroundTrackRef.current && !far
-      direction.collection.show = !far
-      if (!far) direction.update(time)
+      // A fast-playback ring (see OrbitTrack) has no meaningful ground track or arrow.
+      path.ground.show = showGroundTrackRef.current && !far && !orbitTrack.ring
+      direction.collection.show = !far && !orbitTrack.ring
+      if (!far && !orbitTrack.ring) direction.update(time)
     })
     return () => {
       updatePath()

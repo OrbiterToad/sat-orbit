@@ -107,10 +107,24 @@ export function useSatelliteTracking(options: TrackingOptions) {
     // The span of the drawn path, and the times within which it stays centred well enough.
     let orbitWindow: { start: number; end: number } | undefined
 
+    /** At this speed half of the upcoming part of a normal path passes every second: draw one revolution as a ring instead. */
+    const ringMode = (aheadMs: number) => speedRef.current * 1000 > aheadMs * 0.5
+
     /** Draws the part of the buffer around `time` that a normal request would have returned. */
     const showSlice = (time: number) => {
-      if (!buffer) return false
+      if (!buffer || !orbitDetails) return false
       const { samples, times, historyMs, aheadMs } = buffer
+      if (ringMode(aheadMs)) {
+        // One revolution from now, redrawn every tick of the clock (each second of playback).
+        const periodMs = orbitDetails.period * 60_000
+        if (time < times[0] - 1 || time + periodMs > times[times.length - 1] + 1) return false
+        const first = Math.max(0, sampleAtOrAfter(times, time) - 1)
+        const last = Math.min(times.length - 1, sampleAtOrAfter(times, times[first] + periodMs))
+        if (last - first < 2) return false
+        orbitWindow = { start: time, end: time }
+        setOrbitTrack({ key: orbitKey, samples: samples.slice(first, last + 1), times: times.slice(first, last + 1), ring: true })
+        return true
+      }
       if (time - historyMs < times[0] - 1 || time + aheadMs > times[times.length - 1] + 1) return false
       const first = Math.max(0, sampleAtOrAfter(times, time - historyMs) - 1)
       const last = Math.min(times.length - 1, sampleAtOrAfter(times, time + aheadMs))
@@ -177,8 +191,9 @@ export function useSatelliteTracking(options: TrackingOptions) {
           throw new Error('Orbit response did not contain a valid path.')
         }
         buffer = { samples: data.positions, times, historyMs, aheadMs }
-        if (!showSlice(at.getTime())) {
+        if (!showSlice(at.getTime()) && !ringMode(aheadMs)) {
           // The clock moved past this request while it loaded: draw it whole so the path isn't lost.
+          // (A ring stays as it was; the next tick asks again.)
           const requestedTime = at.getTime()
           const history = Math.max(0, requestedTime - times[0])
           const ahead = Math.max(0, times[times.length - 1] - requestedTime)

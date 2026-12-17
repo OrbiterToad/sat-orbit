@@ -1,7 +1,11 @@
 import { ArcType, BillboardCollection, Cartesian2, Cartesian3, Color, GeometryInstance, Material, Matrix3, Matrix4, NearFarScalar, PolylineGeometry, PolylineMaterialAppearance, Primitive, SceneMode, SceneTransforms, type Scene } from 'cesium'
 
 export type OrbitSample = { timestamp: string; ecef_km: number[]; ground_ecef_km: number[] }
-export type OrbitTrack = { key: string; samples: OrbitSample[]; times: number[] }
+/**
+ * `ring`: playback is too fast for a past/upcoming split (half the upcoming part passes every second), so the
+ * track is one revolution drawn as a whole, non-rotating, upcoming-coloured ring.
+ */
+export type OrbitTrack = { key: string; samples: OrbitSample[]; times: number[]; ring?: boolean }
 
 export const orbitColors = { past: '#cca5f5', upcoming: '#54d7fa' }
 
@@ -200,6 +204,7 @@ export function createTrackMaterial(dashCount: number, transition: number) {
         transition,
         pastColor: Color.fromCssColorString(orbitColors.past),
         upcomingColor: Color.fromCssColorString(orbitColors.upcoming),
+        edgeFade: 0.12,
       },
       source: `
         in float v_polylineAngle;
@@ -208,7 +213,7 @@ export function createTrackMaterial(dashCount: number, transition: number) {
           // Samples and spline subdivisions are uniformly spaced in time.
           float time = materialInput.st.s;
           float upcoming = smoothstep(-transition * 0.5, transition * 0.5, time - current);
-          float fade = min(smoothstep(0.0, 0.12, time), smoothstep(0.0, 0.12, 1.0 - time));
+          float fade = edgeFade > 0.0 ? min(smoothstep(0.0, edgeFade, time), smoothstep(0.0, edgeFade, 1.0 - time)) : 1.0;
           float phase = fract(time * dashCount);
           float edge = fwidth(time * dashCount);
           float dash = 1.0 - smoothstep(0.55 - edge, 0.55 + edge, phase);
@@ -241,7 +246,7 @@ function polyline(positions: Cartesian3[], width: number, material: Material) {
 export function createOrbitPath(track: OrbitTrack) {
   const { samples, times } = track
   const first = times[0]
-  const inertial = turnsWithEarth(track)
+  const inertial = track.ring || turnsWithEarth(track)
   const scratch = new Cartesian3()
   // Non-rotating samples in the Earth-fixed frame of the first sample; turned to the current time in setTime.
   const orbitPosition = inertial
@@ -262,12 +267,14 @@ export function createOrbitPath(track: OrbitTrack) {
   const spacingKm = Math.max(120, (2 * Math.PI * radiusSum / samples.length) / 90)
   const dashCount = Math.min(600, Math.max(20, Math.round(lengthKm / spacingKm)))
   const material = createTrackMaterial(dashCount, Math.max(60_000, (times[1] - first) * 2) / duration)
+  // A fast-playback ring is all upcoming and closes on itself, so it has no split and no faded ends.
+  if (track.ring) material.uniforms.edgeFade = 0
   const orbit = polyline(smoothPositions(samples, 'ecef_km', orbitPosition), 4, material)
   return {
     orbit,
     ground: polyline(smoothPositions(samples, 'ground_ecef_km'), 3, material),
     setTime(time: number) {
-      material.uniforms.current = (time - first) / duration
+      material.uniforms.current = track.ring ? -1 : (time - first) / duration
       if (inertial) earthTurnMatrix(first, time, orbit.modelMatrix)
     },
   }
