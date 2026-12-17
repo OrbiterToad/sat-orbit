@@ -54,7 +54,7 @@ export function FarSourceCard({ farTarget, far }: { farTarget: FarTarget; far: F
   const end = times?.length ? new Date(times[times.length - 1]).toISOString() : null
   const fetchedAt = trajectory?.fetchedAt
   return <section className="tle-card">
-    <div className="tle-heading"><span><Orbit size={14}/> Trajectory source</span></div>
+    <div className="tle-heading"><span><Orbit size={14}/> {spacecraft ? 'Trajectory source' : 'Position source'}</span></div>
     <p>{farObjectName(farTarget, far)}</p>
     {spacecraft && <p className="tle-epoch">JPL Horizons ID <b>{spacecraft.id}</b></p>}
     {start && end && <p className="tle-epoch">Loaded window <b>{formatLocalWithUtc(start)} – {formatLocalWithUtc(end)}</b></p>}
