@@ -1,12 +1,30 @@
+import { useEffect } from 'react'
 import { Activity, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { simulationSpeeds, speedLabel } from '../preferences'
 import { SimulationTimePicker } from '../SimulationTimePicker'
 import type { SimulationClock } from './useSimulationClock'
 
-/** Scrubber ranges: ±30 minutes near Earth, ±6 months in the Sun-centred view, where 30 minutes barely moves a planet. */
-const ranges = {
-  near: { seconds: 1800, step: 30, stepMs: 60_000, stepName: 'minute', start: '−30 min', end: '+30 min', span: '30 minutes' },
-  solar: { seconds: 182 * 86_400, step: 3600, stepMs: 86_400_000, stepName: 'day', start: '−6 mo', end: '+6 mo', span: '6 months' },
+type Range = { seconds: number; step: number; stepMs: number; stepName: string; start: string; end: string; span: string }
+const DAY = 86_400
+/**
+ * Scrubber ranges, narrowest first. The timeline uses the narrowest that holds about 30 seconds of playback
+ * either side at the current speed (±30 minutes at 1×), and at least ±6 months in the Sun-centred view,
+ * where 30 minutes barely moves a planet.
+ */
+const ranges: Range[] = [
+  { seconds: 1800, step: 30, stepMs: 60_000, stepName: 'minute', start: '−30 min', end: '+30 min', span: '30 minutes' },
+  { seconds: 6 * 3600, step: 300, stepMs: 600_000, stepName: '10 minutes', start: '−6 h', end: '+6 h', span: '6 hours' },
+  { seconds: 3 * DAY, step: 1800, stepMs: 3_600_000, stepName: 'hour', start: '−3 d', end: '+3 d', span: '3 days' },
+  { seconds: 30 * DAY, step: 3600, stepMs: DAY * 1000, stepName: 'day', start: '−30 d', end: '+30 d', span: '30 days' },
+  { seconds: 182 * DAY, step: 3600, stepMs: DAY * 1000, stepName: 'day', start: '−6 mo', end: '+6 mo', span: '6 months' },
+  { seconds: 730 * DAY, step: 6 * 3600, stepMs: 7 * DAY * 1000, stepName: 'week', start: '−2 yr', end: '+2 yr', span: '2 years' },
+  { seconds: 1826 * DAY, step: DAY, stepMs: 30 * DAY * 1000, stepName: '30 days', start: '−5 yr', end: '+5 yr', span: '5 years' },
+]
+const SOLAR_MIN_SECONDS = 182 * DAY
+
+function pickRange(speed: number, solarSystem: boolean) {
+  const needed = Math.max(speed * 30, solarSystem ? SOLAR_MIN_SECONDS : 0)
+  return ranges.find((range) => range.seconds >= needed) ?? ranges[ranges.length - 1]
 }
 
 /** Playback, speed, the scrubber, the date picker and Return to now. `solarSystem` widens the scrubber for the Sun-centred view. */
@@ -16,7 +34,13 @@ export function Timeline({ clock, solarSystem = false }: { clock: SimulationCloc
     isPlaying, setIsPlaying, speed, setSpeed, currentAnimationTime, viewingSimulatedTime,
   } = clock
   const scrubberOffset = Math.round((simulationTime.getTime() - (scrubberAnchor ?? wallClock)) / 1000)
-  const range = solarSystem ? ranges.solar : ranges.near
+  const range = pickRange(speed, solarSystem)
+  // When playback or a step runs past the end, re-centre the scrubber on the simulation time
+  // rather than leaving the thumb pinned at the edge.
+  const outOfRange = Math.abs(scrubberOffset) > range.seconds
+  useEffect(() => {
+    if (outOfRange) setScrubberAnchor(simulationTime.getTime())
+  }, [outOfRange, simulationTime, setScrubberAnchor])
   const sliderOffset = Math.max(-range.seconds, Math.min(range.seconds, scrubberOffset))
   const markerPercent = ((sliderOffset + range.seconds) / (2 * range.seconds)) * 100
 

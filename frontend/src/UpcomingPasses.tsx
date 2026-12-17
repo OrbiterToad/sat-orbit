@@ -40,9 +40,12 @@ export function UpcomingPasses({ predictions, at, alertContext }: { predictions:
 
   if (remaining.length === 0) return <p className="pass-result">No remaining passes in this prediction window.</p>
 
-  let nextStatus = 'Visible now · set beyond prediction window'
-  if (next && Date.parse(next.rise_time) > current) nextStatus = `Rises in ${countdown(Date.parse(next.rise_time) - current)}`
-  else if (next?.set_time) nextStatus = `Visible now · sets in ${countdown(Date.parse(next.set_time) - current)}`
+  // Passes are times above the horizon (and the station's mask). Whether the satellite is sunlit against a dark sky isn't checked.
+  let nextStatus = 'Above the horizon now · sets beyond prediction window'
+  if (next && Date.parse(next.rise_time) > current) nextStatus = `Next pass rises in ${countdown(Date.parse(next.rise_time) - current)}`
+  else if (next?.set_time) nextStatus = `Above the horizon now · sets in ${countdown(Date.parse(next.set_time) - current)}`
+  // Sorted by peak, the next pass may not be first, so it is marked.
+  const markNext = sort === 'peak' && passes[0] !== next
 
   return <>
     <div className="pass-toolbar">
@@ -60,9 +63,10 @@ export function UpcomingPasses({ predictions, at, alertContext }: { predictions:
     </div>
     {next ? <>
       <p className="pass-countdown">{nextStatus}</p>
-      <p className="pass-result">Simulation time · Your local time, UTC in grey</p>
+      <p className="pass-result">Times above the horizon, in simulation time · Your local time, UTC in grey</p>
       <ol className="upcoming-pass-list">
         {passes.map((pass) => <li key={pass.rise_time}>
+          {markNext && pass === next && <p className="pass-next-tag">Next pass</p>}
           <dl>
             <dt>Rise</dt><dd>{pass.already_visible_at_start ? 'Before window' : <PassTime value={pass.rise_time}/>}</dd>
             <dt>Peak</dt><dd>{pass.max_elevation_deg.toFixed(1)}° up{' · '}<PassTime value={pass.peak_time}/></dd>

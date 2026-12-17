@@ -123,6 +123,7 @@
 .pass-toolbar select{min-width:0;width:100%;padding:5px;color:#e7edf7;background:#111923;border:1px solid #2a3542;border-radius:4px;font:inherit}
 .pass-countdown{margin:3px 0 0;color:#d9ef91;font:600 1rem 'Space Grotesk',sans-serif}
 .pass-content p.pass-result{margin:0}
+.pass-next-tag{margin:0 0 4px;color:#d9ef91;font:600 .72rem 'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:.06em}
 .upcoming-pass-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .upcoming-pass-list li{border-top:1px solid #27323e;padding-top:8px}
 .upcoming-pass-list dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;margin:0;font-size:.75rem}
