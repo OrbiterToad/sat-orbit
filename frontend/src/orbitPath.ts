@@ -31,7 +31,7 @@ function earthTurnMatrix(reference: number, time: number, result: Matrix4) {
   return Matrix4.fromRotation(Matrix3.fromRotationZ(-EARTH_ROTATION * (time - reference) / 1000), result)
 }
 
-function sampleAtOrAfter(times: number[], time: number) {
+export function sampleAtOrAfter(times: number[], time: number) {
   let low = 0
   let high = times.length
   while (low < high) {
