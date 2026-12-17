@@ -18,6 +18,7 @@ from pathlib import Path
 
 import httpx
 
+from app.services import source_health
 from app.services.cache_store import read_cache, write_cache
 
 logger = logging.getLogger(__name__)
@@ -82,7 +83,9 @@ async def _request(params: dict[str, str]) -> str:
         except (httpx.HTTPError, ValueError) as exc:
             _cooldown_until = time.monotonic() + ERROR_COOLDOWN_SECONDS
             logger.warning("Horizons request failed: %r", exc)
+            source_health.failed("horizons", source_health.describe(exc))
             raise HorizonsUnavailable("JPL Horizons is temporarily unavailable.") from exc
+    source_health.ok("horizons")
     if "error" in payload:
         raise NoEphemeris(str(payload["error"]))
     return str(payload.get("result", ""))
@@ -290,6 +293,14 @@ async def precomputed_position(
     # Cubic Hermite with the sampled velocities, the same curve the frontend's interpolateHelio draws.
     h00, h10, h01, h11 = 2 * t**3 - 3 * t**2 + 1, t**3 - 2 * t**2 + t, -2 * t**3 + 3 * t**2, t**3 - t**2
     return [h00 * before[axis] + h10 * span * before[axis + 3] + h01 * after[axis] + h11 * span * after[axis + 3] for axis in (1, 2, 3)]
+
+
+def trajectories_generated_at() -> datetime | None:
+    """When the weekly trajectory file in use was built, if one is loaded."""
+    try:
+        return _parse_time(_precomputed["generated_at"]) if _precomputed else None
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 async def warm_up() -> None:

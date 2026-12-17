@@ -11,6 +11,7 @@ import { FarSourceCard } from './FarSource'
 import { FarAboutCards, farAboutIntro } from './FarAbout'
 import { countUse } from '../usage/usageCounts'
 import { UsageCard } from '../usage/UsageCard'
+import { DataHealthCard } from '../dataHealth/DataHealthCard'
 
 const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
   sample: 'Sample mode · Fixed SatNOGS elements',
@@ -81,6 +82,7 @@ export function AboutTab({ selection, farTarget, far, catalogue, onDataSource, o
     <section className="about-card"><h3>New here?</h3><p>Take the quick tour of finding a satellite, moving around the globe and controlling time.</p>
       <button type="button" className="filter walkthrough-replay" onClick={() => { countUse('walkthrough'); onShowWalkthrough() }}>Show the walkthrough</button></section>
     <UsageCard/>
+    <DataHealthCard/>
     <section className="about-card"><h3>Inspiration</h3><p>Inspired by <a href="https://github.com/EnguerranVidal/PySatTracker" target="_blank" rel="noreferrer">PySatTracker</a>. sat-orbit is an independent project.</p></section>
   </>
 }

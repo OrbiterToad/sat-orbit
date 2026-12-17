@@ -6,6 +6,7 @@ from pathlib import Path
 
 import httpx
 
+from app.services import source_health
 from app.services.cache_store import read_cache, write_cache
 
 NASA_IMAGES_API = "https://images-api.nasa.gov/search"
@@ -91,7 +92,9 @@ async def get_spacecraft_image(norad_id: int, satellite_name: str) -> dict:
                 )
                 response.raise_for_status()
                 payload = response.json()
-        except (httpx.HTTPError, ValueError):
+            source_health.ok("nasa_images")
+        except (httpx.HTTPError, ValueError) as exc:
+            source_health.failed("nasa_images", source_health.describe(exc))
             if cached:
                 _cache[norad_id] = cached
                 return cached[1]

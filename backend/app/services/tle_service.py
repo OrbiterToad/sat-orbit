@@ -17,6 +17,7 @@ from sgp4.alpha5 import from_alpha5
 from sgp4.api import Satrec
 from sgp4.exporter import export_tle
 
+from app.services import source_health
 from app.services.orbit_classification import object_kind, orbit_tags
 
 logger = logging.getLogger(__name__)
@@ -277,8 +278,16 @@ async def _refresh_snapshot() -> None:
             payload = response.json()
         if _restore_cache(payload):
             _save_disk_cache()
+        source_health.ok("celestrak")
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, IndexError, ZeroDivisionError) as exc:
         logger.warning("CelesTrak snapshot refresh failed: %r", exc)
+        source_health.failed("celestrak", source_health.describe(exc))
+
+
+def last_synced_at() -> datetime | None:
+    """When the newest CelesTrak group in the catalogue was fetched (from the saved cache after a restart)."""
+    _load_disk_cache()
+    return max(_group_fetched_at.values()) if _group_fetched_at else None
 
 
 def group_membership() -> dict[str, set[int]]:
@@ -322,11 +331,13 @@ async def get_catalog_with_freshness(source: str = "auto") -> Catalogue:
                     _last_fetch_error_at = datetime.now(timezone.utc)
                     _last_fetch_error = exc
                     logger.warning("CelesTrak group %s refresh failed: %r", group, exc)
+                    source_health.failed("celestrak", source_health.describe(exc))
                     _save_disk_cache()
                     break
                 _group_ids[group] = [item.norad_id for item in fresh]
                 _group_fetched_at[group] = datetime.now(timezone.utc)
                 refreshed_groups += 1
+                source_health.ok("celestrak")
                 for item in fresh:
                     cached = _cache_by_id.get(item.norad_id)
                     if cached is None or cached.is_demo or item.epoch >= cached.epoch:

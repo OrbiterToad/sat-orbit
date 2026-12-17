@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 
+from app.services import source_health
 from app.services.cache_store import read_cache, write_cache
 
 WIKIDATA_ENDPOINT = "https://query-next.wikidata.org/sparql"
@@ -105,7 +106,9 @@ async def get_mission_summary(norad_id: int | None, cospar_id: str | None) -> di
 
         try:
             result = await _fetch_summary(norad_id, cospar_id)
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+            source_health.ok("wikipedia")
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+            source_health.failed("wikipedia", source_health.describe(exc))
             if entry:
                 _cache[key] = entry
                 _cache.move_to_end(key)

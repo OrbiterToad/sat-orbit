@@ -17,7 +17,7 @@ from app.services.gibs_service import get_gibs_imagery
 from app.services.satellite_images_service import get_satellite_images, site_aliases
 from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
-from app.services import deep_space_service, far_distances, lagrange_service, moon_service, surface_craft, usage_counts
+from app.services import data_sources, deep_space_service, far_distances, lagrange_service, moon_service, surface_craft, usage_counts
 from app.services.cr3bp_service import get_halo
 from app.services.discos_service import get_discos_metadata_by_cospar
 from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
@@ -71,6 +71,11 @@ def usage_summary(days: int = Query(30, ge=1, le=365)):
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "sat-orbit-api"}
+
+@app.get("/api/status/sources")
+def data_source_status():
+    """When each outside data source last answered and whether its last try failed (About tab)."""
+    return data_sources.report()
 
 @app.get("/api/map/config")
 def map_config(response: Response):

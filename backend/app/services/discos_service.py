@@ -6,6 +6,8 @@ from pathlib import Path
 
 import httpx
 
+from app.services import source_health
+
 BASE_URL = "https://discosweb.esoc.esa.int/api"
 CACHE_PATH = Path(os.getenv("DATA_DIR", "/data")) / "discos_metadata.json"
 CACHE_TTL_SECONDS = int(os.getenv("DISCOS_CACHE_TTL_SECONDS", "86400"))
@@ -106,7 +108,9 @@ async def get_discos_metadata(norad_id: int) -> dict:
                 )
                 response.raise_for_status()
                 payload = response.json()
-        except httpx.HTTPError:
+            source_health.ok("discos")
+        except httpx.HTTPError as exc:
+            source_health.failed("discos", source_health.describe(exc))
             if entry:
                 return {**entry, "cache_stale": True}
             raise
@@ -170,7 +174,9 @@ async def get_discos_metadata_by_cospar(cospar_id: str) -> dict:
                 )
                 response.raise_for_status()
                 payload = response.json()
-        except httpx.HTTPError:
+            source_health.ok("discos")
+        except httpx.HTTPError as exc:
+            source_health.failed("discos", source_health.describe(exc))
             if entry:
                 return {**entry, "cache_stale": True}
             raise

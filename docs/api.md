@@ -6,6 +6,8 @@ All routes are under `/api`. The interactive OpenAPI page is available at `/docs
 
 `GET /api/health` returns `{ "status": "ok", "service": "sat-orbit-api" }` when the API process is ready to serve requests.
 
+`GET /api/status/sources` reports the health of each outside data source for the About tab's "Data health" card: CelesTrak, JPL Horizons, ESA DISCOS, NASA's image library, Wikimedia Commons, Wikipedia and the usage-counts save to GitHub. Each entry has `status` (`ok`, `stale`, `failed`, `unknown` or `off`), `last_ok`, `last_failure` and a short `last_error`, plus `data_at` where the data comes from a saved file (the CelesTrak snapshot, the weekly trajectory file, the last usage save). Request results are kept in memory and start empty after a restart; `server_started_at` says when that was. Cached for one minute.
+
 ## Satellite catalogue and propagation
 
 `GET /satellites?source=auto|sample|celestrak` returns the configured CelesTrak group and five real LEO identities with fixed SatNOGS sample TLEs by default. `sample` lists only the samples; `celestrak` lists live or cached CelesTrak records and returns 503 if none are available. The selected source is also accepted by detail, position, orbit, pass and spacecraft-image routes. The sample TLE epoch and age remain visible so they are not mistaken for fresh data. Provider errors trigger a `TLE_ERROR_COOLDOWN_SECONDS` retry cooldown, and upstream requests are spaced by `TLE_MIN_REQUEST_INTERVAL_SECONDS`.
