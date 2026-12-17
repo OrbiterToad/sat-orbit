@@ -62,3 +62,26 @@ export const localIsUtc = (value: Date | string | number = Date.now()) => asDate
 /** "17:25 CET (16:25 UTC)" as plain text, for sentences and calendar descriptions. */
 export const formatLocalWithUtc = (value: Date | string | number, style: TimeStyle = 'date-time') =>
   localIsUtc(value) ? formatUtc(value, style) : `${formatLocal(value, style)} (${formatUtc(value, style === 'date-time' ? 'time' : style === 'day-time-seconds' ? 'time-seconds' : style)})`
+
+/** A calendar day, such as "18 Feb 2021", from "2021-02-18" or a full timestamp (read in UTC). */
+export function formatDate(value: Date | string | number) {
+  const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : asDate(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  return dateFormat.format(date)
+}
+const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+
+/** Decimals for every latitude and longitude on the site, about 1 km on Earth. */
+const COORDINATE_DIGITS = 2
+
+/** "6.22° N" or "5.00° S". */
+export const formatLatitude = (deg: number) => `${Math.abs(deg).toFixed(COORDINATE_DIGITS)}° ${deg < 0 ? 'S' : 'N'}`
+
+/** "101.21° W" or "9.00° W" for an east longitude of 351°: any longitude is folded into ±180° first. */
+export function formatLongitude(deg: number) {
+  const folded = ((deg + 180) % 360 + 360) % 360 - 180
+  return `${Math.abs(folded).toFixed(COORDINATE_DIGITS)}° ${folded < 0 ? 'W' : 'E'}`
+}
+
+/** "6.22° N, 101.21° W". */
+export const formatLatLon = (latitude: number, longitude: number) => `${formatLatitude(latitude)}, ${formatLongitude(longitude)}`

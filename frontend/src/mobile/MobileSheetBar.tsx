@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, List } from 'lucide-react'
 import type { FarTarget } from '../lagrange'
 import { formatAu } from '../deepSpace'
+import { formatNumber } from '../format'
 import { formatSignalDelay, signalSeconds } from '../SignalDelay'
 import type { FarSelection } from '../far/useFarView'
 import type { SelectedSatellite } from '../panels/DetailsPanel'
@@ -22,7 +23,7 @@ export function sheetSummary(selection: SelectedSatellite, farTarget: FarTarget 
   const position = selection.selectedPosition
   return {
     title: selection.selectedName,
-    detail: position ? `${position.altitude_km.toFixed(0)} km · ${position.velocity_km_s.toFixed(2)} km/s` : `NORAD ${selection.selectedId}`,
+    detail: position ? `${formatNumber(position.altitude_km, 1)} km · ${formatNumber(position.velocity_km_s, 2)} km/s` : `NORAD ${selection.selectedId}`,
   }
 }
 

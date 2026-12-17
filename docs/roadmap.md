@@ -185,14 +185,14 @@ Things that are alike should look and work alike. Found by comparing Earth satel
 - [ ] **Same details header for every type** — The subtitle differs ("NORAD 25544 · LEO", "Horizons -239 · Deep space · 2026-236A", "Rover on Mars · landed …"). Match the catalogue row and show the launch ID for all types or none.
 - [ ] **Stop repeating numbers in the details panel** — MMX shows From Sun/From Earth three times, ACE shows From L1 three times; landing sites have no stat strip. Three headline stats per type, the rest in one detail section.
 - [ ] **Landing sites get the same sections** — Add mission summary, signal delay (a Mars rover is as far as MRO) and mission status; drop "Ground speed 0 km/h".
-- [ ] **One format for coordinates, units and dates** — "6.2193° N, 101.2109° W" vs "5.00° S, 351.00° E"; km/s vs km/h; "2021-02-18" vs "15 Dec 2026, 16:35 UTC". Use the shared format helpers.
-- [ ] **One word for what's listed** — The heading says "Satellites", search asks for a "NORAD ID", the map button is "Find satellite" or "Find spacecraft", and the map legend calls a rover "Satellite". Use neutral wording ("Catalogue", "Search name or ID…", one find button).
-- [ ] **Map marker matches the catalogue icon** — MMX has a rocket in the list but the satellite glyph on the map.
+- [x] **One format for coordinates, units and dates** — Every latitude and longitude is now two decimals with N/S and E/W ("6.22° N, 101.21° W"), and launch and landing dates read "18 Feb 2021", from the shared helpers in `format.ts`. The site-only "Ground speed" in km/h goes with the landing-site sections item.
+- [x] **One word for what's listed** — The heading says "Satellites", search asks for a "NORAD ID", the map button is "Find satellite" or "Find spacecraft", and the map legend calls a rover "Satellite". Use neutral wording ("Catalogue", "Search name or ID…", one find button).
+- [x] **Map marker matches the catalogue icon** — MMX has a rocket in the list but the satellite glyph on the map.
 - [x] **Clearer orbit filter** — The row mixes orbit classes with rovers (RV), SSO/PO look like the other chips but act as separate toggles, and planet orbiters ("At Mars") sit under DS. Group into Earth orbit, Lagrange, Deep space, At a planet, On a surface, with SSO/PO styled as their own set.
-- [ ] **Same font on the phone bottom bar** — An Earth satellite's fact uses the normal font ("414 km · 7.67 km/s"), a far craft's uses monospace; it also rounds 413.5 km to 414 km.
+- [x] **Same font on the phone bottom bar** — An Earth satellite's fact uses the normal font ("414 km · 7.67 km/s"), a far craft's uses monospace; it also rounds 413.5 km to 414 km.
 - [x] **Images tab for landing sites** — Showed the ISS's photos; now searches NASA and Wikimedia Commons for the lander or rover itself.
 - [x] **About tab for far craft and sites** — Explain JPL Horizons ephemerides for far spacecraft and the published landing coordinates for sites, in place of TLEs, SGP4 and the ground track.
-- [ ] **Pass message for objects on other planets** — The Observation tab calls Perseverance "the Perseverance and Ingenuity view" and a "far spacecraft". Say passes aren't predicted for objects on other planets.
+- [x] **Pass message for objects on other planets** — The Observation tab calls Perseverance "the Perseverance and Ingenuity view" and a "far spacecraft". Say passes aren't predicted for objects on other planets.
 - [ ] **Time badge after picking a site** — Once, picking Perseverance switched the badge to "Viewing simulated time" while the clock was at now. Seen once; reproduce first.
 
 ## Deferred

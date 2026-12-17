@@ -1,4 +1,4 @@
-import { formatNumber } from '../format'
+import { formatNumber, formatLatitude, formatLongitude } from '../format'
 import { LocateFixed } from 'lucide-react'
 import { API } from '../api'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from '../lagrange'
@@ -92,8 +92,8 @@ function SatelliteObjectPanel({ selection, positionError, discos, serverEpoch }:
       <div className="card-head"><span><LocateFixed size={14}/> Predicted position</span><span className="live-text">SGP4</span></div>
       <StatusMessage message={positionMessage} error={Boolean(positionError)}/>
       <div className="coords-grid">
-        <div><small>Latitude</small><strong>{selectedPosition ? `${Math.abs(selectedPosition.latitude).toFixed(4)}° ${selectedPosition.latitude >= 0 ? 'N' : 'S'}` : '—'}</strong></div>
-        <div><small>Longitude</small><strong>{selectedPosition ? `${Math.abs(selectedPosition.longitude).toFixed(4)}° ${selectedPosition.longitude >= 0 ? 'E' : 'W'}` : '—'}</strong></div>
+        <div><small>Latitude</small><strong>{selectedPosition ? formatLatitude(selectedPosition.latitude) : '—'}</strong></div>
+        <div><small>Longitude</small><strong>{selectedPosition ? formatLongitude(selectedPosition.longitude) : '—'}</strong></div>
       </div>
     </div>
     <DiscosCard entry={discosLoading || discosError ? null : discosMetadata} error={Boolean(discosError)}

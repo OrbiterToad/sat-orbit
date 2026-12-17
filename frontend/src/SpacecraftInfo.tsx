@@ -1,4 +1,4 @@
-import { formatNumber } from './format'
+import { formatNumber, formatDate } from './format'
 import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
 import { Database } from 'lucide-react'
@@ -70,7 +70,7 @@ export function DiscosCard({ entry, message, error = false, note }: {
         <div><small>Mass</small><b>{metadata.mass_kg != null ? `${formatNumber(metadata.mass_kg)} kg` : unavailable}</b></div>
         <div><small>Shape</small><b title={metadata.shape ?? undefined}>{metadata.shape ? formatShape(metadata.shape) : unavailable}</b></div>
         <div className="metadata-wide"><small>Dimensions</small><b>{formatDimensions(metadata.dimensions_m)}</b></div>
-        {metadata.launch_epoch && <div><small>Launch</small><b>{new Date(metadata.launch_epoch).toISOString().slice(0, 10)}</b></div>}
+        {metadata.launch_epoch && <div><small>Launch</small><b>{formatDate(metadata.launch_epoch)}</b></div>}
         {metadata.operators.length > 0 && <div className="metadata-wide"><small>Operator</small><b>{metadata.operators.join(' · ')}</b></div>}
       </div>
       <div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {entry.cache_stale ? 'cached · last successful refresh ' : 'updated '}<LocalTime value={entry.fetched_at}/></div>

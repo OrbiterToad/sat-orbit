@@ -1,3 +1,4 @@
+import { formatDate } from '../format'
 import { ChevronRight, Database } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import { siteMission } from '../far/siteMissions'
@@ -19,7 +20,7 @@ export function SurfaceSites({ body, name, onSelect }: { body: string; name: str
           <span className={`planet-spacecraft-icon${site.crewed ? ' crewed' : ''}`}><SurfaceIcon kind={site.kind} size={16}/></span>
           <span>
             <strong>{site.name}</strong>
-            <small>{site.crewed ? 'Crewed landing' : surfaceLabel(site.kind)} · {site.landed} · {formatLatLon(site)}</small>
+            <small>{site.crewed ? 'Crewed landing' : surfaceLabel(site.kind)} · {formatDate(site.landed)} · {formatLatLon(site)}</small>
             <em>{site.note}</em>
           </span>
           <ChevronRight size={15} aria-hidden="true"/>
@@ -36,7 +37,7 @@ export function SurfaceSiteDetails({ site }: { site: SurfaceSite }) {
   const rows: [string, string][] = [
     ['Type', site.crewed ? 'Crewed landing' : surfaceLabel(site.kind)],
     ['Body', planetName(site.body)],
-    ['Landed', site.landed],
+    ['Landed', formatDate(site.landed)],
     ['Location', formatLatLon(site)],
   ]
   return <>
@@ -47,8 +48,8 @@ export function SurfaceSiteDetails({ site }: { site: SurfaceSite }) {
         <div className="metadata-wide"><small>Operator</small><b>{mission.operator}</b></div>
         {mission.craft && <div className="metadata-wide"><small>Spacecraft</small><b>{mission.craft}</b></div>}
         {mission.crew && <div className="metadata-wide"><small>Crew on the surface</small><b>{mission.crew}</b></div>}
-        <div><small>Launch</small><b>{mission.launched}</b></div>
-        <div><small>Landing</small><b>{site.landed}</b></div>
+        <div><small>Launch</small><b>{formatDate(mission.launched)}</b></div>
+        <div><small>Landing</small><b>{formatDate(site.landed)}</b></div>
       </div>
       <p className="lagrange-note">Status: {mission.status}</p>
       <div className="metadata-credit">Kept by hand from agency mission records; ESA DISCOS and JPL Horizons don’t cover this {site.kind}.</div>

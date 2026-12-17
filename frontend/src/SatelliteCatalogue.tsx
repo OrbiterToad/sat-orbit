@@ -1,3 +1,4 @@
+import { formatDate } from './format'
 import { memo, useEffect, useRef, useState } from 'react'
 import { SlidersHorizontal, Search, Star, X } from 'lucide-react'
 import {
@@ -74,7 +75,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     ...SURFACE_SITES.map((site, index) => ({
       id: -2_000_000 - index, norad_id: -2_000_000 - index, name: site.name, category: 'RV', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
       far: { target: { kind: 'site', site: siteId(site) } as FarTarget, place: { region: 'surface', sub: site.body } as Place, surface: site.kind, site: true,
-        label: `${surfaceLabel(site.kind)} on ${planetName(site.body)}`, detail: `landed ${site.landed}` },
+        label: `${surfaceLabel(site.kind)} on ${planetName(site.body)}`, detail: `landed ${formatDate(site.landed)}` },
     })),
   ].map((row) => selectedFarDetail && farTarget && 'id' in farTarget && farTarget.kind === row.far.target.kind && farTarget.id === row.id
     ? { ...row, far: { ...row.far, detail: selectedFarDetail } } : row)
@@ -124,8 +125,8 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const message = loading ? 'Loading satellites…' : error ||
     (satellites.length === 0 ? 'No satellites are available from this source.' :
       view === 'Favorites' && favorites.size === 0 ? 'Star a satellite or spacecraft to add it to your favorites.' :
-        scopedSatellites.length === 0 ? `No ${view === 'Favorites' ? 'favorites' : view === 'Recent' ? 'satellites launched in the last 30 days' : 'featured satellites'} are available from this source.` :
-          visibleSatellites.length === 0 ? 'No satellites match these filters.' : '')
+        scopedSatellites.length === 0 ? `No ${view === 'Favorites' ? 'favorites' : view === 'Recent' ? 'satellites launched in the last 30 days' : 'featured entries'} are available from this source.` :
+          visibleSatellites.length === 0 ? 'Nothing matches these filters.' : '')
 
   function favoriteButton(id: number, name: string) {
     const favorite = favorites.has(id)
@@ -151,7 +152,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   }
 
   return <>
-    <h2 className="panel-heading">Satellites <span className="count">{(payloads.length + farRows.length).toString().padStart(2, '0')}</span></h2>
+    <h2 className="panel-heading">Catalogue <span className="count">{(payloads.length + farRows.length).toString().padStart(2, '0')}</span></h2>
     <div className="catalogue-search-row">
     <form className="search" role="search" onSubmit={(event) => {
       event.preventDefault()
@@ -162,8 +163,8 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       }
     }}>
       <Search size={16} aria-hidden="true"/>
-      <input ref={searchInput} type="search" aria-label="Search by satellite name or NORAD ID" value={query}
-        onChange={(event) => setQuery(event.target.value)} placeholder="Search name or NORAD ID…"/>
+      <input ref={searchInput} type="search" aria-label="Search the catalogue by name or ID" value={query}
+        onChange={(event) => setQuery(event.target.value)} placeholder="Search name or ID…"/>
       {query && <button type="button" className="search-clear" aria-label="Clear search" onClick={() => {
         setQuery('')
         searchInput.current?.focus()
@@ -200,7 +201,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     <div className="satellite-list">
       <p className={`status-message empty-list ${error || farError ? 'status-message-error' : ''}`} role="status">{farStatus || message}</p>
       {!loading && !error && hasFilters && satellites.length > 0 && visibleSatellites.length === 0 &&
-        <button className="filter clear-filters" onClick={clearFilters}>{query.trim() ? 'Search all satellites' : 'Clear filters'}</button>}
+        <button className="filter clear-filters" onClick={clearFilters}>{query.trim() ? 'Search the whole catalogue' : 'Clear filters'}</button>}
       {!loading && visibleSatellites.map((satellite) => {
         if (isFar(satellite)) {
           const target = satellite.far.target

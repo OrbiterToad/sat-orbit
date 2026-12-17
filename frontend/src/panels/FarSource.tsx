@@ -1,7 +1,7 @@
 import { MapPin, Orbit, Sparkles } from 'lucide-react'
 import type { FarSelection } from '../far/useFarView'
 import type { FarTarget } from '../lagrange'
-import { formatLocalWithUtc } from '../format'
+import { formatLocalWithUtc, formatDate } from '../format'
 import { formatLatLon } from '../far/surfaceSites'
 import { planetName } from '../far/planetBodies'
 
@@ -12,17 +12,25 @@ export function farObjectName(farTarget: FarTarget, far: FarSelection) {
   return farTarget.kind === 'point' ? far.lagrangeViewTitle : far.deepViewTitle
 }
 
-/** What the passes note talks about: the spacecraft's name, or "the … view" for a planet, L1/L2 or preset view. */
-export function farPassesSubject(farTarget: FarTarget, far: FarSelection) {
-  return far.deepSpacecraft || far.farSpacecraft ? farObjectName(farTarget, far) : `the ${farObjectName(farTarget, far)} view`
+const worldName = (key: string) => key === 'moon' ? 'the Moon' : planetName(key)
+
+/**
+ * The Observation tab's note for a far selection, saying why it has no passes in words that fit it:
+ * a lander or rover on another world, an orbiter at another planet, a far spacecraft, or a view.
+ */
+export function farPassesNote(farTarget: FarTarget, far: FarSelection) {
+  const site = far.surfaceSite
+  const deep = far.deepSpacecraft
+  const body = site?.body ?? (deep && deep.classification !== 'deep-space' ? deep.classification.split(':')[1] ?? '' : '')
+  if (site || deep?.surface) return `Passes aren’t predicted for objects on other planets or moons. ${site?.name ?? deep?.name} is on ${worldName(body)}, so it never rises and sets over a ground station the way an Earth satellite does.`
+  if (deep && body) return `Passes aren’t predicted for spacecraft at other planets. ${deep.name} orbits ${worldName(body)}, so it never rises and sets over a ground station the way an Earth satellite does.`
+  if (deep || far.farSpacecraft) return `Passes aren’t predicted for ${farObjectName(farTarget, far)}. Far spacecraft are well beyond Earth orbit, so they don’t rise and set over a ground station the way satellites do.`
+  return `Passes aren’t predicted for the ${farObjectName(farTarget, far)} view. Only satellites orbiting Earth rise and set over a ground station.`
 }
 
 /** Observation tab note: ground-station passes only apply to satellites orbiting Earth. */
-export function FarPassesNotice({ name }: { name: string }) {
-  return <p className="pass-result" role="status">
-    Passes aren’t predicted for {name}. Far spacecraft are well beyond Earth orbit, so they don’t rise and set over a ground station
-    the way satellites do. Pick an Earth-orbiting satellite in the catalogue to see its passes.
-  </p>
+export function FarPassesNotice({ note }: { note: string }) {
+  return <p className="pass-result" role="status">{note} Pick an Earth-orbiting satellite in the catalogue to see its passes.</p>
 }
 
 /** About tab card for a far spacecraft: where its positions come from, in place of the satellite TLE card. */
@@ -32,7 +40,7 @@ export function FarSourceCard({ farTarget, far }: { farTarget: FarTarget; far: F
     <div className="tle-heading"><span><MapPin size={14}/> Landing site</span></div>
     <p>{site.name}</p>
     <p className="tle-epoch">On <b>{planetName(site.body)}</b></p>
-    <p className="tle-epoch">Landed <b>{site.landed}</b></p>
+    <p className="tle-epoch">Landed <b>{formatDate(site.landed)}</b></p>
     <p className="tle-epoch">Location <b>{formatLatLon(site)}</b></p>
     <p>Shown at its published landing coordinates, turning with {planetName(site.body)}. JPL Horizons has no current positions for this craft.</p>
     <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
