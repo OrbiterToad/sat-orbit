@@ -68,7 +68,7 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
         if (deepPlanetsWindow !== windowKey) {
           const data = await getJson<PlanetsResponse>(`${API}/deep-space/planets?at=${at}`)
           if (signal.aborted) return
-          setDeepPlanets(Object.fromEntries(Object.entries(data.planets).map(([key, planet]) => [key, { name: planet.name, series: toHelioSeries(planet) }])))
+          setDeepPlanets(Object.fromEntries(Object.entries(data.planets).map(([key, planet]) => [key, { name: planet.name, series: toHelioSeries({ ...planet, times: planet.times ?? data.times ?? [] }) }])))
           setDeepPlanetsWindow(windowKey)
         }
         if (!Object.keys(planetOrbits).length) {

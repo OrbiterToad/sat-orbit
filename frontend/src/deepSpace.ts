@@ -58,7 +58,11 @@ export const toLocalOrbit = (data: LocalTrajectoryResponse): LocalOrbit => 'body
     start: Date.parse(data.start), end: Date.parse(data.end), site: null,
   }
 
-export type PlanetsResponse = { fetched_at: string; planets: Record<string, SeriesResponse & { name: string }> }
+/** Planets share one sampling grid, given once as `times`; a planet carries its own only if it differs. */
+export type PlanetsResponse = {
+  fetched_at: string; times?: string[]
+  planets: Record<string, Omit<SeriesResponse, 'times'> & { name: string; times?: string[] }>
+}
 export type PlanetOrbitsResponse = { orbits: Record<string, { name: string; positions_km: number[][] }> }
 export type DeepPreset = 'inner' | 'outer' | 'heliosphere'
 
