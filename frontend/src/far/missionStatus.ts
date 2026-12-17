@@ -58,6 +58,11 @@ const STATUS: Record<number, Status> = {
   [-70007]: { state: 'unclear', note: 'Its extended mission measured radiation in deep space; current operations are not confirmed.' }, // BioSentinel
   [-139479]: ended('Retired in March 2025.'), // Gaia
   [-143205]: { state: 'other', note: 'a car launched as a test payload, never an operating spacecraft.' }, // Tesla Roadster
+  // Lunar orbiters
+  [-85]: active, // Lunar Reconnaissance Orbiter
+  [-152]: active, // Chandrayaan-2 orbiter
+  [-155]: active, // Danuri (KPLO)
+  [-192]: active, [-193]: active, // ARTEMIS P1 and P2 (THEMIS-B and -C)
   // Rocket stages
   [-176]: stage, [-490]: stage, [-610]: stage, [-149498]: stage, [-1100533]: stage, [-9901495]: stage,
   // Sun–Earth L1 and L2

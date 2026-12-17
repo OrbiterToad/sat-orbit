@@ -10,7 +10,9 @@ import httpx
 from app.services.cache_store import read_cache, write_cache
 
 WMTS_BASE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0"
-WMS_BASE = "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi"
+# The preview is a 2:1 picture of the whole Earth, so ask in geographic (EPSG:4326) coordinates, which are 2:1 too.
+# The square Web Mercator (EPSG:3857) world squeezed into 640×320 came out stretched to twice its width.
+WMS_BASE = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
 CACHE_SECONDS = 6 * 60 * 60
 CACHE_DIR = Path(os.getenv("DATA_DIR", "/data")) / "gibs"
 LAYERS = {
@@ -104,8 +106,8 @@ async def get_gibs_imagery(norad_id: int, requested_at: datetime | None = None) 
                 "REQUEST": "GetMap",
                 "LAYERS": mapping["layer"],
                 "STYLES": "",
-                "SRS": "EPSG:3857",
-                "BBOX": "-20037508,-20037508,20037508,20037508",
+                "SRS": "EPSG:4326",
+                "BBOX": "-180,-90,180,90",
                 "WIDTH": "640",
                 "HEIGHT": "320",
                 "FORMAT": "image/png",
