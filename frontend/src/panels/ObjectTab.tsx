@@ -2,7 +2,7 @@ import { formatNumber, formatLatitude, formatLongitude } from '../format'
 import { LocateFixed } from 'lucide-react'
 import { API } from '../api'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from '../lagrange'
-import { DeepSpaceDetails, LagrangeDetails, SurfaceSiteDetails } from './lazyPanels'
+import { BodyDetails, DeepSpaceDetails, LagrangeDetails, SurfaceSiteDetails } from './lazyPanels'
 import { DiscosCard, MissionSummary, StatusMessage } from '../SpacecraftInfo'
 import { missionCollections, orbitTagInfo, satelliteDisplayName } from '../satelliteSearch'
 import type { FarSelection } from '../far/useFarView'
@@ -35,7 +35,9 @@ export function ObjectTab(props: {
   if (isDeepTarget(farTarget)) {
     const { deepSpacecraft, deepLiveValues, deepTrajectory, deepMessage, surfaceSite, siteLive } = far
     return <>
-      {surfaceSite ? <SurfaceSiteDetails site={surfaceSite} live={siteLive} time={simulationTime}/> : deepSpacecraft ? <DeepSpaceDetails key={deepSpacecraft.id} spacecraft={deepSpacecraft} live={deepLiveValues} time={simulationTime}
+      {farTarget.kind === 'planet' ? <BodyDetails planet={farTarget.planet} deep={deep} simulationTime={simulationTime}
+        onSelectSpacecraft={(id) => onFarTarget({ kind: 'deep', id })} onFarTarget={onFarTarget}/>
+        : surfaceSite ? <SurfaceSiteDetails site={surfaceSite} live={siteLive} time={simulationTime}/> : deepSpacecraft ? <DeepSpaceDetails key={deepSpacecraft.id} spacecraft={deepSpacecraft} live={deepLiveValues} time={simulationTime}
         windowAt={new Date((deep.deepBlock + 0.5) * 120 * 86_400_000).toISOString()}
         fetchedAt={deepTrajectory?.fetchedAt ?? null} message={deepMessage}/> : <>
         <section className="about-card">

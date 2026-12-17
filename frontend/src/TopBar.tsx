@@ -2,15 +2,19 @@ import { Maximize2, Minimize2, Orbit, Settings2 } from 'lucide-react'
 import { SatelliteSwitcher } from './SatelliteSwitcher'
 import type { Satellite as CatalogueSatellite } from './satelliteSearch'
 import type { SimulationClock } from './timeline/useSimulationClock'
+import type { FarRow } from './catalogue/farRows'
+import type { FarTarget } from './lagrange'
 
 /** The brand, the UTC and local simulation clocks, the quick switcher, globe view and settings. */
-export function TopBar({ clock, satellites, recentIds, selectedId, catalogLoading, onSelect, globeReady, globeOnly, onToggleGlobeOnly, onOpenSettings }: {
+export function TopBar({ clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly, onOpenSettings }: {
   clock: SimulationClock
   satellites: CatalogueSatellite[]
+  farRows: FarRow[]
   recentIds: number[]
   selectedId: number
   catalogLoading: boolean
   onSelect: (id: number) => void
+  onSelectFar: (target: FarTarget) => void
   globeReady: boolean
   globeOnly: boolean
   onToggleGlobeOnly: () => void
@@ -30,8 +34,8 @@ export function TopBar({ clock, satellites, recentIds, selectedId, catalogLoadin
       </div>
     </div>
     <div className="top-actions">
-      <SatelliteSwitcher satellites={satellites} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
-        onSelect={onSelect}/>
+      <SatelliteSwitcher satellites={satellites} farRows={farRows} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
+        onSelect={onSelect} onSelectFar={onSelectFar}/>
       <button type="button" className="icon-button globe-view-button" aria-label="Globe view" disabled={!globeReady}
         aria-pressed={globeOnly} aria-controls="satellite-catalogue satellite-details"
         title={globeOnly ? 'Restore catalogue and details' : 'Hide catalogue and details'}

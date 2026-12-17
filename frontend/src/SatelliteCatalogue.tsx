@@ -16,14 +16,13 @@ import { SURFACE_SITES, siteId } from './far/surfaceSites'
 import { planetName } from './far/planetBodies'
 import { deepRowDetail, earthRowDetail, lagrangeRowDetail, orbitClassName } from './far/farRowDetail'
 import { OrbitFilter } from './catalogue/OrbitFilter'
+import { buildFarRows, isFar, type FarRow } from './catalogue/farRows'
 import { anyPlace, farPlace, matchesPlace, orbitShapeLabels, placeFilterLabel, type Place, type RegionFilter } from './catalogue/orbitFilter'
 const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
 const isPayload = (satellite: Satellite) => !satellite.object_kind || satellite.object_kind === 'payload'
 const catalogueViews = ['All', 'Featured', 'Recent', 'Favorites'] as const
 const viewTitles: Partial<Record<(typeof catalogueViews)[number], string>> = { Recent: 'Launched in the last 30 days' }
-type FarRow = Satellite & { far: { target: FarTarget; label: string; detail: string; place: Place; surface?: SurfaceKind | null; site?: boolean; planet?: boolean } }
-const isFar = (satellite: Satellite): satellite is FarRow => 'far' in satellite
 const placeOf = (satellite: Satellite): Place => isFar(satellite) ? satellite.far.place : { region: 'earth', sub: satellite.category }
 
 type CatalogueProps = {
@@ -58,26 +57,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const [mission, setMission] = useState<MissionCollection | 'ALL'>('ALL')
   // Phones fold the filters away so the list keeps its room; wide screens always show them.
   const [filtersOpen, setFiltersOpen] = useState(false)
-  // Far-away spacecraft share the list; they carry their Horizons ID (negative, so it never clashes with NORAD).
-  const farRows: FarRow[] = [
-    ...(lagrange?.spacecraft ?? []).map((item) => ({
-      id: item.id, norad_id: item.id, name: item.name, aliases: item.aliases, category: item.classification, tle_epoch: '', tle_age_hours: 0, tle_stale: false,
-      far: { target: { kind: 'spacecraft', id: item.id } as FarTarget, place: farPlace(item.classification), label: `Sun–Earth ${item.classification}`,
-        detail: item.distance_from_earth_km != null ? lagrangeRowDetail(item.distance_from_earth_km) : '' },
-    })),
-    ...(deep?.spacecraft ?? []).map((item) => ({
-      id: item.id, norad_id: item.id, name: item.name, aliases: item.aliases, category: item.surface ? 'RV' : 'DS', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
-      far: { target: { kind: 'deep', id: item.id } as FarTarget, place: farPlace(item.classification, item.surface), surface: item.surface, planet: item.classification !== 'deep-space',
-        label: deepGroupLabel(item.classification, item.surface),
-        detail: item.distance_from_earth_km != null ? deepRowDetail(item.distance_from_earth_km) : '' },
-    })),
-    // Landers and rovers at published landing sites (not tracked by Horizons) get ids below -2,000,000.
-    ...SURFACE_SITES.map((site, index) => ({
-      id: -2_000_000 - index, norad_id: -2_000_000 - index, name: site.name, category: 'RV', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
-      far: { target: { kind: 'site', site: siteId(site) } as FarTarget, place: { region: 'surface', sub: site.body } as Place, surface: site.kind, site: true,
-        label: `${surfaceLabel(site.kind)} on ${planetName(site.body)}`, detail: `landed ${formatDate(site.landed)}` },
-    })),
-  ].map((row) => selectedFarDetail && farTarget && 'id' in farTarget && farTarget.kind === row.far.target.kind && farTarget.id === row.id
+  const farRows: FarRow[] = buildFarRows(lagrange, deep).map((row) => selectedFarDetail && farTarget && 'id' in farTarget && farTarget.kind === row.far.target.kind && farTarget.id === row.id
     ? { ...row, far: { ...row.far, detail: selectedFarDetail } } : row)
   const searchInput = useRef<HTMLInputElement>(null)
   const availableMissions = missionIds.filter((id) => satellites.some((satellite) => satellite.mission_collections?.includes(id)))

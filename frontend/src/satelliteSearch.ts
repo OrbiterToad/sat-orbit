@@ -78,10 +78,15 @@ export function rankSatellites(satellites: Satellite[], query: string) {
     const words = ['norad', 'id', id, ...names.flatMap((name) => name.split(' '))]
 
     if (id === idQuery) return [{ satellite, score: 0 }]
-    if (names.includes(phrase)) return [{ satellite, score: 1 }]
+    // An exact name beats an exact alias: "jupiter" is the planet first, then Juno (alias Jupiter).
+    if (names.slice(0, feature ? 2 : 1).includes(phrase)) return [{ satellite, score: 1 }]
+    if (names.includes(phrase)) return [{ satellite, score: 1.5 }]
     if (names.some((name) => name.startsWith(phrase))) return [{ satellite, score: 2 }]
     if (terms.every((term) => words.some((word) => word.startsWith(term)))) return [{ satellite, score: 3 }]
     if (terms.every((term) => words.some((word) => word.includes(term)))) return [{ satellite, score: 4 }]
     return []
-  }).sort((left, right) => left.score - right.score).map(({ satellite }) => satellite)
+  }).sort((left, right) => left.score - right.score)
+    // Matches inside a word ("iss" in "Mission") only count when nothing matches from the start of a word.
+    .filter(({ score }, _index, ranked) => score < 4 || ranked[0].score === 4)
+    .map(({ satellite }) => satellite)
 }

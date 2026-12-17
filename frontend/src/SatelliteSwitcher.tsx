@@ -2,21 +2,28 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Search, X } from 'lucide-react'
 import { rankSatellites, satelliteDisplayName, type Satellite } from './satelliteSearch'
 import { SearchMatch } from './SearchMatch'
+import { buildBodyRows, isFar, type FarRow } from './catalogue/farRows'
+import type { FarTarget } from './lagrange'
+
+const bodyRows = buildBodyRows()
 
 type SwitcherProps = {
   satellites: Satellite[]
+  /** L1/L2 and deep-space craft and landing sites, as in the catalogue. The Sun, planets and moons are added here. */
+  farRows: FarRow[]
   recentIds: number[]
   currentId: number
   loading: boolean
   onSelect: (id: number) => void
+  onSelectFar: (target: FarTarget) => void
 }
 
-export function SatelliteSwitcher({ satellites, recentIds, currentId, loading, onSelect }: SwitcherProps) {
+export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, loading, onSelect, onSelectFar }: SwitcherProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
-  const matches = query.trim() ? rankSatellites(satellites, query).slice(0, 20)
+  const matches = query.trim() ? rankSatellites([...satellites, ...farRows, ...bodyRows], query).slice(0, 20)
     : [...new Set([...recentIds, currentId])].flatMap((id) =>
       satellites.filter((satellite) => satellite.id === id),
     ).slice(0, 8)
@@ -52,8 +59,9 @@ export function SatelliteSwitcher({ satellites, recentIds, currentId, loading, o
     }
   }, [active])
 
-  function choose(id: number) {
-    onSelect(id)
+  function choose(item: Satellite) {
+    if (isFar(item)) onSelectFar(item.far.target)
+    else onSelect(item.id)
     dialog.current?.close()
   }
 
@@ -66,7 +74,7 @@ export function SatelliteSwitcher({ satellites, recentIds, currentId, loading, o
       setActiveIndex((index + direction + matches.length) % matches.length)
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      choose(active.id)
+      choose(active)
     }
   }
 
@@ -77,7 +85,7 @@ export function SatelliteSwitcher({ satellites, recentIds, currentId, loading, o
     </button>
     <dialog ref={dialog} className="settings-modal switcher-dialog" aria-labelledby="switcher-title">
       <header>
-        <h2 id="switcher-title">Quick switch satellite</h2>
+        <h2 id="switcher-title">Quick switch</h2>
         <form method="dialog"><button className="icon-button" aria-label="Close quick switch"><X size={17} aria-hidden="true"/></button></form>
       </header>
       <div className="search switcher-search">
@@ -93,9 +101,9 @@ export function SatelliteSwitcher({ satellites, recentIds, currentId, loading, o
       </p>
       <ul id="switcher-results" className="switcher-results" role="listbox" aria-label="Catalogue matches">
         {matches.map((satellite) => <li key={satellite.id} id={`switcher-option-${satellite.id}`}
-          role="option" aria-selected={satellite.id === active?.id} onClick={() => choose(satellite.id)}>
+          role="option" aria-selected={satellite.id === active?.id} onClick={() => choose(satellite)}>
           <strong><SearchMatch text={satelliteDisplayName(satellite)} query={query}/></strong>
-          <small><SearchMatch text={`NORAD ${satellite.norad_id}`} query={query}/> · {satellite.category}</small>
+          <small>{isFar(satellite) ? satellite.far.label : <><SearchMatch text={`NORAD ${satellite.norad_id}`} query={query}/> · {satellite.category}</>}</small>
         </li>)}
       </ul>
     </dialog>

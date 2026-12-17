@@ -117,7 +117,7 @@ export const PLANET_BODIES: Record<string, PlanetBody> = {
 export const planetName = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`
 
 /** What kind of body a Planets-tab entry is, for headers. */
-export const bodyKind = (key: string) => key === 'sun' ? 'Star' : PLANET_BODIES[key]?.parent ? `Moon of ${planetName(PLANET_BODIES[key].parent!)}` : 'Planet'
+export const bodyKind = (key: string) => key === 'sun' ? 'Star' : key === 'moon' ? 'Moon of Earth' : PLANET_BODIES[key]?.parent ? `Moon of ${planetName(PLANET_BODIES[key].parent!)}` : 'Planet'
 
 /** The Sun, the planets, the Moon and Pluto: the bodies listed on their own, not under a planet. */
 export const MAIN_BODIES = Object.keys(PLANET_BODIES).filter((key) => !PLANET_BODIES[key].parent)
