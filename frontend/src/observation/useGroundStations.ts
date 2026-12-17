@@ -39,6 +39,8 @@ export function useGroundStations({ initialStationId }: {
   const [stationName, setStationName] = useState('')
   const [stationLatitude, setStationLatitude] = useState('')
   const [stationLongitude, setStationLongitude] = useState('')
+  // Passes count from this height above the horizon: 10° clears most trees and buildings.
+  const [stationMinElevation, setStationMinElevation] = useState(10)
   const [pickingStationLocation, setPickingStationLocation] = useState(false)
   // Stations are read synchronously from this browser, so there is nothing to wait for.
   const stationsLoading = false
@@ -77,8 +79,8 @@ export function useGroundStations({ initialStationId }: {
   }
 
   /** Saves a new observer location in this browser and makes it the active one. */
-  const addStation = ({ name, latitude, longitude }: { name: string; latitude: number; longitude: number }) => {
-    const station: GroundStation = { id: Math.max(0, ...groundStations.map((item) => item.id)) + 1, name: name.slice(0, 80), latitude, longitude, altitude_m: 0, min_elevation_deg: 10 }
+  const addStation = ({ name, latitude, longitude, minElevation = 10 }: { name: string; latitude: number; longitude: number; minElevation?: number }) => {
+    const station: GroundStation = { id: Math.max(0, ...groundStations.map((item) => item.id)) + 1, name: name.slice(0, 80), latitude, longitude, altitude_m: 0, min_elevation_deg: minElevation }
     updateStations([...groundStations, station].sort((a, b) => a.name.localeCompare(b.name)))
     setGroundStationId(station.id)
     countUse('ground_station')
@@ -93,8 +95,8 @@ export function useGroundStations({ initialStationId }: {
       setStationActionError('Enter a name, a latitude from -90 to 90 and a longitude from -180 to 180.')
       return
     }
-    addStation({ name, latitude, longitude })
-    setStationName(''); setStationLatitude(''); setStationLongitude(''); setShowStationForm(false)
+    addStation({ name, latitude, longitude, minElevation: stationMinElevation })
+    setStationName(''); setStationLatitude(''); setStationLongitude(''); setStationMinElevation(10); setShowStationForm(false)
   }
 
   const deleteGroundStation = (stationId: number) => {
@@ -108,7 +110,7 @@ export function useGroundStations({ initialStationId }: {
 
   return {
     groundStations, activeGroundStation, activeStation, groundStationId, setGroundStationId, stationsLoading, stationsError, stationActionError,
-    showStationForm, setShowStationForm, stationName, setStationName, stationLatitude, setStationLatitude, stationLongitude, setStationLongitude,
+    showStationForm, setShowStationForm, stationName, setStationName, stationLatitude, setStationLatitude, stationLongitude, setStationLongitude, stationMinElevation, setStationMinElevation,
     pickingStationLocation, mapPickingRef, setPicking, pickStation, mapPickButton, stationNameInput,
     addStation, saveGroundStation, deleteGroundStation,
   }

@@ -185,11 +185,14 @@ export function useFarView(options: FarViewOptions) {
           : farTarget.kind === 'planet' ? planetViewRange(farTarget.planet)
           : farTarget.kind === 'site' ? planetViewRange(siteById(farTarget.site)?.body ?? '') * 0.9
           : farTarget.kind === 'deep' && deepScene.localViewRange(farTarget.id, now) ? deepScene.localViewRange(farTarget.id, now)!
-          : Math.min(2e14, Math.max(2e10, 0.35 * Math.hypot(...position) * 1000))
+          : Math.min(2e14, Math.max(2e10, 0.6 * Math.hypot(...position) * 1000))
         frameKindRef.current = 'inertial'
         // Rovers and landers are seen from straight above their site, so the planet never hides them.
-        const view = farTarget.kind === 'deep' ? deepScene.surfaceView(farTarget.id, now) ?? undefined
+        let view = farTarget.kind === 'deep' ? deepScene.surfaceView(farTarget.id, now) ?? undefined
           : farTarget.kind === 'site' ? deepScene.siteView(farTarget.site, now) ?? undefined : undefined
+        // A craft far out in the solar system: turn the view so the Sun and inner planets sit straight above it
+        // on screen, clear of the map controls down the right-hand edge.
+        if (!view && farTarget.kind === 'deep' && !deepScene.localViewRange(farTarget.id, now)) view = sunAheadView(position)
         farCamera.flyTo(position, range, { rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration, false, view)
       } else if (previousFarTarget.current && farCamera.engaged) {
         if (frameKindRef.current === 'rotating') {
@@ -261,3 +264,17 @@ export function describeFarSelection(farTarget: FarTarget | null, lagrange: Lagr
 }
 
 export type FarSelection = ReturnType<typeof describeFarSelection>
+
+/**
+ * Camera offset (heliocentric ecliptic) for a craft far from the Sun: behind it and above the line to the Sun,
+ * 27° off that line, so the Sun and inner planets sit straight above the craft on screen wherever it is.
+ */
+function sunAheadView(position: number[]) {
+  const distance = Math.hypot(...position) || 1
+  const sun = position.map((value) => -value / distance)
+  // Ecliptic north, made square to the line to the Sun, is "up" on screen.
+  const lift = [-sun[2] * sun[0], -sun[2] * sun[1], 1 - sun[2] * sun[2]]
+  const liftLength = Math.hypot(...lift) || 1
+  const angle = 27 * Math.PI / 180
+  return sun.map((value, axis) => -Math.cos(angle) * value + Math.sin(angle) * lift[axis] / liftLength)
+}

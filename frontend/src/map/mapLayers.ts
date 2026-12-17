@@ -49,13 +49,22 @@ export function useFollowCamera(globe: Globe, options: {
 }) {
   const { viewerRef, farCameraRef, globeAttempt } = globe
   const { follow, position, selectedId, speed, reducedMotion, farTarget } = options
+  const framed = useRef<number | null>(null)
+  // Turning Follow back on, or a far view in between, frames the satellite afresh.
+  useEffect(() => { if (!follow || farTarget) framed.current = null }, [follow, farTarget])
   useEffect(() => {
     const viewer = viewerRef.current
     if (!viewer || reducedMotion || !follow || !position || position.satellite_id !== selectedId) return
     if (farTarget || farCameraRef.current?.engaged) return
     const { camera } = viewer
-    const destination = Cartesian3.fromArray(position.ecef_km.map((km) => km * 2400))
-    camera.flyTo({ destination, duration: speed === 1 ? 1.3 : 0.8 })
+    const satellite = Cartesian3.fromArray(position.ecef_km.map((km) => km * 1000))
+    // The first flight to a satellite frames it at 2.4× its distance from Earth's centre. After that,
+    // keep the distance the visitor zoomed to, so zooming works while following.
+    const first = framed.current !== selectedId
+    const distance = first ? Cartesian3.magnitude(satellite) * 2.4
+      : Math.max(Cartesian3.magnitude(camera.positionWC), Cartesian3.magnitude(satellite) * 1.05)
+    const destination = Cartesian3.multiplyByScalar(Cartesian3.normalize(satellite, satellite), distance, satellite)
+    camera.flyTo({ destination, duration: speed === 1 ? 1.3 : 0.8, complete: () => { framed.current = selectedId } })
     return () => { if (!viewer.isDestroyed()) camera.cancelFlight() }
   }, [follow, position, selectedId, speed, reducedMotion, globeAttempt, farTarget, viewerRef, farCameraRef])
 }
