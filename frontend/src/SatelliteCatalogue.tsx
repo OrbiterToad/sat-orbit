@@ -60,6 +60,21 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const farRows: FarRow[] = buildFarRows(lagrange, deep).map((row) => selectedFarDetail && farTarget && 'id' in farTarget && farTarget.kind === row.far.target.kind && farTarget.id === row.id
     ? { ...row, far: { ...row.far, detail: selectedFarDetail } } : row)
   const searchInput = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  // Something picked elsewhere (the map, a link, the quick switch) is scrolled into view in the list, if it is there.
+  const selectedKey = farTarget ? JSON.stringify(farTarget) : String(selectedId)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const list = listRef.current
+      const row = list?.querySelector<HTMLElement>('.satellite-row.selected')
+      if (!list || !row || list.clientHeight === 0) return
+      const rowBox = row.getBoundingClientRect()
+      const listBox = list.getBoundingClientRect()
+      if (rowBox.top >= listBox.top && rowBox.bottom <= listBox.bottom) return
+      list.scrollTop += rowBox.top - listBox.top - (listBox.height - rowBox.height) / 2
+    })
+    return () => cancelAnimationFrame(id)
+  }, [selectedKey, loading])
   const availableMissions = missionIds.filter((id) => satellites.some((satellite) => satellite.mission_collections?.includes(id)))
   const activeMission = mission !== 'ALL' && availableMissions.includes(mission) ? mission : 'ALL'
   const favorites = new Set(favoriteIds)
@@ -176,10 +191,10 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       {activePlace.region !== 'ALL' && filterChip(placeFilterLabel(activePlace), () => setPlace(anyPlace))}
       {activeTag !== 'ALL' && filterChip(orbitShapeLabels[activeTag], () => setOrbitTag('ALL'))}
     </div>}
-    {/* Shown / in this view: "Featured 11 / 11", "Catalogue 9 / 1267". */}
-    <div className="section-label">{view === 'All' ? 'Catalogue' : view} <span>{visibleSatellites.length} / {scopedSatellites.length}</span></div>
+    {/* Shown / in this view: "Featured 11 / 11", "Showing 9 / 1267". */}
+    <div className="section-label">{view === 'All' ? 'Showing' : view} <span>{visibleSatellites.length} / {scopedSatellites.length}</span></div>
     {notice && <p className="status-message catalogue-notice" role="status">{notice}</p>}
-    <div className="satellite-list">
+    <div className="satellite-list" ref={listRef}>
       <p className={`status-message empty-list ${error || farError ? 'status-message-error' : ''}`} role="status">{farStatus || message}</p>
       {!loading && !error && hasFilters && satellites.length > 0 && visibleSatellites.length === 0 &&
         <button className="filter clear-filters" onClick={clearFilters}>{query.trim() ? 'Search the whole catalogue' : 'Clear filters'}</button>}

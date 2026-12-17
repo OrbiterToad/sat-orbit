@@ -4,7 +4,7 @@ import { CatalogueGlyph, type CatalogueIconKind } from '../catalogue/CatalogueIc
 import { ChevronDown, Crosshair, Info, Layers, LocateFixed, MapPin, ZoomIn, ZoomOut } from 'lucide-react'
 import { orbitColors } from '../orbitPath'
 import { isLagrangeTarget, type FarTarget } from '../lagrange'
-import { PlanetPicker } from './PlanetPicker'
+import { FlyTo } from './FlyToDialog'
 import type { DeepPreset } from '../deepSpace'
 import type { Position } from '../api'
 import { StatusMessage } from '../SpacecraftInfo'
@@ -129,7 +129,7 @@ export function MapOverlay(props: MapOverlayProps) {
           onClick={() => onFarTarget({ kind: 'preset', preset })}>{preset === 'inner' ? 'Inner planets' : preset === 'outer' ? 'Outer planets' : 'Heliosphere'}</button>)}
         {farView && <button type="button" onClick={onGoHome}>Earth</button>}
       </div>
-      {inertialView && <PlanetPicker farTarget={farTarget} onFarTarget={onFarTarget}/>}
+      <FlyTo farTarget={farTarget} onFarTarget={onFarTarget} onGoHome={onGoHome} farView={farView}/>
       </div>
       <div className="map-controls map-zoom-controls">
         <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => zoom(viewer(), 'in')}><ZoomIn size={17}/></button>

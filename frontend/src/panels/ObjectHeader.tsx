@@ -1,17 +1,23 @@
 import { formatNumber } from '../format'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from '../lagrange'
-import { DeepSpaceHeader, LagrangeHeader, SurfaceSiteHeader } from './FarHeaders'
+import { BodyHeader, DeepSpaceHeader, LagrangeHeader, SurfaceSiteHeader } from './FarHeaders'
 import { Measurements, ObjectTitle } from './HeaderParts'
 import { orbitClassName } from '../far/farRowDetail'
 import { SatelliteShare } from '../SatelliteShare'
 import { satelliteDisplayName } from '../satelliteSearch'
 import type { FarSelection } from '../far/useFarView'
-import { bodyKind } from '../far/planetBodies'
+import { PLANET_BODIES, bodyKind, planetName } from '../far/planetBodies'
+import { deepLive, type DeepLive } from '../far/farLive'
+import { interpolateHelio } from '../deepSpace'
+import { LIGHT_KM_S } from '../SignalDelay'
+import type { DeepSpaceData } from '../far/useDeepSpaceData'
 import type { SelectedSatellite } from './DetailsPanel'
 
 /** The pinned name, key measurements and share button for the selected satellite, far spacecraft or far view. */
-export function ObjectHeader({ selection, farTarget, far, currentTime }: {
+export function ObjectHeader({ selection, farTarget, far, currentTime, deep, simulationTime }: {
   selection: SelectedSatellite
+  deep: DeepSpaceData
+  simulationTime: Date
   farTarget: FarTarget | null
   far: FarSelection
   currentTime: () => Date
@@ -27,10 +33,13 @@ export function ObjectHeader({ selection, farTarget, far, currentTime }: {
     {isDeepTarget(farTarget) && (deepSpacecraft
       ? <DeepSpaceHeader spacecraft={deepSpacecraft} live={deepLiveValues} share={farShare(deepSpacecraft.name)}/>
       : surfaceSite ? <SurfaceSiteHeader site={surfaceSite} live={siteLive} share={farShare(surfaceSite.name)}/>
+      : farTarget.kind === 'planet' ? <BodyHeader planet={farTarget.planet} title={deepViewTitle} kind={bodyKind(farTarget.planet)}
+        live={bodyLive(farTarget.planet, deep, simulationTime.getTime())} parentDistance={parentDistance(farTarget.planet, deep, simulationTime.getTime())}
+        share={farShare(deepViewTitle)}/>
       : <div className="object-title"><div>
         <h1>{deepViewTitle}</h1>
-        <div className="object-sub">{farTarget.kind === 'planet' ? bodyKind(farTarget.planet) : 'Sun-centred view'}</div>
-      </div>{(farTarget.kind === 'preset' || farTarget.kind === 'planet') && farShare(deepViewTitle)}</div>)}
+        <div className="object-sub">Sun-centred view</div>
+      </div>{farTarget.kind === 'preset' && farShare(deepViewTitle)}</div>)}
     {isLagrangeTarget(farTarget) && (farSpacecraft
       ? <LagrangeHeader spacecraft={farSpacecraft} live={farLive} share={farShare(farSpacecraft.name)}/>
       : <div className="object-title"><div>
@@ -55,4 +64,22 @@ export function ObjectHeader({ selection, farTarget, far, currentTime }: {
       ]}/>
     </>}
   </>
+}
+
+/** Where a body is now; the Sun's distance is Earth's distance from it. */
+function bodyLive(planet: string, deep: DeepSpaceData, time: number): DeepLive {
+  const earthSeries = deep.deepPlanets.earth?.series
+  if (planet !== 'sun') return deepLive(deep.deepPlanets[planet]?.series, earthSeries, time)
+  const earth = earthSeries && interpolateHelio(earthSeries, time)
+  if (!earth) return null
+  const km = Math.hypot(earth[0], earth[1], earth[2])
+  return { fromSun: 0, fromEarth: km, lightSeconds: km / LIGHT_KM_S, heliocentricSpeed: null, relativeSpeed: null }
+}
+
+/** A moon of Jupiter or Saturn: its distance from its planet, from the fine planet-centred samples. */
+function parentDistance(planet: string, deep: DeepSpaceData, time: number) {
+  const parent = PLANET_BODIES[planet]?.parent
+  const local = parent && deep.moonsLocal?.[planet]?.series
+  const at = local && interpolateHelio(local, time)
+  return parent && at ? { name: planetName(parent), km: Math.hypot(at[0], at[1], at[2]) } : null
 }

@@ -35,7 +35,7 @@ const farEvents: Record<FarTarget['kind'], UsageEvent> = {
   spacecraft: 'lagrange', point: 'lagrange', deep: 'deep_space', preset: 'solar_system', planet: 'planet', site: 'landing_site',
 }
 const tabEvents: Partial<Record<DetailTab, UsageEvent>> = {
-  images: 'images_tab', planets: 'planets_tab', observation: 'observation_tab', about: 'about_tab',
+  images: 'images_tab', observation: 'observation_tab', about: 'about_tab',
 }
 
 /**

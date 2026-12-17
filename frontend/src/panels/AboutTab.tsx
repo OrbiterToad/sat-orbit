@@ -1,6 +1,5 @@
 import { Layers3, Sparkles } from 'lucide-react'
 import type { CatalogueFreshness } from '../api'
-import type { DataSource } from '../preferences'
 import { StatusMessage } from '../SpacecraftInfo'
 import { LocalTime } from '../LocalTime'
 import type { Catalogue } from '../data/useCatalogue'
@@ -22,14 +21,13 @@ const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
   synced: 'CelesTrak catalogue refreshed',
 }
 
-/** The About tab: orbital element freshness, the data source choice, and how the app works. */
-export function AboutTab({ selection, farTarget, far, catalogue, onDataSource, onShowWalkthrough }: {
+/** The About tab: orbital element freshness and how the app works. The data source choice lives in Settings. */
+export function AboutTab({ selection, farTarget, far, catalogue, onShowWalkthrough }: {
   selection: SelectedSatellite
   /** A far spacecraft or view; its Horizons source replaces the satellite's orbital elements. */
   farTarget: FarTarget | null
   far: FarSelection
   catalogue: Catalogue
-  onDataSource: (source: DataSource) => void
   onShowWalkthrough: () => void
 }) {
   const { dataSource, selectedSatellite, selectedPosition } = selection
@@ -64,14 +62,6 @@ export function AboutTab({ selection, farTarget, far, catalogue, onDataSource, o
       {orbitalElements && <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
         {orbitalElements.is_demo ? 'SatNOGS sample' : 'CelesTrak'} <i/> SGP4
       </div>}
-      <label className="source-select-wrap">
-        <span>Orbital data source</span>
-        <select value={dataSource} onChange={(event) => onDataSource(event.target.value as DataSource)}>
-          <option value="auto">Auto</option>
-          <option value="sample">Sample</option>
-          <option value="celestrak">CelesTrak</option>
-        </select>
-      </label>
     </section>}
     {farTarget ? <FarAboutCards far={far}/> : <>
     <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>

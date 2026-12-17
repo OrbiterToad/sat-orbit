@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ChevronRight, ExternalLink, Sun } from 'lucide-react'
-import { formatAu, interpolateHelio } from '../deepSpace'
+import { ChevronRight, ExternalLink } from 'lucide-react'
 import { formatNumber } from '../format'
-import { formatDistance, type FarTarget } from '../lagrange'
-import { formatSignalDelay, signalSeconds } from '../SignalDelay'
+import type { FarTarget } from '../lagrange'
 import { useWikipediaSummary } from '../far/wikipedia'
 import type { DeepSpaceData } from '../far/useDeepSpaceData'
 
@@ -60,7 +58,7 @@ const SUN_FACTS = {
   ageYears: '4.6 billion years',
 }
 
-/** The Sun in the Planets tab: a live NASA SDO image, facts, its distance now and the spacecraft studying it. */
+/** The Sun in the Selected object tab: a live NASA SDO image, facts, its distance now and the spacecraft studying it. */
 export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarget }: {
   deep: DeepSpaceData
   simulationTime: Date
@@ -74,10 +72,6 @@ export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarg
   const src = sdoImage(view, 1024, bucket)
   const { result } = useWikipediaSummary('Sun', 420)
 
-  const earthSeries = deep.deepPlanets.earth?.series
-  const earth = earthSeries ? interpolateHelio(earthSeries, simulationTime.getTime()) : null
-  const loaded = Object.keys(deep.deepPlanets).length > 0
-  const distance = earth ? Math.hypot(earth[0], earth[1], earth[2]) : null
   // The image is always "now"; say so when the clock is set far from now.
   const simulated = Math.abs(simulationTime.getTime() - Date.now()) > 3_600_000
   const probes = (deep.deepList?.spacecraft ?? []).filter((item) => SOLAR_DEEP.includes(item.id))
@@ -96,7 +90,6 @@ export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarg
           onClick={() => setView(item.key)}>{item.label}</button>)}
       </div>
       <p className="sun-caption">{current.caption} {simulated ? 'Shown as it is now, not at the simulated time.' : ''}</p>
-      <h3><Sun size={14}/> Sun</h3>
       <p>The star at the centre of the Solar System. It holds 99.8% of the Solar System’s mass, and its light takes about eight minutes to reach Earth.</p>
       {result && <p className="planet-wiki">{result.summary}</p>}
       <div className="metadata-credit">
@@ -104,16 +97,6 @@ export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarg
         {result && <> · Text from <a href={result.url} target="_blank" rel="noreferrer">Wikipedia</a> (
           <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>)</>}
       </div>
-    </section>
-    <section aria-labelledby="sun-live-heading">
-      <h3 id="sun-live-heading" className="section-label details-label">Now, from JPL Horizons</h3>
-      {deep.deepDataError ? <p className="error-message">{deep.deepDataError}</p>
-        : !loaded ? <p className="data-empty">Loading Earth’s position…</p>
-        : distance == null ? <p className="data-empty">This time is outside the loaded Horizons window.</p>
-        : <dl className="metric-grid">
-          <div className="metric"><dt>From Earth</dt><dd>{formatAu(distance)}</dd><dd>{formatDistance(distance)} between the centres.</dd></div>
-          <div className="metric"><dt>Light time</dt><dd>{formatSignalDelay(signalSeconds(distance))}</dd><dd>How old the sunlight reaching Earth is.</dd></div>
-        </dl>}
     </section>
     <section aria-labelledby="sun-facts-heading">
       <h3 id="sun-facts-heading" className="section-label details-label">Facts</h3>

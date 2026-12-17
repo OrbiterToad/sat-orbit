@@ -51,3 +51,23 @@ export function SurfaceSiteHeader({ site, live, share }: { site: SurfaceSite; li
     ]}/>
   </>
 }
+
+/** The Sun, a planet or a moon: its kind, then distance from Earth, signal (or light) delay and distance from the Sun or its planet. */
+export function BodyHeader({ planet, title, kind, live, parentDistance, share }: {
+  planet: string; title: string; kind: string; live: DeepLive
+  /** A moon of Jupiter or Saturn: km from its planet's centre. */
+  parentDistance: { name: string; km: number } | null
+  share?: ReactNode
+}) {
+  const sun = planet === 'sun'
+  return <>
+    <ObjectTitle name={title} where={kind} share={share}/>
+    <Measurements items={[
+      { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null, title: live ? farDistanceTitle(live.fromEarth) : undefined },
+      { label: sun ? 'Light time' : 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
+      parentDistance ? { label: `From ${parentDistance.name}`, value: formatDistance(parentDistance.km) }
+        : sun ? { label: 'Diameter', value: '1.39 million km' }
+        : { label: 'From Sun', value: live ? farDistance(live.fromSun) : null, title: live ? farDistanceTitle(live.fromSun) : undefined },
+    ]}/>
+  </>
+}

@@ -26,7 +26,8 @@ import { useStationMarkers } from './map/stationMarkers'
 import { MAX_DOT_SPEED, useCatalogueDots } from './map/catalogueDots'
 import { handleMapKeys } from './map/mapKeys'
 import { MapOverlay } from './map/MapOverlay'
-import { StarInfoCard } from './map/StarInfoCard'
+import { StarDetails, StarHeader } from './panels/StarDetails'
+import { REFERENCE_STARS } from './map/starCatalogue'
 import { useCatalogue } from './data/useCatalogue'
 import { useDiscosMetadata } from './data/useDiscosMetadata'
 import { useSatelliteImages } from './data/useSatelliteImages'
@@ -39,8 +40,8 @@ import { describeFarSelection, pickFarTarget, useFarView } from './far/useFarVie
 import { useFarDots } from './far/useFarDots'
 import { selectedFarDetail } from './far/farRowDetail'
 import { siteById } from './far/surfaceSites'
+import { planetName } from './far/planetBodies'
 import { DetailsPanel, type DetailTab, type SelectedSatellite } from './panels/DetailsPanel'
-import { PlanetsTab } from './panels/lazyPanels'
 import { ObjectHeader } from './panels/ObjectHeader'
 import { ObjectTab } from './panels/ObjectTab'
 import { ImagesTab } from './panels/ImagesTab'
@@ -93,7 +94,9 @@ export default function App() {
   const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId })
   const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime })
   const discos = useDiscosMetadata(selectedId, serverEpoch, serverWaiting)
-  const imageSiteName = farTarget?.kind === 'site' ? siteById(farTarget.site)?.name ?? null : null
+  // Landing sites, planets and moons search photos by name; spacecraft by their own id.
+  const imageSiteName = farTarget?.kind === 'site' ? siteById(farTarget.site)?.name ?? null
+    : farTarget?.kind === 'planet' ? planetName(farTarget.planet) : null
   const images = useSatelliteImages({ selectedId, dataSource, farImageId, siteName: imageSiteName, imageryDate: clock.imageryDate })
   const globe = useGlobe({
     settings, use2D, reducedMotion,
@@ -173,6 +176,21 @@ export default function App() {
   useEffect(() => {
     if (mobilePanel) document.getElementById(`satellite-${mobilePanel}`)?.focus({ preventScroll: true })
   }, [mobilePanel])
+
+  // A clicked star shows in Selected object until something else is picked or it is closed.
+  const { selectedStar, setSelectedStar } = globe
+  const closeStar = useCallback(() => setSelectedStar(null), [setSelectedStar])
+  useEffect(() => { setSelectedStar(null) }, [selectedId, farTarget, setSelectedStar])
+  // Picking anything, on the map, in the catalogue, the quick switch or a list in a panel, opens its Selected object tab.
+  const pickKey = `${selectedId}|${JSON.stringify(farTarget)}|${selectedStar}`
+  const lastPick = useRef(pickKey)
+  useEffect(() => {
+    if (pickKey === lastPick.current) return
+    lastPick.current = pickKey
+    setRightTab('object')
+    // On phones a star has no marker of its own to tap, so its details open in the sheet straight away.
+    if (selectedStar !== null) setMobilePanel('details')
+  }, [pickKey, selectedStar, setMobilePanel])
 
   const { timeLinkParam } = clock
   useUsageCounts({ selectedId, farTarget, tab: rightTab, timeLinkParam, speed: clock.speed, use2D,
@@ -300,8 +318,6 @@ export default function App() {
           onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
         {!showStartup && selectionLoading && <SelectionLoading key={selectionLoading.key} name={selectionLoading.name}
           steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
-        {globe.selectedStar !== null && <StarInfoCard key={globe.selectedStar} index={globe.selectedStar} station={stations.activeStation}
-          time={simulationTime} onClose={() => globe.setSelectedStar(null)}/>}
         {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerKind={selectedIconKind(far, selectedSatellite)}
           markerLabel={far.deepSpacecraft?.name ?? far.surfaceSite?.name ?? far.farSpacecraft?.name ?? selectedName}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}
@@ -315,27 +331,31 @@ export default function App() {
           orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}
       </div>
       <DetailsPanel rightTab={rightTab} onTabChange={setRightTab} mobileOpen={mobilePanel === 'details'}
-        header={<ObjectHeader selection={selection} farTarget={farTarget} far={far} currentTime={currentAnimationTime}/>}
-        object={<ObjectTab selection={selection} farTarget={farTarget} onFarTarget={setFarTarget} far={far} lagrange={lagrange} deep={deep}
+        header={selectedStar !== null && rightTab === 'object' ? <StarHeader index={selectedStar}/>
+          : <ObjectHeader selection={selection} farTarget={farTarget} far={far} currentTime={currentAnimationTime} deep={deep} simulationTime={simulationTime}/>}
+        object={selectedStar !== null ? <>
+          <StarDetails key={selectedStar} index={selectedStar} station={stations.activeStation} time={simulationTime} onClose={closeStar}/>
+          <button type="button" className="filter back-to-earth" onClick={closeStar}>Back to {sheetSummary(selection, farTarget, far).title}</button>
+        </> : <ObjectTab selection={selection} farTarget={farTarget} onFarTarget={setFarTarget} far={far} lagrange={lagrange} deep={deep}
           simulationTime={simulationTime} positionError={positionError} discos={discos} serverEpoch={serverEpoch}/>}
-        images={<ImagesTab images={images} helpText={imageSiteName ? `Browse photos of ${imageSiteName} and its mission.` : farTarget && farImageId == null
-          ? `Pick a spacecraft to see its images. These are for ${selectedSatellite ? satelliteDisplayName(selectedSatellite) : 'the selected satellite'}.`
-          : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}/>}
-        planets={<PlanetsTab farTarget={farTarget} onFarTarget={(target) => { setFarTarget(target); setMobilePanel(null) }} deep={deep} simulationTime={simulationTime}
-          onSelectSpacecraft={(id) => { setFarTarget({ kind: 'deep', id }); setRightTab('object'); setMobilePanel(null) }}/>}
+        images={<ImagesTab images={images} available={!farTarget || farImageId != null || imageSiteName != null}
+          photosTitle={farTarget?.kind === 'planet' ? 'Photos' : 'Spacecraft photos'} missionImagery={farTarget?.kind !== 'planet'}
+          helpText={farTarget?.kind === 'planet' ? `Browse photos of ${imageSiteName} from NASA missions and telescopes.`
+            : imageSiteName ? `Browse photos of ${imageSiteName} and its mission.`
+            : farTarget && farImageId == null ? 'Pick a spacecraft, planet or moon to see its images.'
+            : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}/>}
         observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedName}
           farName={farTarget ? farPassesNote(farTarget, far) : null} globeReady={globeReady}
           onStartPicking={() => globeEl.current?.focus()} simulationTime={simulationTime}/>}
-        about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}
-          onDataSource={(source) => {
-            preferredSource.current = source
-            setDataSource(preferredSource.current)
-            setCatalogNotice('')
-          }}/>}/>
-      <MobileSheetBar sheet={sheet} summary={sheetSummary(selection, farTarget, far)}/>
+        about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}/>}/>
+      <MobileSheetBar sheet={sheet} summary={selectedStar !== null ? { title: REFERENCE_STARS[selectedStar]?.name ?? 'Star', detail: 'Star' } : sheetSummary(selection, farTarget, far)}/>
     </section>
     <Timeline clock={clock} solarSystem={farTarget?.kind === 'preset' || (autoInertial && !farTarget)}/>
-    <SettingsDialog ref={settingsDialog} settings={settings} status={globe}/>
+    <SettingsDialog ref={settingsDialog} settings={settings} status={globe} dataSource={dataSource} onDataSource={(source) => {
+      preferredSource.current = source
+      setDataSource(preferredSource.current)
+      setCatalogNotice('')
+    }}/>
     <PassAlertToasts/>
     <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}
       showing={farTarget ? far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? 'the selected view' : selectedName}/>
