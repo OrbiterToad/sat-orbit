@@ -76,7 +76,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       list.scrollTop += rowBox.top - listBox.top - (listBox.height - rowBox.height) / 2
     })
     return () => cancelAnimationFrame(id)
-  }, [selectedKey, loading])
+  }, [selectedKey, loading, deep, lagrange])
   const availableMissions = missionIds.filter((id) => satellites.some((satellite) => satellite.mission_collections?.includes(id)))
   const activeMission = mission !== 'ALL' && availableMissions.includes(mission) ? mission : 'ALL'
   const favorites = new Set(favoriteIds)
