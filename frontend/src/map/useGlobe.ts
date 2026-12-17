@@ -8,21 +8,45 @@ import { installStarSkyBox } from './starSkyBox'
 import { StarLabels } from './starLabels'
 import type { DisplaySettings } from '../settings/useDisplaySettings'
 
-async function loadCartoKey() {
-  let key = import.meta.env.VITE_CARTO_API_KEY?.trim()
-  if (!key) {
-    try {
-      const response = await fetch(`${API}/map/config`)
-      if (response.ok) {
-        const config = await response.json() as { carto_api_key: string }
-        key = config.carto_api_key.trim()
-      }
-    } catch {
-      // The bundled tiles also work when the backend is offline.
-    }
-  }
+const cartoKeyStorage = 'sat-orbit.carto-key'
+/** How long a first visit waits for the backend before drawing Earth with the bundled tiles. */
+const cartoKeyWaitMs = 2500
 
-  return key
+function fetchCartoKey() {
+  return fetch(`${API}/map/config`)
+    .then(async (response) => {
+      if (!response.ok) return undefined
+      const config = await response.json() as { carto_api_key: string }
+      const key = config.carto_api_key.trim()
+      try {
+        if (key) localStorage.setItem(cartoKeyStorage, key)
+        else localStorage.removeItem(cartoKeyStorage)
+      } catch {
+        // The key is only remembered to speed up the next visit.
+      }
+      return key
+    })
+    .catch(() => undefined)
+}
+
+/**
+ * The basemap key. Earth must not wait for a sleeping backend: a key saved on an earlier visit is
+ * used at once (and refreshed in the background), and a first visit falls back to the bundled
+ * tiles if the backend hasn't answered within a few seconds.
+ */
+async function loadCartoKey() {
+  const builtIn = import.meta.env.VITE_CARTO_API_KEY?.trim()
+  if (builtIn) return builtIn
+  const fresh = fetchCartoKey()
+  let saved: string | null = null
+  try {
+    saved = localStorage.getItem(cartoKeyStorage)
+  } catch {
+    // Storage blocked: wait for the backend as below.
+  }
+  if (saved) return saved
+  const timeout = new Promise<undefined>((resolve) => window.setTimeout(() => resolve(undefined), cartoKeyWaitMs))
+  return await Promise.race([fresh, timeout])
 }
 
 function createCartoBasemap(style: 'light' | 'dark', key: string) {
