@@ -53,18 +53,29 @@ export function useFollowCamera(globe: Globe, options: {
   const framed = useRef<number | null>(null)
   // Turning Follow back on, or a far view in between, frames the satellite afresh.
   useEffect(() => { if (!follow || farTarget) framed.current = null }, [follow, farTarget])
+  // A restarted globe starts again from the home view, so it frames the satellite afresh too.
+  useEffect(() => { framed.current = null }, [globeAttempt])
   useEffect(() => {
     const viewer = viewerRef.current
-    if (!viewer || reducedMotion || !follow || !position || position.satellite_id !== selectedId) return
+    if (!viewer || !follow || !position || position.satellite_id !== selectedId) return
     if (farTarget || farCameraRef.current?.engaged) return
     const { camera } = viewer
     const satellite = Cartesian3.fromArray(position.ecef_km.map((km) => km * 1000))
     // The first flight to a satellite frames it at 2.4× its distance from Earth's centre. After that,
     // keep the distance the visitor zoomed to, so zooming works while following.
     const first = framed.current !== selectedId
+    // With reduced motion there are no camera flights, but a new selection (for example from a link)
+    // is still framed once, without animation, instead of being left wherever the home view puts it.
+    if (reducedMotion && !first) return
     const distance = first ? Cartesian3.magnitude(satellite) * 2.4
       : Math.max(Cartesian3.magnitude(camera.positionWC), Cartesian3.magnitude(satellite) * 1.05)
     const destination = Cartesian3.multiplyByScalar(Cartesian3.normalize(satellite, satellite), distance, satellite)
+    if (reducedMotion) {
+      camera.setView({ destination })
+      framed.current = selectedId
+      return
+    }
+    // Only a flight that finishes counts as framed; an interrupted one frames from scratch next time.
     camera.flyTo({ destination, duration: speed === 1 ? 1.3 : 0.8, complete: () => { framed.current = selectedId } })
     return () => { if (!viewer.isDestroyed()) camera.cancelFlight() }
   }, [follow, position, selectedId, speed, reducedMotion, globeAttempt, farTarget, viewerRef, farCameraRef])
