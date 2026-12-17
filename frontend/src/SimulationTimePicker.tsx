@@ -14,12 +14,17 @@ export function formatLocalTime(time: Date) {
   return { stamp: `${year.padStart(4, '0')}-${month}-${day} ${hour}:${minute}:${second}`, zone: timeZoneName }
 }
 
-function parseUtcInput(input: string) {
-  const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?Z?$/i.exec(input.trim())
+/** A date and time typed in the visitor's own time zone, like every other time the app shows first. */
+function parseLocalInput(input: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(input.trim())
   if (!match) return null
-  const stamp = `${match[1]}T${match[2]}:${match[3] ?? '00'}`
-  const parsed = new Date(`${stamp}Z`)
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 19) === stamp ? parsed : null
+  const [year, month, day, hour, minute, second] = match.slice(1).map((part) => Number(part ?? 0))
+  const parsed = new Date(year, month - 1, day, hour, minute, second)
+  parsed.setFullYear(year)
+  // Rejects impossible dates (31 Feb) and clock times skipped by a daylight-saving change.
+  const same = parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day &&
+    parsed.getHours() === hour && parsed.getMinutes() === minute
+  return Number.isFinite(parsed.getTime()) && same ? parsed : null
 }
 
 type PickerProps = {
@@ -33,11 +38,12 @@ export function SimulationTimePicker({ currentTime, onJump }: PickerProps) {
   const inputId = useId()
   const [value, setValue] = useState('')
   const [submitted, setSubmitted] = useState(false)
-  const parsed = parseUtcInput(value)
-  const localTime = parsed ? formatLocalTime(parsed) : null
+  const parsed = parseLocalInput(value)
+  const utcStamp = parsed ? parsed.toISOString().slice(0, 19).replace('T', ' ') : null
+  const zone = formatLocalTime(parsed ?? currentTime()).zone
 
   function open() {
-    setValue(currentTime().toISOString().slice(0, 19).replace('T', ' '))
+    setValue(formatLocalTime(currentTime()).stamp)
     setSubmitted(false)
     dialog.current?.showModal()
     input.current?.focus()
@@ -63,15 +69,15 @@ export function SimulationTimePicker({ currentTime, onJump }: PickerProps) {
         onJump(parsed)
         dialog.current?.close()
       }}>
-        <label htmlFor={inputId}>Simulation date and time (UTC)</label>
+        <label htmlFor={inputId}>Simulation date and time ({zone}, your local time)</label>
         <input id={inputId} ref={input} type="text" value={value} placeholder="YYYY-MM-DD HH:mm:ss"
-          aria-describedby="time-picker-format time-picker-local"
+          aria-describedby="time-picker-format time-picker-utc"
           aria-invalid={submitted && !parsed} onChange={(event) => setValue(event.target.value)}/>
         <small id="time-picker-format">YYYY-MM-DD HH:mm:ss. Seconds are optional.</small>
-        <p id="time-picker-local" className="time-picker-local">
-          Local time {localTime ? <>{localTime.stamp} <em>{localTime.zone}</em></> : '—'}
+        <p id="time-picker-utc" className="time-picker-local">
+          UTC {utcStamp ?? '—'}
         </p>
-        {submitted && !parsed && <p className="status-message status-message-error" role="alert">Enter a valid UTC date and time.</p>}
+        {submitted && !parsed && <p className="status-message status-message-error" role="alert">Enter a valid date and time.</p>}
         <button type="submit" className="share-trigger">Go to time</button>
       </form>
     </dialog>
