@@ -240,7 +240,7 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [x] **High · Quick switch finds only Earth satellites** — Voyager, JWST, rovers and planets give "Nothing matches", though the catalogue search finds them.
 - [x] **Medium · Generic planet and Moon details** — `?far=planet:mars` shows the general Sun-centred text and a Voyager fact, not the planet's facts. The Moon is labelled "Planet".
 - [x] **Medium · Timeline doesn't follow fast playback** — The scrubber now widens with the speed (±30 min at 1× up to ±5 years at 30 d/s) and re-centres when playback runs past its end.
-- [ ] **Medium · Upcoming orbit line vanishes at 1 day/s and faster** — Split from the timeline item: at those speeds only the dashed past track shows.
+- [x] **Medium · Upcoming orbit line vanishes at 1 day/s and faster** — At speeds where half the upcoming path passes each second (about 1 h/s for low orbits), the path is now one full orbit drawn as a ring and redrawn every second.
 - [x] **Medium · Pass countdown points at the wrong pass** — Sorted by "Highest peak", the "Rises in" header describes a different pass than the one listed first.
 - [x] **Medium · "Visible passes" include daylight ones** — They are above-horizon passes, not visible ones.
 - [x] **Medium · Star labels show through Earth** — Some are doubled or overlap.
