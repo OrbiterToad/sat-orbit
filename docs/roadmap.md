@@ -225,8 +225,8 @@ Three find-only checks of the live site and backend: backend and data, performan
 
 ### Performance
 
-- [ ] **High · Backend cold start blocks everything for ~22 s** — With Render asleep, the first ISS position took 22.6 s, against 2 s when warm.
-- [ ] **High · Earth waits on the backend** — `useGlobe.ts` fetches `/api/map/config` (no-store, no timeout) before any basemap tile. On a cold start the globe is invisible or shows "Loading map imagery…" for 8–24 s, and every visit pays an extra round trip.
+- [x] **High · Backend cold start blocks everything for ~22 s** — With Render asleep, the first ISS position took 22.6 s, against 2 s when warm. Accepted (2026-12-17): the free Render plan stays; Earth now draws while it wakes.
+- [x] **High · Earth waits on the backend** — `useGlobe.ts` fetches `/api/map/config` (no-store, no timeout) before any basemap tile. On a cold start the globe is invisible or shows "Loading map imagery…" for 8–24 s, and every visit pays an extra round trip.
 - [ ] **High · Fast playback floods the API** — At 1 h/s and faster the site makes about 60 position and 60 orbit requests a minute (~1.1 MB). Exact timestamps make every one uncacheable.
 - [ ] **Medium · Globe redraws every frame while idle** — Cesium's request-render mode is off, so the GPU stays busy, costing battery and heat.
 - [ ] **Medium · Heavy first download** — 10.5 MB on desktop (Cesium 1.8 MB, 2K skybox 3.1 MB, 4K skybox 5 MB) and 5.4 MB on phone. Pages' max-age=600 revalidates about 20 assets after 10 minutes.
