@@ -248,13 +248,15 @@ export function describeFarSelection(farTarget: FarTarget | null, lagrange: Lagr
   const farLive = farSpacecraft ? lagrangeLive(farTrajectory?.series, farTrajectory?.speeds, lagrange.lagrangePoints, simulationTime.getTime()) : null
   const farTrajectoryMessage = lagrange.lagrangeDataError || (farSpacecraft && farTrajectory && !farLive ? 'This time is outside the loaded Horizons window.' : '')
   const surfaceSite = farTarget?.kind === 'site' ? siteById(farTarget.site) : null
+  // A landing site sits on its body, so its distance and signal delay are the body's (its radius is negligible).
+  const siteLive = surfaceSite ? deepLive(deep.deepPlanets[surfaceSite.body]?.series, deep.deepPlanets.earth?.series, simulationTime.getTime()) : null
   const deepViewTitle = surfaceSite ? surfaceSite.name : farTarget?.kind === 'planet' ? planetName(farTarget.planet) : farTarget?.kind === 'preset'
     ? farTarget.preset === 'inner' ? 'Inner planets' : farTarget.preset === 'outer' ? 'Outer planets' : 'Heliosphere' : 'Deep space'
   const lagrangeViewTitle = farTarget?.kind === 'point' && farTarget.point !== 'both' ? `Sun–Earth ${farTarget.point}` : 'Sun–Earth L1 and L2'
   return {
     deepSpacecraft, deepTrajectory, deepLiveValues, deepMessage,
     farSpacecraft, farTrajectory, farLive, farTrajectoryMessage,
-    deepViewTitle, lagrangeViewTitle, surfaceSite,
+    deepViewTitle, lagrangeViewTitle, surfaceSite, siteLive,
   }
 }
 

@@ -1,7 +1,7 @@
 import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
-import { LocateFixed, Orbit } from 'lucide-react'
-import { DiscosCard, MissionSummary, type MetadataResponse } from './SpacecraftInfo'
+import { Orbit } from 'lucide-react'
+import { DiscosCard, MissionSummary, StatusMessage, type MetadataResponse } from './SpacecraftInfo'
 import { missionStatusText } from './far/missionStatus'
 import { formatDistance, type LagrangeSpacecraft } from './lagrange'
 import type { LagrangeLive } from './far/farLive'
@@ -46,14 +46,8 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
   const extent = detail?.metrics.orbit_extent_km
   const now = Date.now()
   return <>
-    <div className="position-card">
-      <div className="card-head"><span><LocateFixed size={14}/> Ephemeris position</span><span className="live-text">Horizons</span></div>
-      <p className="status-message" role="status">{trajectoryError || (live ? '' : 'Loading Horizons ephemeris…')}</p>
-      <div className="coords-grid">
-        <div><small>From L1</small><strong>{live?.distanceFromL1 != null ? formatDistance(live.distanceFromL1) : '—'}</strong></div>
-        <div><small>From L2</small><strong>{live?.distanceFromL2 != null ? formatDistance(live.distanceFromL2) : '—'}</strong></div>
-      </div>
-    </div>
+    {/* From Earth, signal delay and the distance from its point are the header's three numbers, so they are not repeated here. */}
+    {(trajectoryError || !live) && <StatusMessage message={trajectoryError || 'Loading Horizons ephemeris…'} error={Boolean(trajectoryError)}/>}
     <SignalDelaySection name={spacecraft.name} seconds={live ? signalSeconds(live.distanceFromEarth) : null} time={time}/>
     <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
       message={detailError || detail?.discos_message ||
@@ -63,7 +57,6 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
     <section aria-labelledby="lagrange-details-heading">
       <h2 id="lagrange-details-heading" className="section-label details-label">Calculated from Horizons</h2>
       <dl className="metric-grid">
-        <div className="metric"><dt>From Earth</dt><dd>{live ? formatDistance(live.distanceFromEarth) : '—'}</dd><dd>Distance from Earth’s centre.</dd></div>
         <div className="metric"><dt>Speed</dt><dd>{live?.speed != null ? `${live.speed.toFixed(3)} km/s` : '—'}</dd><dd>Speed relative to Earth, not rotating with it.</dd></div>
         <div className="metric"><dt>Orbit size</dt><dd>{extent ? `${formatDistance(extent.y)} × ${formatDistance(extent.z)}` : '—'}</dd><dd>Width (y) × height (z) of the path around {spacecraft.classification} over ±60 days.</dd></div>
         <div className="metric"><dt>Depth</dt><dd>{extent ? formatDistance(extent.x) : '—'}</dd><dd>Extent along the Sun–Earth line over the same window.</dd></div>
