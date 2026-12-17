@@ -4,7 +4,7 @@ import type { SurfaceKind } from '../deepSpace'
 /**
  * Landers and rovers placed at their published landing coordinates, for craft JPL Horizons has no current
  * positions for. Each entry names its body (a PLANET_BODIES key); the 3D globe of that body shows the sites
- * (see surfaceSiteMarkers) and the Planets tab lists them (see panels/SurfaceSites). Crashes and impacts are left out.
+ * (see surfaceSiteMarkers) and a planet's Selected object tab lists them (see panels/SurfaceSites). Crashes and impacts are left out.
  *
  * Latitude is planetocentric and longitude is east-positive (degrees), in the body-fixed frame the 3D globes
  * turn with. Moon sites use the mean Earth/polar axis frame, mostly as located in LRO (LROC) images.

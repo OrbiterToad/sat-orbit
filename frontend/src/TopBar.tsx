@@ -5,7 +5,7 @@ import type { SimulationClock } from './timeline/useSimulationClock'
 import type { FarRow } from './catalogue/farRows'
 import type { FarTarget } from './lagrange'
 
-/** The brand, the UTC and local simulation clocks, the quick switcher, globe view and settings. */
+/** The brand, the local and UTC simulation clocks, the quick switcher, globe view and settings. */
 export function TopBar({ clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly, onOpenSettings }: {
   clock: SimulationClock
   satellites: CatalogueSatellite[]
@@ -29,8 +29,10 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
       </div>
       <span className="divider"/>
       <div className="clock simulation-clock">
-        <span><time dateTime={simulationIsoTime}>{simulationIsoTime.slice(0, 19).replace('T', ' ')}</time> <em>UTC</em></span>
-        <span className="clock-local"><time dateTime={simulationIsoTime}>{localSimulationTime.stamp}</time> <em>{localSimulationTime.zone}</em></span>
+        {/* Local time first and UTC in grey, as everywhere else; one line when local time is UTC. */}
+        <span><time dateTime={simulationIsoTime}>{localSimulationTime.stamp}</time> <em>{localSimulationTime.zone}</em></span>
+        {localSimulationTime.stamp !== simulationIsoTime.slice(0, 19).replace('T', ' ') &&
+          <span className="clock-local"><time dateTime={simulationIsoTime}>{simulationIsoTime.slice(0, 19).replace('T', ' ')}</time> <em>UTC</em></span>}
       </div>
     </div>
     <div className="top-actions">

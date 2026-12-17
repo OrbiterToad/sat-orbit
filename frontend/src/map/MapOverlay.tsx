@@ -4,7 +4,7 @@ import { CatalogueGlyph, type CatalogueIconKind } from '../catalogue/CatalogueIc
 import { ChevronDown, Crosshair, Info, Layers, LocateFixed, MapPin, ZoomIn, ZoomOut } from 'lucide-react'
 import { orbitColors } from '../orbitPath'
 import { isLagrangeTarget, type FarTarget } from '../lagrange'
-import { PlanetPicker } from './PlanetPicker'
+import { FlyTo } from './FlyToDialog'
 import type { DeepPreset } from '../deepSpace'
 import type { Position } from '../api'
 import { StatusMessage } from '../SpacecraftInfo'
@@ -13,6 +13,7 @@ import type { Viewer } from 'cesium'
 import { stationColors, stationPinImage } from './stationMarkers'
 import { catalogueDotColor } from './catalogueDots'
 import { planetName } from '../far/planetBodies'
+import { siteById } from '../far/surfaceSites'
 import { ScaleBar } from './ScaleBar'
 
 /** Short name of the current view for the phone "View" menu button. */
@@ -22,6 +23,7 @@ function viewName(farTarget: FarTarget | null, farView: boolean, use2D: boolean)
     case 'planet': return planetName(farTarget.planet)
     case 'preset': return farTarget.preset === 'inner' ? 'Inner planets' : farTarget.preset === 'outer' ? 'Outer planets' : 'Heliosphere'
     case 'point': return farTarget.point === 'both' ? 'L1 + L2' : farTarget.point
+    case 'site': return siteById(farTarget.site) ? planetName(siteById(farTarget.site)!.body) : 'Landing site'
     default: return isLagrangeTarget(farTarget) ? 'L1 / L2' : 'Deep space'
   }
 }
@@ -32,6 +34,8 @@ type MapOverlayProps = {
   /** Rovers and landers get their own marker icon. */
   markerKind: CatalogueIconKind
   markerLabel: string
+  /** Clicking the selected object's marker or label opens its details. */
+  onMarkerClick: () => void
   pickingStationLocation: boolean
   farTarget: FarTarget | null
   onFarTarget: (target: FarTarget) => void
@@ -77,7 +81,7 @@ function zoom(viewer: Viewer | null | undefined, direction: 'in' | 'out') {
 /** Everything drawn over the globe once it is running: the spacecraft marker, map toolbar, legend and map status. */
 export function MapOverlay(props: MapOverlayProps) {
   const {
-    globe, markerRef, markerKind, markerLabel, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
+    globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
     use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap,
     orbitMessage, orbitError, position,
@@ -86,7 +90,7 @@ export function MapOverlay(props: MapOverlayProps) {
   const trackShown = !farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep'
   const markerShown = trackShown || farTarget?.kind === 'site'
   const viewer = () => globe.viewerRef.current
-  // Phones fold the view buttons and the planet picker into one menu; wide screens show them in a row.
+  // Phones fold the view buttons and Fly to into one menu; wide screens show them in a row.
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [legendOpen, setLegendOpen] = useState(false)
   useEffect(() => {
@@ -99,8 +103,8 @@ export function MapOverlay(props: MapOverlayProps) {
   }, [viewMenuOpen])
   return <>
     <div key={markerLabel} ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
-      <span className="spacecraft-marker-icon"><CatalogueGlyph kind={markerKind} size={14}/></span>
-      <span className="spacecraft-marker-label">{markerLabel}</span>
+      <span className="spacecraft-marker-icon" onClick={onMarkerClick}><CatalogueGlyph kind={markerKind} size={14}/></span>
+      <span className="spacecraft-marker-label" onClick={onMarkerClick}>{markerLabel}</span>
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
     {isLagrangeTarget(farTarget) && <div className="frame-label" role="status">Sun–Earth rotating view <span>Turns with the Sun–Earth line · the Sun lies beyond L1</span></div>}
@@ -129,13 +133,13 @@ export function MapOverlay(props: MapOverlayProps) {
           onClick={() => onFarTarget({ kind: 'preset', preset })}>{preset === 'inner' ? 'Inner planets' : preset === 'outer' ? 'Outer planets' : 'Heliosphere'}</button>)}
         {farView && <button type="button" onClick={onGoHome}>Earth</button>}
       </div>
-      {inertialView && <PlanetPicker farTarget={farTarget} onFarTarget={onFarTarget}/>}
+      <FlyTo farTarget={farTarget} onFarTarget={onFarTarget} onGoHome={onGoHome} farView={farView}/>
       </div>
       <div className="map-controls map-zoom-controls">
         <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => zoom(viewer(), 'in')}><ZoomIn size={17}/></button>
         <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => zoom(viewer(), 'out')}><ZoomOut size={17}/></button>
         <button type="button" title="Reset view" aria-label="Reset view" onClick={() => viewer()?.camera.setView({ destination: homeView() })}><LocateFixed size={16}/></button>
-        <button type="button" className="find-satellite" disabled={farTarget ? farTarget.kind !== 'spacecraft' && farTarget.kind !== 'deep' : autoInertial || !hasPosition} onClick={() => {
+        <button type="button" className="find-satellite" disabled={farTarget ? false : autoInertial || !hasPosition} onClick={() => {
           if (!farTarget) return onFindSatellite()
           onFindSpacecraft()
         }}><Crosshair size={16} aria-hidden="true" className="find-satellite-icon"/><span className="find-satellite-text">Find selected</span></button>

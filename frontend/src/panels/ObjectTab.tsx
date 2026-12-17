@@ -42,7 +42,7 @@ export function ObjectTab(props: {
         fetchedAt={deepTrajectory?.fetchedAt ?? null} message={deepMessage}/> : <>
         <section className="about-card">
           <h3>Sun-centred view</h3>
-          <p>Planets and far-away spacecraft are drawn at their real positions from JPL Horizons, around the Sun. Planets are true-size 3D globes, lit by the Sun and turning at their real rate. From far away they would be too small to see, so each shows as a dot until you fly close; use Go to planet to visit one.</p>
+          <p>Planets and far-away spacecraft are drawn at their real positions from JPL Horizons, around the Sun. Planets are true-size 3D globes, lit by the Sun and turning at their real rate. From far away they would be too small to see, so each shows as a dot until you fly close; use Fly to on the map to visit one.</p>
           <p>Voyager 1 is more than 170 times farther from the Sun than Earth is. Its signals take about a day to reach us.</p>
         </section>
         <StatusMessage message={deep.deepDataError}/>

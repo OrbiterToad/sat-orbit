@@ -65,7 +65,7 @@
   .map-controls .find-satellite{width:34px;padding:0}
   .find-satellite-icon{display:block}
   .find-satellite-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .map-view-menu[data-open=false]{display:none}
+  .map-view-menu[data-open=false]{display:none}.map-view-menu .fly-to-button{order:-1}.globe-wrap:has(.map-view-menu[data-open=true]) .map-footer{visibility:hidden}
   .map-view-menu .map-view-controls{flex-direction:column;align-items:stretch;min-width:150px}
   .map-view-menu .map-view-controls button{justify-content:flex-start;display:flex;align-items:center;text-align:left}
   .map-view-menu .map-view-controls button+button{border-left:0;border-top:1px solid #26323e}

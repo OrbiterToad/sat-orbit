@@ -1,22 +1,21 @@
 import { ChevronDown, ChevronUp, List } from 'lucide-react'
 import type { FarTarget } from '../lagrange'
-import { formatAu } from '../deepSpace'
+import { deepRowDetail } from '../far/farRowDetail'
 import { formatNumber } from '../format'
-import { formatSignalDelay, signalSeconds } from '../SignalDelay'
 import type { FarSelection } from '../far/useFarView'
 import type { SelectedSatellite } from '../panels/DetailsPanel'
 import type { MobileSheet } from './useMobileSheet'
 import { surfaceLabel } from '../far/SurfaceIcons'
-import { bodyKind, planetName } from '../far/planetBodies'
+import { bodyKind, bodyInSentence } from '../far/planetBodies'
 
 /** One line about the selected object for the sheet's peek bar. */
 export function sheetSummary(selection: SelectedSatellite, farTarget: FarTarget | null, far: FarSelection) {
   if (far.deepSpacecraft) {
     const km = far.deepSpacecraft.distance_from_earth_km
-    return { title: far.deepSpacecraft.name, detail: km != null ? `${formatAu(km)} · signal ${formatSignalDelay(signalSeconds(km))}` : 'Deep space' }
+    return { title: far.deepSpacecraft.name, detail: km != null ? deepRowDetail(km) : 'Deep space' }
   }
   if (far.farSpacecraft) return { title: far.farSpacecraft.name, detail: `Sun–Earth ${far.farSpacecraft.classification}` }
-  if (far.surfaceSite) return { title: far.surfaceSite.name, detail: `${far.surfaceSite.crewed ? 'Crewed landing' : surfaceLabel(far.surfaceSite.kind)} on ${planetName(far.surfaceSite.body)}` }
+  if (far.surfaceSite) return { title: far.surfaceSite.name, detail: `${far.surfaceSite.crewed ? 'Crewed landing' : surfaceLabel(far.surfaceSite.kind)} on ${bodyInSentence(far.surfaceSite.body)}` }
   if (farTarget?.kind === 'planet') return { title: far.deepViewTitle, detail: bodyKind(farTarget.planet) }
   if (farTarget?.kind === 'preset') return { title: far.deepViewTitle, detail: 'Sun-centred view' }
   if (farTarget) return { title: far.lagrangeViewTitle, detail: 'Sun–Earth rotating view' }

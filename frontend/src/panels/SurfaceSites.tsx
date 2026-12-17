@@ -29,7 +29,7 @@ export function SurfaceSites({ body, name, onSelect }: { body: string; name: str
         </button>
       </li>)}
     </ul>
-    <p className="metadata-credit">Published landing coordinates; JPL Horizons doesn’t track these, and crashes are left out. Also listed under RV in the catalogue.</p>
+    <p className="metadata-credit">Published landing coordinates; JPL Horizons doesn’t track these, and crashes are left out. Also listed under On a surface in the catalogue.</p>
   </section>
 }
 

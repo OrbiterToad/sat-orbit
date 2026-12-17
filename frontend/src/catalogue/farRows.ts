@@ -4,7 +4,7 @@ import type { FarTarget, LagrangeList } from '../lagrange'
 import { deepGroupLabel, type DeepList, type SurfaceKind } from '../deepSpace'
 import { surfaceLabel } from '../far/SurfaceIcons'
 import { SURFACE_SITES, siteId } from '../far/surfaceSites'
-import { bodyKind, PLANET_BODIES, planetName } from '../far/planetBodies'
+import { bodyKind, PLANET_BODIES, bodyInSentence, planetName } from '../far/planetBodies'
 import { deepRowDetail, lagrangeRowDetail } from '../far/farRowDetail'
 import { farPlace, type Place } from './orbitFilter'
 
@@ -30,12 +30,12 @@ export function buildFarRows(lagrange: LagrangeList | null, deep: DeepList | nul
     ...SURFACE_SITES.map((site, index) => ({
       id: -2_000_000 - index, norad_id: -2_000_000 - index, name: site.name, category: 'RV', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
       far: { target: { kind: 'site', site: siteId(site) } as FarTarget, place: { region: 'surface', sub: site.body } as Place, surface: site.kind, site: true,
-        label: `${surfaceLabel(site.kind)} on ${planetName(site.body)}`, detail: `landed ${formatDate(site.landed)}` },
+        label: `${site.crewed ? 'Crewed landing' : surfaceLabel(site.kind)} on ${bodyInSentence(site.body)}`, detail: `landed ${formatDate(site.landed)}` },
     })),
   ]
 }
 
-/** The Sun, planets and moons, for the quick switcher (they have their own Planets tab, not catalogue rows). Ids below -3,000,000. */
+/** The Sun, planets and moons, for the quick switcher (reached through Fly to and Selected object, not catalogue rows). Ids below -3,000,000. */
 export function buildBodyRows(): FarRow[] {
   return Object.keys(PLANET_BODIES).map((key, index) => ({
     id: -3_000_000 - index, norad_id: -3_000_000 - index, name: planetName(key), category: 'Planet', tle_epoch: '', tle_age_hours: 0, tle_stale: false,

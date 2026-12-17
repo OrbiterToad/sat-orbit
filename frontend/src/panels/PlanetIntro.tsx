@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { Orbit } from 'lucide-react'
 import { useWikipediaSummary } from '../far/wikipedia'
 
-/** English Wikipedia article for each body in the Planets tab. */
+/** English Wikipedia article for each body shown in Selected object. */
 const WIKI_TITLES: Record<string, string> = {
   mercury: 'Mercury (planet)', venus: 'Venus', moon: 'Moon', mars: 'Mars', jupiter: 'Jupiter',
   titan: 'Titan (moon)', saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune', pluto: 'Pluto',
@@ -21,7 +20,6 @@ export function PlanetIntro({ planet, title, summary }: { planet: string; title:
       <img src={image.src} alt={`${title}, photographed by a spacecraft or telescope`} loading="lazy"
         onError={() => setBrokenImage(image.src)}/>
     </figure> : state === 'loading' && !result ? <div className="planet-photo planet-photo-loading" aria-hidden="true"/> : null}
-    <h3><Orbit size={14}/> {title}</h3>
     <p>{summary}</p>
     {result && <p className="planet-wiki">{result.summary}</p>}
     {result && <div className="metadata-credit">

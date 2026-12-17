@@ -1,49 +1,18 @@
 import { formatNumber } from '../format'
 import { ChevronRight } from 'lucide-react'
-import { formatAu, interpolateHelio, interpolateVelocity, type DeepSpacecraft } from '../deepSpace'
+import { interpolateHelio, interpolateVelocity, type DeepSpacecraft } from '../deepSpace'
 import { formatSignalDelay } from '../SignalDelay'
 import { SurfaceIcon, surfaceLabel } from '../far/SurfaceIcons'
 import { deepLive } from '../far/farLive'
-import { formatDistance, type FarTarget } from '../lagrange'
-import { MAIN_BODIES, PLANET_BODIES, moonsOf, planetName } from '../far/planetBodies'
+import type { FarTarget } from '../lagrange'
+import { PLANET_BODIES, planetName } from '../far/planetBodies'
 import { PLANET_FACTS, formatMass, formatRotation, formatYear } from '../far/planetFacts'
 import type { DeepSpaceData } from '../far/useDeepSpaceData'
 import { SurfaceSites } from './SurfaceSites'
 import { PlanetIntro } from './PlanetIntro'
 import { SunDetails } from './SunDetails'
 
-/** Pick a planet to fly to it and see its facts, live distances and the spacecraft orbiting it. */
-export function PlanetsTab({ farTarget, onFarTarget, onSelectSpacecraft, deep, simulationTime }: {
-  farTarget: FarTarget | null
-  onFarTarget: (target: FarTarget) => void
-  onSelectSpacecraft: (id: number) => void
-  deep: DeepSpaceData
-  simulationTime: Date
-}) {
-  const selected = farTarget?.kind === 'planet' ? farTarget.planet : null
-  // A moon's planet stays highlighted, and its moons are listed under the planets.
-  const system = selected ? PLANET_BODIES[selected]?.parent ?? selected : null
-  const moons = system ? moonsOf(system) : []
-  return <>
-    <h2 className="tab-heading">Planets</h2>
-    <p className="tab-description">Pick the Sun, a planet or a moon to fly to it and see its facts and the spacecraft there.</p>
-    <div className="planet-list" role="group" aria-label="Planets">
-      {MAIN_BODIES.map((key) => <button key={key} type="button" className="filter" aria-pressed={system === key}
-        onClick={() => onFarTarget({ kind: 'planet', planet: key })}>{planetName(key)}</button>)}
-    </div>
-    {system && moons.length > 0 && <div className="planet-moons">
-      <span className="section-label">Moons of {planetName(system)}</span>
-      <div className="planet-list" role="group" aria-label={`Moons of ${planetName(system)}`}>
-        {moons.map((key) => <button key={key} type="button" className="filter" aria-pressed={selected === key}
-          onClick={() => onFarTarget({ kind: 'planet', planet: key })}>{planetName(key)}</button>)}
-      </div>
-    </div>}
-    {selected ? <BodyDetails planet={selected} deep={deep} simulationTime={simulationTime} onSelectSpacecraft={onSelectSpacecraft} onFarTarget={onFarTarget}/>
-      : <p className="data-empty">No planet selected.</p>}
-  </>
-}
-
-/** Facts, live distances and spacecraft for the Sun, a planet or a moon; also shown in the Selected object tab. */
+/** Facts, live distances and spacecraft for the Sun, a planet or a moon; shown in the Selected object tab. */
 export function BodyDetails({ planet, ...props }: {
   planet: string
   onFarTarget: (target: FarTarget) => void
@@ -99,12 +68,13 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
         : !loaded || moonPending ? <p className="data-empty">Loading {isMoon ? 'moon' : 'planet'} positions…</p>
         : !live ? <p className="data-empty">This time is outside the loaded Horizons window.</p>
         : <dl className="metric-grid">
-          <div className="metric"><dt>From Sun</dt><dd>{formatAu(live.fromSun)}</dd><dd>{formatDistance(live.fromSun)} from the Sun’s centre.</dd></div>
-          <div className="metric"><dt>From Earth</dt><dd>{formatAu(live.fromEarth)}</dd><dd>{formatDistance(live.fromEarth)} from Earth’s centre.</dd></div>
-          <div className="metric"><dt>Signal delay</dt><dd>{formatSignalDelay(live.lightSeconds)}</dd><dd>One way at light speed; {formatSignalDelay(2 * live.lightSeconds)} round trip to craft here.</dd></div>
-          {localAt && parent
-            ? <div className="metric"><dt>From {planetName(parent)}</dt><dd>{formatDistance(Math.hypot(localAt[0], localAt[1], localAt[2]))}</dd><dd>From {planetName(parent)}’s centre{localSpeed ? `, moving at ${Math.hypot(localSpeed[0], localSpeed[1], localSpeed[2]).toFixed(1)} km/s around it` : ''}.</dd></div>
-            : <div className="metric"><dt>Orbital speed</dt><dd>{live.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(1)} km/s` : '—'}</dd><dd>Speed around the Sun.</dd></div>}
+          {/* Distance from Earth, signal delay and distance from the Sun (or its planet) are in the header above. */}
+          <div className="metric"><dt>Round-trip signal</dt><dd>{formatSignalDelay(2 * live.lightSeconds)}</dd><dd>There and back at light speed, to craft here.</dd></div>
+          {localAt && parent && localSpeed
+            ? <div className="metric"><dt>Speed around {planetName(parent)}</dt><dd>{Math.hypot(localSpeed[0], localSpeed[1], localSpeed[2]).toFixed(1)} km/s</dd><dd>Relative to {planetName(parent)}’s centre.</dd></div>
+            : planet === 'moon'
+              ? <div className="metric"><dt>Speed around Earth</dt><dd>{live.relativeSpeed != null ? `${live.relativeSpeed.toFixed(2)} km/s` : '—'}</dd><dd>Relative to Earth’s centre.</dd></div>
+              : <div className="metric"><dt>Orbital speed</dt><dd>{live.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(1)} km/s` : '—'}</dd><dd>Speed around the Sun.</dd></div>}
         </dl>}
     </section>
     <section aria-labelledby="planet-facts-heading">

@@ -1,9 +1,10 @@
 import { formatNumber, formatNumberUpTo } from '../format'
 import { useEffect } from 'react'
-import { ExternalLink, Sparkles, X } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
+import { Measurements, ObjectTitle } from './HeaderParts'
 import type { GroundStation } from '../api'
-import { REFERENCE_STARS, formatLightYears, starAngles, type ReferenceStar } from './starCatalogue'
-import { STAR_FACTS, displayDesignation, spectralColour, visibilityNote } from './starFacts'
+import { REFERENCE_STARS, formatLightYears, starAngles, type ReferenceStar } from '../map/starCatalogue'
+import { STAR_FACTS, displayDesignation, spectralColour, visibilityNote } from '../map/starFacts'
 
 const DEG = Math.PI / 180
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
@@ -51,43 +52,44 @@ function formatDec(dec: ReferenceStar['dec']) {
   return `${negative ? '−' : '+'}${Math.abs(d)}° ${String(m).padStart(2, '0')}′ ${String(Math.round(s)).padStart(2, '0')}″`
 }
 
-/** Details of a circled star, opened by clicking its ring or name on the globe. */
-export function StarInfoCard({ index, station, time, onClose }: {
+/** Name, kind and headline numbers of the clicked star, pinned at the top of the Selected object tab. */
+export function StarHeader({ index }: { index: number }) {
+  const star = REFERENCE_STARS[index]
+  if (!star) return null
+  const facts = STAR_FACTS[star.name]
+  return <>
+    <ObjectTitle name={star.name} where="Star" id={facts ? `${displayDesignation(facts.id)} · ${facts.constellation}` : null}/>
+    <Measurements items={[
+      { label: 'Distance', value: formatLightYears(star.distanceLy) },
+      { label: 'Brightness', value: `mag ${star.magnitude.toFixed(2).replace('-', '−')}` },
+      { label: 'Type', value: facts?.spectralType ?? null },
+    ]}/>
+  </>
+}
+
+/** Details of the clicked star in the Selected object tab: what it is, where it sits in the sky, and links. */
+export function StarDetails({ index, station, time, onClose }: {
   index: number
   station: GroundStation | null
   time: Date
   onClose: () => void
 }) {
   const star = REFERENCE_STARS[index]
-  const facts = STAR_FACTS[star.name]
+  const facts = star && STAR_FACTS[star.name]
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
   if (!star) return null
   const spectral = facts && spectralColour(facts.spectralType)
-  const magnitude = star.magnitude.toFixed(2).replace('-', '−')
 
-  return <section className="star-info" aria-labelledby="star-info-title" role="dialog" aria-modal="false">
-    <div className="star-info-head">
-      <Sparkles size={15} aria-hidden="true"/>
-      <div>
-        <h2 id="star-info-title">{star.name}</h2>
-        {facts && <small>{displayDesignation(facts.id)} · {facts.constellation}</small>}
-      </div>
-      <button type="button" className="icon-button small" aria-label={`Close ${star.name} details`} onClick={onClose}>
-        <X size={15} aria-hidden="true"/>
-      </button>
-    </div>
+  return <section className="star-info" aria-label={`${star.name} details`}>
     {facts && <p className="star-info-about">{facts.about}</p>}
     <dl className="star-info-grid">
-      <div><dt>Distance</dt><dd>{formatLightYears(star.distanceLy)}</dd></div>
-      <div><dt>Brightness</dt><dd>mag {magnitude}</dd></div>
-      {facts && spectral && <div><dt>Type</dt><dd><i className="star-info-dot" style={{ background: spectral.colour }} aria-hidden="true"/>{facts.spectralType}</dd></div>}
-      {spectral && <div><dt>Colour</dt><dd>{spectral.name}</dd></div>}
+      {spectral && <div><dt>Colour</dt><dd><i className="star-info-dot" style={{ background: spectral.colour }} aria-hidden="true"/>{spectral.name}</dd></div>}
       <div><dt>Right ascension</dt><dd>{formatRa(star.ra)}</dd></div>
       <div><dt>Declination</dt><dd>{formatDec(star.dec)}</dd></div>
     </dl>

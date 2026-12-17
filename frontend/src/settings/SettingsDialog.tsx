@@ -2,6 +2,7 @@ import { forwardRef, useId, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import type { DisplaySettings } from './useDisplaySettings'
+import type { DataSource } from '../preferences'
 import './settings.css'
 
 type MapLayerStatus = { imageryError: string; imageryReady: boolean; tilesLoading: boolean; countryLabelsError: string; countryLabelsReady: boolean }
@@ -35,8 +36,13 @@ function ChoiceRow<T extends string>({ label, hint, value, options, onChange, ch
   </div>
 }
 
-/** The settings modal, grouped into Map, Sky, Catalogue and Deep space. */
-export const SettingsDialog = forwardRef<HTMLDialogElement, { settings: DisplaySettings; status: MapLayerStatus }>(function SettingsDialog({ settings, status }, ref) {
+/** The settings modal, grouped into Map, Sky, Catalogue, Deep space and Data. */
+export const SettingsDialog = forwardRef<HTMLDialogElement, {
+  settings: DisplaySettings
+  status: MapLayerStatus
+  dataSource: DataSource
+  onDataSource: (source: DataSource) => void
+}>(function SettingsDialog({ settings, status, dataSource, onDataSource }, ref) {
   const {
     darkBasemap, setDarkBasemap, showSatelliteImagery, setShowSatelliteImagery, showCountryLabels, setShowCountryLabels,
     showStars, setShowStars, showStarNames, setShowStarNames, showPlanetOrbits, setShowPlanetOrbits, showHalos, setShowHalos,
@@ -74,7 +80,7 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, { settings: DisplayS
     </section>
     <section className="settings-group" aria-labelledby="settings-sky">
       <h3 id="settings-sky">Sky</h3>
-      <ChoiceRow label="Stars" hint="Names circle the brightest stars (blue) and the nearest (amber). Click one for details. 3D only." value={starMode} onChange={setStarMode}
+      <ChoiceRow label="Stars" hint="Names circle the brightest stars (blue) and the nearest (amber). Click one to see it in Selected object. 3D only." value={starMode} onChange={setStarMode}
         options={[{ value: 'off', label: 'Off' }, { value: 'stars', label: 'Stars' }, { value: 'names', label: 'With names' }]}/>
     </section>
     <section className="settings-group" aria-labelledby="settings-catalogue">
@@ -85,6 +91,12 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, { settings: DisplayS
       <h3 id="settings-deep">Deep space</h3>
       <SwitchRow label="Planet orbits" hint="Fade in planet orbits when zoomed far from Earth." checked={showPlanetOrbits} onChange={setShowPlanetOrbits}/>
       <SwitchRow label="Halo orbits" hint="Idealised three-body loops around L1 and L2." checked={showHalos} onChange={setShowHalos}/>
+    </section>
+    <section className="settings-group" aria-labelledby="settings-data">
+      <h3 id="settings-data">Data</h3>
+      <ChoiceRow label="Orbit data for Earth satellites" hint="Auto uses live CelesTrak data and falls back to a built-in sample when it is unavailable."
+        value={dataSource} onChange={onDataSource}
+        options={[{ value: 'auto', label: 'Auto' }, { value: 'celestrak', label: 'CelesTrak' }, { value: 'sample', label: 'Sample' }]}/>
     </section>
   </dialog>
 })

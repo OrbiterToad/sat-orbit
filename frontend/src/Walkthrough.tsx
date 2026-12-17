@@ -67,7 +67,7 @@ const steps: Step[] = [
   },
   {
     title: 'Jump to any moment',
-    body: 'Choose an exact UTC date and time to see where a satellite will be. When you are done exploring, Return to now brings the clock back to the present.',
+    body: 'Choose an exact date and time to see where a satellite will be. When you are done exploring, Return to now brings the clock back to the present.',
     targets: ['#simulation-controls .timeline-actions', '#simulation-controls'],
   },
 ]

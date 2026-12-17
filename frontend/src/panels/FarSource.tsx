@@ -3,7 +3,7 @@ import type { FarSelection } from '../far/useFarView'
 import type { FarTarget } from '../lagrange'
 import { formatLocalWithUtc, formatDate } from '../format'
 import { formatLatLon } from '../far/surfaceSites'
-import { planetName } from '../far/planetBodies'
+import { bodyInSentence, planetName } from '../far/planetBodies'
 
 /** The name of what a far view shows: the picked spacecraft, or the view's title (a planet, L1/L2, a preset). */
 export function farObjectName(farTarget: FarTarget, far: FarSelection) {
@@ -42,7 +42,7 @@ export function FarSourceCard({ farTarget, far }: { farTarget: FarTarget; far: F
     <p className="tle-epoch">On <b>{planetName(site.body)}</b></p>
     <p className="tle-epoch">Landed <b>{formatDate(site.landed)}</b></p>
     <p className="tle-epoch">Location <b>{formatLatLon(site)}</b></p>
-    <p>Shown at its published landing coordinates, turning with {planetName(site.body)}. JPL Horizons has no current positions for this craft.</p>
+    <p>Shown at its published landing coordinates, turning with {bodyInSentence(site.body)}. JPL Horizons has no current positions for this craft.</p>
     <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
       Landing coordinates <i/> IAU rotation
     </div>
@@ -54,7 +54,7 @@ export function FarSourceCard({ farTarget, far }: { farTarget: FarTarget; far: F
   const end = times?.length ? new Date(times[times.length - 1]).toISOString() : null
   const fetchedAt = trajectory?.fetchedAt
   return <section className="tle-card">
-    <div className="tle-heading"><span><Orbit size={14}/> Trajectory source</span></div>
+    <div className="tle-heading"><span><Orbit size={14}/> {spacecraft ? 'Trajectory source' : 'Position source'}</span></div>
     <p>{farObjectName(farTarget, far)}</p>
     {spacecraft && <p className="tle-epoch">JPL Horizons ID <b>{spacecraft.id}</b></p>}
     {start && end && <p className="tle-epoch">Loaded window <b>{formatLocalWithUtc(start)} – {formatLocalWithUtc(end)}</b></p>}

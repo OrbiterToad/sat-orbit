@@ -106,7 +106,7 @@
 .legend-past{border-top-style:dashed}
 .legend-arrow{width:12px;height:9px;background:#54d7fa;clip-path:polygon(0 0,100% 50%,0 100%)}
 .spacecraft-marker{position:absolute;top:0;left:0;z-index:1;pointer-events:none}
-.spacecraft-marker[hidden]{display:none}
+.spacecraft-marker[hidden]{display:none}.spacecraft-marker-icon,.spacecraft-marker-label{pointer-events:auto;cursor:pointer}
 .spacecraft-marker-icon{position:absolute;left:0;top:0;display:grid;place-items:center;width:22px;height:22px;transform:translate(-50%,-50%);border:2px solid #e9ff70;border-radius:50%;background:#111825;color:#e9ff70;box-shadow:0 0 0 2px #111825}
 .spacecraft-marker-label{position:absolute;left:0;bottom:16px;width:max-content;max-width:min(56vw,240px);transform:translateX(-50%);padding:2px 5px;overflow:hidden;border-radius:4px;background:#111825;color:#fff;font:600 .8125rem/1.25 'DM Sans',sans-serif;text-align:center;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .map-controls .find-satellite{width:auto;padding:0 8px;font:600 .8125rem 'DM Sans',sans-serif;white-space:nowrap}
@@ -281,7 +281,7 @@
 .selection-loading ol{display:flex;flex-wrap:wrap;gap:4px 12px;margin:9px 0 0;padding:0;list-style:none}
 .selection-loading .startup-step svg{width:13px}
 @media(max-width:879px){.selection-loading{top:96px;left:16px}.selection-loading~.frame-label{visibility:hidden}}
-.planet-picker{align-items:center;gap:6px;padding:0 4px 0 10px;color:#aebaca;min-height:40px}.planet-picker select{background:transparent;border:0;color:#dce4ef;font:600 .8125rem 'DM Sans',sans-serif;min-height:38px;padding:0 4px;cursor:pointer}.planet-picker select option{background:#0b121c;color:#dce4ef}.planet-picker:focus-within{outline:2px solid #a7c966;outline-offset:-2px}
+
 .station-form-heading{display:flex;flex-direction:column;gap:3px}.station-form-heading strong{color:#dfe8f1;font:600 .875rem 'DM Sans'}.station-form-heading small{color:#8695a5;font:.75rem/1.4 'DM Sans'}
 .station-form label{min-width:0}.station-form input{width:100%;box-sizing:border-box}
 .station-coordinates{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -295,16 +295,14 @@
 .planet-spacecraft button>span:not(.planet-spacecraft-icon){flex:1}.planet-spacecraft .planet-spacecraft-icon{flex:none;color:#f2c16b}.planet-spacecraft .planet-spacecraft-icon svg{color:#f2c16b}
 .signal-heading{display:flex;align-items:center;gap:7px}
 .signal-note{margin:0 1px 8px;color:#a2afbe;font-size:.8125rem;line-height:1.45}
-.star-info{position:absolute;z-index:4;top:20px;left:20px;width:min(320px,calc(100% - 32px));max-height:calc(100% - 40px);overflow-y:auto;padding:12px 13px 11px;border:1px solid #2d3a47;border-radius:8px;background:#0b121c;box-shadow:0 10px 30px #0007;color:#dce5ee}
-.star-info-head{display:flex;align-items:flex-start;gap:9px}.star-info-head>svg{flex:none;margin-top:4px;color:#9cc8ff}.star-info-head>div{flex:1;min-width:0}
-.star-info h2{margin:0;font:600 1.0625rem/1.3 'Space Grotesk',sans-serif;color:#eef3f8;overflow-wrap:anywhere}.star-info-head small{display:block;margin-top:2px;color:#8a99a9;font:.75rem 'DM Mono',monospace}
-.star-info-about{margin:10px 0 11px;color:#b7c3cf;font:.8125rem/1.5 'DM Sans',sans-serif}
-.star-info-grid{display:grid;grid-template-columns:1fr 1fr;margin:0;border-top:1px solid #222d39;border-left:1px solid #222d39}.star-info-grid div{padding:7px 9px;border-right:1px solid #222d39;border-bottom:1px solid #222d39;min-width:0}
+.star-info{color:#dce5ee}
+.star-info-about{margin:0 0 14px;color:#b7c3cf;font:.875rem/1.6 'DM Sans',sans-serif}
+.star-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border-top:1px solid #222d39;border-left:1px solid #222d39}.star-info-grid div{padding:7px 9px;border-right:1px solid #222d39;border-bottom:1px solid #222d39;min-width:0}
 .star-info-grid dt{color:#718092;font:.6875rem 'DM Mono',monospace;letter-spacing:.4px}.star-info-grid dd{display:flex;align-items:center;gap:6px;margin:3px 0 0;color:#e3eaf2;font:500 .8125rem 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
 .star-info-dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;box-shadow:0 0 6px currentColor}
 .star-info-notes{margin:10px 0 0;padding:0 0 0 16px;color:#aab6c3;font:.8125rem/1.5 'DM Sans',sans-serif}.star-info-notes li+li{margin-top:3px}
 .star-info-links{display:flex;gap:14px;margin:10px 0 0;padding-top:9px;border-top:1px solid #222d39}.star-info-links a{display:inline-flex;align-items:center;gap:4px;color:#c9e57f;font:600 .8125rem 'DM Sans',sans-serif;text-decoration:none}.star-info-links a:hover{text-decoration:underline}
-@media(max-width:879px){.star-info{top:auto;bottom:12px;left:12px;width:calc(100% - 24px);max-height:60%}.star-info-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.star-info-about{margin:8px 0 9px}}
+
 .lunar-sites button{align-items:flex-start;gap:10px}.lunar-sites button>span:not(.planet-spacecraft-icon){flex:1}.lunar-sites em{font:.8125rem 'DM Sans';font-style:normal;color:#a9b6c4}.lunar-sites .planet-spacecraft-icon{padding-top:2px}.lunar-sites .planet-spacecraft-icon svg{color:#c4ccd6}.lunar-sites .planet-spacecraft-icon.crewed svg{color:#ffd36b}
 
 /* UTC shown next to a local time (LocalTime component). */
