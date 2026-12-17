@@ -313,7 +313,12 @@ def _interpolate(times: list[str], values: np.ndarray, at: datetime) -> np.ndarr
 
 
 async def spacecraft_metrics(spacecraft_id: int, at: datetime, window_at: datetime | None = None) -> dict:
-    # Reuse the trajectory window the map already loaded (window_at), so no extra Horizons queries are needed.
+    # Reuse the trajectory window the map already loaded (window_at), so no extra Horizons queries are needed,
+    # unless `at` falls outside it: the samples would then be clamped to the window's edge.
+    if window_at is not None:
+        start, stop = window_for(window_at)
+        if not start <= at <= stop:
+            window_at = None
     trajectory = await spacecraft_trajectory(spacecraft_id, window_at or at)
     points = await points_trajectory(window_at or at)
     rotating = np.array(trajectory["rotating_km"])

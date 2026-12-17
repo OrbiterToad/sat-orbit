@@ -16,15 +16,20 @@ COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 CACHE_DIR = Path(os.getenv("DATA_DIR", "/data")) / "satellite_images"
 CACHE_TTL = timedelta(hours=24)
 PHOTO_LIMIT = 8
+MAX_SAME_TITLE = 2
+# Wikimedia asks API clients to say who they are and how to reach them, and rate-limits vague agents.
+USER_AGENT = "sat-orbit/0.1 (https://github.com/OrbiterToad/sat-orbit)"
 ALIASES = {
     25544: ("International Space Station", "ISS"),
     25994: ("Terra", "EOS AM-1"),
     32783: ("Cartosat 2A", "Cartosat-2A"),
 }
-NON_PHOTO = re.compile(r"\b(?:illustration|rendering|artist.?s concept|animation|diagram|mockup|scale model|infographic|logo|patch)\b", re.I)
+NON_PHOTO = re.compile(r"\b(?:illustration|rendering|artist(?:.?s)? (?:concept|impression)|animation|diagram|mockup|scale model|infographic|logo|patch)\b", re.I)
 LAUNCH = re.compile(r"\b(?:launch(?:es|ed|ing)?|liftoff|rocket|booster|launchpad|launch pad|fairing)\b", re.I)
 OTHER_CRAFT = re.compile(r"\b(?:space shuttle|shuttle orbiter|soyuz spacecraft|dragon capsule|progress spacecraft|cygnus spacecraft)\b", re.I)
 OTHER_SUBJECT = re.compile(r"\b(?:crew portrait|astronaut portrait|astronauts? (?:inside|aboard)|spacewalk|extravehicular activity|e v a|earth (?:view|image|photo)|view from|as seen from|captured by|acquired by|taken by|taken from)\b", re.I)
+# Titles of events about a mission rather than pictures of the craft ("Apollo 11 50th Anniversary Celebration").
+EVENT_TITLE = re.compile(r"\b(?:anniversary|celebration|ceremony|exhibit|exhibition|press conference|briefing)\b", re.I)
 MISSION_TERMS = re.compile(r"\b(?:earth|ocean|land|cloud|view from|photographed|photography|captured|taken from|observation|image of|photo of)\b", re.I)
 
 _cache: dict[tuple[int, str, str, str], tuple[datetime, dict]] = {}
@@ -62,7 +67,7 @@ def _photo_candidate(item: dict, aliases: tuple[str, ...], source: str) -> dict 
     title = data.get("title") or ""
     description = data.get("description") or data.get("description_508") or ""
     combined = f"{title} {description}"
-    if not _has_identity(combined, aliases) or NON_PHOTO.search(combined) or LAUNCH.search(title):
+    if not _has_identity(combined, aliases) or NON_PHOTO.search(combined) or LAUNCH.search(title) or EVENT_TITLE.search(title):
         return None
     if OTHER_CRAFT.search(combined) or OTHER_SUBJECT.search(combined):
         return None
@@ -90,7 +95,7 @@ def _commons_candidate(page: dict, aliases: tuple[str, ...]) -> dict | None:
     metadata = imageinfo.get("extmetadata") or {}
     description = " ".join(str(metadata.get(key, {}).get("value", "")) for key in ("ImageDescription", "ObjectName"))
     combined = f"{title} {description}"
-    if not _has_identity(combined, aliases) or NON_PHOTO.search(combined) or LAUNCH.search(title) or OTHER_CRAFT.search(combined) or OTHER_SUBJECT.search(combined):
+    if not _has_identity(combined, aliases) or NON_PHOTO.search(combined) or LAUNCH.search(title) or EVENT_TITLE.search(title) or OTHER_CRAFT.search(combined) or OTHER_SUBJECT.search(combined):
         return None
     if not _has_identity(title, aliases) and not re.search(r"\b(?:photo|photograph|pictured|view of|image of)\b", title, re.I):
         return None
@@ -174,7 +179,7 @@ async def _fetch_commons_photos(aliases: tuple[str, ...]) -> dict:
             "action": "query", "generator": "search", "gsrsearch": f'"{aliases[0]}"',
             "gsrnamespace": 6, "gsrlimit": 40, "prop": "imageinfo",
             "iiprop": "url|extmetadata", "iiurlwidth": 1000, "format": "json",
-        }, headers={"User-Agent": "sat-orbit/1.0 (satellite image catalogue)"})
+        }, headers={"User-Agent": USER_AGENT})
         response.raise_for_status()
         payload = response.json()
     pages = (payload.get("query") or {}).get("pages") or {}
@@ -230,15 +235,21 @@ async def get_satellite_images(
     mission_photos = []
     errors = []
     seen = set()
+    # NASA files whole series under one caption (every Hubble result was "History of Hubble Space
+    # Telescope (HST)"), so keep at most two photos with the same title.
+    titles: dict[str, int] = {}
     for result in photo_responses:
         if isinstance(result, Exception):
             errors.append(str(result))
             continue
         mission_photos.extend(result.get("mission_fallback", []))
         for photo in result["results"]:
-            if photo["image_url"] not in seen:
-                photos.append(photo)
-                seen.add(photo["image_url"])
+            title = _normalize(photo.get("title") or "")
+            if photo["image_url"] in seen or titles.get(title, 0) >= MAX_SAME_TITLE:
+                continue
+            photos.append(photo)
+            seen.add(photo["image_url"])
+            titles[title] = titles.get(title, 0) + 1
 
     if not direct_imagery:
         direct_result = {"available": False, "message": "NASA GIBS only holds Earth imagery, so this spacecraft has no direct imagery there."}

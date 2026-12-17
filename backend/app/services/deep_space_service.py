@@ -198,7 +198,12 @@ async def surface_state(spacecraft_id: int, planet_key: str, at: datetime) -> di
 
 async def spacecraft_metrics(spacecraft_id: int, classification: str, at: datetime, window_at: datetime | None = None,
                              surface: str | None = None) -> dict:
-    # Reuse the trajectory and planet windows the map already loaded (window_at), so they come from cache.
+    # Reuse the trajectory and planet windows the map already loaded (window_at), so they come from cache,
+    # unless `at` falls outside them: the samples would then be clamped to the window's edge.
+    if window_at is not None:
+        window_start, window_stop = window_for(window_at)
+        if not window_start <= at <= window_stop:
+            window_at = None
     trajectory = await spacecraft_trajectory(spacecraft_id, window_at or at)
     start, stop = window_for(window_at or at)
     earth = _series(await heliocentric("399", start, stop, "1 d", PLANET_CACHE_TTL_SECONDS))
