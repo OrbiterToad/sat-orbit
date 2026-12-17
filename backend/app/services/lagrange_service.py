@@ -90,12 +90,15 @@ def _iso(value: datetime) -> str:
 async def discover(progress: dict | None = None) -> dict:
     """Build the registry: every Horizons spacecraft, classified by its current position."""
     now = _utc_now().replace(second=0, microsecond=0)
-    bodies = await horizons_service.list_spacecraft()
+    # A single Horizons timeout used to abort the whole weekly run; each call is retried after a pause.
+    retry = horizons_service.with_retries
+    bodies = await retry(horizons_service.list_spacecraft)
     from app.services.deep_space_service import planet_distance, planet_states_geocentric
     from app.services.surface_craft import near_surface
 
     points = {
-        name: np.array((await horizons_service.get_state(body_id, now))["r"]) for name, body_id in POINT_IDS.items()
+        name: np.array((await retry(lambda body_id=body_id: horizons_service.get_state(body_id, now)))["r"])
+        for name, body_id in POINT_IDS.items()
     }
     planets = await planet_states_geocentric(now)
     entries = []
@@ -110,7 +113,7 @@ async def discover(progress: dict | None = None) -> dict:
             "excluded": body.id in EXCLUDE_IDS,
         }
         try:
-            state = await horizons_service.get_state(body.id, now)
+            state = await retry(lambda: horizons_service.get_state(body.id, now))
             position = np.array(state["r"])
             classification, distance = classify(position, points["L1"], points["L2"])
             # Lunar orbiters sit inside the near-Earth range, so the Moon is checked for those too.

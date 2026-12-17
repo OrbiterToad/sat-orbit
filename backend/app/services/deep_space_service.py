@@ -70,7 +70,8 @@ async def planet_states_geocentric(at: datetime) -> dict[str, np.ndarray]:
     for planet in PLANETS:
         if planet["key"] == "earth":
             continue
-        states[planet["key"]] = np.array((await horizons_service.get_state(planet["body"], at))["r"])
+        state = await horizons_service.with_retries(lambda body=planet["body"]: horizons_service.get_state(body, at))
+        states[planet["key"]] = np.array(state["r"])
     return states
 
 

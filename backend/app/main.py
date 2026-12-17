@@ -17,7 +17,7 @@ from app.services.gibs_service import get_gibs_imagery
 from app.services.satellite_images_service import get_satellite_images, site_aliases
 from app.services.mission_summary_service import get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
-from app.services import data_sources, deep_space_service, far_distances, lagrange_service, moon_service, surface_craft, usage_counts
+from app.services import data_sources, deep_space_service, far_distances, horizons_service, lagrange_service, moon_service, surface_craft, usage_counts
 from app.services.cr3bp_service import get_halo
 from app.services.discos_service import get_discos_metadata_by_cospar
 from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
@@ -135,6 +135,8 @@ async def satellite_detail(satellite_id: int, source: Literal["auto", "sample", 
 
 @app.get("/api/satellites/{satellite_id}/metadata")
 async def satellite_metadata(satellite_id: int):
+    if not 1 <= satellite_id <= 999_999:
+        raise HTTPException(422, "Invalid NORAD catalogue number.")
     try:
         return await get_discos_metadata(satellite_id)
     except RuntimeError as exc:
@@ -246,11 +248,39 @@ def _utc(at: datetime | None) -> datetime:
     return at.replace(tzinfo=timezone.utc) if at.tzinfo is None else at.astimezone(timezone.utc)
 
 
+def _without_ephemeris(entries: list[dict], center: str, ref_plane: str, step: str) -> list[dict]:
+    """Leave out craft the weekly job found no ephemeris for, since every view of them would fail."""
+    missing = horizons_service.precomputed_no_ephemeris()
+    return [entry for entry in entries if horizons_service.series_key(entry["id"], center, ref_plane, step) not in missing]
+
+
+async def _lagrange_entry(spacecraft_id: int) -> dict:
+    """The registry entry of an L1/L2 spacecraft; other Horizons IDs get a 404 instead of a live Horizons query."""
+    registry, status = await lagrange_service.get_registry()
+    if registry is None:
+        raise HTTPException(503, "The far-spacecraft list is still being built. Try again in a few minutes.")
+    entry = next((item for item in lagrange_service.lagrange_entries(registry) if item["id"] == spacecraft_id), None)
+    if not entry:
+        raise HTTPException(404, "Spacecraft is not near L1 or L2.")
+    return entry
+
+
+async def _deep_entry(spacecraft_id: int) -> dict:
+    """The registry entry of a deep-space spacecraft or planet orbiter, as _lagrange_entry."""
+    registry, _ = await lagrange_service.get_registry()
+    if registry is None:
+        raise HTTPException(503, "The far-spacecraft list is still being built. Try again in a few minutes.")
+    entry = next((item for item in _deep_space_entries(registry) if item["id"] == spacecraft_id), None)
+    if not entry:
+        raise HTTPException(404, "Spacecraft is not classified as deep space.")
+    return entry
+
+
 @app.get("/api/lagrange/spacecraft")
 async def lagrange_spacecraft(class_: Literal["L1", "L2"] | None = Query(None, alias="class")):
     registry, status = await lagrange_service.get_registry()
     entries = await far_distances.lagrange_now(lagrange_service.lagrange_entries(registry, class_), _utc(None))
-    return {**status, "spacecraft": entries}
+    return {**status, "spacecraft": _without_ephemeris(entries, horizons_service.GEOCENTRIC, "FRAME", "1 h")}
 
 
 @app.get("/api/lagrange/points")
@@ -263,10 +293,7 @@ async def lagrange_points(at: datetime | None = None):
 
 @app.get("/api/lagrange/spacecraft/{spacecraft_id}")
 async def lagrange_spacecraft_detail(spacecraft_id: int, at: datetime | None = None, window_at: datetime | None = None):
-    registry, _ = await lagrange_service.get_registry()
-    entry = lagrange_service.find_entry(registry, spacecraft_id)
-    if not entry:
-        raise HTTPException(404, "Spacecraft is not in the Lagrange registry.")
+    entry = await _lagrange_entry(spacecraft_id)
     try:
         metrics = await lagrange_service.spacecraft_metrics(spacecraft_id, _utc(at), _utc(window_at) if window_at else None)
     except NoEphemeris as exc:
@@ -289,6 +316,7 @@ async def lagrange_spacecraft_detail(spacecraft_id: int, at: datetime | None = N
 
 @app.get("/api/lagrange/spacecraft/{spacecraft_id}/trajectory")
 async def lagrange_trajectory(spacecraft_id: int, at: datetime | None = None):
+    await _lagrange_entry(spacecraft_id)
     try:
         return await lagrange_service.spacecraft_trajectory(spacecraft_id, _utc(at))
     except NoEphemeris as exc:
@@ -318,15 +346,13 @@ def _deep_space_entries(registry: dict | None) -> list[dict]:
 @app.get("/api/deep-space/spacecraft")
 async def deep_space_spacecraft():
     registry, status = await lagrange_service.get_registry()
-    return {**status, "spacecraft": await far_distances.deep_now(_deep_space_entries(registry), _utc(None))}
+    entries = _without_ephemeris(_deep_space_entries(registry), horizons_service.HELIOCENTRIC, "ECLIPTIC", "1 d")
+    return {**status, "spacecraft": await far_distances.deep_now(entries, _utc(None))}
 
 
 @app.get("/api/deep-space/spacecraft/{spacecraft_id}")
 async def deep_space_spacecraft_detail(spacecraft_id: int, at: datetime | None = None, window_at: datetime | None = None):
-    registry, _ = await lagrange_service.get_registry()
-    entry = next((item for item in _deep_space_entries(registry) if item["id"] == spacecraft_id), None)
-    if not entry:
-        raise HTTPException(404, "Spacecraft is not classified as deep space.")
+    entry = await _deep_entry(spacecraft_id)
     try:
         metrics = await deep_space_service.spacecraft_metrics(
             spacecraft_id, entry["classification"], _utc(at), _utc(window_at) if window_at else None, entry["surface"],
@@ -351,6 +377,7 @@ async def deep_space_spacecraft_detail(spacecraft_id: int, at: datetime | None =
 
 @app.get("/api/deep-space/spacecraft/{spacecraft_id}/trajectory")
 async def deep_space_trajectory(spacecraft_id: int, at: datetime | None = None):
+    await _deep_entry(spacecraft_id)
     try:
         return await deep_space_service.spacecraft_trajectory(spacecraft_id, _utc(at))
     except NoEphemeris as exc:
