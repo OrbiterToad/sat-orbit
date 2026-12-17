@@ -20,6 +20,7 @@ import { useDisplaySettings } from './settings/useDisplaySettings'
 import { useUsageCounts } from './usage/usageCounts'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { useGlobe } from './map/useGlobe'
+import { useRenderPacing } from './map/renderPacing'
 import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker } from './map/mapLayers'
 import { useStationMarkers } from './map/stationMarkers'
 import { MAX_DOT_SPEED, useCatalogueDots } from './map/catalogueDots'
@@ -115,6 +116,7 @@ export default function App() {
     },
   })
   const { globeEl, globeReady, globeError } = globe
+  useRenderPacing(globe, { isPlaying: clock.isPlaying, speed: clock.speed, reducedMotion })
   useStationMarkers(globe, stations.groundStations, stations.groundStationId, farTarget)
   const dots = useCatalogueDots(globe, { ids: dotIds.filter((id) => id > 0), satellites, show: settings.showCatalogueDots, selectedId, dataSource, serverEpoch,
     speed: clock.speed, currentAnimationTimestamp, farTargetRef })
