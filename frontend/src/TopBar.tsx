@@ -1,4 +1,5 @@
-import { Maximize2, Minimize2, Orbit, Settings2 } from 'lucide-react'
+import { Maximize2, Minimize2, Settings2 } from 'lucide-react'
+import { BrandIcon } from './BrandIcon'
 import { SatelliteSwitcher } from './SatelliteSwitcher'
 import type { Satellite as CatalogueSatellite } from './satelliteSearch'
 import type { SimulationClock } from './timeline/useSimulationClock'
@@ -22,7 +23,7 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
 }) {
   const { viewingSimulatedTime, simulationIsoTime, localSimulationTime } = clock
   return <header className="topbar">
-    <div className="brand"><div className="brand-mark"><Orbit size={21}/></div><div><strong>sat<span>·</span>orbit</strong></div></div>
+    <div className="brand"><div className="brand-mark"><BrandIcon/></div><div><strong>sat<span>·</span>orbit</strong></div></div>
     <div className="top-center">
       <div className={`live-chip ${viewingSimulatedTime ? 'paused' : ''}`}>
         <i/> {viewingSimulatedTime ? 'Viewing simulated time' : 'Current time'}
