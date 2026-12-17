@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Cartesian3 } from 'cesium'
 import { API, type Position } from '../api'
-import { interpolateOrbitPosition, trajectoryRequest, type OrbitSample, type OrbitTrack } from '../orbitPath'
+import { interpolateOrbitPosition, sampleAtOrAfter, trajectoryRequest, type OrbitSample, type OrbitTrack } from '../orbitPath'
 import type { loadLastSelection } from '../startup'
 
 type TrackingOptions = {
@@ -12,7 +12,43 @@ type TrackingOptions = {
   serverWaiting: boolean
   simulationTime: Date
   timeBucket: number
+  /** Playback speed: faster playback loads the path further ahead and the panel's numbers less often. */
+  speed: number
   currentAnimationTimestamp: () => number
+}
+
+/** Above this speed (simulated seconds per second) the path is loaded well ahead of the clock. */
+const fastPlaybackSpeed = 10
+/** Wall-clock seconds of fast playback one orbit request should cover. */
+const bufferWallSeconds = 20
+/** Most samples in one buffered request, the same as a normal path request, so no response grows. */
+const bufferMaxSamples = 360
+/** Coarsest buffered step, as a fraction of the orbit period, that still draws a smooth orbit. */
+const minSamplesPerOrbit = 20
+const fastPositionGapMs = 3000
+
+/**
+ * The orbit request for `at`. At normal speeds it is exactly the drawn path. At fast playback it also
+ * covers up to the next ~20 s of playback (within 360 samples and the API's 3 days), so the path is redrawn from this buffer
+ * instead of asking the server again every second. `historyMs`/`aheadMs` give the drawn part.
+ */
+function bufferedTrajectoryRequest(at: Date, periodMinutes: number, orbitClass: string, speed: number) {
+  const query = trajectoryRequest(at, periodMinutes, orbitClass)
+  const minutes = Number(query.get('minutes'))
+  const step = Number(query.get('step_seconds'))
+  const historyMs = at.getTime() - Date.parse(query.get('at')!)
+  const aheadMs = minutes * 60_000 - historyMs
+  if (speed <= fastPlaybackSpeed) return { query, historyMs, aheadMs }
+  const coarsestStep = Math.max(step, Math.floor(periodMinutes * 60 / minSamplesPerOrbit))
+  const bufferMinutes = Math.max(minutes, Math.min(4320, Math.ceil(minutes + speed * bufferWallSeconds / 60), Math.floor(bufferMaxSamples * coarsestStep / 60)))
+  const bufferStep = Math.min(coarsestStep, Math.max(step, Math.ceil(bufferMinutes * 60 / bufferMaxSamples)))
+  const historySteps = Math.ceil(historyMs / 1000 / bufferStep)
+  // Whole steps from a rounded start, so replays of the same stretch reuse the browser's cached answer.
+  const start = Math.floor((at.getTime() - historySteps * bufferStep * 1000) / (bufferStep * 1000)) * bufferStep * 1000
+  query.set('at', new Date(start).toISOString())
+  query.set('minutes', String(bufferMinutes))
+  query.set('step_seconds', String(bufferStep))
+  return { query, historyMs, aheadMs }
 }
 
 /**
@@ -20,7 +56,9 @@ type TrackingOptions = {
  * and interpolates its position between samples for smooth animation.
  */
 export function useSatelliteTracking(options: TrackingOptions) {
-  const { selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket, currentAnimationTimestamp } = options
+  const { selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket, speed, currentAnimationTimestamp } = options
+  const speedRef = useRef(speed)
+  speedRef.current = speed
   const refreshTrackingRef = useRef<(at: Date) => void>(() => {})
   const orbitTrackRef = useRef<OrbitTrack | null>(null)
   const positionRef = useRef<Position | null>(null)
@@ -58,28 +96,56 @@ export function useSatelliteTracking(options: TrackingOptions) {
     let orbitRequestedAt: Date | undefined
     let positionPending = false
     let orbitPending = false
+    let lastPositionWall = -Infinity
+    let positionTimer: number | undefined
     // The last session's orbit period lets the path load alongside the first position.
     let orbitDetails: { period: number; category: string } | undefined =
       lastSelection?.id === selectedId && lastSelection.source === dataSource && lastSelection.periodMinutes && lastSelection.category
         ? { period: lastSelection.periodMinutes, category: lastSelection.category } : undefined
+    // Everything the last orbit request returned. At fast playback it runs well ahead of the drawn path.
+    let buffer: { samples: OrbitSample[]; times: number[]; historyMs: number; aheadMs: number } | undefined
+    // The span of the drawn path, and the times within which it stays centred well enough.
     let orbitWindow: { start: number; end: number } | undefined
+
+    /** Draws the part of the buffer around `time` that a normal request would have returned. */
+    const showSlice = (time: number) => {
+      if (!buffer) return false
+      const { samples, times, historyMs, aheadMs } = buffer
+      if (time - historyMs < times[0] - 1 || time + aheadMs > times[times.length - 1] + 1) return false
+      const first = Math.max(0, sampleAtOrAfter(times, time - historyMs) - 1)
+      const last = Math.min(times.length - 1, sampleAtOrAfter(times, time + aheadMs))
+      if (last - first < 1) return false
+      const sliceTimes = times.slice(first, last + 1)
+      const history = Math.max(0, time - sliceTimes[0])
+      const ahead = Math.max(0, sliceTimes[sliceTimes.length - 1] - time)
+      // Recenter while the displayed track still covers the current time.
+      orbitWindow = { start: time - history / 2, end: time + Math.min(history * 0.75, ahead / 4) }
+      setOrbitTrack({ key: orbitKey, samples: samples.slice(first, last + 1), times: sliceTimes })
+      return true
+    }
 
     const refresh = (at: Date) => {
       if (signal.aborted) return
       latestAt = at
+      const fast = speedRef.current > fastPlaybackSpeed
       if (!positionPending && positionRequestedAt?.getTime() !== at.getTime()) {
-        void updatePosition(at)
+        // At fast playback the panel's numbers refresh every few seconds instead of every tick.
+        const wait = fast ? lastPositionWall + fastPositionGapMs - performance.now() : 0
+        window.clearTimeout(positionTimer)
+        if (wait <= 0) void updatePosition(at)
+        else positionTimer = window.setTimeout(() => refresh(latestAt), wait)
       }
       const time = at.getTime()
       const needsOrbit = !orbitWindow || time < orbitWindow.start || time > orbitWindow.end
-      if (orbitDetails && needsOrbit && !orbitPending && orbitRequestedAt?.getTime() !== time) {
-        void updateOrbit(at, orbitDetails)
-      }
+      if (!orbitDetails || !needsOrbit) return
+      if (showSlice(time)) return
+      if (!orbitPending && orbitRequestedAt?.getTime() !== time) void updateOrbit(at, orbitDetails)
     }
 
     const updatePosition = async (at: Date) => {
       positionRequestedAt = at
       positionPending = true
+      lastPositionWall = performance.now()
       try {
         const response = await fetch(`${API}/satellites/${selectedId}/position?at=${encodeURIComponent(at.toISOString())}&source=${dataSource}`, { signal })
         if (!response.ok) throw new Error(`Position API returned ${response.status}`)
@@ -100,7 +166,7 @@ export function useSatelliteTracking(options: TrackingOptions) {
       orbitRequestedAt = at
       orbitPending = true
       try {
-        const query = trajectoryRequest(at, period, category)
+        const { query, historyMs, aheadMs } = bufferedTrajectoryRequest(at, period, category, speedRef.current)
         query.set('source', dataSource)
         const response = await fetch(`${API}/satellites/${selectedId}/orbit?${query}`, { signal })
         if (!response.ok) throw new Error('Orbit request failed.')
@@ -110,15 +176,15 @@ export function useSatelliteTracking(options: TrackingOptions) {
         if (times.length < 2 || times.some((time, index) => !Number.isFinite(time) || (index > 0 && time <= times[index - 1]))) {
           throw new Error('Orbit response did not contain a valid path.')
         }
-        const requestedTime = at.getTime()
-        const history = Math.max(0, requestedTime - times[0])
-        const ahead = Math.max(0, times[times.length - 1] - requestedTime)
-        // Recenter while the displayed track still covers the current time.
-        orbitWindow = {
-          start: requestedTime - history / 2,
-          end: requestedTime + Math.min(history * 0.75, ahead / 4),
+        buffer = { samples: data.positions, times, historyMs, aheadMs }
+        if (!showSlice(at.getTime())) {
+          // The clock moved past this request while it loaded: draw it whole so the path isn't lost.
+          const requestedTime = at.getTime()
+          const history = Math.max(0, requestedTime - times[0])
+          const ahead = Math.max(0, times[times.length - 1] - requestedTime)
+          orbitWindow = { start: requestedTime - history / 2, end: requestedTime + Math.min(history * 0.75, ahead / 4) }
+          setOrbitTrack({ key: orbitKey, samples: data.positions, times })
         }
-        setOrbitTrack({ key: orbitKey, samples: data.positions, times })
         setOrbitError('')
       } catch {
         if (!signal.aborted) setOrbitError('Orbital path is unavailable.')
@@ -129,7 +195,10 @@ export function useSatelliteTracking(options: TrackingOptions) {
     }
 
     refreshTrackingRef.current = refresh
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      window.clearTimeout(positionTimer)
+    }
   }, [selectedId, dataSource, orbitKey, lastSelection, serverEpoch])
 
   useEffect(() => {

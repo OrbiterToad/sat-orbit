@@ -119,7 +119,7 @@ export default function App() {
   const dots = useCatalogueDots(globe, { ids: dotIds.filter((id) => id > 0), satellites, show: settings.showCatalogueDots, selectedId, dataSource, serverEpoch,
     speed: clock.speed, currentAnimationTimestamp, farTargetRef })
   const tracking = useSatelliteTracking({
-    selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, currentAnimationTimestamp,
+    selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, speed: clock.speed, currentAnimationTimestamp,
   })
   const { position, positionError, orbitTrack, orbitError, orbitKey } = tracking
   useOrbitPath(globe, orbitTrack, orbitKey, showGroundTrack, currentAnimationTimestamp, farTargetRef)
