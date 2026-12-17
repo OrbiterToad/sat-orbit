@@ -1,6 +1,6 @@
 import { formatNumber } from '../format'
 /**
- * Physical facts for the Planets tab, from NASA's Planetary Fact Sheet
+ * Physical facts for planets in the Selected object tab, from NASA's Planetary Fact Sheet
  * (https://nssdc.gsfc.nasa.gov/planetary/factsheet/). Moon counts are confirmed moons as of 2025.
  */
 export type PlanetFacts = {

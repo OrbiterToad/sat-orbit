@@ -90,7 +90,7 @@ export function MapOverlay(props: MapOverlayProps) {
   const trackShown = !farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep'
   const markerShown = trackShown || farTarget?.kind === 'site'
   const viewer = () => globe.viewerRef.current
-  // Phones fold the view buttons and the planet picker into one menu; wide screens show them in a row.
+  // Phones fold the view buttons and Fly to into one menu; wide screens show them in a row.
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [legendOpen, setLegendOpen] = useState(false)
   useEffect(() => {

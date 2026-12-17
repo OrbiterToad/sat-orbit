@@ -80,7 +80,7 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, {
     </section>
     <section className="settings-group" aria-labelledby="settings-sky">
       <h3 id="settings-sky">Sky</h3>
-      <ChoiceRow label="Stars" hint="Names circle the brightest stars (blue) and the nearest (amber). Click one for details. 3D only." value={starMode} onChange={setStarMode}
+      <ChoiceRow label="Stars" hint="Names circle the brightest stars (blue) and the nearest (amber). Click one to see it in Selected object. 3D only." value={starMode} onChange={setStarMode}
         options={[{ value: 'off', label: 'Off' }, { value: 'stars', label: 'Stars' }, { value: 'names', label: 'With names' }]}/>
     </section>
     <section className="settings-group" aria-labelledby="settings-catalogue">

@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-17
+Updated: 2026-12-18
 
 ## Completed foundation
 
@@ -255,6 +255,18 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [x] **Low · Unlabelled dropdowns** — Checked: both already have names (the Mission label and a hidden "Go to planet" label), so nothing to change.
 - [x] **Low · Usage card date format** — "since 2026-12-17" instead of "17 Dec 2026".
 - [x] **Low · No minimum-elevation field for ground stations** — Always 10°.
+
+## Interface pass (2026-12-17)
+
+Things where you'd expect them, and clicks that do what you'd expect.
+
+- [x] **One place for planet facts** — The Planets tab is gone; the Sun, planets and moons show in Selected object, with distance, signal delay and distance from the Sun in the header.
+- [x] **Fly to window** — Replaces the Go to planet dropdown, in every view.
+- [x] **Every pick opens Selected object** — Map, catalogue, quick switch, panel lists, the selected marker, and stars (which no longer open a floating card).
+- [x] **Images for planets and moons**; none offered for overview views.
+- [x] **Orbit data source in Settings**, not About.
+- [x] **Moon and site wording, km near the Moon, Find selected in far views, phone View menu and Filters.**
+- [x] **Local time first** in the top clock; Jump to time takes local time.
 
 ## Deferred
 

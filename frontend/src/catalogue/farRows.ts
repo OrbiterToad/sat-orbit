@@ -35,7 +35,7 @@ export function buildFarRows(lagrange: LagrangeList | null, deep: DeepList | nul
   ]
 }
 
-/** The Sun, planets and moons, for the quick switcher (they have their own Planets tab, not catalogue rows). Ids below -3,000,000. */
+/** The Sun, planets and moons, for the quick switcher (reached through Fly to and Selected object, not catalogue rows). Ids below -3,000,000. */
 export function buildBodyRows(): FarRow[] {
   return Object.keys(PLANET_BODIES).map((key, index) => ({
     id: -3_000_000 - index, norad_id: -3_000_000 - index, name: planetName(key), category: 'Planet', tle_epoch: '', tle_age_hours: 0, tle_stale: false,
