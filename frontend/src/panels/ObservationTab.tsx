@@ -47,7 +47,7 @@ export function ObservationTab({ stations, passes, satelliteName, farName, globe
     <div className="next-pass pass-panel">
       <div className="pass-icon"><Radio size={16}/></div>
       <div className="pass-content">
-        <div className="pass-heading"><small>Upcoming visible passes</small>
+        <div className="pass-heading"><small>Upcoming passes</small>
           <button title="Refresh predictions" aria-label="Refresh predictions" hidden={Boolean(farName)} disabled={groundStationId === '' || passLoading} onClick={refreshPasses}><Activity size={13}/></button>
         </div>
         {farName ? <FarPassesNotice note={farName}/> : <>

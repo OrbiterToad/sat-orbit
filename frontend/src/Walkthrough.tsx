@@ -61,7 +61,7 @@ const steps: Step[] = [
   },
   {
     title: 'Control time',
-    body: 'Play or pause the simulation, step a minute at a time, or pick a speed of up to 30 days per second. Drag along the timeline to move up to 30 minutes either side of now.',
+    body: 'Play or pause the simulation, step back or forward, or pick a speed of up to 30 days per second. Drag along the timeline to move around the current time: 30 minutes either side at normal speed, wider when you speed up.',
     targets: ['#simulation-controls .time-info', '#simulation-controls'],
     phoneTargets: ['#simulation-controls'],
   },

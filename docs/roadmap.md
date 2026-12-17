@@ -239,10 +239,11 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [ ] **High · Follow doesn't centre some satellites from a link** — `?sat=20580` (Hubble) puts the marker at the edge with its label cut, and Earth isn't drawn for over 20 s.
 - [x] **High · Quick switch finds only Earth satellites** — Voyager, JWST, rovers and planets give "Nothing matches", though the catalogue search finds them.
 - [x] **Medium · Generic planet and Moon details** — `?far=planet:mars` shows the general Sun-centred text and a Voyager fact, not the planet's facts. The Moon is labelled "Planet".
-- [ ] **Medium · Timeline doesn't follow fast playback** — At 1 h/s and 1 day/s the scrubber stays at ±30 min with its thumb pinned right, and at 1 day/s the upcoming orbit line disappears.
-- [ ] **Medium · Pass countdown points at the wrong pass** — Sorted by "Highest peak", the "Rises in" header describes a different pass than the one listed first.
-- [ ] **Medium · "Visible passes" include daylight ones** — They are above-horizon passes, not visible ones.
-- [ ] **Medium · Star labels show through Earth** — Some are doubled or overlap.
+- [x] **Medium · Timeline doesn't follow fast playback** — The scrubber now widens with the speed (±30 min at 1× up to ±5 years at 30 d/s) and re-centres when playback runs past its end.
+- [ ] **Medium · Upcoming orbit line vanishes at 1 day/s and faster** — Split from the timeline item: at those speeds only the dashed past track shows.
+- [x] **Medium · Pass countdown points at the wrong pass** — Sorted by "Highest peak", the "Rises in" header describes a different pass than the one listed first.
+- [x] **Medium · "Visible passes" include daylight ones** — They are above-horizon passes, not visible ones.
+- [x] **Medium · Star labels show through Earth** — Some are doubled or overlap.
 - [ ] **Medium · Phone: selected label cut and hidden under controls** — Labels clip, and with the sheet half open the marker sits under the zoom and Find selected row.
 - [ ] **Medium · Voyager view: inner planets under the map controls** — At smaller widths, Go to planet and zoom cover the Sun and planets.
 - [ ] **Low · Zoom buttons barely work while following.**
@@ -250,7 +251,7 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [ ] **Low · Inconsistent counts** — "11 / 11" and "140 / 140", but "x / 1267" for the Where filters.
 - [ ] **Low · Basemap error banner over far views** — On phone it also covers the selected marker.
 - [ ] **Low · Legend shows Selected / Past / Upcoming in planet views** — Nothing is selected there.
-- [ ] **Low · Walkthrough step wording** — It says "a minute at a time", but steps jump by the timeline range.
+- [x] **Low · Walkthrough step wording** — It says "a minute at a time", but steps jump by the timeline range.
 - [ ] **Low · Unlabelled dropdowns** — "Go to planet" and Mission have no accessible name.
 - [ ] **Low · Usage card date format** — "since 2026-12-17" instead of "17 Dec 2026".
 - [ ] **Low · No minimum-elevation field for ground stations** — Always 10°.

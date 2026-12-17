@@ -46,6 +46,7 @@ export class StarLabels {
   })
   private readonly rotation = new Matrix3()
   private readonly scratch = new Cartesian3()
+  private readonly sightline = new Ray()
   private readonly stopUpdating: () => void
   private visible = false
   private selected: number | null = null
@@ -149,12 +150,20 @@ export class StarLabels {
     // Cesium draws the sky box with the TEME-to-pseudo-fixed rotation, so use the same one here.
     Transforms.computeTemeToPseudoFixedMatrix(time, this.rotation)
     const camera = this.scene.camera.positionWC
+    Cartesian3.clone(camera, this.sightline.origin)
     this.directions.forEach((direction, index) => {
       const position = Matrix3.multiplyByVector(this.rotation, direction, this.scratch)
+      // Billboards and labels aren't depth-tested against the globe, so hide stars behind Earth by hand.
+      Cartesian3.clone(position, this.sightline.direction)
+      const hidden = Boolean(IntersectionTests.rayEllipsoid(this.sightline, Ellipsoid.WGS84))
       Cartesian3.multiplyByScalar(position, STAR_DISTANCE_M, position)
       Cartesian3.add(camera, position, position)
-      this.billboards.get(index).position = position
-      this.labels.get(index).position = position
+      const billboard = this.billboards.get(index)
+      const label = this.labels.get(index)
+      billboard.position = position
+      label.position = position
+      billboard.show = !hidden
+      label.show = !hidden
     })
   }
 
