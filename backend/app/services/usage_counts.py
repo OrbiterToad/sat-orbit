@@ -59,6 +59,10 @@ LOCAL_PATH = Path(os.getenv("USAGE_COUNTS_PATH", str(Path(os.getenv("DATA_DIR", 
 GITHUB_REPO = os.getenv("USAGE_GITHUB_REPO", "OrbiterToad/sat-orbit")
 GITHUB_BRANCH = os.getenv("USAGE_GITHUB_BRANCH", "usage-data")
 GITHUB_FILE = "usage_counts.json"
+BRANCH_README = (
+    "# Usage counts\n\nData-only branch. The sat-orbit backend saves its anonymous feature counts here as "
+    f"`{GITHUB_FILE}`. It shares no history with the code.\n"
+)
 GITHUB_API = "https://api.github.com"
 
 
@@ -191,19 +195,60 @@ async def _fetch_remote(client: httpx.AsyncClient) -> dict | None:
     return json.loads(base64.b64decode(body.get("content", "")).decode("utf-8"))
 
 
+DATA_FILES = {"README.md", GITHUB_FILE}
+_branch_checked = False  # the branch was confirmed data-only during this run
+
+
+async def _orphan_commit(client: httpx.AsyncClient, counts_blob_sha: str | None) -> str:
+    """A commit with no parents holding the README (and the saved counts file, when there is one)."""
+    entries = [{"path": "README.md", "mode": "100644", "type": "blob", "content": BRANCH_README}]
+    if counts_blob_sha:
+        entries.append({"path": GITHUB_FILE, "mode": "100644", "type": "blob", "sha": counts_blob_sha})
+    tree = await client.post(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/trees", headers=_headers(), json={"tree": entries})
+    tree.raise_for_status()
+    commit = await client.post(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/commits", headers=_headers(),
+                               json={"message": "Usage counts (data only)", "tree": tree.json()["sha"], "parents": []})
+    commit.raise_for_status()
+    return commit.json()["sha"]
+
+
+async def _make_data_only(client: httpx.AsyncClient, head_sha: str) -> None:
+    """Older versions started the branch from master, so it carried a full copy of the code and its history.
+    If the branch holds anything besides the counts and README, replace it with one parentless commit that
+    keeps the current counts file exactly as saved."""
+    head = await client.get(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/commits/{head_sha}", headers=_headers())
+    head.raise_for_status()
+    tree = await client.get(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/trees/{head.json()['tree']['sha']}", headers=_headers())
+    tree.raise_for_status()
+    entries = {entry["path"]: entry for entry in tree.json()["tree"]}
+    if set(entries) <= DATA_FILES:
+        return
+    counts_entry = entries.get(GITHUB_FILE)
+    commit_sha = await _orphan_commit(client, counts_entry["sha"] if counts_entry else None)
+    # force=False would refuse (the new commit doesn't descend from the old head); the old head was read just above.
+    moved = await client.patch(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/refs/heads/{GITHUB_BRANCH}", headers=_headers(),
+                               json={"sha": commit_sha, "force": True})
+    moved.raise_for_status()
+    log.info("Usage counts branch %s reset to a data-only commit", GITHUB_BRANCH)
+
+
 async def _ensure_branch(client: httpx.AsyncClient) -> None:
+    """Make sure the data branch exists and holds only data, with no history shared with the code."""
+    global _branch_checked
+    if _branch_checked:
+        return
     branch = await client.get(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/ref/heads/{GITHUB_BRANCH}", headers=_headers())
     if branch.status_code != 404:
         branch.raise_for_status()
+        await _make_data_only(client, branch.json()["object"]["sha"])
+        _branch_checked = True
         return
-    repo = await client.get(f"{GITHUB_API}/repos/{GITHUB_REPO}", headers=_headers())
-    repo.raise_for_status()
-    base = await client.get(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/ref/heads/{repo.json()['default_branch']}", headers=_headers())
-    base.raise_for_status()
+    commit_sha = await _orphan_commit(client, None)  # the first save adds the counts file
     created = await client.post(f"{GITHUB_API}/repos/{GITHUB_REPO}/git/refs", headers=_headers(),
-                                json={"ref": f"refs/heads/{GITHUB_BRANCH}", "sha": base.json()["object"]["sha"]})
+                                json={"ref": f"refs/heads/{GITHUB_BRANCH}", "sha": commit_sha})
     if created.status_code != 422:  # 422: someone else created it first
         created.raise_for_status()
+    _branch_checked = True
 
 
 async def _push_remote(client: httpx.AsyncClient) -> None:

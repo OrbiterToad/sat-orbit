@@ -219,9 +219,9 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [x] **Low · GIBS preview stretched** — A 640×320 image of the square EPSG:3857 world comes out at twice its width.
 - [x] **Low · Off-topic photos** — Hubble's results are all "History of HST" and start with a star field, Apollo 11's first is an anniversary event, and Voyager 1's is likely an illustration.
 - [ ] **Low · Orbit responses repeat satellite details** — About 670 bytes per sample, so a 1-day path at 10 s steps took 9 s to load. Left to the performance work, since it changes the response shape.
-- [ ] **Low · Usage counts** — `POST /api/usage` has no rate limit, and the `usage-data` branch holds a full copy of master. Now capped at 120 counts per feature per minute; the branch history is left as it is.
+- [x] **Low · Usage counts** — `POST /api/usage` has no rate limit, and the `usage-data` branch holds a full copy of master. Now capped at 120 counts per feature per minute, and the backend replaces the branch with one data-only commit (README + counts, no shared history) on its next save.
 - [x] **Low · Missing mission status** — No status for the lunar orbiters (LRO, Chandrayaan-2, Danuri, THEMIS-B/C), rocket stages or the Roadster.
-- [ ] **Low · Moon landers would count as orbiters** — `surface_craft.ROTATION` has no Moon entry. No such lander is in the registry yet. Left for when a lunar lander appears, since it needs a Moon rotation model on both ends.
+- [x] **Low · Moon landers would count as orbiters** — `surface_craft.ROTATION` has no Moon entry. No such lander is in the registry yet. The backend now has the same IAU Moon rotation model as the 3D Moon, so a future lunar lander is pinned to its surface spot.
 
 ### Performance
 
