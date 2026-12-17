@@ -176,7 +176,8 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       {activePlace.region !== 'ALL' && filterChip(placeFilterLabel(activePlace), () => setPlace(anyPlace))}
       {activeTag !== 'ALL' && filterChip(orbitShapeLabels[activeTag], () => setOrbitTag('ALL'))}
     </div>}
-    <div className="section-label">Catalogue <span>{visibleSatellites.length} / {scopedSatellites.length}</span></div>
+    {/* Shown / in this view: "Featured 11 / 11", "Catalogue 9 / 1267". */}
+    <div className="section-label">{view === 'All' ? 'Catalogue' : view} <span>{visibleSatellites.length} / {scopedSatellites.length}</span></div>
     {notice && <p className="status-message catalogue-notice" role="status">{notice}</p>}
     <div className="satellite-list">
       <p className={`status-message empty-list ${error || farError ? 'status-message-error' : ''}`} role="status">{farStatus || message}</p>

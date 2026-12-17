@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
 import { API } from '../api'
-import { formatNumber } from '../format'
+import { formatDate, formatNumber } from '../format'
 import { trackingDeclined } from './usageCounts'
 import './usage.css'
 
@@ -31,7 +31,7 @@ export function UsageCard() {
   return <details className="about-card usage-card">
     <summary><h3><BarChart3 size={14}/> How the site is used</h3></summary>
     {failed ? <p>Usage counts are unavailable right now.</p> : !summary ? <p role="status">Loading usage counts…</p> : <>
-      <p className="usage-visits">{formatNumber(summary.visits)} {summary.visits === 1 ? 'visit' : 'visits'} in the last {summary.days} days{summary.since && summary.since > new Date(Date.now() - (summary.days - 1) * 86_400_000).toISOString().slice(0, 10) ? ` (counting since ${summary.since})` : ''}.</p>
+      <p className="usage-visits">{formatNumber(summary.visits)} {summary.visits === 1 ? 'visit' : 'visits'} in the last {summary.days} days{summary.since && summary.since > new Date(Date.now() - (summary.days - 1) * 86_400_000).toISOString().slice(0, 10) ? ` (counting since ${formatDate(summary.since)})` : ''}.</p>
       {top.length > 0 ? <ol className="usage-list">
         {top.map((feature) => <li key={feature.id}>
           <span className="usage-label">{feature.label}</span>

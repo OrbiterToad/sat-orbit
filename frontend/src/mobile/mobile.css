@@ -58,6 +58,13 @@
   .map-view-toggle{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;color:#d8e2ec;font:600 .8125rem 'DM Sans',sans-serif;cursor:pointer}
   .map-view-toggle[aria-expanded=true]{color:#d8fa68}
   .map-view-menu{display:grid;justify-items:end;gap:5px}
+  /* Zoom, reset and Find selected stack down the right edge as icons, keeping the middle of the globe,
+     where the followed satellite and its name sit, clear. */
+  .map-zoom-controls{flex-direction:column}
+  .map-zoom-controls button+button{border-left:0;border-top:1px solid #26323e}
+  .map-controls .find-satellite{width:34px;padding:0}
+  .find-satellite-icon{display:block}
+  .find-satellite-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .map-view-menu[data-open=false]{display:none}
   .map-view-menu .map-view-controls{flex-direction:column;align-items:stretch;min-width:150px}
   .map-view-menu .map-view-controls button{justify-content:flex-start;display:flex;align-items:center;text-align:left}

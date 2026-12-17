@@ -244,17 +244,17 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [x] **Medium · Pass countdown points at the wrong pass** — Sorted by "Highest peak", the "Rises in" header describes a different pass than the one listed first.
 - [x] **Medium · "Visible passes" include daylight ones** — They are above-horizon passes, not visible ones.
 - [x] **Medium · Star labels show through Earth** — Some are doubled or overlap.
-- [ ] **Medium · Phone: selected label cut and hidden under controls** — Labels clip, and with the sheet half open the marker sits under the zoom and Find selected row.
-- [ ] **Medium · Voyager view: inner planets under the map controls** — At smaller widths, Go to planet and zoom cover the Sun and planets.
-- [ ] **Low · Zoom buttons barely work while following.**
+- [x] **Medium · Phone: selected label cut and hidden under controls** — Labels clip, and with the sheet half open the marker sits under the zoom and Find selected row.
+- [x] **Medium · Voyager view: inner planets under the map controls** — At smaller widths, Go to planet and zoom cover the Sun and planets.
+- [x] **Low · Zoom buttons barely work while following.**
 - [x] **Low · Search matches inside words** — "iss" also finds Hope and MRO.
-- [ ] **Low · Inconsistent counts** — "11 / 11" and "140 / 140", but "x / 1267" for the Where filters.
-- [ ] **Low · Basemap error banner over far views** — On phone it also covers the selected marker.
-- [ ] **Low · Legend shows Selected / Past / Upcoming in planet views** — Nothing is selected there.
+- [x] **Low · Inconsistent counts** — The count now names its list ("Featured 11 / 11", "Catalogue 1266 / 1266"). Was: "11 / 11" and "140 / 140", but "x / 1267" for the Where filters.
+- [x] **Low · Basemap error banner over far views** — On phone it also covers the selected marker.
+- [x] **Low · Legend shows Selected / Past / Upcoming in planet views** — Nothing is selected there.
 - [x] **Low · Walkthrough step wording** — It says "a minute at a time", but steps jump by the timeline range.
-- [ ] **Low · Unlabelled dropdowns** — "Go to planet" and Mission have no accessible name.
-- [ ] **Low · Usage card date format** — "since 2026-12-17" instead of "17 Dec 2026".
-- [ ] **Low · No minimum-elevation field for ground stations** — Always 10°.
+- [x] **Low · Unlabelled dropdowns** — Checked: both already have names (the Mission label and a hidden "Go to planet" label), so nothing to change.
+- [x] **Low · Usage card date format** — "since 2026-12-17" instead of "17 Dec 2026".
+- [x] **Low · No minimum-elevation field for ground stations** — Always 10°.
 
 ## Deferred
 

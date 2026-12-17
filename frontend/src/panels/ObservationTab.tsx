@@ -21,7 +21,7 @@ export function ObservationTab({ stations, passes, satelliteName, farName, globe
 }) {
   const {
     groundStations, groundStationId, setGroundStationId, stationsLoading, stationsError, stationActionError,
-    showStationForm, setShowStationForm, stationName, setStationName, stationLatitude, setStationLatitude, stationLongitude, setStationLongitude,
+    showStationForm, setShowStationForm, stationName, setStationName, stationLatitude, setStationLatitude, stationLongitude, setStationLongitude, stationMinElevation, setStationMinElevation,
     pickingStationLocation, setPicking, mapPickButton, stationNameInput, saveGroundStation, deleteGroundStation,
   } = stations
   const { passWindow, passLoading, passError, refreshPasses } = passes
@@ -41,6 +41,9 @@ export function ObservationTab({ stations, passes, satelliteName, farName, globe
         <label>Latitude<span className="coordinate-input"><input required type="number" inputMode="decimal" min="-90" max="90" step="any" value={stationLatitude} onChange={(event)=>setStationLatitude(event.target.value)} placeholder="47.3769"/><span aria-hidden="true">°</span></span><small>−90 to 90, north is +</small></label>
         <label>Longitude<span className="coordinate-input"><input required type="number" inputMode="decimal" min="-180" max="180" step="any" value={stationLongitude} onChange={(event)=>setStationLongitude(event.target.value)} placeholder="8.5417"/><span aria-hidden="true">°</span></span><small>−180 to 180, east is +</small></label>
       </div>
+      <label>Lowest pass height<select value={stationMinElevation} onChange={(event)=>setStationMinElevation(Number(event.target.value))}>
+        {[0, 5, 10, 15, 20, 30].map((degrees)=><option key={degrees} value={degrees}>{degrees}° above the horizon{degrees === 10 ? ' (default)' : ''}</option>)}
+      </select><small>Passes start once the satellite is this high. Raise it if trees or buildings block the view.</small></label>
       <div className="station-form-actions"><button type="button" className="station-form-cancel" onClick={()=>setShowStationForm(false)}>Cancel</button><button type="submit">Save station</button></div>
       <StatusMessage message={stationActionError} error={Boolean(stationActionError)}/>
     </form>}

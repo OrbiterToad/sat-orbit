@@ -9,6 +9,7 @@ import type { DeepPreset } from '../deepSpace'
 import type { Position } from '../api'
 import { StatusMessage } from '../SpacecraftInfo'
 import { homeView, type Globe } from './useGlobe'
+import type { Viewer } from 'cesium'
 import { stationColors, stationPinImage } from './stationMarkers'
 import { catalogueDotColor } from './catalogueDots'
 import { planetName } from '../far/planetBodies'
@@ -64,6 +65,15 @@ type MapOverlayProps = {
   position: Position | null
 }
 
+/** Zoom by a third of the camera's height, so a press does as much near Earth as far out. */
+function zoom(viewer: Viewer | null | undefined, direction: 'in' | 'out') {
+  if (!viewer) return
+  const height = viewer.camera.positionCartographic.height
+  const amount = Math.max(1000, height * (direction === 'in' ? 0.3 : 0.45))
+  if (direction === 'in') viewer.camera.zoomIn(amount)
+  else viewer.camera.zoomOut(amount)
+}
+
 /** Everything drawn over the globe once it is running: the spacecraft marker, map toolbar, legend and map status. */
 export function MapOverlay(props: MapOverlayProps) {
   const {
@@ -73,6 +83,8 @@ export function MapOverlay(props: MapOverlayProps) {
     orbitMessage, orbitError, position,
   } = props
   const { mapError, mapLoading } = globe
+  const trackShown = !farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep'
+  const markerShown = trackShown || farTarget?.kind === 'site'
   const viewer = () => globe.viewerRef.current
   // Phones fold the view buttons and the planet picker into one menu; wide screens show them in a row.
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
@@ -119,14 +131,14 @@ export function MapOverlay(props: MapOverlayProps) {
       </div>
       {inertialView && <PlanetPicker farTarget={farTarget} onFarTarget={onFarTarget}/>}
       </div>
-      <div className="map-controls">
-        <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => viewer()?.camera.zoomIn(1_500_000)}><ZoomIn size={17}/></button>
-        <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => viewer()?.camera.zoomOut(1_500_000)}><ZoomOut size={17}/></button>
+      <div className="map-controls map-zoom-controls">
+        <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => zoom(viewer(), 'in')}><ZoomIn size={17}/></button>
+        <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => zoom(viewer(), 'out')}><ZoomOut size={17}/></button>
         <button type="button" title="Reset view" aria-label="Reset view" onClick={() => viewer()?.camera.setView({ destination: homeView() })}><LocateFixed size={16}/></button>
         <button type="button" className="find-satellite" disabled={farTarget ? farTarget.kind !== 'spacecraft' && farTarget.kind !== 'deep' : autoInertial || !hasPosition} onClick={() => {
           if (!farTarget) return onFindSatellite()
           onFindSpacecraft()
-        }}>Find selected</button>
+        }}><Crosshair size={16} aria-hidden="true" className="find-satellite-icon"/><span className="find-satellite-text">Find selected</span></button>
       </div>
     </div>
     <div className="map-footer" data-legend-open={legendOpen}>
@@ -134,10 +146,11 @@ export function MapOverlay(props: MapOverlayProps) {
         aria-label={legendOpen ? 'Hide legend' : 'Show legend'} title={legendOpen ? 'Hide legend' : 'Show legend'}
         onClick={() => setLegendOpen((open) => !open)}><Info size={16} aria-hidden="true"/></button>
       <div id="map-legend" className="map-legend" role="group" aria-label="Orbit legend">
-        <span><i className="legend-dot" aria-hidden="true"/> Selected</span>
+        {/* Planet, preset and point views have no selected craft, so its marker and track entries are left out. */}
+        {markerShown && <span><i className="legend-dot" aria-hidden="true"/> Selected</span>}
         {showCatalogueDots && <span><i className="legend-dot" aria-hidden="true" style={{ background: catalogueDotColor, boxShadow: 'none', width: 5, height: 5 }}/> Catalogue</span>}
-        <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>
-        <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>
+        {trackShown && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>}
+        {trackShown && <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>}
         {(!farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep') && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
         {inertialView && showPlanetOrbits && <span><i className="legend-line" aria-hidden="true" style={{ color: '#9aa7b5' }}/> Planet orbit</span>}
         {isLagrangeTarget(farTarget) && showHalos && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: '#b5bfcb' }}/> Simulated halo</span>}
@@ -148,10 +161,11 @@ export function MapOverlay(props: MapOverlayProps) {
       </div>
       <div className="map-status">
         <StatusMessage message={visibilityMessage}/>
-        <div className="map-imagery-status">
+        {/* Earth's basemap isn't drawn in far views, so its loading and error notes wait for the way back. */}
+        {!farView && <div className="map-imagery-status">
           <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
           {mapError && <button type="button" className="filter" onClick={onRetryMap}>Retry map imagery</button>}
-        </div>
+        </div>}
         <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
       </div>
       {/* Latitude and longitude only mean something on Earth; far views show a distance scale there instead. */}

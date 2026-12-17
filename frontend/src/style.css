@@ -108,8 +108,9 @@
 .spacecraft-marker{position:absolute;top:0;left:0;z-index:1;pointer-events:none}
 .spacecraft-marker[hidden]{display:none}
 .spacecraft-marker-icon{position:absolute;left:0;top:0;display:grid;place-items:center;width:22px;height:22px;transform:translate(-50%,-50%);border:2px solid #e9ff70;border-radius:50%;background:#111825;color:#e9ff70;box-shadow:0 0 0 2px #111825}
-.spacecraft-marker-label{position:absolute;left:0;bottom:16px;max-width:min(42vw,210px);transform:translateX(-50%);padding:2px 5px;overflow:hidden;border-radius:4px;background:#111825;color:#fff;font:600 .8125rem 'DM Sans',sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.spacecraft-marker-label{position:absolute;left:0;bottom:16px;width:max-content;max-width:min(56vw,240px);transform:translateX(-50%);padding:2px 5px;overflow:hidden;border-radius:4px;background:#111825;color:#fff;font:600 .8125rem/1.25 'DM Sans',sans-serif;text-align:center;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .map-controls .find-satellite{width:auto;padding:0 8px;font:600 .8125rem 'DM Sans',sans-serif;white-space:nowrap}
+.find-satellite-icon{display:none}
 .globe-status{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:8px;padding:16px;text-align:center}
 .globe-status .status-message{margin:0}
 .globe-status button,.map-imagery-status button{background:#101822;color:#dce4ec;min-height:32px}
