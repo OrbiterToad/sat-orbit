@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Circle, LoaderCircle, RotateCcw, TriangleAlert, X } from 'lucide-react'
 import type { ServerState } from './startup'
+import type { LoadingStep } from './SelectionLoading'
 
 export type StartupStep = 'waiting' | 'loading' | 'done' | 'failed'
 
@@ -15,14 +16,13 @@ function StepIcon({ status }: { status: StartupStep }) {
 
 const stepState: Record<StartupStep, string> = { waiting: 'Waiting', loading: 'Loading', done: 'Done', failed: 'Failed' }
 
-/** First-load progress shown over the globe while the API wakes up and the first satellite loads. */
-export function StartupStatus({ server, startedAt, name, catalogue, position, orbit, onRetry, onDismiss }: {
+/** First-load progress shown over the globe while the API wakes up and the first view's data loads. */
+export function StartupStatus({ server, startedAt, name, dataSteps, onRetry, onDismiss }: {
   server: ServerState
   startedAt: number
   name: string
-  catalogue: StartupStep
-  position: StartupStep
-  orbit: StartupStep
+  /** What loads once the server answers: see startupLoadingSteps. */
+  dataSteps: LoadingStep[]
   onRetry: () => void
   onDismiss: () => void
 }) {
@@ -41,9 +41,7 @@ export function StartupStatus({ server, startedAt, name, catalogue, position, or
       label: serverReady ? 'Data server connected' : server === 'unreachable' ? 'Data server not responding' : server === 'waking' ? `Waking up the data server · ${elapsed} s` : 'Connecting to the data server',
       status: (serverReady ? 'done' : server === 'unreachable' ? 'failed' : 'loading') as StartupStep,
     },
-    { label: 'Satellite catalogue', status: pending(catalogue) },
-    { label: `Position of ${name}`, status: pending(position) },
-    { label: 'Orbital path', status: pending(orbit) },
+    ...dataSteps.map((step) => ({ label: step.label, status: pending(step.status) })),
   ]
   const failed = steps.some((step) => step.status === 'failed')
   const serverProgress = serverReady ? 1 : server === 'unreachable' ? 0 : Math.min(0.9, elapsed / expectedWakeSeconds)

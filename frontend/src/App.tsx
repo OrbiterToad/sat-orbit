@@ -5,6 +5,7 @@ import { readSatelliteLink, setSatelliteLinkParams } from './SatelliteShare'
 import { BrokenLinkNotice, useBrokenLink } from './BrokenLinkNotice'
 import { StartupStatus, type StartupStep } from './StartupStatus'
 import { SelectionLoading, farLoadingSteps, satelliteLoadingSteps } from './SelectionLoading'
+import { startupLoadingSteps, startupViewName } from './startupSteps'
 import { loadLastSelection, saveLastSelection, useServerWakeUp } from './startup'
 import { featuredSatellites, satelliteDisplayName } from './satelliteSearch'
 import { tidyName } from './nameCasing'
@@ -215,11 +216,13 @@ export default function App() {
     position: selectedPosition ? 'done' : positionError ? 'failed' : 'loading',
     orbit: orbitTrack?.key === orbitKey ? 'done' : orbitError ? 'failed' : selectedPosition ? 'loading' : 'waiting',
   }
-  const startupComplete = Object.values(startupSteps).every((step) => step === 'done')
+  // The first-load card covers far views too, with their own steps, so it shows when a page reopens on L1 or deep space.
+  const startupDataSteps = startupLoadingSteps({ farTarget, name: selectedName, ...startupSteps, lagrange, deep })
+  const startupComplete = startupDataSteps.every((step) => step.status === 'done')
   const [startupFinished, setStartupFinished] = useState(false)
   if (startupComplete && !startupFinished) setStartupFinished(true)
-  const startupFailed = server.state === 'unreachable' || Object.values(startupSteps).includes('failed')
-  const showStartup = !startupFinished && !startupDismissed && !farTarget &&
+  const startupFailed = server.state === 'unreachable' || startupDataSteps.some((step) => step.status === 'failed')
+  const showStartup = !startupFinished && !startupDismissed &&
     (startupSlow || startupFailed || server.state === 'waking')
 
   // After the first load, picking another satellite or spacecraft shows its own short progress card.
@@ -315,8 +318,8 @@ export default function App() {
           <StatusMessage message={globeError || 'Starting the globe…'} error={Boolean(globeError)}/>
           {globeError && <button ref={globe.retryGlobeButton} type="button" className="filter" onClick={retryGlobe}>Retry globe</button>}
         </div>}
-        {showStartup && <StartupStatus server={server.state} startedAt={server.startedAt} name={selectedName}
-          catalogue={startupSteps.catalogue} position={startupSteps.position} orbit={startupSteps.orbit}
+        {showStartup && <StartupStatus server={server.state} startedAt={server.startedAt} name={startupViewName(farTarget, selectedName, lagrange, deep)}
+          dataSteps={startupDataSteps}
           onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
         {!showStartup && selectionLoading && <SelectionLoading key={selectionLoading.key} name={selectionLoading.name}
           steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
