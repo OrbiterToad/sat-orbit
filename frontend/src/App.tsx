@@ -199,9 +199,9 @@ export default function App() {
     showStarNames: settings.showStarNames, showCatalogueDots: settings.showCatalogueDots })
   useEffect(() => {
     const url = new URL(window.location.href)
-    setSatelliteLinkParams(url, selectedId, dataSource, timeLinkParam, farTarget)
+    setSatelliteLinkParams(url, selectedId, dataSource, farTarget)
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
-  }, [selectedId, dataSource, timeLinkParam, farTarget])
+  }, [selectedId, dataSource, farTarget])
 
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
   const selectedPosition = position?.satellite_id === selectedId ? position : null
@@ -335,7 +335,7 @@ export default function App() {
       </div>
       <DetailsPanel rightTab={rightTab} onTabChange={setRightTab} mobileOpen={mobilePanel === 'details'}
         header={selectedStar !== null && rightTab === 'object' ? <StarHeader index={selectedStar}/>
-          : <ObjectHeader selection={selection} farTarget={farTarget} far={far} currentTime={currentAnimationTime} deep={deep} simulationTime={simulationTime}/>}
+          : <ObjectHeader selection={selection} farTarget={farTarget} far={far} deep={deep} simulationTime={simulationTime}/>}
         object={selectedStar !== null ? <>
           <StarDetails key={selectedStar} index={selectedStar} station={stations.activeStation} time={simulationTime} onClose={closeStar}/>
           <button type="button" className="filter back-to-earth" onClick={closeStar}>Back to {sheetSummary(selection, farTarget, far).title}</button>
