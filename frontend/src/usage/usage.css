@@ -1,15 +1,15 @@
 .usage-card summary{cursor:pointer;list-style:none}
 .usage-card summary::-webkit-details-marker{display:none}
 .usage-card summary h3{display:inline;margin:0}
-.usage-card summary::after{content:'+';float:right;color:#8493a2;font:500 0.875rem 'DM Mono'}
+.usage-card summary::after{content:'+';float:right;color:var(--ink-8493a2);font:500 0.875rem 'DM Mono'}
 .usage-card[open] summary::after{content:'−'}
 .usage-card[open] summary{margin-bottom:10px}
-.usage-card summary:focus-visible{outline:2px solid #d8fa68;outline-offset:3px;border-radius:3px}
+.usage-card summary:focus-visible{outline:2px solid var(--accent-d8fa68);outline-offset:3px;border-radius:3px}
 .usage-card .usage-visits{margin-bottom:10px}
 .usage-list{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:7px}
-.usage-list li{display:grid;grid-template-columns:minmax(0,1fr) 72px auto;align-items:center;gap:10px;font:0.8125rem 'DM Sans';color:#b3c0cc}
+.usage-list li{display:grid;grid-template-columns:minmax(0,1fr) 72px auto;align-items:center;gap:10px;font:0.8125rem 'DM Sans';color:var(--ink-b3c0cc)}
 .usage-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.usage-bar{height:5px;border-radius:3px;background:#1a2430;overflow:hidden}
-.usage-bar i{display:block;height:100%;background:#8fae4c;border-radius:3px}
-.usage-count{font:0.75rem 'DM Mono';color:#8493a2;font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
-.about-card .usage-privacy{font-size:0.75rem;color:#7d8b99}
+.usage-bar{height:5px;border-radius:3px;background:var(--ink-1a2430);overflow:hidden}
+.usage-bar i{display:block;height:100%;background:var(--accent-8fae4c);border-radius:3px}
+.usage-count{font:0.75rem 'DM Mono';color:var(--ink-8493a2);font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
+.about-card .usage-privacy{font-size:0.75rem;color:var(--ink-7d8b99)}

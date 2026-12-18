@@ -1,3 +1,4 @@
+import { sceneSelectedColor } from '../theme/theme'
 import {
   Cartesian2, Cartesian3, Color, LabelCollection, LabelStyle, Material, Matrix3, Matrix4,
   PointPrimitiveCollection, PolylineCollection,
@@ -14,7 +15,8 @@ import {
 const kmToCartesian = (km: number[], result = new Cartesian3()) => Cartesian3.fromElements(km[0] * 1000, km[1] * 1000, km[2] * 1000, result)
 
 const colors = {
-  selected: Color.fromCssColorString('#dafa74'),
+  // Follows the colour theme; read when the markers are built.
+  get selected() { return Color.fromCssColorString(sceneSelectedColor()) },
   spacecraft: Color.fromCssColorString('#9fc4e8'),
   point: Color.fromCssColorString('#f2c16b'),
   earth: Color.fromCssColorString('#6fb7ff'),
