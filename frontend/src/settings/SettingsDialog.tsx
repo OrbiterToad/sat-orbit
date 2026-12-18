@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import type { DisplaySettings } from './useDisplaySettings'
 import type { DataSource } from '../preferences'
+import { themes, useTheme } from '../theme/theme'
 import './settings.css'
 
 type MapLayerStatus = { imageryError: string; imageryReady: boolean; tilesLoading: boolean; countryLabelsError: string; countryLabelsReady: boolean }
@@ -36,7 +37,7 @@ function ChoiceRow<T extends string>({ label, hint, value, options, onChange, ch
   </div>
 }
 
-/** The settings modal, grouped into Map, Sky, Catalogue, Deep space and Data. */
+/** The settings modal, grouped into Look, Map, Sky, Catalogue, Deep space and Data. */
 export const SettingsDialog = forwardRef<HTMLDialogElement, {
   settings: DisplaySettings
   status: MapLayerStatus
@@ -48,6 +49,7 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, {
     showStars, setShowStars, showStarNames, setShowStarNames, showPlanetOrbits, setShowPlanetOrbits, showHalos, setShowHalos,
     showCatalogueDots, setShowCatalogueDots,
   } = settings
+  const [theme, setTheme] = useTheme()
   const { imageryError, imageryReady, tilesLoading, countryLabelsError, countryLabelsReady } = status
 
   const basemap: Basemap = showSatelliteImagery ? 'satellite' : darkBasemap ? 'dark' : 'light'
@@ -68,6 +70,11 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, {
       event.currentTarget.close()
     }
   }}><header><h2 id="settings-title">Settings</h2><button className="icon-button" aria-label="Close settings" onClick={(event) => event.currentTarget.closest('dialog')?.close()}><X size={17}/></button></header>
+    <section className="settings-group" aria-labelledby="settings-look">
+      <h3 id="settings-look">Look</h3>
+      <ChoiceRow label="Colour theme" hint="Highlight and background colours for the whole site." value={theme} onChange={setTheme}
+        options={themes.map(({ value, label }) => ({ value, label }))}/>
+    </section>
     <section className="settings-group" aria-labelledby="settings-map">
       <h3 id="settings-map">Map</h3>
       <ChoiceRow label="Basemap" hint="The map under the globe." value={basemap} onChange={setBasemap}

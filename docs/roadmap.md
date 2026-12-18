@@ -268,6 +268,10 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Moon and site wording, km near the Moon, Find selected in far views, phone View menu and Filters.**
 - [x] **Local time first** in the top clock; Jump to time takes local time.
 
+## Colour themes (2026-12-18)
+
+- [x] **Theme picker** — The lime green is gone. Settings → Look → Colour theme offers Gold & blue (default, matches the site icon), Ice blue, Sunset, Nebula and Graphite. Colours live in `frontend/src/theme/themes.css`.
+
 ## Deferred
 
 - [ ] Automated test coverage — deferred at the user’s request; do not add or run tests until requested.

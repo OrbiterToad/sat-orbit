@@ -1,3 +1,4 @@
+import { sceneSelectedColor } from '../theme/theme'
 import {
   Cartesian2, Cartesian3, Color, LabelCollection, LabelStyle, Material, Matrix3, Matrix4,
   NearFarScalar, PointPrimitiveCollection, PolylineCollection,
@@ -35,7 +36,8 @@ const GIANT_GM: Record<string, number> = { jupiter: 126_686_531.9, saturn: 37_93
 const MOON_RING_STEP_MS = 3_600_000
 const innerPlanets = new Set(['mercury', 'venus', 'earth', 'mars'])
 const colors = {
-  selected: Color.fromCssColorString('#dafa74'),
+  // Follows the colour theme; read when the markers are built.
+  get selected() { return Color.fromCssColorString(sceneSelectedColor()) },
   spacecraft: Color.fromCssColorString('#9fc4e8'),
   sun: Color.fromCssColorString('#ffd36b'),
   outline: Color.fromCssColorString('#071018'),
