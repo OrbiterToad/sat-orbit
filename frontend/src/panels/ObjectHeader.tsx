@@ -14,20 +14,19 @@ import type { DeepSpaceData } from '../far/useDeepSpaceData'
 import type { SelectedSatellite } from './DetailsPanel'
 
 /** The pinned name, key measurements and share button for the selected satellite, far spacecraft or far view. */
-export function ObjectHeader({ selection, farTarget, far, currentTime, deep, simulationTime }: {
+export function ObjectHeader({ selection, farTarget, far, deep, simulationTime }: {
   selection: SelectedSatellite
   deep: DeepSpaceData
   simulationTime: Date
   farTarget: FarTarget | null
   far: FarSelection
-  currentTime: () => Date
 }) {
   const { selectedId, dataSource, selectedName, selectedSatellite, selectedPosition } = selection
   const { deepSpacecraft, deepLiveValues, farSpacecraft, farLive, deepViewTitle, lagrangeViewTitle, surfaceSite, siteLive } = far
   const orbitalElements = selectedPosition ?? selectedSatellite
   const orbitalParameters = selectedPosition?.orbital_parameters
   const farShare = (name: string) => farTarget && <SatelliteShare key={JSON.stringify(farTarget)} name={name}
-    satelliteId={selectedId} source={dataSource} currentTime={currentTime} far={farTarget}/>
+    satelliteId={selectedId} source={dataSource} far={farTarget}/>
 
   return <>
     {isDeepTarget(farTarget) && (deepSpacecraft
@@ -56,7 +55,7 @@ export function ObjectHeader({ selection, farTarget, far, currentTime, deep, sim
             <span key="aging" className="row-badge" title="The orbit data is over a day old">Aging TLE</span>,
         ]}
         share={selectedSatellite && <SatelliteShare key={selectedId} name={satelliteDisplayName(selectedSatellite)}
-          satelliteId={selectedId} source={dataSource} currentTime={currentTime}/>}/>
+          satelliteId={selectedId} source={dataSource}/>}/>
       <Measurements items={[
         { label: 'Altitude', value: selectedPosition ? `${formatNumber(selectedPosition.altitude_km, 1)} km` : null },
         { label: 'Speed', value: selectedPosition ? `${selectedPosition.velocity_km_s.toFixed(2)} km/s` : null },

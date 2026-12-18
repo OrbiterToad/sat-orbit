@@ -1,4 +1,3 @@
-import { LocalTime } from './LocalTime'
 import { useRef, useState } from 'react'
 import { Copy, Link2, X } from 'lucide-react'
 import type { DataSource } from './preferences'
@@ -57,8 +56,9 @@ export function readSatelliteLink() {
   }
 }
 
-/** Only the current selection goes in the link: `sat` for an Earth satellite, or `far` for an L-orbit, deep-space or planet view. */
-export function setSatelliteLinkParams(url: URL, satelliteId: number, source: DataSource, at: string | null, far: FarTarget | null = null) {
+/** Only the current selection goes in the link: `sat` for an Earth satellite, or `far` for an L-orbit, deep-space or planet view.
+ * The simulation time is never written to the link (old links with `at` still open at that time, then it is dropped). */
+export function setSatelliteLinkParams(url: URL, satelliteId: number, source: DataSource, far: FarTarget | null = null) {
   if (far) {
     url.searchParams.delete('sat')
     url.searchParams.set('far', formatFarParam(far))
@@ -68,31 +68,25 @@ export function setSatelliteLinkParams(url: URL, satelliteId: number, source: Da
   }
   if (source === 'auto') url.searchParams.delete('source')
   else url.searchParams.set('source', source)
-  if (at === null) url.searchParams.delete('at')
-  else url.searchParams.set('at', at)
+  url.searchParams.delete('at')
 }
 
 type ShareProps = {
   name: string
   satelliteId: number
   source: DataSource
-  currentTime: () => Date
   /** Link to a spacecraft or view beyond Earth orbit; when set, the link leaves out `satelliteId`. */
   far?: FarTarget | null
 }
 
-export function SatelliteShare({ name, satelliteId, source, currentTime, far = null }: ShareProps) {
+export function SatelliteShare({ name, satelliteId, source, far = null }: ShareProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
-  const [shareTime, setShareTime] = useState<Date | null>(null)
-  const [includeTime, setIncludeTime] = useState(false)
   const [feedback, setFeedback] = useState('')
   const url = new URL(window.location.pathname, window.location.origin)
-  setSatelliteLinkParams(url, satelliteId, source, includeTime && shareTime ? shareTime.toISOString() : null, far)
+  setSatelliteLinkParams(url, satelliteId, source, far)
 
   const open = () => {
-    setShareTime(currentTime())
-    setIncludeTime(false)
     setFeedback('')
     dialog.current?.showModal()
     countUse('share_link')
@@ -116,13 +110,6 @@ export function SatelliteShare({ name, satelliteId, source, currentTime, far = n
         <h2 id="share-satellite-title">Share {name}</h2>
         <form method="dialog"><button className="icon-button" aria-label="Close share dialog"><X size={17} aria-hidden="true"/></button></form>
       </header>
-      <label className="share-time">
-        <input type="checkbox" checked={includeTime} onChange={(event) => {
-          setIncludeTime(event.target.checked)
-          setFeedback('')
-        }}/>
-        <span>Include simulation time{shareTime && <small><LocalTime value={shareTime} style="date-time"/></small>}</span>
-      </label>
       <div className="share-link">
         <input ref={linkField} aria-label={far ? "Spacecraft link" : "Satellite link"} readOnly value={url.href} onFocus={(event) => event.currentTarget.select()}/>
         <button className="share-trigger" onClick={copy}><Copy size={15} aria-hidden="true"/> Copy link</button>

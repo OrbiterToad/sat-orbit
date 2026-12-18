@@ -140,10 +140,7 @@
 .share-dialog{width:min(470px,calc(100% - 32px))}
 .share-dialog header{align-items:flex-start;gap:10px}
 .share-dialog h2{overflow-wrap:anywhere}
-.share-time{display:flex;align-items:flex-start;gap:9px;margin:20px 0 14px;color:#dce4ef;font:0.9375rem 'DM Sans',sans-serif;cursor:pointer}
-.share-time input{accent-color:#d8fa68}
-.share-time small{display:block;margin-top:4px;color:#aebaca;font:.75rem 'DM Mono',monospace}
-.share-link{display:flex;gap:8px}
+.share-link{display:flex;gap:8px;margin-top:20px}
 .share-link input{min-width:0;flex:1;padding:7px 8px;color:#dce4ef;border:1px solid #2b3744;border-radius:5px;background:#111923;font:.8125rem 'DM Mono',monospace}
 .share-dialog p.status-message{margin:8px 0 0}
 :where(button,a,input,select,[tabindex]):focus-visible{outline:2px solid #d8fa68;outline-offset:2px}
