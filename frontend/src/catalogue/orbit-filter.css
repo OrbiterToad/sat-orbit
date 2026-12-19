@@ -7,7 +7,7 @@
 .orbit-places .filter{min-height:29px;padding:3px 7px;font-size:.75rem}
 .orbit-shape-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .orbit-shape-label{color:var(--ink-78889a);font:500 .6875rem 'DM Mono';letter-spacing:.6px;text-transform:uppercase}
-.orbit-shape{display:inline-flex;align-items:center;gap:6px;min-height:29px;padding:3px 2px;border:0;background:none;color:var(--ink-aab7c4);font:500 .75rem 'DM Sans',sans-serif;cursor:pointer}
+.orbit-shape{display:inline-flex;align-items:center;gap:6px;min-height:29px;padding:3px 2px;border:0;background:none;color:var(--ink-aab7c4);font:500 .75rem var(--font-body);cursor:pointer}
 .orbit-shape:hover{color:var(--ink-e7edf7)}
 .orbit-shape-box{width:14px;height:14px;flex:none;display:grid;place-items:center;border:1px solid var(--ink-4a5868);border-radius:3px;color:var(--ink-0b111a)}
 .orbit-shape[aria-pressed=true]{color:var(--accent-daf47e)}

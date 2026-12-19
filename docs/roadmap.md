@@ -272,6 +272,7 @@ Things where you'd expect them, and clicks that do what you'd expect.
 ## Colour themes (2026-12-18)
 
 - [x] **Theme picker** — The lime green is gone. Settings → Look → Colour theme offers Gold & blue (default, matches the site icon), Ice blue, Sunset, Nebula and Graphite. Colours live in `frontend/src/theme/themes.css`.
+- [x] **Porcelain theme** — A light theme after the NASA graphics standards: porcelain white panels, worm red highlights, NASA blue labels and the Inter typeface. The space view stays dark.
 
 ## Deferred
 

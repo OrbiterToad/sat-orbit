@@ -7,15 +7,15 @@
 .health-card summary:focus-visible{outline:2px solid var(--accent-d8fa68);outline-offset:3px;border-radius:3px}
 .health-card .health-summary{margin-bottom:10px}
 .health-list{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px}
-.health-row{display:grid;grid-template-columns:8px minmax(0,1fr);gap:10px;align-items:start;font:0.8125rem 'DM Sans';color:var(--ink-b3c0cc)}
+.health-row{display:grid;grid-template-columns:8px minmax(0,1fr);gap:10px;align-items:start;font:0.8125rem var(--font-body);color:var(--ink-b3c0cc)}
 .health-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;background:var(--ink-5d6b78)}
 .health-ok .health-dot{background:var(--accent-8fae4c)}
-.health-stale .health-dot{background:#e0b44c}
-.health-failed .health-dot{background:#e06c5c}
+.health-stale .health-dot{background:var(--tint-e0b44c)}
+.health-failed .health-dot{background:var(--tint-e06c5c)}
 .health-name{color:var(--ink-dbe4ec)}
 .health-provider{color:var(--ink-8493a2)}
 .health-line{font-size:0.75rem;color:var(--ink-8493a2);margin-top:2px}
 .health-line .utc-time{color:var(--ink-66737f)}
 .health-ago{color:var(--ink-7d8b99)}
-.health-error{color:#e8988c}
+.health-error{color:var(--tint-e8988c)}
 .about-card .health-footnote{font-size:0.75rem;color:var(--ink-7d8b99)}

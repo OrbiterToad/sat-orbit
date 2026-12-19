@@ -1,14 +1,14 @@
 /* "Fly to" window: places grouped as round swatches. */
-.fly-to-button{align-items:center;gap:7px;padding:0 12px;min-height:40px;color:var(--ink-dce4ef);font:600 .8125rem 'DM Sans',sans-serif;cursor:pointer}
+.fly-to-button{align-items:center;gap:7px;padding:0 12px;min-height:40px;color:var(--ink-dce4ef);font:600 .8125rem var(--font-body);cursor:pointer}
 .fly-to-modal{width:min(560px,100%)}
 .settings-modal p.fly-to-hint{margin:8px 0 0;font-size:.875rem;color:var(--ink-8f9cab)}
 .fly-to-group{margin-top:18px}
-.fly-to-group h3{margin:0 0 8px;font:600 .75rem 'DM Sans';letter-spacing:.08em;text-transform:uppercase;color:var(--ink-7d8c9b)}
+.fly-to-group h3{margin:0 0 8px;font:600 .75rem var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-7d8c9b)}
 .fly-to-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
-.fly-to-grid button{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border:1px solid var(--ink-2b3744);border-radius:8px;background:var(--ink-121c27);color:var(--ink-dce5ee);font:500 .875rem 'DM Sans';text-align:left;cursor:pointer}
+.fly-to-grid button{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border:1px solid var(--ink-2b3744);border-radius:8px;background:var(--ink-121c27);color:var(--ink-dce5ee);font:500 .875rem var(--font-body);text-align:left;cursor:pointer}
 .fly-to-grid button:hover{border-color:var(--ink-4a5a6b)}
 .fly-to-grid button[aria-current=true]{border-color:var(--accent-d8fa68);box-shadow:inset 0 0 0 1px var(--accent-d8fa68)}
 .fly-to-grid button:focus-visible{outline:2px solid var(--accent-d8fa68);outline-offset:2px}
 .fly-to-swatch{position:relative;flex:none;width:22px;height:22px;border-radius:50%;box-shadow:inset -4px -3px 6px #0007}
-.fly-to-swatch.ringed::after{content:'';position:absolute;left:-6px;right:-6px;top:9px;height:4px;border-radius:50%;border:1.5px solid #e9d7a8;transform:rotate(-18deg)}
+.fly-to-swatch.ringed::after{content:'';position:absolute;left:-6px;right:-6px;top:9px;height:4px;border-radius:50%;border:1.5px solid var(--tint-e9d7a8);transform:rotate(-18deg)}
 .fly-to-swatch.lagrange{background:none;box-shadow:none;border:1.5px dashed var(--ink-b5bfcb)}
