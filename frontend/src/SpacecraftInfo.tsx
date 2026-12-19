@@ -2,6 +2,7 @@ import { formatNumber, formatDate } from './format'
 import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
 import { Database } from 'lucide-react'
+import { SpacecraftShape } from './shape/SpacecraftShape'
 
 /** Side-panel pieces shared by Earth satellites and spacecraft beyond Earth orbit. */
 
@@ -9,6 +10,8 @@ export type DiscosMetadata = {
   norad_id: number | null; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null
   mass_kg: number | null; shape: string | null
   dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }
+  /** Cross-section areas in m²; missing in records cached before Dec 2026. */
+  cross_section_m2?: { max: number | null; min: number | null; avg: number | null } | null
   first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null
 }
 export type MetadataResponse = {
@@ -69,6 +72,8 @@ export function DiscosCard({ entry, message, error = false, note }: {
         <div><small>Object type</small><b>{metadata.object_class || unavailable}</b></div>
         <div><small>Mass</small><b>{metadata.mass_kg != null ? `${formatNumber(metadata.mass_kg)} kg` : unavailable}</b></div>
         <div><small>Shape</small><b title={metadata.shape ?? undefined}>{metadata.shape ? formatShape(metadata.shape) : unavailable}</b></div>
+        <SpacecraftShape key={metadata.norad_id ?? metadata.name ?? ''} shape={metadata.shape} dimensions={metadata.dimensions_m}
+          crossSection={metadata.cross_section_m2} noradId={metadata.norad_id} name={metadata.name ?? 'this spacecraft'}/>
         <div className="metadata-wide"><small>Dimensions</small><b>{formatDimensions(metadata.dimensions_m)}</b></div>
         {metadata.launch_epoch && <div><small>Launch</small><b>{formatDate(metadata.launch_epoch)}</b></div>}
         {metadata.operators.length > 0 && <div className="metadata-wide"><small>Operator</small><b>{metadata.operators.join(' · ')}</b></div>}

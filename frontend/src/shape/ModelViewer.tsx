@@ -1,0 +1,144 @@
+import { useEffect, useRef, useState } from 'react'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+
+/** Reads a theme colour (a CSS variable) so the model uses the same gold and blue as the drawings. */
+function themeColour(element: Element, name: string, fallback: string) {
+  return new THREE.Color(getComputedStyle(element).getPropertyValue(name).trim() || fallback)
+}
+
+/**
+ * Shows a NASA glTF model, recoloured flat in the theme's body and panel colours (the original
+ * textures are often missing from the files). Drag to turn it; it turns slowly on its own until touched.
+ * Loaded on demand (see SpacecraftShape), so three.js stays out of the first page load.
+ */
+export default function ModelViewer({ url, label, page }: { url: string; label: string; page: string }) {
+  const host = useRef<HTMLDivElement>(null)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [recoloured, setRecoloured] = useState(true)
+
+  useEffect(() => {
+    const element = host.current
+    if (!element) return
+    setStatus('loading')
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    element.appendChild(renderer.domElement)
+    const scene = new THREE.Scene()
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 2.2))
+    const sun = new THREE.DirectionalLight(0xffffff, 2.4)
+    sun.position.set(3, 4, 5)
+    scene.add(sun)
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 1000)
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.enablePan = false
+    controls.autoRotate = true
+    controls.autoRotateSpeed = 1.2
+    const stopSpin = () => { controls.autoRotate = false }
+    renderer.domElement.addEventListener('pointerdown', stopSpin)
+
+    const resize = () => {
+      const { width, height } = element.getBoundingClientRect()
+      if (!width || !height) return
+      renderer.setSize(width, height, false)
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+    }
+    const observer = new ResizeObserver(resize)
+    observer.observe(element)
+    resize()
+
+    let frame = 0
+    let disposed = false
+    const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`)
+    const loader = new GLTFLoader().setDRACOLoader(draco)
+    loader.load(url, (gltf) => {
+      if (disposed) return
+      const model = gltf.scene
+      const body = themeColour(element, '--shape-body', '#e2b867')
+      const panel = themeColour(element, '--shape-panel', '#5b84f0')
+      const materials: THREE.Material[] = []
+      model.traverse((object) => {
+        const mesh = object as THREE.Mesh
+        if (mesh.isMesh) materials.push(...(Array.isArray(mesh.material) ? mesh.material : [mesh.material]))
+      })
+      // Most NASA files name their solar cells ("…Solar…", or "shiny_panel" in the JPL set); frames and hinges stay body colour.
+      const isPanel = (material: THREE.Material) => /solar|shiny_panel/i.test(material.name)
+        && !/rail|edge|hinge|bracket|rod|attach|hardware|mount|side|box|pin|metal|trim|connect/i.test(material.name)
+      const flatBody = new THREE.MeshLambertMaterial({ color: body, flatShading: true })
+      const flatPanel = new THREE.MeshLambertMaterial({ color: panel, flatShading: true, side: THREE.DoubleSide })
+      const recolour = materials.some(isPanel) || materials.every((material) => !material.name)
+      // Files with no named cells (Hubble, ISS) keep their own colours and textures, lit the same flat way.
+      const keep = (material: THREE.Material) => {
+        const source = material as THREE.MeshStandardMaterial
+        return new THREE.MeshLambertMaterial({ color: source.color ?? 0xffffff, map: source.map ?? null, flatShading: true, side: THREE.DoubleSide })
+      }
+      model.traverse((object) => {
+        const mesh = object as THREE.Mesh
+        if (!mesh.isMesh) return
+        const swap = (material: THREE.Material) => {
+          const next = recolour ? (isPanel(material) ? flatPanel : flatBody) : keep(material)
+          material.dispose()
+          return next
+        }
+        mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material)
+      })
+      const box = new THREE.Box3().setFromObject(model)
+      const size = box.getSize(new THREE.Vector3()).length() || 1
+      model.position.sub(box.getCenter(new THREE.Vector3()))
+      scene.add(model)
+      camera.near = size / 100
+      camera.far = size * 20
+      camera.position.set(size * 0.9, size * 0.45, size * 1.3)
+      camera.updateProjectionMatrix()
+      controls.minDistance = size * 0.4
+      controls.maxDistance = size * 4
+      dirty = true
+      setRecoloured(recolour)
+      setStatus('ready')
+    }, undefined, () => { if (!disposed) setStatus('error') })
+
+    // Renders only when something moved; the slow spin stops after 20 s to spare phone batteries.
+    let dirty = true
+    const markDirty = () => { dirty = true }
+    const observerDirty = new ResizeObserver(markDirty)
+    observerDirty.observe(element)
+    const spinUntil = performance.now() + 20000
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick)
+      if (controls.autoRotate && now > spinUntil) controls.autoRotate = false
+      if (controls.update() || dirty) { renderer.render(scene, camera); dirty = false }
+    }
+    controls.addEventListener('change', markDirty)
+    frame = requestAnimationFrame(tick)
+
+    return () => {
+      disposed = true
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      observerDirty.disconnect()
+      controls.removeEventListener('change', markDirty)
+      renderer.domElement.removeEventListener('pointerdown', stopSpin)
+      controls.dispose()
+      draco.dispose()
+      scene.traverse((object) => {
+        const mesh = object as THREE.Mesh
+        if (!mesh.isMesh) return
+        mesh.geometry.dispose()
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose()
+      })
+      renderer.dispose()
+      renderer.domElement.remove()
+    }
+  }, [url])
+
+  return <>
+    <div className="shape-model" ref={host} role="img" aria-label={`3D model of ${label}. Drag to turn it.`}>
+      {status !== 'ready' && <span className="shape-model-status" role="status">{status === 'error' ? 'The 3D model could not be loaded.' : 'Loading 3D model…'}</span>}
+    </div>
+    <p className="shape-note">Model: <a href={page} target="_blank" rel="noreferrer">NASA 3D Resources</a>{recoloured ? ', in site colours' : ''} · drag to turn</p>
+  </>
+}

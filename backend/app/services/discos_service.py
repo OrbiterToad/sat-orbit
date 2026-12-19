@@ -65,6 +65,11 @@ def _normalize(record: dict, included: list[dict], norad_id: int) -> dict:
             "diameter": attributes.get("diameter"),
             "span": attributes.get("span"),
         },
+        "cross_section_m2": {
+            "max": attributes.get("xSectMax"),
+            "min": attributes.get("xSectMin"),
+            "avg": attributes.get("xSectAvg"),
+        },
         "first_epoch": attributes.get("firstEpoch"),
         "launch_epoch": launch_epoch,
         "operators": operators,
