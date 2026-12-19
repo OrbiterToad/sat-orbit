@@ -5,10 +5,10 @@
  */
 const REPO = 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/'
 
-export type NasaModel = { url: string; title: string; mb: number; page: string }
+export type NasaModel = { url: string; title: string; mb: number; page: string; ownColours: boolean }
 
-// Folder name -> [file size in MB, NORAD IDs]. The file is "<folder>/<folder>.glb".
-const MODELS: [string, number, number[]][] = [
+// Folder name -> [file size in MB, NORAD IDs, keep the file's own colours]. The file is "<folder>/<folder>.glb".
+const MODELS: [string, number, number[], boolean?][] = [
   ['Hubble Space Telescope (A)', 1.7, [20580]],
   ['International Space Station (ISS) (B)', 0.5, [25544]],
   ['Landsat 7', 0.2, [25682]],
@@ -53,12 +53,17 @@ const MODELS: [string, number, number[]][] = [
   ['Active Cavity Irradiance Monitor Satellite (AcrimSAT) (A)', 2.1, [26033]],
   ['Magnetospheric Multiscale (MMS) (A)', 0.3, [40482, 40483, 40484, 40485]],
   ['GeoTailSAT', 0.1, [22049]],
+  // L1 / L2 craft (their ESA codes can't describe a sunshield or a big mirror, so the model matters most here).
+  ['James Webb Space Telescope (B)', 1.0, [50463], true], // gold mirror and purple sunshield say more than two colours
+  ['Solar and Heliospheric Observatory', 0.1, [23726]],
+  ['Wind', 0.2, [23333]],
+  ['Advanced Composition Explorer', 2.0, [24912]],
 ]
 
 const BY_ID = new Map<number, NasaModel>()
-for (const [folder, mb, ids] of MODELS) {
+for (const [folder, mb, ids, ownColours = false] of MODELS) {
   const path = encodeURIComponent(folder)
-  const model = { url: `${REPO}${path}/${path}.glb`, title: folder, mb, page: `https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/${path}` }
+  const model = { url: `${REPO}${path}/${path}.glb`, title: folder, mb, page: `https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/${path}`, ownColours }
   for (const id of ids) BY_ID.set(id, model)
 }
 

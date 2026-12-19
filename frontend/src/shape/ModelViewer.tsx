@@ -14,7 +14,7 @@ function themeColour(element: Element, name: string, fallback: string) {
  * textures are often missing from the files). Drag to turn it; it turns slowly on its own until touched.
  * Loaded on demand (see SpacecraftShape), so three.js stays out of the first page load.
  */
-export default function ModelViewer({ url, label, page }: { url: string; label: string; page: string }) {
+export default function ModelViewer({ url, label, page, ownColours = false }: { url: string; label: string; page: string; ownColours?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [recoloured, setRecoloured] = useState(true)
@@ -70,7 +70,7 @@ export default function ModelViewer({ url, label, page }: { url: string; label: 
         && !/rail|edge|hinge|bracket|rod|attach|hardware|mount|side|box|pin|metal|trim|connect/i.test(material.name)
       const flatBody = new THREE.MeshLambertMaterial({ color: body, flatShading: true })
       const flatPanel = new THREE.MeshLambertMaterial({ color: panel, flatShading: true, side: THREE.DoubleSide })
-      const recolour = materials.some(isPanel) || materials.every((material) => !material.name)
+      const recolour = !ownColours && (materials.some(isPanel) || materials.every((material) => !material.name))
       // Files with no named cells (Hubble, ISS) keep their own colours and textures, lit the same flat way.
       const keep = (material: THREE.Material) => {
         const source = material as THREE.MeshStandardMaterial
@@ -92,7 +92,7 @@ export default function ModelViewer({ url, label, page }: { url: string; label: 
       scene.add(model)
       camera.near = size / 100
       camera.far = size * 20
-      camera.position.set(size * 0.9, size * 0.45, size * 1.3)
+      camera.position.set(size * 0.8, size * 0.4, size * 1.15)
       camera.updateProjectionMatrix()
       controls.minDistance = size * 0.4
       controls.maxDistance = size * 4
@@ -133,7 +133,7 @@ export default function ModelViewer({ url, label, page }: { url: string; label: 
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [url])
+  }, [url, ownColours])
 
   return <>
     <div className="shape-model" ref={host} role="img" aria-label={`3D model of ${label}. Drag to turn it.`}>
