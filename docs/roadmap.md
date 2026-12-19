@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 ## Completed foundation
 
@@ -48,6 +48,7 @@ Updated: 2026-12-18
 - [x] **Sun-synchronous and polar orbit tags (issue #2)** — Tag SSO and PO orbits from the TLE, filter the catalogue by them alongside LEO/MEO/GEO/HEO, and show nodal drift and local node time for SSO satellites.
 - [x] **Clarify data freshness** — Show when the CelesTrak catalogue last synced alongside the age of the selected satellite’s orbital elements. Label cached data and sample mode clearly.
 - [x] **Give imagery more room** — Show larger thumbnails with captions and source credits. Let users open a full-size image and return to the same satellite.
+- [x] **Spacecraft picture from its shape** — Draw each spacecraft to scale from its ESA DISCOS shape code, sizes and cross-section area (flat, in theme colours), and show NASA's real 3D model instead for the ~45 satellites NASA 3D Resources covers, loaded only when opened.
 
 ### Orbit coverage and visualisation
 

@@ -252,6 +252,9 @@
   --second-f0b45a80:#5b83ef80;
   --second-f2c16b:#6c90f1;
   --scene-selected:#e7c787;
+  /* Spacecraft drawings and recoloured 3D models (shape/). */
+  --shape-body:#e2b867;
+  --shape-panel:#5b84f0;
 }
 :root[data-theme=ice]{
   --accent-10170a:#0b1116;
@@ -504,6 +507,9 @@
   --second-f0b45a80:#f0b45a80;
   --second-f2c16b:#f2c16b;
   --scene-selected:#7ec0f0;
+  /* Spacecraft drawings and recoloured 3D models (shape/). */
+  --shape-body:#d9c48f;
+  --shape-panel:#4f8fe0;
 }
 :root[data-theme=sunset]{
   --accent-10170a:#160e0b;
@@ -756,6 +762,9 @@
   --second-f0b45a80:#f0b45a80;
   --second-f2c16b:#f2c16b;
   --scene-selected:#f29871;
+  /* Spacecraft drawings and recoloured 3D models (shape/). */
+  --shape-body:#f2a477;
+  --shape-panel:#6f86d8;
 }
 :root[data-theme=nebula]{
   --accent-10170a:#0e0b16;
@@ -1008,6 +1017,9 @@
   --second-f0b45a80:#f0b45a80;
   --second-f2c16b:#f2c16b;
   --scene-selected:#aa8cf2;
+  /* Spacecraft drawings and recoloured 3D models (shape/). */
+  --shape-body:#d0b8f5;
+  --shape-panel:#6a7cf0;
 }
 :root[data-theme=graphite]{
   --accent-10170a:#101111;
@@ -1260,4 +1272,7 @@
   --second-f0b45a80:#f0b45a80;
   --second-f2c16b:#f2c16b;
   --scene-selected:#bec6c9;
+  /* Spacecraft drawings and recoloured 3D models (shape/). */
+  --shape-body:#c9cfd2;
+  --shape-panel:#7d8a96;
 }
