@@ -4,7 +4,7 @@
 .row-where{color:var(--second-f2c16b)}
 .row-where + .satellite-id::before{content:'·\00a0';color:var(--ink-6f7f90)}
 .row-badge{color:var(--accent-cfe98a);border:1px solid var(--accent-3d4a33);border-radius:3px;padding:0 3px;font:.6875rem/1.3 'DM Mono',monospace}
-.row-badge-warn{color:#f2a091;border-color:#5a3833}
+.row-badge-warn{color:var(--tint-f2a091);border-color:var(--tint-5a3833)}
 .satellite-row-fact{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;color:var(--ink-95a4b4);font:.75rem/1.3 'DM Mono',monospace;font-variant-numeric:tabular-nums}
 .satellite-row-fact > span{white-space:nowrap}
 .sat-card:has(> .satellite-row-fact) > .catalogue-icon{grid-row:1 / span 3}

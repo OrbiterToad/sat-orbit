@@ -3,10 +3,10 @@
 .sat-card > .catalogue-icon{grid-row:1 / span 2;align-self:center;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink-16212c);color:var(--ink-9fb3c8)}
 .sat-card > .catalogue-icon svg{flex:none}
 .catalogue-icon[data-kind=stations]{color:var(--accent-e9ff70)}
-.catalogue-icon[data-kind=science],.catalogue-icon[data-kind=L2]{color:#b7a6ff}
-.catalogue-icon[data-kind=navigation]{color:#7fd6c2}
+.catalogue-icon[data-kind=science],.catalogue-icon[data-kind=L2]{color:var(--tint-b7a6ff)}
+.catalogue-icon[data-kind=navigation]{color:var(--tint-7fd6c2)}
 .catalogue-icon[data-kind=weather]{color:var(--ink-8fc8ff)}
 .catalogue-icon[data-kind=earth-observation]{color:var(--accent-86d48a)}
-.catalogue-icon[data-kind=L1]{color:#ffcf70}
+.catalogue-icon[data-kind=L1]{color:var(--tint-ffcf70)}
 .catalogue-icon:is([data-kind=deep],[data-kind=planet],[data-kind=rover],[data-kind=lander]){color:var(--second-f2c16b)}
 .satellite-row.selected .catalogue-icon{background:var(--accent-22301f)}

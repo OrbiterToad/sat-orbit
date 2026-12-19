@@ -7,6 +7,7 @@ export const themes = [
   { value: 'sunset', label: 'Sunset' },
   { value: 'nebula', label: 'Nebula' },
   { value: 'graphite', label: 'Graphite' },
+  { value: 'porcelain', label: 'Porcelain' },
 ] as const
 export type Theme = (typeof themes)[number]['value']
 
