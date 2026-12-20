@@ -1,5 +1,5 @@
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { drawShape, type CrossSection, type ShapeDimensions } from './shapeDrawing'
+import { drawShape, shapeOverride, type CrossSection, type ShapeDimensions } from './shapeDrawing'
 import { nasaModelFor } from './nasaModels'
 import './shape.css'
 
@@ -11,24 +11,25 @@ export function SpacecraftShape({ shape, dimensions, crossSection, noradId, name
   shape: string | null; dimensions?: ShapeDimensions; crossSection?: CrossSection | null; noradId: number | null; name: string
 }) {
   const model = nasaModelFor(noradId)
-  const [view, setView] = useState<'drawing' | 'model'>('drawing')
+  // The real model is the truer picture, so it opens first where NASA has one; the drawing stays a tab away.
+  const [view, setView] = useState<'drawing' | 'model'>(model ? 'model' : 'drawing')
   if (!shape && !model) return null
   const showModel = model && (view === 'model' || !shape)
   return <div className="metadata-wide shape-figure">
     {model && shape && <div className="shape-tabs" role="tablist" aria-label="Spacecraft picture">
-      <button type="button" role="tab" aria-selected={view === 'drawing'} onClick={() => setView('drawing')}>Drawing</button>
       <button type="button" role="tab" aria-selected={view === 'model'} onClick={() => setView('model')}>3D model</button>
+      <button type="button" role="tab" aria-selected={view === 'drawing'} onClick={() => setView('drawing')}>Drawing</button>
     </div>}
     {showModel ? <>
       <Suspense fallback={<div className="shape-model"><span className="shape-model-status" role="status">Loading 3D model…</span></div>}>
-        <ModelViewer url={model.url} label={name} page={model.page}/>
+        <ModelViewer url={model.url} label={name} page={model.page} ownColours={model.ownColours}/>
       </Suspense>
-    </> : shape && <ShapeDrawing shape={shape} dimensions={dimensions} crossSection={crossSection} name={name}/>}
+    </> : shape && <ShapeDrawing shape={shapeOverride(noradId) ?? shape} corrected={Boolean(shapeOverride(noradId))} dimensions={dimensions} crossSection={crossSection} name={name}/>}
   </div>
 }
 
-function ShapeDrawing({ shape, dimensions, crossSection, name }: {
-  shape: string; dimensions?: ShapeDimensions; crossSection?: CrossSection | null; name: string
+function ShapeDrawing({ shape, corrected, dimensions, crossSection, name }: {
+  shape: string; corrected: boolean; dimensions?: ShapeDimensions; crossSection?: CrossSection | null; name: string
 }) {
   const svg = useRef<SVGSVGElement>(null)
   const [scale, setScale] = useState<{ px: number; metres: number } | null>(null)
@@ -56,11 +57,12 @@ function ShapeDrawing({ shape, dimensions, crossSection, name }: {
     return () => observer.disconnect()
   }, [view.width, view.height, hasSize])
 
-  const note = drawing.irregular ? 'Irregular shape: a generic station at its real overall size'
+  const note = corrected ? 'Approximate drawing to scale. ESA’s shape code can’t describe this craft, so it is drawn from NASA’s design'
+    : drawing.irregular ? 'Irregular shape: a generic station at its real overall size'
     : hasSize ? 'Approximate drawing from ESA’s shape code, to scale' : 'Approximate drawing from ESA’s shape code (no sizes from ESA)'
   return <>
     <div className="shape-drawing">
-      <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} role="img" aria-label={`Drawing of ${name}: ${shape}`} preserveAspectRatio="xMidYMid meet"
+      <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} role="img" aria-label={`Drawing of ${name}`} preserveAspectRatio="xMidYMid meet"
         dangerouslySetInnerHTML={{ __html: drawing.markup }}/>
       {scale && <span className="shape-scale" aria-hidden="true"><i style={{ width: `${scale.px}px` }}/>{scale.metres} m</span>}
     </div>

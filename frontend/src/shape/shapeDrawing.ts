@@ -11,12 +11,22 @@ export type ShapeDimensions = {
 export type CrossSection = { max?: number | null; min?: number | null; avg?: number | null }
 
 type BodyKind = 'box' | 'cyl' | 'hex' | 'oct' | 'sphere' | 'cone' | 'trunc' | 'poly' | 'para' | 'irr'
-type PartKind = 'pan' | 'ant' | 'rod' | 'dish' | 'arm' | 'wheel' | 'sail'
+type PartKind = 'pan' | 'ant' | 'rod' | 'dish' | 'arm' | 'wheel' | 'sail' | 'disk' | 'shield' | 'mirror'
 export type ParsedShape = { body: BodyKind; extra: BodyKind | null; parts: Partial<Record<PartKind, number>> }
 
 const PART_WORDS: [RegExp, PartKind][] = [
-  [/^pan/, 'pan'], [/^ant/, 'ant'], [/^rod|^boom/, 'rod'], [/^dish/, 'dish'], [/^arm/, 'arm'], [/^wheel/, 'wheel'], [/^sail/, 'sail'],
+  [/^pan/, 'pan'], [/^ant/, 'ant'], [/^rod|^boom|^rail/, 'rod'], [/^dish/, 'dish'], [/^arm/, 'arm'], [/^wheel/, 'wheel'], [/^sail/, 'sail'],
+  [/^disk|^disc|^plate/, 'disk'], [/^shield/, 'shield'], [/^mirror/, 'mirror'],
 ]
+
+/**
+ * A few craft whose ESA code can't describe them. JWST is "Box + 1 Dish + 2 Pan" in DISCOS: its
+ * sunshield reads as two solar panels. "Shield" and "Mirror" are our own words, used only here.
+ */
+const SHAPE_OVERRIDES: Record<number, string> = {
+  50463: 'Box + 1 Mirror + 1 Shield', // James Webb Space Telescope
+}
+export const shapeOverride = (noradId: number | null | undefined) => (noradId != null ? SHAPE_OVERRIDES[noradId] ?? null : null)
 
 function bodyKind(text: string): BodyKind | null {
   const t = text.toLowerCase()
@@ -69,6 +79,7 @@ export function drawShape(code: string, dims: ShapeDimensions = {}, xsect: Cross
   const shape = parseShape(code)
   bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
   if (shape.body === 'irr') return finish(drawStation(dims), true, false)
+  if (shape.parts.shield) return finish(drawSunshieldTelescope(dims), false, false)
   const out: string[] = []
   const { body, parts } = shape
   let w = dims.width ?? dims.diameter ?? dims.depth ?? 2
@@ -128,7 +139,7 @@ export function drawShape(code: string, dims: ShapeDimensions = {}, xsect: Cross
   const top = shape.extra ? y0 - bh * 0.47 : y0
 
   if (parts.dish) for (let i = 0; i < parts.dish; i++) {
-    const r = size * 0.32, cx = x0 + w * (i + 1) / (parts.dish + 1), cy = top - size * 0.12
+    const r = size * (parts.dish > 1 ? 0.24 : 0.32), cx = (i - (parts.dish - 1) / 2) * r * 2.15, cy = top - size * 0.12
     out.push(line(cx, top, cx, cy, BODY, sw * 2))
     extend(cx - r, cy - r * 0.75, cx + r, cy)
     out.push(`<path d="M${n(cx - r)} ${n(cy - r * 0.55)}Q${n(cx)} ${n(cy + r * 0.45)} ${n(cx + r)} ${n(cy - r * 0.55)}Z" fill="${BODY}"/>`)
@@ -164,6 +175,13 @@ export function drawShape(code: string, dims: ShapeDimensions = {}, xsect: Cross
     extend(cx - r, cy - r, cx + r, cy + r)
     out.push(`<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="none" stroke="${BODY}" stroke-width="${n(sw * 2.2)}"/>`)
     out.push(line(cx, y0 + bh, cx, cy, BODY, sw * 1.5))
+  }
+  if (parts.disk) {
+    // A wide flat disc under the body (Gaia's sunshield with its solar cells, WMAP's plate), as wide as the span.
+    const r = Math.max((span ?? size * 2) / 2, w * 0.6), t = Math.max(r * 0.07, sw * 3), cy = y0 + bh + t * 0.6
+    extend(-r, cy - t, r, cy + t)
+    out.push(`<ellipse cx="0" cy="${n(cy)}" rx="${n(r)}" ry="${n(t)}" fill="${PANEL}"/>`)
+    out.push(`<path d="M${n(-r * 0.5)} ${n(cy - t * 0.85)}V${n(cy + t * 0.85)}M0 ${n(cy - t)}V${n(cy + t)}M${n(r * 0.5)} ${n(cy - t * 0.85)}V${n(cy + t * 0.85)}" stroke="${LINE}" stroke-width="${n(sw)}"/>`)
   }
   if (parts.sail) {
     const r = size * 1.4
@@ -223,6 +241,45 @@ function bodyShape(kind: BodyKind, x: number, y: number, w: number, h: number, s
       return `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="${n(r)}" ${fill}/>${h > w * 0.25 ? `<path d="M${n(x)} ${n(y + t)}H${n(x + w)}" ${stroke}/>` : ''}`
     }
   }
+}
+
+// JWST: a tennis-court sunshield (five layers, seen edge-on), the bus below it, and the
+// 18-segment gold mirror standing above it, seen face-on. Sizes from the span (21.2 m) and NASA's 6.5 m mirror.
+function drawSunshieldTelescope(dims: ShapeDimensions) {
+  const out: string[] = []
+  const W = dims.span ?? 21
+  const sw = W * 0.004
+  // Sunshield layers, spreading apart towards the ends.
+  for (let i = 0; i < 5; i++) {
+    const half = W / 2 * (1 - i * 0.05), y = -i * W * 0.012
+    out.push(`<path d="M${n(-half)} ${n(y + W * 0.006)}L0 ${n(y - W * 0.004)}L${n(half)} ${n(y + W * 0.006)}" fill="none" stroke="${PANEL}" stroke-width="${n(W * 0.006)}" stroke-linejoin="round"/>`)
+  }
+  extend(-W / 2, -W * 0.06, W / 2, W * 0.01)
+  // Bus under the shield.
+  const bw = Math.min(dims.width ?? 4.5, W * 0.25), bh = bw * 0.5
+  out.push(`<rect x="${n(-bw / 2)}" y="${n(W * 0.012)}" width="${n(bw)}" height="${n(bh)}" rx="${n(bh * 0.08)}" fill="${BODY}"/>`)
+  extend(-bw / 2, W * 0.012, bw / 2, W * 0.012 + bh)
+  // Mirror: a hexagon of hexagons, on a short tower above the shield.
+  const r = Math.min(3.3, W * 0.16), cy = -W * 0.06 - r * 1.35
+  out.push(line(0, -W * 0.05, 0, cy + r, BODY, sw * 3))
+  const hex = (cx: number, cyy: number, rr: number) => Array.from({ length: 6 }, (_, k) => {
+    const a = Math.PI / 6 + k * Math.PI / 3
+    return `${n(cx + rr * Math.cos(a))},${n(cyy + rr * Math.sin(a))}`
+  }).join(' ')
+  const seg = r / 3.5
+  const centres: [number, number][] = []
+  for (let q = -2; q <= 2; q++) for (let rr = -2; rr <= 2; rr++) {
+    const t = -q - rr
+    if (Math.max(Math.abs(q), Math.abs(rr), Math.abs(t)) > 2 || (q === 0 && rr === 0)) continue
+    centres.push([seg * Math.sqrt(3) * (q + rr / 2), seg * 1.5 * rr])
+  }
+  for (const [x, y] of centres) out.push(`<polygon points="${hex(x, cy + y, seg * 0.96)}" fill="${BODY}" stroke="${LINE}" stroke-width="${n(sw * 0.8)}"/>`)
+  extend(-r * 1.3, cy - r * 1.3, r * 1.3, cy + r * 1.3)
+  // Secondary-mirror struts meeting in front of the mirror.
+  const tip = cy
+  for (const a of [-Math.PI / 2, Math.PI / 6, Math.PI * 5 / 6]) out.push(line(r * 0.95 * Math.cos(a), cy + r * 0.95 * Math.sin(a), 0, tip, LINE, sw * 1.2))
+  out.push(circle(0, tip, seg * 0.35, BODY))
+  return out.join('')
 }
 
 // "Irr" carries no geometry, so this draws a generic station (truss, modules, panel pairs) at its real size.
