@@ -59,8 +59,8 @@ export function StatusMessage({ message, className, error = false }: { message?:
 }
 
 /** ESA DISCOS card: `entry` is the metadata response, `message` what to show when there is none. */
-export function DiscosCard({ entry, message, error = false, note }: {
-  entry: MetadataResponse | null | undefined; message: string; error?: boolean; note?: React.ReactNode
+export function DiscosCard({ entry, message, error = false, note, catalogueName }: {
+  entry: MetadataResponse | null | undefined; message: string; error?: boolean; note?: React.ReactNode; catalogueName?: string | null
 }) {
   const metadata = entry?.available ? entry.metadata : null
   const unavailable = 'Not supplied by ESA'
@@ -73,7 +73,7 @@ export function DiscosCard({ entry, message, error = false, note }: {
         <div><small>Mass</small><b>{metadata.mass_kg != null ? `${formatNumber(metadata.mass_kg)} kg` : unavailable}</b></div>
         <div><small>Shape</small><b title={metadata.shape ?? undefined}>{metadata.shape ? formatShape(metadata.shape) : unavailable}</b></div>
         <SpacecraftShape key={metadata.norad_id ?? metadata.name ?? ''} shape={metadata.shape} dimensions={metadata.dimensions_m}
-          crossSection={metadata.cross_section_m2} noradId={metadata.norad_id} name={metadata.name ?? 'this spacecraft'}/>
+          crossSection={metadata.cross_section_m2} noradId={metadata.norad_id} name={metadata.name ?? catalogueName ?? 'this spacecraft'} catalogueName={catalogueName}/>
         <div className="metadata-wide"><small>Dimensions</small><b>{formatDimensions(metadata.dimensions_m)}</b></div>
         {metadata.launch_epoch && <div><small>Launch</small><b>{formatDate(metadata.launch_epoch)}</b></div>}
         {metadata.operators.length > 0 && <div className="metadata-wide"><small>Operator</small><b>{metadata.operators.join(' · ')}</b></div>}

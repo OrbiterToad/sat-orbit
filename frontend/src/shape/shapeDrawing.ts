@@ -6,17 +6,22 @@
 
 export type ShapeDimensions = {
   width?: number | null; height?: number | null; depth?: number | null; diameter?: number | null; span?: number | null
+  /** Our own addition, never from ESA: the diameter of side-mounted reflectors, where a family template knows it. */
+  reflector?: number | null
 }
 /** ESA cross-section areas in m² (largest, smallest and average silhouette). */
 export type CrossSection = { max?: number | null; min?: number | null; avg?: number | null }
 
 type BodyKind = 'box' | 'cyl' | 'hex' | 'oct' | 'sphere' | 'cone' | 'trunc' | 'poly' | 'para' | 'irr'
-type PartKind = 'pan' | 'ant' | 'rod' | 'dish' | 'arm' | 'wheel' | 'sail' | 'disk' | 'shield' | 'mirror'
+type PartKind = 'pan' | 'ant' | 'rod' | 'dish' | 'arm' | 'wheel' | 'sail' | 'disk' | 'shield' | 'mirror' | 'reflector' | 'petal' | 'array'
 export type ParsedShape = { body: BodyKind; extra: BodyKind | null; parts: Partial<Record<PartKind, number>> }
 
 const PART_WORDS: [RegExp, PartKind][] = [
   [/^pan/, 'pan'], [/^ant/, 'ant'], [/^rod|^boom|^rail/, 'rod'], [/^dish/, 'dish'], [/^arm/, 'arm'], [/^wheel/, 'wheel'], [/^sail/, 'sail'],
   [/^disk|^disc|^plate/, 'disk'], [/^shield/, 'shield'], [/^mirror/, 'mirror'],
+  // Our own words, used only by family templates (shape/families.ts): big side-mounted dishes,
+  // panels splayed round the base like a windmill, and a large flat antenna array seen face-on.
+  [/^reflector/, 'reflector'], [/^petal/, 'petal'], [/^array/, 'array'],
 ]
 
 /**
@@ -80,6 +85,7 @@ export function drawShape(code: string, dims: ShapeDimensions = {}, xsect: Cross
   bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
   if (shape.body === 'irr') return finish(drawStation(dims), true, false)
   if (shape.parts.shield) return finish(drawSunshieldTelescope(dims), false, false)
+  if (shape.parts.array) return finish(drawFlatArray(dims), false, false)
   const out: string[] = []
   const { body, parts } = shape
   let w = dims.width ?? dims.diameter ?? dims.depth ?? 2
@@ -128,6 +134,38 @@ export function drawShape(code: string, dims: ShapeDimensions = {}, xsect: Cross
         }
       }
     }
+  }
+
+  // Windmill panels (Molniya): splayed out and down from the base. Side on, three of the six show:
+  // one each side at full length and one towards the viewer, foreshortened.
+  if (parts.petal) {
+    const len = span && span > w * 1.2 ? (span - w) / 2 : size * 0.9
+    const pw = Math.min(len * 0.32, w * 0.9), base = y0 + bh * 0.88
+    const petal = (dir: number, angle: number, reach: number) => {
+      const a = angle * Math.PI / 180, ux = dir * Math.sin(a), uy = Math.cos(a), px = -uy * dir, py = ux * dir
+      const sx = dir * w * 0.42, sy = base
+      const pts: [number, number][] = [
+        [sx + px * pw * 0.3, sy + py * pw * 0.3], [sx + ux * reach + px * pw / 2, sy + uy * reach + py * pw / 2],
+        [sx + ux * reach - px * pw / 2, sy + uy * reach - py * pw / 2], [sx - px * pw * 0.3, sy - py * pw * 0.3]]
+      for (const [x, y] of pts) extend(x, y)
+      const mid = `M${n(sx)} ${n(sy)}L${n(sx + ux * reach)} ${n(sy + uy * reach)}`
+      return `<path d="M${pts.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}Z" fill="${PANEL}"/><path d="${mid}" stroke="${LINE}" stroke-width="${n(sw)}"/>`
+    }
+    out.push(petal(1, 0, len * 0.55))
+    for (const dir of [-1, 1]) out.push(petal(dir, 62, len))
+  }
+
+  // Big side-mounted reflectors (TDRS's 4.9 m single-access dishes, a telecom satellite's east and
+  // west antennas): open mesh dishes on short arms, out past the top corners of the body.
+  if (parts.reflector) for (let i = 0; i < Math.min(parts.reflector, 4); i++) {
+    const dir = i % 2 ? 1 : -1, tier = Math.floor(i / 2)
+    const r = (dims.reflector ?? Math.max(w, bh * 0.6)) / 2
+    const cx = dir * (w / 2 + r * 0.85), cy = y0 - r * 0.35 + tier * r * 1.6
+    out.push(line(dir * w * 0.4, y0 + bh * 0.15 + tier * r * 1.6, cx - dir * r * 0.15, cy + r * 0.3, BODY, sw * 2))
+    extend(cx - r, cy - r * 0.62, cx + r, cy + r * 0.62)
+    const ribs = [-0.6, 0, 0.6].map((f) => `M${n(cx + f * r)} ${n(cy - Math.sqrt(1 - f * f) * r * 0.6)}Q${n(cx + f * r * 0.4)} ${n(cy)} ${n(cx + f * r)} ${n(cy + Math.sqrt(1 - f * f) * r * 0.6)}`).join('')
+    out.push(`<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(r)}" ry="${n(r * 0.6)}" fill="${BODY}" fill-opacity="0.35" stroke="${BODY}" stroke-width="${n(sw * 2)}"/><path d="${ribs}" fill="none" stroke="${BODY}" stroke-width="${n(sw)}"/>`)
+    out.push(circle(cx, cy, r * 0.06, BODY))
   }
 
   // Second body piece (for "Box + Cyl"), drawn on top of the main body.
@@ -299,5 +337,21 @@ function drawStation(dims: ShapeDimensions) {
   out.push(`<rect x="${n(-ml / 2)}" y="${n(-md / 2)}" width="${n(ml)}" height="${n(md)}" rx="${n(md / 2)}" fill="${BODY}"/>`)
   out.push(`<rect x="${n(-md / 2)}" y="${n(-H / 2 + md * 0.2)}" width="${n(md)}" height="${n(H - md * 0.4)}" rx="${n(md / 2)}" fill="${BODY}"/>`)
   out.push(`<path d="M${n(-ml / 4)} ${n(-md / 2)}v${n(md)}M${n(ml / 4)} ${n(-md / 2)}v${n(md)}M${n(-md / 2)} ${n(-H / 4)}h${n(md)}M${n(-md / 2)} ${n(H / 4)}h${n(md)}" stroke="${LINE}" stroke-width="${n(sw * 1.5)}"/>`)
+  return out.join('')
+}
+
+// A large flat antenna array seen face-on (AST SpaceMobile's BlueBirds), with the small bus peeking
+// out from behind it. The array is square, its side taken from ESA's span when there is one.
+function drawFlatArray(dims: ShapeDimensions) {
+  const side = dims.span ? dims.span * 0.9 : 8
+  const sw = side * 0.004, b = Math.max(dims.width ?? 1, side * 0.12)
+  const out: string[] = []
+  out.push(`<rect x="${n(side * 0.18)}" y="${n(-side / 2 - b * 0.55)}" width="${n(b)}" height="${n(b)}" rx="${n(b * 0.08)}" fill="${BODY}"/>`)
+  extend(side * 0.18, -side / 2 - b * 0.55)
+  extend(-side / 2, -side / 2, side / 2, side / 2)
+  const cells = 8
+  let d = ''
+  for (let i = 1; i < cells; i++) d += `M${n(-side / 2 + side * i / cells)} ${n(-side / 2)}v${n(side)}M${n(-side / 2)} ${n(-side / 2 + side * i / cells)}h${n(side)}`
+  out.push(`<rect x="${n(-side / 2)}" y="${n(-side / 2)}" width="${n(side)}" height="${n(side)}" rx="${n(side * 0.01)}" fill="${PANEL}"/><path d="${d}" stroke="${LINE}" stroke-width="${n(sw)}"/>`)
   return out.join('')
 }
