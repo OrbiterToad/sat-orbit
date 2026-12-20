@@ -4,15 +4,15 @@
 .walkthrough-card{position:fixed;width:min(340px,calc(100vw - 24px));pointer-events:auto;border:1px solid var(--accent-3b4932);border-radius:10px;background:var(--ink-0d151f);box-shadow:0 18px 60px #000a;padding:14px 16px 14px;color:var(--ink-e7edf7);transition:top .25s ease,left .25s ease}
 .walkthrough-card header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .walkthrough-progress{display:inline-flex;align-items:center;gap:6px;color:var(--accent-b8d57a);font:500 .75rem 'DM Mono',monospace;letter-spacing:.5px}
-.walkthrough-card h2{margin:8px 0 6px;font:600 1.1875rem 'Space Grotesk';outline:none}
-.walkthrough-card p{margin:0;color:var(--ink-a5b1be);font:.9375rem/1.55 'DM Sans'}
+.walkthrough-card h2{margin:8px 0 6px;font:600 1.1875rem var(--font-display);outline:none}
+.walkthrough-card p{margin:0;color:var(--ink-a5b1be);font:.9375rem/1.55 var(--font-body)}
 .walkthrough-dots{display:flex;gap:5px;margin-top:12px}
 .walkthrough-dots i{width:18px;height:3px;border-radius:2px;background:var(--ink-2b3744)}
 .walkthrough-dots i.done{background:var(--accent-5f7340)}
 .walkthrough-dots i.active{background:var(--accent-d8fa68)}
 .walkthrough-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
 .walkthrough-nav{display:flex;gap:6px}
-.walkthrough-card button{display:inline-flex;align-items:center;gap:6px;min-height:34px;border-radius:6px;font:600 .8125rem 'DM Sans',sans-serif;cursor:pointer}
+.walkthrough-card button{display:inline-flex;align-items:center;gap:6px;min-height:34px;border-radius:6px;font:600 .8125rem var(--font-body);cursor:pointer}
 .walkthrough-card button:hover{filter:brightness(1.16)}
 .walkthrough-card button:active{filter:brightness(.88)}
 .walkthrough-card button:focus-visible{outline:2px solid var(--accent-d8fa68);outline-offset:2px}
