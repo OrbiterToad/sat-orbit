@@ -28,7 +28,7 @@
 <script>
   // Apply the saved colour theme before the first paint (theme/theme.ts keeps the list and saves changes).
   (function () {
-    var bg = {"gold": "#070c12", "ice": "#060b13", "sunset": "#0e0c0b", "nebula": "#080712", "graphite": "#0c0c0d"}
+    var bg = {"gold": "#070c12", "ice": "#060b13", "sunset": "#0e0c0b", "nebula": "#080712", "graphite": "#0c0c0d", "porcelain": "#f4f3f1"}
     var theme = 'gold'
     try { var saved = localStorage.getItem('sat-orbit.theme'); if (saved && bg[saved]) theme = saved } catch (error) { /* Default theme. */ }
     document.documentElement.dataset.theme = theme
@@ -47,7 +47,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"/>
 <style>
   /* Shown until the app renders, so the first paint does not wait for the globe bundle. */
   :root,:root[data-theme=gold]{--boot-bg:#070c12;--boot-accent:#e6c37c;--boot-bar:#1d2733;--boot-muted:#9eaab9}
@@ -55,9 +55,10 @@
   :root[data-theme=sunset]{--boot-bg:#0e0c0b;--boot-accent:#f29066;--boot-bar:#2c2724;--boot-muted:#b0aaa7}
   :root[data-theme=nebula]{--boot-bg:#080712;--boot-accent:#a281f1;--boot-bar:#1f1d33;--boot-muted:#a09eb9}
   :root[data-theme=graphite]{--boot-bg:#0c0c0d;--boot-accent:#b8c0c4;--boot-bar:#26272a;--boot-muted:#a9abae}
-  html,body{margin:0;background:var(--boot-bg);color:#e7edf7}
-  .boot-screen{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;font-family:'DM Sans',system-ui,sans-serif;text-align:center}
-  .boot-screen strong{font:700 1.5rem 'Space Grotesk','DM Sans',system-ui,sans-serif;letter-spacing:-.6px}
+  :root[data-theme=porcelain]{--boot-bg:#f4f3f1;--boot-accent:#fb2504;--boot-bar:#d9d8d5;--boot-muted:#575550;--boot-text:#13110d;--boot-font:'Inter','Helvetica Neue',Helvetica,Arial,sans-serif}
+  html,body{margin:0;background:var(--boot-bg);color:var(--boot-text,#e7edf7)}
+  .boot-screen{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;font-family:var(--boot-font,'DM Sans',system-ui,sans-serif);text-align:center}
+  .boot-screen strong{font:700 1.5rem var(--boot-font,'Space Grotesk','DM Sans',system-ui,sans-serif);letter-spacing:-.6px}
   .boot-screen strong span{color:var(--boot-accent)}
   .boot-screen p{margin:0;color:var(--boot-muted);font-size:.875rem}
   .boot-bar{width:180px;height:3px;overflow:hidden;border-radius:2px;background:var(--boot-bar)}
