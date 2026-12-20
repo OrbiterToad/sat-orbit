@@ -1,6 +1,6 @@
 {
  "since": "2026-12-17",
- "saved_at": "2026-12-20T15:17:35.203036+00:00",
+ "saved_at": "2026-12-20T21:47:36.640552+00:00",
  "days": {
   "2026-12-17": {
    "images_tab": 23,
@@ -45,13 +45,15 @@
    "deep_space": 1
   },
   "2026-12-20": {
-   "visit": 43,
-   "satellite": 4,
+   "visit": 44,
+   "satellite": 5,
    "deep_space": 2,
    "planet": 1,
    "catalogue_dots": 1,
-   "time_travel": 3,
-   "images_tab": 1
+   "time_travel": 4,
+   "images_tab": 1,
+   "map_2d": 1,
+   "star_names": 1
   }
  }
 }
