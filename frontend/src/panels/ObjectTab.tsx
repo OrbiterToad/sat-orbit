@@ -98,7 +98,7 @@ function SatelliteObjectPanel({ selection, positionError, discos, serverEpoch }:
         <div><small>Longitude</small><strong>{selectedPosition ? formatLongitude(selectedPosition.longitude) : '—'}</strong></div>
       </div>
     </div>
-    <DiscosCard entry={discosLoading || discosError ? null : discosMetadata} error={Boolean(discosError)}
+    <DiscosCard entry={discosLoading || discosError ? null : discosMetadata} error={Boolean(discosError)} catalogueName={selectedSatellite?.name}
       message={discosLoading ? 'Loading ESA metadata…' : discosError || 'No ESA metadata record is available for this NORAD ID.'}/>
     {selectedSatellite && <MissionSummary key={`${dataSource}:${selectedId}:${serverEpoch}`} url={`${API}/satellites/${selectedId}/mission-summary?source=${dataSource}`}/>}
     {(selectedSatellite?.mission_collections?.length || selectedPosition) && <section className="orbit-types" aria-labelledby="orbit-types-heading">

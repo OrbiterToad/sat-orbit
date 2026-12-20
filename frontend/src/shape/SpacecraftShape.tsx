@@ -1,16 +1,23 @@
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { drawShape, shapeOverride, type CrossSection, type ShapeDimensions } from './shapeDrawing'
 import { nasaModelFor } from './nasaModels'
+import { familyShape } from './families'
 import './shape.css'
 
 const ModelViewer = lazy(() => import('./ModelViewer'))
 const SCALE_STEPS = [0.5, 1, 2, 5, 10, 20, 50, 100]
 
 /** Picture of the spacecraft in the Mission and spacecraft card: a drawing from ESA's shape code, or NASA's 3D model. */
-export function SpacecraftShape({ shape, dimensions, crossSection, noradId, name }: {
+export function SpacecraftShape({ shape: esaShape, dimensions: esaDimensions, crossSection, noradId, name, catalogueName }: {
   shape: string | null; dimensions?: ShapeDimensions; crossSection?: CrossSection | null; noradId: number | null; name: string
+  /** The catalogue's name, used to match family templates (ESA's own name is often missing for new craft). */
+  catalogueName?: string | null
 }) {
   const model = nasaModelFor(noradId)
+  const family = useMemo(() => shapeOverride(noradId) ? null : familyShape(catalogueName ?? name, esaShape, esaDimensions),
+    [noradId, catalogueName, name, esaShape, esaDimensions])
+  const shape = family?.code ?? esaShape
+  const dimensions = family ? family.dims : esaDimensions
   // The real model is the truer picture, so it opens first where NASA has one; the drawing stays a tab away.
   const [view, setView] = useState<'drawing' | 'model'>(model ? 'model' : 'drawing')
   if (!shape && !model) return null
@@ -24,12 +31,13 @@ export function SpacecraftShape({ shape, dimensions, crossSection, noradId, name
       <Suspense fallback={<div className="shape-model"><span className="shape-model-status" role="status">Loading 3D model…</span></div>}>
         <ModelViewer url={model.url} label={name} page={model.page} ownColours={model.ownColours}/>
       </Suspense>
-    </> : shape && <ShapeDrawing shape={shapeOverride(noradId) ?? shape} corrected={Boolean(shapeOverride(noradId))} dimensions={dimensions} crossSection={crossSection} name={name}/>}
+    </> : shape && <ShapeDrawing shape={shapeOverride(noradId) ?? shape} corrected={Boolean(shapeOverride(noradId))} familyNote={family?.why}
+      dimensions={dimensions} crossSection={family ? null : crossSection} name={name}/>}
   </div>
 }
 
-function ShapeDrawing({ shape, corrected, dimensions, crossSection, name }: {
-  shape: string; corrected: boolean; dimensions?: ShapeDimensions; crossSection?: CrossSection | null; name: string
+function ShapeDrawing({ shape, corrected, familyNote, dimensions, crossSection, name }: {
+  shape: string; corrected: boolean; familyNote?: string; dimensions?: ShapeDimensions; crossSection?: CrossSection | null; name: string
 }) {
   const svg = useRef<SVGSVGElement>(null)
   const [scale, setScale] = useState<{ px: number; metres: number } | null>(null)
@@ -57,7 +65,8 @@ function ShapeDrawing({ shape, corrected, dimensions, crossSection, name }: {
     return () => observer.disconnect()
   }, [view.width, view.height, hasSize])
 
-  const note = corrected ? 'Approximate drawing to scale. ESA’s shape code can’t describe this craft, so it is drawn from NASA’s design'
+  const note = familyNote ? `Approximate drawing${hasSize ? ' to scale' : ''}. ${familyNote}`
+    : corrected ? 'Approximate drawing to scale. ESA’s shape code can’t describe this craft, so it is drawn from NASA’s design'
     : drawing.irregular ? 'Irregular shape: a generic station at its real overall size'
     : hasSize ? 'Approximate drawing from ESA’s shape code, to scale' : 'Approximate drawing from ESA’s shape code (no sizes from ESA)'
   return <>
