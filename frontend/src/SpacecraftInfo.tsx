@@ -3,6 +3,7 @@ import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
 import { Database } from 'lucide-react'
 import { SpacecraftShape } from './shape/SpacecraftShape'
+import type { SpacecraftBuild } from './shape/families'
 
 /** Side-panel pieces shared by Earth satellites and spacecraft beyond Earth orbit. */
 
@@ -16,6 +17,8 @@ export type DiscosMetadata = {
 }
 export type MetadataResponse = {
   available: boolean; fetched_at: string; source?: string; source_url?: string; cache_stale?: boolean; metadata: DiscosMetadata | null
+  /** Platform, maker and sizes from GCAT (Wikidata for the bus where GCAT has none). */
+  build?: SpacecraftBuild | null
 }
 type MissionSummaryResponse = { summary: string | null; source_url: string | null }
 
@@ -54,6 +57,11 @@ export function formatShape(shape: string) {
   return `${lead} with ${rest}`
 }
 
+/** The platform name; a trailing "?" is GCAT's own mark of doubt. */
+function formatPlatform(build: SpacecraftBuild) {
+  return build.bus?.endsWith('?') ? `${build.bus.slice(0, -1)} (probably)` : build.bus
+}
+
 export function StatusMessage({ message, className, error = false }: { message?: string; className?: string; error?: boolean }) {
   return <p className={['status-message', className, error && 'status-message-error'].filter(Boolean).join(' ')} role="status" aria-atomic="true">{message}</p>
 }
@@ -73,12 +81,14 @@ export function DiscosCard({ entry, message, error = false, note, catalogueName 
         <div><small>Mass</small><b>{metadata.mass_kg != null ? `${formatNumber(metadata.mass_kg)} kg` : unavailable}</b></div>
         <div><small>Shape</small><b title={metadata.shape ?? undefined}>{metadata.shape ? formatShape(metadata.shape) : unavailable}</b></div>
         <SpacecraftShape key={metadata.norad_id ?? metadata.name ?? ''} shape={metadata.shape} dimensions={metadata.dimensions_m}
-          crossSection={metadata.cross_section_m2} noradId={metadata.norad_id} name={metadata.name ?? catalogueName ?? 'this spacecraft'} catalogueName={catalogueName}/>
+          crossSection={metadata.cross_section_m2} noradId={metadata.norad_id} name={metadata.name ?? catalogueName ?? 'this spacecraft'} catalogueName={catalogueName}
+          build={entry.build} mission={metadata.mission}/>
+        {entry.build?.bus && <div className="metadata-wide"><small>Platform</small><b>{formatPlatform(entry.build)}</b></div>}
         <div className="metadata-wide"><small>Dimensions</small><b>{formatDimensions(metadata.dimensions_m)}</b></div>
         {metadata.launch_epoch && <div><small>Launch</small><b>{formatDate(metadata.launch_epoch)}</b></div>}
         {metadata.operators.length > 0 && <div className="metadata-wide"><small>Operator</small><b>{metadata.operators.join(' · ')}</b></div>}
       </div>
-      <div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a> · {entry.cache_stale ? 'cached · last successful refresh ' : 'updated '}<LocalTime value={entry.fetched_at}/></div>
+      <div className="metadata-credit"><a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>{entry.build && <> · platform from <a href="https://planet4589.org/space/gcat/" target="_blank" rel="noreferrer">GCAT</a>{entry.build.bus_source === 'Wikidata' && <> and <a href="https://www.wikidata.org/" target="_blank" rel="noreferrer">Wikidata</a></>}</>} · {entry.cache_stale ? 'cached · last successful refresh ' : 'updated '}<LocalTime value={entry.fetched_at}/></div>
     </> : <StatusMessage message={message} error={error}/>}
     {note}
   </section>

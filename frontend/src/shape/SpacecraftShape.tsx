@@ -1,21 +1,23 @@
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { drawShape, shapeOverride, type CrossSection, type ShapeDimensions } from './shapeDrawing'
 import { nasaModelFor } from './nasaModels'
-import { familyShape } from './families'
+import { familyShape, type SpacecraftBuild } from './families'
 import './shape.css'
 
 const ModelViewer = lazy(() => import('./ModelViewer'))
 const SCALE_STEPS = [0.5, 1, 2, 5, 10, 20, 50, 100]
 
 /** Picture of the spacecraft in the Mission and spacecraft card: a drawing from ESA's shape code, or NASA's 3D model. */
-export function SpacecraftShape({ shape: esaShape, dimensions: esaDimensions, crossSection, noradId, name, catalogueName }: {
+export function SpacecraftShape({ shape: esaShape, dimensions: esaDimensions, crossSection, noradId, name, catalogueName, build, mission }: {
   shape: string | null; dimensions?: ShapeDimensions; crossSection?: CrossSection | null; noradId: number | null; name: string
   /** The catalogue's name, used to match family templates (ESA's own name is often missing for new craft). */
   catalogueName?: string | null
+  /** Platform and sizes from GCAT/Wikidata, and ESA's mission, for platform templates. */
+  build?: SpacecraftBuild | null; mission?: string | null
 }) {
   const model = nasaModelFor(noradId)
-  const family = useMemo(() => shapeOverride(noradId) ? null : familyShape(catalogueName ?? name, esaShape, esaDimensions),
-    [noradId, catalogueName, name, esaShape, esaDimensions])
+  const family = useMemo(() => shapeOverride(noradId) ? null : familyShape(catalogueName ?? name, esaShape, esaDimensions, build, mission),
+    [noradId, catalogueName, name, esaShape, esaDimensions, build, mission])
   const shape = family?.code ?? esaShape
   const dimensions = family ? family.dims : esaDimensions
   // The real model is the truer picture, so it opens first where NASA has one; the drawing stays a tab away.
