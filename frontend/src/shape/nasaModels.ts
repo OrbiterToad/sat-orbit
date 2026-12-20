@@ -5,10 +5,12 @@
  */
 const REPO = 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/'
 
-export type NasaModel = { url: string; title: string; mb: number; page: string; ownColours: boolean }
+export type NasaModel = { url: string; title: string; mb: number; page: string; ownColours: boolean
+  /** Set when the model stands for the craft's platform, not the craft itself. */
+  platform?: string }
 
-// Folder name -> [file size in MB, NORAD IDs, keep the file's own colours]. The file is "<folder>/<folder>.glb".
-const MODELS: [string, number, number[], boolean?][] = [
+// Folder name -> [file size in MB, NORAD IDs, keep the file's own colours, file name when it isn't "<folder>.glb"].
+const MODELS: [string, number, number[], boolean?, string?][] = [
   ['Hubble Space Telescope (A)', 1.7, [20580]],
   ['International Space Station (ISS) (B)', 0.5, [25544]],
   ['Landsat 7', 0.2, [25682]],
@@ -58,13 +60,52 @@ const MODELS: [string, number, number[], boolean?][] = [
   ['Solar and Heliospheric Observatory', 0.1, [23726]],
   ['Wind', 0.2, [23333]],
   ['Advanced Composition Explorer', 2.0, [24912]],
+  ['Deep Space Climate Observatory (DSCOVR) (Triana)', 0.1, [40390]],
+  ['Nancy Grace Roman Space Telescope (A)', 2.7, [100532]],
+  // NASA's relay satellites: first generation (TDRS 1–7, three dishes) and the Boeing 601 ones (TDRS 8–13).
+  ['Tracking and Data Relay Satellites (TDRS) (D)', 1.8, [19548, 21639, 22314, 23613]],
+  ['Tracking and Data Relay Satellites (TDRS) (B)', 1.0, [26388, 39070, 39504, 42915]],
+  // Deep space, planet orbiters and landers (their details panels carry ESA's NORAD ID too).
+  ['Pioneer 10', 2.0, [5860, 6421]], // Pioneer 11 is the same design
+  ['Voyager Probe (A)', 0.3, [10321, 10271]],
+  ['Mars Odyssey', 5.8, [26734]],
+  ['Juno (B)', 0.3, [37773]],
+  ['Origins, Spectral Interpretation, Resource Identification, and Security - Regolith Explorer (OSIRIS-REx)', 1.3, [41757], false, 'OSIRIS-REx.glb'],
+  ['Mars Reconnaissance Orbiter (MRO) (A)', 2.7, [28788]],
+  ['Spitzer Space Telescope', 0.3, [27871]],
+  ['Lunar Reconnaissance Orbiter (A)', 0.7, [35315]],
+  ['Parker Solar Probe', 0.4, [43592]],
+  ['InSight Cruise Lander', 3.9, [43457], false, 'InSight Cruise Lander (panels deployed).glb'],
+  ['Dawn', 0.9, [32249]],
+  ['Kepler (A)', 2.0, [34380]],
+  ['Solar TErrestrial RElations Observatory (STEREO)', 0.4, [29510, 29511]],
+  ['Mars Exploration Rover - Opportunity (MER-B)', 0.1, [27849, 27827]], // Spirit is its twin
+  ['Mars 2020 Perseverance Rover', 5.0, [45983]],
+  ['Clementine', 3.0, [22973]],
 ]
 
-const BY_ID = new Map<number, NasaModel>()
-for (const [folder, mb, ids, ownColours = false] of MODELS) {
+// Models that stand for a whole platform ("bus", from GCAT), for satellites without their own.
+const BUS_MODELS: [RegExp, string, number][] = [
+  [/^(SSL|LS|FS)-1300/i, 'Space Systems Loral (SSL-1300)', 0.5],
+  [/^Tselina-2/i, 'Tselina-2', 0.6],
+]
+
+function model(folder: string, mb: number, ownColours = false, file?: string): NasaModel {
   const path = encodeURIComponent(folder)
-  const model = { url: `${REPO}${path}/${path}.glb`, title: folder, mb, page: `https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/${path}`, ownColours }
-  for (const id of ids) BY_ID.set(id, model)
+  return { url: `${REPO}${path}/${encodeURIComponent(file ?? `${folder}.glb`)}`, title: folder, mb,
+    page: `https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/${path}`, ownColours }
 }
 
-export const nasaModelFor = (noradId: number | null | undefined) => (noradId != null ? BY_ID.get(noradId) ?? null : null)
+const BY_ID = new Map<number, NasaModel>()
+for (const [folder, mb, ids, ownColours = false, file] of MODELS) {
+  const entry = model(folder, mb, ownColours, file)
+  for (const id of ids) BY_ID.set(id, entry)
+}
+const BY_BUS = BUS_MODELS.map(([pattern, folder, mb]) => [pattern, { ...model(folder, mb), platform: folder.match(/\(([^)]+)\)$/)?.[1] ?? folder }] as const)
+
+/** NASA's model for this craft, or else for its platform. */
+export function nasaModelFor(noradId: number | null | undefined, bus?: string | null): NasaModel | null {
+  const own = noradId != null ? BY_ID.get(noradId) : undefined
+  if (own) return own
+  return bus ? BY_BUS.find(([pattern]) => pattern.test(bus))?.[1] ?? null : null
+}

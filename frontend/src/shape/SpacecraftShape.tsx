@@ -15,7 +15,7 @@ export function SpacecraftShape({ shape: esaShape, dimensions: esaDimensions, cr
   /** Platform and sizes from GCAT/Wikidata, and ESA's mission, for platform templates. */
   build?: SpacecraftBuild | null; mission?: string | null
 }) {
-  const model = nasaModelFor(noradId)
+  const model = nasaModelFor(noradId, build?.bus)
   const family = useMemo(() => shapeOverride(noradId) ? null : familyShape(catalogueName ?? name, esaShape, esaDimensions, build, mission),
     [noradId, catalogueName, name, esaShape, esaDimensions, build, mission])
   const shape = family?.code ?? esaShape
@@ -31,7 +31,7 @@ export function SpacecraftShape({ shape: esaShape, dimensions: esaDimensions, cr
     </div>}
     {showModel ? <>
       <Suspense fallback={<div className="shape-model"><span className="shape-model-status" role="status">Loading 3D model…</span></div>}>
-        <ModelViewer url={model.url} label={name} page={model.page} ownColours={model.ownColours}/>
+        <ModelViewer url={model.url} label={name} page={model.page} ownColours={model.ownColours} platform={model.platform}/>
       </Suspense>
     </> : shape && <ShapeDrawing shape={shapeOverride(noradId) ?? shape} corrected={Boolean(shapeOverride(noradId))} familyNote={family?.why}
       dimensions={dimensions} crossSection={family ? null : crossSection} name={name}/>}

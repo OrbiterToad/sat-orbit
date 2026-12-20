@@ -14,7 +14,7 @@ function themeColour(element: Element, name: string, fallback: string) {
  * textures are often missing from the files). Drag to turn it; it turns slowly on its own until touched.
  * Loaded on demand (see SpacecraftShape), so three.js stays out of the first page load.
  */
-export default function ModelViewer({ url, label, page, ownColours = false }: { url: string; label: string; page: string; ownColours?: boolean }) {
+export default function ModelViewer({ url, label, page, ownColours = false, platform }: { url: string; label: string; page: string; ownColours?: boolean; platform?: string }) {
   const host = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [recoloured, setRecoloured] = useState(true)
@@ -87,15 +87,18 @@ export default function ModelViewer({ url, label, page, ownColours = false }: { 
         mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material)
       })
       const box = new THREE.Box3().setFromObject(model)
-      const size = box.getSize(new THREE.Vector3()).length() || 1
+      const extent = box.getSize(new THREE.Vector3())
+      const size = extent.length() || 1
       model.position.sub(box.getCenter(new THREE.Vector3()))
       scene.add(model)
       camera.near = size / 100
       camera.far = size * 20
-      camera.position.set(size * 0.8, size * 0.4, size * 1.15)
+      // Back off far enough that a tall model (Pioneer's long boom) fits the short panel too.
+      const fitTall = (extent.y / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 1.2 + size * 0.25
+      camera.position.set(0.8, 0.4, 1.15).normalize().multiplyScalar(Math.max(size * 1.47, fitTall))
       camera.updateProjectionMatrix()
       controls.minDistance = size * 0.4
-      controls.maxDistance = size * 4
+      controls.maxDistance = Math.max(size * 4, fitTall * 2)
       dirty = true
       setRecoloured(recolour)
       setStatus('ready')
@@ -139,6 +142,6 @@ export default function ModelViewer({ url, label, page, ownColours = false }: { 
     <div className="shape-model" ref={host} role="img" aria-label={`3D model of ${label}. Drag to turn it.`}>
       {status !== 'ready' && <span className="shape-model-status" role="status">{status === 'error' ? 'The 3D model could not be loaded.' : 'Loading 3D model…'}</span>}
     </div>
-    <p className="shape-note">Model: <a href={page} target="_blank" rel="noreferrer">NASA 3D Resources</a>{recoloured ? ', in site colours' : ''} · drag to turn</p>
+    <p className="shape-note">{platform ? `Model of its ${platform} platform, not this exact satellite: ` : 'Model: '}<a href={page} target="_blank" rel="noreferrer">NASA 3D Resources</a>{recoloured ? ', in site colours' : ''} · drag to turn</p>
   </>
 }
