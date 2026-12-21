@@ -1,0 +1,64 @@
+.map-context {
+  position: absolute;
+  z-index: 8;
+  width: min(252px, calc(100% - 12px));
+  max-height: calc(100% - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--ink-0b111a);
+  color: var(--ink-e7edf7);
+  border: 1px solid var(--ink-2c3946);
+  border-radius: 12px;
+  box-shadow: 0 12px 38px #0007;
+  padding: 5px;
+  user-select: none;
+}
+.map-context strong {
+  display: block;
+  padding: 8px 10px;
+  font: 600 .9375rem var(--font-display);
+  color: var(--accent-d8fa68);
+  overflow-wrap: anywhere;
+}
+.map-context div + div {
+  border-top: 1px solid var(--ink-27313c);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.map-context button {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  font: 500 .875rem var(--font-body);
+  text-align: left;
+  scroll-margin-top: 48px;
+  overflow-wrap: anywhere;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.map-context button:is(:hover, :focus-visible) {
+  background: var(--ink-1b2733);
+  outline-offset: -2px;
+}
+.map-context small { display: block; margin-top: 2px; color: var(--ink-aab6c4); }
+.map-context svg { flex: none; color: var(--ink-aab6c4); }
+.map-context span + svg { margin-left: auto; }
+.map-context [aria-checked=true] span + svg { color: var(--accent-d8fa68); }
+.map-context .context-back {
+  position: sticky;
+  top: -5px;
+  color: var(--ink-aab6c4);
+  background: var(--ink-0b111a);
+  border-bottom: 1px solid var(--ink-27313c);
+}
+.map-context .context-back strong { margin-left: auto; padding: 3px 0; font-size: .875rem; }
+.spacecraft-marker, .globe canvas { -webkit-touch-callout: none; user-select: none; }
+@media (pointer: coarse), (max-width: 879px) {
+  .map-context button { min-height: 44px; }
+}

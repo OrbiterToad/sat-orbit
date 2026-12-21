@@ -14,6 +14,7 @@ import { stationColors, stationPinImage } from './stationMarkers'
 import { catalogueDotColor } from './catalogueDots'
 import { planetName } from '../far/planetBodies'
 import { siteById } from '../far/surfaceSites'
+import { MapContextMenu, type ContextActions } from './MapContextMenu'
 import { ScaleBar } from './ScaleBar'
 
 /** Short name of the current view for the phone "View" menu button. */
@@ -28,7 +29,8 @@ function viewName(farTarget: FarTarget | null, farView: boolean, use2D: boolean)
   }
 }
 
-type MapOverlayProps = {
+export type MapOverlayProps = {
+  context: ContextActions
   globe: Globe
   markerRef: RefObject<HTMLDivElement>
   /** Rovers and landers get their own marker icon. */
@@ -102,6 +104,7 @@ export function MapOverlay(props: MapOverlayProps) {
     return () => document.removeEventListener('pointerdown', close)
   }, [viewMenuOpen])
   return <>
+    {!pickingStationLocation && <MapContextMenu {...props}/>}
     <div key={markerLabel} ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
       <span className="spacecraft-marker-icon" onClick={onMarkerClick}><CatalogueGlyph kind={markerKind} size={14}/></span>
       <span className="spacecraft-marker-label" onClick={onMarkerClick}>{markerLabel}</span>

@@ -80,6 +80,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   handlers.current = { onClick, isPickingLocation, onFailure }
   /** Index into REFERENCE_STARS of the star whose details are open. */
   const [selectedStar, setSelectedStar] = useState<number | null>(null)
+  const contextPress = useRef(false)
   const globeEl = useRef<HTMLDivElement>(null)
   const retryGlobeButton = useRef<HTMLButtonElement>(null)
   const restoreGlobeFocus = useRef(false)
@@ -171,6 +172,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     if (use2D) viewer.scene.morphTo2D(0)
     const clickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas)
     clickHandler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
+      if (contextPress.current) return
       const star = handlers.current.isPickingLocation() ? null : starLabelsRef.current?.starAt(event.position) ?? null
       if (star !== null) {
         setSelectedStar(star)
@@ -347,7 +349,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
   const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
   return {
-    globeEl, retryGlobeButton, viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef, farScenesReady, loadFarScenes,
+    contextPress, starLabelsRef, globeEl, retryGlobeButton, viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef, farScenesReady, loadFarScenes,
     globeAttempt, globeReady, globeError, retryGlobe, selectedStar, setSelectedStar,
     imageryError, imageryReady, tilesLoading, countryLabelsError, countryLabelsReady,
     mapError: imageryProblem || (showCountryLabels ? countryLabelsError : ''),

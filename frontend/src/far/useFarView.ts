@@ -230,10 +230,11 @@ export function useFarView(options: FarViewOptions) {
 }
 
 /** The L1/L2 or deep-space spacecraft under a click in a far view, if any. */
-export function pickFarTarget(viewer: Viewer, position: Cartesian2): FarTarget | null {
+export function pickFarTarget(viewer: Viewer, position: Cartesian2, includeSurface = false): FarTarget | null {
   // A little slack, so small dots are easy to tap.
   const picked: unknown = viewer.scene.pick(position, 14, 14)
-  const pickedId = (picked as { id?: { lagrangeId?: number; deepId?: number; planet?: string } } | undefined)?.id
+  const pickedId = (picked as { id?: { lagrangeId?: number; deepId?: number; planet?: string; surfacePlanet?: string } } | undefined)?.id
+  if (includeSurface && pickedId?.surfacePlanet) return { kind: 'planet', planet: pickedId.surfacePlanet }
   if (typeof pickedId?.deepId === 'number') return { kind: 'deep', id: pickedId.deepId }
   if (typeof pickedId?.planet === 'string' && pickedId.planet in PLANET_BODIES) return { kind: 'planet', planet: pickedId.planet }
   if (typeof pickedId?.lagrangeId === 'number') return { kind: 'spacecraft', id: pickedId.lagrangeId }

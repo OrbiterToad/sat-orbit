@@ -185,7 +185,8 @@ export default function App() {
   const closeStar = useCallback(() => setSelectedStar(null), [setSelectedStar])
   useEffect(() => { setSelectedStar(null) }, [selectedId, farTarget, setSelectedStar])
   // Picking anything, on the map, in the catalogue, the quick switch or a list in a panel, opens its Selected object tab.
-  const pickKey = `${selectedId}|${JSON.stringify(farTarget)}|${selectedStar}`
+  const selectionKey = (id: number, target: FarTarget | null, star: number | null) => `${id}|${JSON.stringify(target)}|${star}`
+  const pickKey = selectionKey(selectedId, farTarget, selectedStar)
   const lastPick = useRef(pickKey)
   useEffect(() => {
     if (pickKey === lastPick.current) return
@@ -313,7 +314,7 @@ export default function App() {
           onPickCenter: (viewer, center) => stations.pickStation(viewer, center, true),
           onMove: () => setFollow(false),
         })}/>
-        <p className="sr-only" id="map-keyboard-help">Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
+        <p className="sr-only" id="map-keyboard-help">Right-click, long press or press Shift+F10 for map options. Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
         {!globeReady && <div className="globe-status" id="globe-status" tabIndex={-1}>
           <StatusMessage message={globeError || 'Starting the globe…'} error={Boolean(globeError)}/>
           {globeError && <button ref={globe.retryGlobeButton} type="button" className="filter" onClick={retryGlobe}>Retry globe</button>}
@@ -325,7 +326,22 @@ export default function App() {
           steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
         {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerKind={selectedIconKind(far, selectedSatellite)}
           markerLabel={far.deepSpacecraft?.name ?? far.surfaceSite?.name ?? far.farSpacecraft?.name ?? selectedName}
-          onMarkerClick={() => { setRightTab('object'); setMobilePanel('details') }}
+          onMarkerClick={() => { closeStar(); setGlobeOnly(false); setRightTab('object'); setMobilePanel('details') }}
+          context={{
+            settings, dots, selectSatellite, selectedId, dataSource, favoriteIds, toggleFavorite, farRows: switcherFarRows,
+            satelliteName: id => {
+              const satellite = satellites.find(item => item.id === id)
+              return satellite ? satelliteDisplayName(satellite) : `NORAD ${id}`
+            },
+            openImages: (id, target) => {
+              // This selection explicitly opens Images, bypass the automatic switch to Selected object.
+              lastPick.current = selectionKey(id, target, null)
+              closeStar()
+              setGlobeOnly(false)
+              setRightTab('images')
+              setMobilePanel('details')
+            },
+          }}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}
           inertialView={inertialView} farView={farView} autoInertial={autoInertial}
           use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={follow} onFollow={setFollow}
