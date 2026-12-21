@@ -1,6 +1,6 @@
 {
  "since": "2026-12-17",
- "saved_at": "2026-12-21T16:53:29.562893+00:00",
+ "saved_at": "2026-12-21T17:23:30.698338+00:00",
  "days": {
   "2026-12-17": {
    "images_tab": 23,
@@ -56,16 +56,17 @@
    "star_names": 1
   },
   "2026-12-21": {
-   "visit": 14,
+   "visit": 24,
    "satellite": 1,
-   "deep_space": 2,
+   "deep_space": 5,
    "lagrange": 3,
-   "time_travel": 9,
-   "speed": 7,
-   "landing_site": 1,
-   "images_tab": 1,
+   "time_travel": 12,
+   "speed": 9,
+   "landing_site": 2,
+   "images_tab": 4,
    "about_tab": 1,
-   "planet": 2
+   "planet": 6,
+   "solar_system": 1
   }
  }
 }
