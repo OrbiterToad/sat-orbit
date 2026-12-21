@@ -17,6 +17,8 @@ import {
 // The Sun-centred view's Cesium scene. Loaded on demand (see far/farScenes.ts), so the first visit
 // to the Earth view doesn't download or parse it.
 
+// Cesium compares against point.position before uploading changes. Never mutate it in place.
+const scratchMarker = new Cartesian3()
 const scratchPlanet = new Cartesian3()
 const scratchTranslation = new Matrix4()
 const scratchCenter = new Cartesian3()
@@ -258,7 +260,7 @@ export class DeepSpaceScene {
       const position = interpolateHelio(marker.series, time)
       marker.point.show = marker.label.show = Boolean(position)
       if (!position) continue
-      marker.point.position = kmToCartesian(position, marker.point.position)
+      marker.point.position = kmToCartesian(position, scratchMarker)
       marker.label.position = marker.point.position
     }
     for (const dot of this.dots) {
@@ -266,7 +268,7 @@ export class DeepSpaceScene {
       dot.point.show = Boolean(position)
       dot.label.show = Boolean(position) && dot.id === this.hovered
       if (!position) continue
-      dot.point.position = kmToCartesian(position, dot.point.position)
+      dot.point.position = kmToCartesian(position, scratchMarker)
       dot.label.position = dot.point.position
     }
     this.selectedPath?.path.update(time)
