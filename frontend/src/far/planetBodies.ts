@@ -284,6 +284,7 @@ export class PlanetBodies {
       const [equatorial, polar] = data.radii
       const globe = new Primitive({
         geometryInstances: new GeometryInstance({
+          id: { surfacePlanet: key },
           geometry: new EllipsoidGeometry({
             radii: new Cartesian3(equatorial * 1000, equatorial * 1000, polar * 1000),
             vertexFormat: MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat,
@@ -293,7 +294,6 @@ export class PlanetBodies {
         }),
         appearance: new MaterialAppearance({ material: surface, flat: true, materialSupport: MaterialAppearance.MaterialSupport.TEXTURED, closed: true }),
         asynchronous: false,
-        allowPicking: false,
         show: false,
       })
       scene.primitives.add(globe)
