@@ -294,10 +294,9 @@ export default function App() {
       onSelectFar={selectFar}
       globeReady={globeReady} globeOnly={globeOnly} onToggleGlobeOnly={() => setGlobeOnly((value) => !value)}
       onOpenSettings={() => settingsDialog.current?.showModal()}/>
-    <section className={`workspace sheet-${sheet.size} ${sheet.dragHeight !== null ? 'sheet-dragging' : ''}`}
-      style={sheet.dragHeight !== null ? { ['--sheet-h' as string]: `${sheet.dragHeight}px` } : undefined}>
+    <section ref={sheet.workspaceRef} className={`workspace sheet-${sheet.size} ${sheet.dragging ? 'sheet-dragging' : ''}`}>
       <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
-        className={`sidebar left-panel ${mobilePanel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
+        className={`sidebar left-panel ${sheet.panel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
         <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogue.catalogNotice}
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
@@ -352,7 +351,7 @@ export default function App() {
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe}
           orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}
       </div>
-      <DetailsPanel rightTab={rightTab} onTabChange={setRightTab} mobileOpen={mobilePanel === 'details'}
+      <DetailsPanel rightTab={rightTab} onTabChange={setRightTab} mobileOpen={sheet.panel === 'details'}
         header={selectedStar !== null && rightTab === 'object' ? <StarHeader index={selectedStar}/>
           : <ObjectHeader selection={selection} farTarget={farTarget} far={far} deep={deep} simulationTime={simulationTime}/>}
         object={selectedStar !== null ? <>

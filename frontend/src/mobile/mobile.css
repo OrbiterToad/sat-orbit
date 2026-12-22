@@ -12,7 +12,7 @@
 
   .mobile-panels.sheet-bar{display:flex;flex-direction:column;align-items:stretch;position:absolute;left:0;right:0;bottom:calc(var(--sheet-h) - var(--sheet-bar));height:var(--sheet-bar);z-index:4;
     padding:0 8px 6px;gap:0;background:var(--ink-0b111a);border-top:1px solid var(--ink-3b4a57);border-radius:12px 12px 0 0;box-shadow:0 -8px 24px var(--ink-070b1277);touch-action:none;user-select:none}
-  .sheet-full .sheet-bar{border-radius:0;box-shadow:none}
+  .workspace.sheet-full:not(.sheet-dragging) .sheet-bar{border-radius:0;box-shadow:none}
   .sheet-handle{align-self:center;width:38px;height:4px;margin:6px 0 6px;border-radius:2px;background:var(--ink-3d4b59);flex:none}
   .sheet-tabs{display:flex;gap:6px;min-height:0;flex:1}
   .mobile-panels .sheet-tab,.mobile-panels .sheet-size{display:flex;align-items:center;gap:6px;min-height:38px;border:1px solid var(--ink-26313e);border-radius:6px;background:transparent;color:var(--ink-aab7c4);
@@ -28,9 +28,15 @@
   .sheet-summary-text small{color:var(--ink-8796a6);font:400 .6875rem 'DM Mono',monospace;font-variant-numeric:tabular-nums}
   .globe-only .mobile-panels.sheet-bar{display:none}
 
-  .workspace .sidebar{position:absolute;inset:auto 0 0;width:100%;height:calc(var(--sheet-h) - var(--sheet-bar));min-height:0;padding:6px 12px 10px;border:0;border-radius:0;box-shadow:none;z-index:3}
+  .workspace .sidebar{position:absolute;inset:auto 0 0;width:100%;height:calc(var(--sheet-h) - var(--sheet-bar));min-height:0;padding:6px 12px 10px;border:0;border-radius:0;box-shadow:none;z-index:3;overflow:hidden}
+  .workspace .sidebar :is(.satellite-list,[role=tabpanel]){overscroll-behavior-y:contain}
   .workspace .imagery-panel{height:calc(var(--sheet-h) - var(--sheet-bar))}
-  .workspace:not(.sheet-dragging) :is(.sheet-bar,.sidebar){transition:bottom .2s ease,height .2s ease}
+  .workspace:not(.sheet-dragging) :is(.sheet-bar,.sidebar){transition:bottom .24s cubic-bezier(.2,.8,.2,1),height .24s cubic-bezier(.2,.8,.2,1)}
+  /* The current panel stays laid out behind the closed bar, so a drag or the closing animation always has it to show.
+     It is only hidden (from keyboard and screen readers too) once the sheet has finished closing. */
+  .workspace.sheet-peek:not(.sheet-dragging) .sidebar{visibility:hidden;transition:bottom .24s cubic-bezier(.2,.8,.2,1),height .24s cubic-bezier(.2,.8,.2,1),visibility 0s .24s}
+  /* A rising sheet covers the globe before the globe shrinks to fit above it, so no gap shows in between. */
+  .app-shell:not(.globe-only) .workspace:is(.sheet-half,.sheet-full):not(.sheet-dragging) .globe-wrap{transition:bottom 0s .24s}
 
   /* Catalogue: the heading repeats the sheet tab, and filters fold behind a button. */
   .left-panel .panel-heading{display:none}
@@ -84,5 +90,5 @@
   .time-step,.playback-toggle{min-width:26px}
 }
 @media(max-width:879px) and (prefers-reduced-motion:reduce){
-  .workspace .sheet-bar,.workspace .sidebar{transition:none!important}
+  .workspace :is(.sheet-bar,.sidebar,.globe-wrap){transition:none!important}
 }
