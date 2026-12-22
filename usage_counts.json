@@ -1,6 +1,6 @@
 {
  "since": "2026-12-17",
- "saved_at": "2026-12-22T12:11:45.476170+00:00",
+ "saved_at": "2026-12-22T18:03:23.666448+00:00",
  "days": {
   "2026-12-17": {
    "images_tab": 23,
@@ -69,16 +69,16 @@
    "solar_system": 1
   },
   "2026-12-22": {
-   "visit": 27,
-   "time_travel": 4,
+   "visit": 56,
+   "time_travel": 8,
    "satellite": 5,
    "planet": 3,
-   "map_2d": 1,
+   "map_2d": 2,
    "deep_space": 2,
    "images_tab": 2,
    "landing_site": 1,
    "lagrange": 2,
-   "speed": 2,
+   "speed": 4,
    "catalogue_dots": 2
   }
  }
