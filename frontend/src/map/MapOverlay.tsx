@@ -16,6 +16,9 @@ import { planetName } from '../far/planetBodies'
 import { siteById } from '../far/surfaceSites'
 import { MapContextMenu, type ContextActions } from './MapContextMenu'
 import { ScaleBar } from './ScaleBar'
+import { zoomDistance } from './zoomDistance'
+import { FlyAlongButtons, FlyAlongCaption } from '../far/FlyAlongControls'
+import type { FlyAlongView } from '../far/useFlyAlong'
 
 /** Short name of the current view for the phone "View" menu button. */
 function viewName(farTarget: FarTarget | null, farView: boolean, use2D: boolean) {
@@ -46,6 +49,7 @@ export type MapOverlayProps = {
   /** Any far-space view is showing. */
   farView: boolean
   autoInertial: boolean
+  flyAlong: FlyAlongView
   use2D: boolean
   onUse2D: (value: boolean) => void
   reducedMotion: boolean
@@ -71,10 +75,10 @@ export type MapOverlayProps = {
   position: Position | null
 }
 
-/** Zoom by a third of the camera's height, so a press does as much near Earth as far out. */
+/** Zoom by a third of the camera's height (or its distance from a far object), so a press does as much near Earth as far out. */
 function zoom(viewer: Viewer | null | undefined, direction: 'in' | 'out') {
   if (!viewer) return
-  const height = viewer.camera.positionCartographic.height
+  const height = zoomDistance(viewer.camera)
   const amount = Math.max(1000, height * (direction === 'in' ? 0.3 : 0.45))
   if (direction === 'in') viewer.camera.zoomIn(amount)
   else viewer.camera.zoomOut(amount)
@@ -86,11 +90,13 @@ export function MapOverlay(props: MapOverlayProps) {
     globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
     use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap,
-    orbitMessage, orbitError, position,
+    orbitMessage, orbitError, position, flyAlong,
   } = props
   const { mapError, mapLoading } = globe
-  const trackShown = !farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep'
-  const markerShown = trackShown || farTarget?.kind === 'site'
+  const craftShown = !farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep'
+  // The fly-along view hides the craft's own path.
+  const trackShown = craftShown && !flyAlong.look
+  const markerShown = craftShown || farTarget?.kind === 'site'
   const viewer = () => globe.viewerRef.current
   // Phones fold the view buttons and Fly to into one menu; wide screens show them in a row.
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
@@ -110,6 +116,7 @@ export function MapOverlay(props: MapOverlayProps) {
       <span className="spacecraft-marker-label" onClick={onMarkerClick}>{markerLabel}</span>
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
+    <FlyAlongCaption view={flyAlong}/>
     {isLagrangeTarget(farTarget) && <div className="frame-label" role="status">Sun–Earth rotating view <span>Turns with the Sun–Earth line · the Sun lies beyond L1</span></div>}
     {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> Click the map or press Enter to pick its center</div>}
     <div className="map-toolbar" role="group" aria-label="Map controls">
@@ -136,6 +143,7 @@ export function MapOverlay(props: MapOverlayProps) {
           onClick={() => onFarTarget({ kind: 'preset', preset })}>{preset === 'inner' ? 'Inner planets' : preset === 'outer' ? 'Outer planets' : 'Heliosphere'}</button>)}
         {farView && <button type="button" onClick={onGoHome}>Earth</button>}
       </div>
+      <FlyAlongButtons view={flyAlong}/>
       <FlyTo farTarget={farTarget} onFarTarget={onFarTarget} onGoHome={onGoHome} farView={farView}/>
       </div>
       <div className="map-controls map-zoom-controls">
@@ -158,7 +166,7 @@ export function MapOverlay(props: MapOverlayProps) {
         {showCatalogueDots && <span><i className="legend-dot" aria-hidden="true" style={{ background: catalogueDotColor, boxShadow: 'none', width: 5, height: 5 }}/> Catalogue</span>}
         {trackShown && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>}
         {trackShown && <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>}
-        {(!farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep') && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
+        {trackShown && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
         {inertialView && showPlanetOrbits && <span><i className="legend-line" aria-hidden="true" style={{ color: '#9aa7b5' }}/> Planet orbit</span>}
         {isLagrangeTarget(farTarget) && showHalos && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: '#b5bfcb' }}/> Simulated halo</span>}
         {showObserver&&!farView&&<span><img className="legend-station" src={stationPinImage(stationColors.active)} alt="" aria-hidden="true"/> Ground station</span>}

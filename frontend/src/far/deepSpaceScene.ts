@@ -77,6 +77,9 @@ type DeepSceneData = {
  * Geometry stays in heliocentric metres; one model matrix per frame places it in Cesium's world.
  * Cesium renders relative to the eye in model space, which keeps 10¹³ m coordinates stable.
  */
+/** Farthest a name is drawn from the camera during a ride (metres). */
+const NAME_REACH = 2e10
+
 export class DeepSpaceScene {
   private readonly lines = new PolylineCollection()
   /** The selected planet orbiter's path, in planet-centred metres, carried along with its planet. */
@@ -112,6 +115,12 @@ export class DeepSpaceScene {
     }
     this.bodies = new PlanetBodies(scene)
   }
+
+  /**
+   * While the camera rides along with the selected craft: its own path is hidden (up close, the straight lines
+   * between samples miss it), and far-off names are drawn nearer in the same direction (see update).
+   */
+  riding = false
 
   set show(value: boolean) {
     this.lines.show = this.localLines.show = this.moonLines.show = this.markers.show = this.labels.show = value
@@ -276,6 +285,7 @@ export class DeepSpaceScene {
     const moonAlpha = 1 - smoothstep(moonFade[0], moonFade[1], cameraDistance)
     this.updateMoonOrbit(time, moonAlpha * (1 - smoothstep(30, 80, radii.moon ?? 0)))
     this.updateMoonRings(time, radii)
+    for (const drawn of [this.selectedPath, this.localPath]) if (drawn) drawn.path.show = drawn.path.line.show = !this.riding
     this.nearGiant = (radii.jupiter ?? 0) > 1.5 || (radii.saturn ?? 0) > 1.5
     for (const { key, point, label, color } of this.planetMarkers) {
       const radius = radii[key] ?? 0
@@ -294,6 +304,29 @@ export class DeepSpaceScene {
       point.outlineColor = colors.outline.withAlpha(dot)
       label.fillColor = color.withAlpha(name)
       label.outlineColor = colors.outline.withAlpha(name)
+    }
+    this.placeNames(time)
+  }
+
+  /** Names go with their dots, but from a ride only so far out: beyond about 1 AU Cesium garbles text seen from a camera this close to something.
+   * Dots and names draw over everything, so the ones behind the planet right below the craft are left out. */
+  private placeNames(time: number) {
+    const from = this.riding && this.data.selectedId !== null ? this.positionOf(this.data.selectedId, time) : null
+    const camera = from && kmToCartesian(from, scratchCraft)
+    const orbit = this.localOrbit
+    const planet = camera && orbit && this.planetAt(orbit.planet, time)
+    const center = planet && Cartesian3.subtract(kmToCartesian(planet, scratchCenter), camera, scratchCenter)
+    const reach = center ? Cartesian3.magnitude(center) : 0
+    const radius = (orbit && PLANET_BODIES[orbit.planet]?.radii[1] || 0) * 1000
+    for (const { point, label } of [...this.planetMarkers, ...this.dots]) {
+      const offset = camera && Cartesian3.subtract(point.position, camera, scratchOffset)
+      const distance = offset ? Cartesian3.magnitude(offset) : 0
+      if (center && offset && distance > reach) {
+        const along = Cartesian3.dot(center, offset) / distance
+        if (along > 0 && reach * reach - along * along < radius * radius) point.show = label.show = false
+      }
+      label.position = camera && offset && distance > NAME_REACH
+        ? Cartesian3.add(camera, Cartesian3.multiplyByScalar(offset, NAME_REACH / distance, offset), offset) : point.position
     }
   }
 
@@ -498,6 +531,20 @@ export class DeepSpaceScene {
     }
     const series = this.data.trajectories.get(id)
     return series ? interpolateHelio(series, time) : null
+  }
+
+  /** The planet or moon the selected craft circles or is passing, with the craft's velocity around it (km/s). */
+  nearbyBody(id: number, time: number) {
+    const orbit = this.localOrbit
+    if (orbit?.id !== id || orbit.site) return null
+    const velocity = interpolateVelocity(orbit.series, time)
+    return velocity && { planet: orbit.planet, velocity }
+  }
+
+  /** Heliocentric velocity (km/s) of a spacecraft, from its daily samples. */
+  velocityOf(id: number, time: number) {
+    const series = this.data.trajectories.get(id)
+    return series ? interpolateVelocity(series, time) : null
   }
 
   destroy() {
