@@ -9,6 +9,7 @@ import { useWikipediaSummary } from '../far/wikipedia'
 import type { FarTarget } from '../lagrange'
 import type { DeepLive } from '../far/farLive'
 import { SignalDelaySection } from '../SignalDelay'
+import { SiteModel } from '../shape/SiteModel'
 
 /** Landers and rovers at fixed landing sites on a body, oldest first. Pick one to fly to it. */
 export function SurfaceSites({ body, name, onSelect }: { body: string; name: string; onSelect: (target: FarTarget) => void }) {
@@ -50,6 +51,7 @@ export function SurfaceSiteDetails({ site, live, time }: { site: SurfaceSite; li
       <p className="lagrange-note"><b>Mission status:</b> {mission.status}</p>
       <div className="metadata-credit">Kept by hand from agency mission records; ESA DISCOS and JPL Horizons don’t cover this {site.kind}.</div>
     </section>}
+    <SiteModel key={site.name} siteName={site.name}/>
     {mission && <WikipediaSummary key={mission.wiki} title={mission.wiki}/>}
     <section aria-labelledby="surface-site-heading">
       <h3 id="surface-site-heading" className="section-label details-label">Landing site</h3>

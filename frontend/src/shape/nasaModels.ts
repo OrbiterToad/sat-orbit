@@ -90,7 +90,7 @@ const BUS_MODELS: [RegExp, string, number][] = [
   [/^Tselina-2/i, 'Tselina-2', 0.6],
 ]
 
-function model(folder: string, mb: number, ownColours = false, file?: string): NasaModel {
+export function model(folder: string, mb: number, ownColours = false, file?: string): NasaModel {
   const path = encodeURIComponent(folder)
   return { url: `${REPO}${path}/${encodeURIComponent(file ?? `${folder}.glb`)}`, title: folder, mb,
     page: `https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/${path}`, ownColours }
