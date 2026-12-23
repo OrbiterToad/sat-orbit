@@ -1,6 +1,5 @@
 import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
-import { Orbit } from 'lucide-react'
 import { DiscosCard, MissionSummary, StatusMessage, type MetadataResponse } from './SpacecraftInfo'
 import { missionStatusText } from './far/missionStatus'
 import { formatDistance, type LagrangeSpacecraft } from './lagrange'
@@ -60,13 +59,9 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
         <div className="metric"><dt>Orbit size</dt><dd>{extent ? `${formatDistance(extent.y)} × ${formatDistance(extent.z)}` : '—'}</dd><dd>Width (y) × height (z) of the path around {spacecraft.classification} over ±60 days.</dd></div>
         <div className="metric"><dt>Depth</dt><dd>{extent ? formatDistance(extent.x) : '—'}</dd><dd>Extent along the Sun–Earth line over the same window.</dd></div>
       </dl>
-    </section>
-    <SignalDelaySection name={spacecraft.name} seconds={live ? signalSeconds(live.distanceFromEarth) : null} time={time}/>
-    <section className="about-card">
-      <h3><Orbit size={14}/> Sun–Earth rotating view</h3>
-      <p>The camera turns with the line from the Sun to Earth, so L1 and L2 stay put and halo orbits appear as loops. The path is a JPL Horizons ephemeris, interpolated between hourly samples.</p>
       <p className="metadata-credit"><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ephemeris</a>
         {fetchedAt && <> · fetched <LocalTime value={fetchedAt}/> · {ageHours(fetchedAt, now) < 1 ? 'under an hour old' : `${ageHours(fetchedAt, now).toFixed(0)} h old`}</>}</p>
     </section>
+    <SignalDelaySection name={spacecraft.name} seconds={live ? signalSeconds(live.distanceFromEarth) : null} time={time}/>
   </>
 }

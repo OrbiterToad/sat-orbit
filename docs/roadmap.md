@@ -146,7 +146,7 @@ Updated: 2026-12-23
 - [x] **Planet image and info** — Show an image and a short info text for each planet in the side panel.
 - [x] **Data health page** — Show when each data source (CelesTrak, JPL Horizons, ESA DISCOS, NASA images) last synced and whether it failed. A "Data health" card in the About tab lists each source with a status dot, the age of its data and its last failure, from `GET /api/status/sources`.
 - [x] **Faster first load** — Load the deep-space and planet code only when those views are opened. The far-view scenes, planet textures and far-space panels now load on first use, so the Earth view downloads about 1.5 MB less on desktop (about 0.5 MB on phones).
-- [ ] **Install as an app** — Make the site installable on phones, offered subtly in the About tab.
+- [x] **Install as an app** — Make the site installable on phones, offered subtly in the About tab. An "Install as an app" card there opens the browser's install dialog where there is one, and gives the menu steps on iPhone and other Android browsers. Opened without a connection, the site shows a short offline page; nothing else is cached.
 - [ ] **Constellation families** — Group navigation satellites by family (GPS, Galileo, GLONASS, BeiDou) and show their orbital planes.
 - [x] **Distance scale bar** — A scale on the deep-space and planet views in km, AU and light-minutes. Every far view (planets, Sun-centred presets, deep-space craft, L1/L2) shows a bar in the bottom-right corner, measured at the distance of the object in the centre. It rounds to 1, 2 or 5 of km, or of AU from half an AU up; AU is dropped below 0.001 AU and light-seconds stand in under a light-minute.
 - [x] **Dwarf planets** — Add Ceres, Eris and Makemake, plus Pluto's moon Charon. Positions and orbits come from JPL Horizons (`/api/deep-space/dwarf-planets`). Ceres (Dawn), Pluto and Charon (New Horizons) have real surface maps; Eris and Makemake were never mapped and stay plain. **Show dwarf planets** (Settings → Deep space, on by default) hides all four with Charon; Fly to always lists them, and the one visited is still drawn.
@@ -173,7 +173,7 @@ Found by clicking through the live site on desktop and phone. Highest priority f
 - [x] **Plain settings wording** — Drop "Cesium" from the Sun and Moon settings text.
 - [x] **Hide Earth coordinates off Earth** — The latitude/longitude readout in the map corner stays visible in the L1/L2 and deep-space views.
 - [x] **Phone layout fixes** — The 1× speed menu overlaps **Jump to time**; the details sheet covers a picked planet (only a sliver of Saturn shows); the 2D button disappears in deep-space views but stays disabled in the L1/L2 view. Fixed with the new phone bottom sheet (peek, half and full heights), folded catalogue filters, a compact timeline and a View menu for the map.
-- [ ] **Check Perseverance in RV** — The live RV filter listed only Curiosity, InSight, Opportunity and Spirit. Confirm Perseverance shows once the landing-sites work is live.
+- [x] **Check Perseverance in RV** — The live RV filter listed only Curiosity, InSight, Opportunity and Spirit. Confirm Perseverance shows once the landing-sites work is live. Confirmed on 2026-12-23: the RV filter is now called **On a surface**, and it lists "Perseverance and Ingenuity" (under Mars too).
 
 ## Consistency review (2026-12-15)
 
@@ -194,7 +194,7 @@ Things that are alike should look and work alike. Found by comparing Earth satel
 - [x] **Images tab for landing sites** — Showed the ISS's photos; now searches NASA and Wikimedia Commons for the lander or rover itself.
 - [x] **About tab for far craft and sites** — Explain JPL Horizons ephemerides for far spacecraft and the published landing coordinates for sites, in place of TLEs, SGP4 and the ground track.
 - [x] **Pass message for objects on other planets** — The Observation tab calls Perseverance "the Perseverance and Ingenuity view" and a "far spacecraft". Say passes aren't predicted for objects on other planets.
-- [ ] **Time badge after picking a site** — Once, picking Perseverance switched the badge to "Viewing simulated time" while the clock was at now. Seen once; reproduce first.
+- [x] **Time badge after picking a site** — Once, picking Perseverance switched the badge to "Viewing simulated time" while the clock was at now. Seen once; reproduce first. Cause: the clock counted one second per timer tick, and browsers skip ticks while the page is busy, so any stall over 3 s left it behind for good. It now adds the time that really passed.
 
 ## Bug hunt (2026-12-17)
 
@@ -219,7 +219,7 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [x] **Low · Wikimedia Commons rate limits** — Commons returned HTTP 429 during a burst of requests, and its User-Agent has no contact URL.
 - [x] **Low · GIBS preview stretched** — A 640×320 image of the square EPSG:3857 world comes out at twice its width.
 - [x] **Low · Off-topic photos** — Hubble's results are all "History of HST" and start with a star field, Apollo 11's first is an anniversary event, and Voyager 1's is likely an illustration.
-- [ ] **Low · Orbit responses repeat satellite details** — About 670 bytes per sample, so a 1-day path at 10 s steps took 9 s to load. Left to the performance work, since it changes the response shape.
+- [x] **Low · Orbit responses repeat satellite details** — About 670 bytes per sample, so a 1-day path at 10 s steps took 9 s to load. Left to the performance work, since it changes the response shape. Details are now sent once per response and long paths skip a slow conversion step.
 - [x] **Low · Usage counts** — `POST /api/usage` has no rate limit, and the `usage-data` branch holds a full copy of master. Now capped at 120 counts per feature per minute, and the backend replaces the branch with one data-only commit (README + counts, no shared history) on its next save.
 - [x] **Low · Missing mission status** — No status for the lunar orbiters (LRO, Chandrayaan-2, Danuri, THEMIS-B/C), rocket stages or the Roadster.
 - [x] **Low · Moon landers would count as orbiters** — `surface_craft.ROTATION` has no Moon entry. No such lander is in the registry yet. The backend now has the same IAU Moon rotation model as the 3D Moon, so a future lunar lander is pinned to its surface spot.

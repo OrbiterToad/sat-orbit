@@ -43,7 +43,7 @@ export function ObjectHeader({ selection, farTarget, far, deep, simulationTime }
       ? <LagrangeHeader spacecraft={farSpacecraft} live={farLive} share={farShare(farSpacecraft.name)}/>
       : <div className="object-title"><div>
         <h1>{lagrangeViewTitle}</h1>
-        <div className="object-sub">Lagrange {farTarget.kind === 'point' && farTarget.point !== 'both' ? 'point' : 'points'} <i>·</i> Sun–Earth rotating view</div>
+        <div className="object-sub">Lagrange {farTarget.kind === 'point' && farTarget.point !== 'both' ? 'point' : 'points'}</div>
       </div>{farTarget.kind === 'point' && farShare(lagrangeViewTitle)}</div>)}
     {!farTarget && <>
       <ObjectTitle name={selectedName}

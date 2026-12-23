@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#070c12"/>
+<title>sat-orbit</title>
+<style>
+  body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;box-sizing:border-box;background:#070c12;color:#e7edf7;font-family:system-ui,sans-serif;text-align:center}
+  strong{font-size:1.5rem;letter-spacing:-.6px}
+  strong span{color:#e6c37c}
+  p{margin:0;max-width:30ch;color:#9eaab9;line-height:1.5}
+  button{min-height:44px;padding:0 20px;border:1px solid #e6c37c;border-radius:6px;background:transparent;color:#e6c37c;font:600 .9375rem system-ui,sans-serif;cursor:pointer}
+</style>
+</head>
+<body>
+<strong>sat<span>·</span>orbit</strong>
+<p>You’re offline. The globe and satellite positions need an internet connection.</p>
+<button type="button" onclick="location.reload()">Try again</button>
+<script>addEventListener('online', function () { location.reload() })</script>
+</body>
+</html>

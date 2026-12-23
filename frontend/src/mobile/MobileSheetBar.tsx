@@ -18,7 +18,7 @@ export function sheetSummary(selection: SelectedSatellite, farTarget: FarTarget 
   if (far.surfaceSite) return { title: far.surfaceSite.name, detail: `${far.surfaceSite.crewed ? 'Crewed landing' : surfaceLabel(far.surfaceSite.kind)} on ${bodyInSentence(far.surfaceSite.body)}` }
   if (farTarget?.kind === 'planet') return { title: far.deepViewTitle, detail: bodyKind(farTarget.planet) }
   if (farTarget?.kind === 'preset') return { title: far.deepViewTitle, detail: 'Sun-centred view' }
-  if (farTarget) return { title: far.lagrangeViewTitle, detail: 'Sun–Earth rotating view' }
+  if (farTarget) return { title: far.lagrangeViewTitle, detail: farTarget.kind === 'point' && farTarget.point !== 'both' ? 'Lagrange point' : 'Lagrange points' }
   const position = selection.selectedPosition
   return {
     title: selection.selectedName,
