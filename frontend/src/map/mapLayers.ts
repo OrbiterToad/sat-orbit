@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
-import { BoundingSphere, Cartesian2, Cartesian3, Color, IntersectionTests, Ray, SceneMode, SceneTransforms, type Viewer } from 'cesium'
+import { BoundingSphere, Cartesian2, Cartesian3, Color, IntersectionTests, Matrix4, Ray, SceneMode, SceneTransforms, type Viewer } from 'cesium'
 import { createDirectionArrow, createOrbitPath, type OrbitTrack } from '../orbitPath'
 import type { FarTarget } from '../lagrange'
 import type { Position } from '../api'
@@ -107,6 +107,8 @@ export function useSpacecraftMarker(globe: Globe, satellitePositionAt: (result: 
       const target = farTargetRef.current
       // Far spacecraft get the same satellite icon and label as Earth satellites.
       const satellite = !far ? satellitePositionAt(point)
+        // The clock has moved on since this frame was placed, which shows this close to the craft.
+        : farCameraRef.current?.riding ? Matrix4.getTranslation(camera.transform, point)
         : target?.kind === 'spacecraft' ? lagrangeSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null
           : target?.kind === 'deep' ? deepSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null
             : target?.kind === 'site' ? deepSceneRef.current?.siteWorldPosition(target.site, currentAnimationTimestamp(), point) ?? null : null

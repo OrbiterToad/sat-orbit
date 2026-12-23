@@ -1,0 +1,7 @@
+.map-view-controls .fly-along-toggle{display:flex;align-items:center;gap:6px}
+.fly-along-caption{position:absolute;left:20px;right:20px;bottom:86px;z-index:1;width:fit-content;max-width:calc(100% - 40px);margin-inline:auto;display:grid;gap:3px;padding:7px 12px;border-radius:6px;background:var(--ink-0b121cf2);color:var(--ink-e0e8f1);font:600 .8125rem/1.35 var(--font-body);text-align:center;pointer-events:none}
+.fly-along-caption span{color:var(--ink-8796a6);font:.75rem/1.4 var(--font-body)}
+/* While riding, the model stands in for the craft's icon, and a scale at the model's distance would mean nothing. */
+.globe-wrap:has(.fly-along-caption[data-model=true]) .spacecraft-marker{visibility:hidden}
+.globe-wrap:has(.fly-along-caption) :is(.scale-bar,.frame-label){display:none}
+@media(max-width:879px){.fly-along-caption{bottom:56px;font-size:.75rem}.fly-along-caption span{font-size:.6875rem}}

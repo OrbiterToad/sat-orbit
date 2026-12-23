@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { Cartesian2, SceneMode, type Viewer } from 'cesium'
+import { zoomDistance } from './zoomDistance'
 
 type MapKeyActions = {
   /** Whether the visitor is picking an observer location on the map. */
@@ -16,7 +17,7 @@ export function handleMapKeys(event: KeyboardEvent<HTMLDivElement>, viewer: View
   if (!viewer) return
   const { camera, scene } = viewer
   const flat = scene.mode === SceneMode.SCENE2D
-  const distance = Math.max(1_000, camera.positionCartographic.height * 0.12)
+  const distance = Math.max(1_000, zoomDistance(camera) * 0.12)
   switch (event.key) {
     case 'ArrowLeft': flat ? camera.moveLeft(distance) : camera.rotateLeft(0.08); break
     case 'ArrowRight': flat ? camera.moveRight(distance) : camera.rotateRight(0.08); break

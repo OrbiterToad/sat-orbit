@@ -160,6 +160,9 @@ export class FarCamera {
   private readonly transform = new Matrix4()
   private active = false
 
+  /** Set while riding along with a craft: it is then exactly at the camera's focus. */
+  riding = false
+
   constructor(private readonly camera: Camera) {}
 
   get flying() {
@@ -250,6 +253,13 @@ export class FarCamera {
     }
     this.setTransform(focusAtTime ?? this.focus, frame, true)
     return true
+  }
+
+  /** Keep the camera between `min` and `max` metres from its focus. */
+  limitRange(min: number, max: number) {
+    const { position } = this.camera
+    const range = Cartesian3.magnitude(position)
+    if (range > 0) Cartesian3.multiplyByScalar(position, CesiumMath.clamp(range, min, max) / range, position)
   }
 
   /** Return the camera to the ordinary Earth-fixed controls immediately, keeping its position. */

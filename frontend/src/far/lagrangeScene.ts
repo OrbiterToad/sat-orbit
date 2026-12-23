@@ -62,6 +62,9 @@ export class LagrangeScene {
     }
   }
 
+  /** While the camera rides along with the selected craft, its own path is hidden: up close it misses the craft. */
+  riding = false
+
   set show(value: boolean) {
     this.lines.show = this.markers.show = this.labels.show = value
     if (this.selectedPath) this.selectedPath.path.show = value
@@ -196,6 +199,7 @@ export class LagrangeScene {
       point.position = kmToCartesian(halo.rotating_km[index])
     }
     this.selectedPath?.path.update(time)
+    if (this.selectedPath) this.selectedPath.path.show = this.selectedPath.path.line.show = !this.riding
   }
 
   /** World (Earth-fixed, m) position of the selected spacecraft at `time`, after `update`. */
