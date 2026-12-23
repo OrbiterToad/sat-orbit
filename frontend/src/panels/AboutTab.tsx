@@ -11,6 +11,7 @@ import { FarAboutCards, farAboutIntro } from './FarAbout'
 import { countUse } from '../usage/usageCounts'
 import { UsageCard } from '../usage/UsageCard'
 import { DataHealthCard } from '../dataHealth/DataHealthCard'
+import { InstallCard } from '../install/InstallCard'
 
 const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
   sample: 'Sample mode · Fixed SatNOGS elements',
@@ -71,6 +72,7 @@ export function AboutTab({ selection, farTarget, far, catalogue, onShowWalkthrou
     <section className="about-card"><h3>Map data</h3><p>The globe is drawn with <a href="https://cesium.com/platform/cesiumjs/" target="_blank" rel="noreferrer">CesiumJS</a>. Basemap © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, © <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>; offline fallback imagery from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>. Planet textures © <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a>, based on NASA mission data, used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> (resized and converted to WebP). Textures for the moons of Jupiter and Saturn come from <a href="https://github.com/nasa/NASA-3D-Resources" target="_blank" rel="noreferrer">NASA 3D Resources</a> (Voyager, Galileo and Cassini maps; areas never photographed are blank). Planet rotation follows the IAU WGCCRE 2015 report. Satellite imagery and country labels: Esri, Maxar, Earthstar Geographics, and the GIS User Community, via <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" target="_blank" rel="noreferrer">Esri World Imagery</a>.</p></section>
     <section className="about-card"><h3>New here?</h3><p>Take the quick tour of finding a satellite, moving around the globe and controlling time.</p>
       <button type="button" className="filter walkthrough-replay" onClick={() => { countUse('walkthrough'); onShowWalkthrough() }}>Show the walkthrough</button></section>
+    <InstallCard/>
     <UsageCard/>
     <DataHealthCard/>
     <section className="about-card"><h3>Inspiration</h3><p>Inspired by <a href="https://github.com/EnguerranVidal/PySatTracker" target="_blank" rel="noreferrer">PySatTracker</a>. sat-orbit is an independent project.</p></section>
