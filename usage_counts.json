@@ -1,6 +1,6 @@
 {
  "since": "2026-12-17",
- "saved_at": "2026-12-23T09:10:04.212692+00:00",
+ "saved_at": "2026-12-23T09:29:57.184809+00:00",
  "days": {
   "2026-12-17": {
    "images_tab": 23,
@@ -87,7 +87,8 @@
    "time_travel": 2,
    "speed": 1,
    "planet": 2,
-   "solar_system": 1
+   "solar_system": 1,
+   "satellite": 1
   }
  }
 }
