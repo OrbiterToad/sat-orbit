@@ -1,6 +1,6 @@
 {
  "since": "2026-12-17",
- "saved_at": "2026-12-23T07:58:32.258299+00:00",
+ "saved_at": "2026-12-23T08:56:51.132274+00:00",
  "days": {
   "2026-12-17": {
    "images_tab": 23,
@@ -82,7 +82,12 @@
    "catalogue_dots": 2
   },
   "2026-12-23": {
-   "visit": 7
+   "visit": 40,
+   "about_tab": 3,
+   "time_travel": 2,
+   "speed": 1,
+   "planet": 2,
+   "solar_system": 1
   }
  }
 }
