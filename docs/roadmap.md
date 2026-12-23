@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-19
+Updated: 2026-12-22
 
 ## Completed foundation
 
@@ -140,7 +140,7 @@ Updated: 2026-12-19
 - [x] **Icons in the catalogue** — Each catalogue row starts with a small icon for what it is: space station, telescope, navigation, weather or Earth-observation satellite, other satellites, L1 solar observers, L2 telescopes, deep-space probes, planet orbiters, rovers and landers.
 - [x] **Show the whole catalogue as dots** — Draw every satellite in the current filter as light dots, not just the selected one, with a toggle to turn them off. Click or tap a dot to select that satellite.
 - [x] **Recently launched** — A collection of objects CelesTrak added in the last 30 days.
-- [ ] **Fly-along camera** — A subtle view that rides with a probe, looking back at Earth or ahead to its target.
+- [x] **Fly-along camera** — **Fly along** in the map toolbar rides just behind a deep-space, planet-orbiting or L1/L2 spacecraft, looking back at Earth or ahead to its target (the planet or moon it orbits, Jupiter, Mars or the Sun, otherwise along its path). The craft is shown as its NASA 3D model where there is one. Later, maybe: asteroid targets for Psyche, Hera and Lucy.
 - [x] **Moons of Jupiter and Saturn** — Io, Europa, Ganymede and Callisto, and Mimas, Enceladus, Tethys, Dione, Rhea, Titan and Iapetus as true-size, turning 3D globes with NASA maps, placed from hourly JPL Horizons samples (`/api/deep-space/moons`), with faint orbit rings and a "Moons of …" row in the Planets tab (`?far=planet:europa`). Later, maybe: Saturn's small moons and the moons of Uranus and Neptune.
 - [x] **Sun entry** — The Sun is first in the Planets tab (and **Go to planet**, `?far=planet:sun`): a glowing, true-size 3D Sun turning every 25.4 days, a live NASA SDO image with Visible, Corona, Chromosphere and Hot corona views (refreshed about every 15 minutes), NASA fact-sheet facts, its live distance and light time from Earth, and the spacecraft studying it.
 - [x] **Planet image and info** — Show an image and a short info text for each planet in the side panel.

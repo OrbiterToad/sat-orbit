@@ -8,6 +8,7 @@ import { deepLive, lagrangeLive } from './farLive'
 import type { Globe } from '../map/useGlobe'
 import type { LagrangeData } from './useLagrangeData'
 import type { DeepSpaceData } from './useDeepSpaceData'
+import type { FlyAlong } from './flyAlong'
 
 type FarViewOptions = {
   globe: Globe
@@ -28,6 +29,8 @@ type FarViewOptions = {
   deepOthers?: Map<number, HelioSeries>
   /** The Moon display setting: Cesium's own Moon is hidden in the Sun-centred view, which draws its own. */
   showMoon: boolean
+  /** Set while the camera rides along with the selected craft; it then steers the far camera instead. */
+  flyAlongRef: MutableRefObject<FlyAlong | null>
 }
 
 /**
@@ -38,7 +41,7 @@ type FarViewOptions = {
 export function useFarView(options: FarViewOptions) {
   const {
     globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
-    lagrange, deep, showHalos, showPlanetOrbits, showMoon, lagrangeOthers, deepOthers,
+    lagrange, deep, showHalos, showPlanetOrbits, showMoon, lagrangeOthers, deepOthers, flyAlongRef,
   } = options
   const showMoonRef = useRef(showMoon)
   showMoonRef.current = showMoon
@@ -127,16 +130,20 @@ export function useFarView(options: FarViewOptions) {
       if (lagrangeMode) {
         lagrangeScene.update(time)
         rotatingToFixed(time, rotation)
+        lagrangeScene.riding = Boolean(flyAlongRef.current)
         // Follow an L1/L2 spacecraft only while flying to it. Afterwards the view holds still in the rotating frame,
         // where the orbit barely moves, so simulated time shows the spacecraft travelling along its orbit.
         // "Find selected" flies to it again.
-        if (updateCamera) farCamera.update({ rotation, origin: Cartesian3.ZERO }, () => !isLagrangeTarget(target) ? [0, 0, 0]
+        const riding = updateCamera && isLagrangeTarget(target) && flyAlongRef.current?.rideRotating(farCamera, { rotation, origin: Cartesian3.ZERO }, lagrangeScene, target, time)
+        if (updateCamera && !riding) farCamera.update({ rotation, origin: Cartesian3.ZERO }, () => !isLagrangeTarget(target) ? [0, 0, 0]
           : target.kind === 'spacecraft' && !farCamera.flying ? null : lagrangeScene.positionOf(target, time))
       } else if (deepMode) {
         // Move the camera first: the scene sizes each globe from the camera's distance, and the Earth-fixed world
         // turns ~1,600 km per frame out at Saturn, which would make a small moon look ten times too far away.
         const frame = deepScene.frameAt(time)
-        if (frame && updateCamera) farCamera.update(frame, () => target?.kind === 'deep' ? deepScene.positionOf(target.id, time)
+        deepScene.riding = Boolean(flyAlongRef.current)
+        const riding = frame && updateCamera && target?.kind === 'deep' && flyAlongRef.current?.rideInertial(farCamera, frame, deepScene, target.id, time)
+        if (frame && updateCamera && !riding) farCamera.update(frame, () => target?.kind === 'deep' ? deepScene.positionOf(target.id, time)
           : target?.kind === 'site' ? deepScene.sitePosition(target.site, time)
           : target?.kind === 'planet' ? deepScene.planetAt(target.planet, time)
           : target?.kind === 'preset' ? [0, 0, 0] : deepScene.earthAt(time))

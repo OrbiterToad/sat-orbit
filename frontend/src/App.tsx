@@ -38,6 +38,7 @@ import { usePassPredictions } from './observation/usePassPredictions'
 import { useLagrangeData } from './far/useLagrangeData'
 import { useDeepSpaceData } from './far/useDeepSpaceData'
 import { describeFarSelection, pickFarTarget, useFarView } from './far/useFarView'
+import { useFlyAlong } from './far/useFlyAlong'
 import { useFarDots } from './far/useFarDots'
 import { selectedFarDetail } from './far/farRowDetail'
 import { siteById } from './far/surfaceSites'
@@ -135,8 +136,9 @@ export default function App() {
   const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime)
   useCesiumClock(globe, currentAnimationTimestamp)
   const farDots = useFarDots({ show: settings.showCatalogueDots, ids: dotIds, farTarget, lagrange, deep })
+  const flyAlong = useFlyAlong({ globe, farTarget, deepList: deep.deepList, lagrangeList: lagrange.lagrangeList, reducedMotion, onLeave: () => setFarFlight((value) => value + 1) })
   const { autoInertial, goHome } = useFarView({
-    globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
+    globe, flyAlongRef: flyAlong.ref, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
     lagrange, deep, ...farDots, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showMoon: settings.showMoon,
   })
   const far = describeFarSelection(farTarget, lagrange, deep, simulationTime)
@@ -345,7 +347,7 @@ export default function App() {
           inertialView={inertialView} farView={farView} autoInertial={autoInertial}
           use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={follow} onFollow={setFollow}
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
-          hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={() => setFarFlight((value) => value + 1)}
+          hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={flyAlong.leave} flyAlong={flyAlong}
           onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && (farView || clock.speed <= MAX_DOT_SPEED)}
           showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe}

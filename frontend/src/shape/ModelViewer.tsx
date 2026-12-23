@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { isSolarCell, shouldRecolour } from './modelColours'
 
 /** Reads a theme colour (a CSS variable) so the model uses the same gold and blue as the drawings. */
 function themeColour(element: Element, name: string, fallback: string) {
@@ -65,12 +66,9 @@ export default function ModelViewer({ url, label, page, ownColours = false, plat
         const mesh = object as THREE.Mesh
         if (mesh.isMesh) materials.push(...(Array.isArray(mesh.material) ? mesh.material : [mesh.material]))
       })
-      // Most NASA files name their solar cells ("…Solar…", or "shiny_panel" in the JPL set); frames and hinges stay body colour.
-      const isPanel = (material: THREE.Material) => /solar|shiny_panel/i.test(material.name)
-        && !/rail|edge|hinge|bracket|rod|attach|hardware|mount|side|box|pin|metal|trim|connect/i.test(material.name)
       const flatBody = new THREE.MeshLambertMaterial({ color: body, flatShading: true })
       const flatPanel = new THREE.MeshLambertMaterial({ color: panel, flatShading: true, side: THREE.DoubleSide })
-      const recolour = !ownColours && (materials.some(isPanel) || materials.every((material) => !material.name))
+      const recolour = shouldRecolour(materials.map((material) => material.name), ownColours)
       // Files with no named cells (Hubble, ISS) keep their own colours and textures, lit the same flat way.
       const keep = (material: THREE.Material) => {
         const source = material as THREE.MeshStandardMaterial
@@ -80,7 +78,7 @@ export default function ModelViewer({ url, label, page, ownColours = false, plat
         const mesh = object as THREE.Mesh
         if (!mesh.isMesh) return
         const swap = (material: THREE.Material) => {
-          const next = recolour ? (isPanel(material) ? flatPanel : flatBody) : keep(material)
+          const next = recolour ? (isSolarCell(material.name) ? flatPanel : flatBody) : keep(material)
           material.dispose()
           return next
         }
