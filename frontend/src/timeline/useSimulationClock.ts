@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatLocalTime } from '../SimulationTimePicker'
 import type { SimulationSpeed } from '../preferences'
 
+/** Most real time one tick may add at faster speeds, so waking from sleep at 1 day/s doesn't jump decades. */
+const maxFastTickMs = 10_000
 const motionQuery = '(prefers-reduced-motion: reduce)'
 
 /** The simulation clock: the simulated moment, playback state and speed, and the smooth animation time between ticks. */
@@ -33,10 +35,15 @@ export function useSimulationClock(initialTime: Date | null | undefined, initial
   }, [])
 
   useEffect(() => {
+    let lastTick = Date.now()
     const id = window.setInterval(() => {
       const now = Date.now()
+      // Browsers skip ticks while the page is busy or in the background, so add the time that really passed.
+      // Counting ticks instead left the clock behind for good, and the badge on "Viewing simulated time".
+      const elapsed = speed === 1 ? now - lastTick : Math.min(now - lastTick, maxFastTickMs)
+      lastTick = now
       setWallClock(now)
-      if (isPlaying) setSimulationTime((current) => new Date(current.getTime() + speed * 1000))
+      if (isPlaying) setSimulationTime((current) => new Date(current.getTime() + speed * elapsed))
     }, 1000)
     return () => clearInterval(id)
   }, [isPlaying, speed])

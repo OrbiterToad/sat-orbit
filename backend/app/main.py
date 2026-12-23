@@ -7,6 +7,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import JSONResponse
 
 from app.services.tle_service import get_catalog_with_freshness, get_tle, group_membership
 from app.services.orbit_classification import mission_collections, recently_launched
@@ -201,8 +202,8 @@ async def satellite_orbit(satellite_id: int, at: datetime | None = None, minutes
         raise HTTPException(422, "An orbital path can contain at most 8641 samples. Increase step_seconds.")
     try:
         tle = await get_tle(satellite_id, source)
-        positions = await run_in_threadpool(orbit_at, tle, at or datetime.now(timezone.utc), minutes, step_seconds)
-        return {"satellite_id": satellite_id, "positions": positions}
+        # Already plain JSON values: a ready response skips FastAPI's slow walk over every number of a long path.
+        return JSONResponse(await run_in_threadpool(orbit_at, tle, at or datetime.now(timezone.utc), minutes, step_seconds))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
