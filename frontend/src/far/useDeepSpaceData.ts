@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { API } from '../api'
 import { withFriendlyNames } from './farNames'
 import { useMoonData } from './useMoonData'
-import { PLANET_BODIES } from './planetBodies'
+import { dwarfSystem, MOON_SYSTEMS, PLANET_BODIES } from './planetBodies'
 import { siteById } from './surfaceSites'
 import { isDeepTarget, type FarTarget } from '../lagrange'
 import {
@@ -10,12 +10,15 @@ import {
   type DeepList, type LocalOrbit, type LocalTrajectoryResponse, type DeepTrajectoryResponse, type HelioSeries, type PlanetOrbitsResponse, type PlanetsResponse,
 } from '../deepSpace'
 
+const toPlanetSeries = (data: PlanetsResponse): Record<string, { name: string; series: HelioSeries }> =>
+  Object.fromEntries(Object.entries(data.planets).map(([key, planet]) => [key, { name: planet.name, series: toHelioSeries({ ...planet, times: planet.times ?? data.times ?? [] }) }]))
+
 /**
  * Deep-space data from JPL Horizons: the registry list, planets (120-day blocks, ±1 year served),
  * full planet orbits and the selected spacecraft's trajectory. Loads once a deep target is chosen
  * or the camera zooms out far enough to want the Sun-centred view.
  */
-export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | null, simulationTime: Date) {
+export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | null, simulationTime: Date, showDwarfPlanets: boolean) {
   const [deepWanted, setDeepWanted] = useState(false)
   const [deepList, setDeepList] = useState<DeepList | null>(null)
   const [deepListError, setDeepListError] = useState('')
@@ -68,7 +71,7 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
         if (deepPlanetsWindow !== windowKey) {
           const data = await getJson<PlanetsResponse>(`${API}/deep-space/planets?at=${at}`)
           if (signal.aborted) return
-          setDeepPlanets(Object.fromEntries(Object.entries(data.planets).map(([key, planet]) => [key, { name: planet.name, series: toHelioSeries({ ...planet, times: planet.times ?? data.times ?? [] }) }])))
+          setDeepPlanets(toPlanetSeries(data))
           setDeepPlanetsWindow(windowKey)
         }
         if (!Object.keys(planetOrbits).length) {
@@ -92,6 +95,34 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
     // The loaded data is read as a cache; only activation, the selection, the list or the block trigger loading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deepActive, deepSelectedId, deepSpacecraftIds, deepBlock])
+
+  // Ceres, Makemake and Eris come on their own (Pluto is with the planets), only while they can be seen: with the
+  // setting on, or when one of them is the target.
+  const targetDwarf = farTarget?.kind === 'planet' ? dwarfSystem(farTarget.planet) : null
+  const targetNeedsDwarfs = targetDwarf !== null && targetDwarf !== 'pluto'
+  const dwarfsWanted = deepActive && (showDwarfPlanets || targetNeedsDwarfs)
+  const [dwarfs, setDwarfs] = useState<{ block: number; planets: typeof deepPlanets; orbits: PlanetOrbitsResponse['orbits'] } | null>(null)
+  const [dwarfsFailed, setDwarfsFailed] = useState(false)
+  useEffect(() => {
+    if (!dwarfsWanted || dwarfs?.block === deepBlock) return
+    const controller = new AbortController()
+    const at = new Date((deepBlock + 0.5) * 120 * 86_400_000).toISOString()
+    setDwarfsFailed(false)
+    void (async () => {
+      try {
+        const response = await fetch(`${API}/deep-space/dwarf-planets?at=${at}`, { signal: controller.signal })
+        if (!response.ok) throw new Error(String(response.status))
+        const data = await response.json() as PlanetsResponse & PlanetOrbitsResponse
+        if (!controller.signal.aborted) setDwarfs({ block: deepBlock, planets: toPlanetSeries(data), orbits: data.orbits })
+      } catch {
+        // The planets still show without them.
+        if (!controller.signal.aborted) setDwarfsFailed(true)
+      }
+    })()
+    return () => controller.abort()
+    // The target is a dependency so that picking one again retries after a failure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dwarfsWanted, targetDwarf, deepBlock, serverEpoch])
 
   // Planet orbiters also get fine planet-centred samples, refetched as the time nears either end of the window.
   const [deepLocal, setDeepLocal] = useState<LocalOrbit | null>(null)
@@ -149,7 +180,7 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   // During a pass the spacecraft is drawn around the planet, like a planet orbiter.
   const flyby = flybys?.id === deepSelectedId ? flybys.list.find((item) => now >= item.start && now <= item.end) ?? null : null
 
-  // The moons of Jupiter and Saturn load once the camera nears either planet (setMoonsWanted, from the view loop),
+  // The moons of Jupiter, Saturn and Pluto load once the camera nears one of those planets (setMoonsWanted, from the view loop),
   // or when the target is one of them, their moon, or a spacecraft or site there.
   const [moonsWanted, setMoonsWanted] = useState(false)
   const systemOf = (key: string | undefined) => key && (PLANET_BODIES[key]?.parent ?? key)
@@ -157,11 +188,13 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
     : farTarget?.kind === 'site' ? systemOf(siteById(farTarget.site)?.body)
     : systemOf(orbiterPlanet ?? flyby?.planet ?? undefined)
   const { moonsLocal, moonsHelio } = useMoonData(
-    deepActive && (moonsWanted || targetSystem === 'jupiter' || targetSystem === 'saturn'), simulationTime, deepPlanets, serverEpoch)
-  const planetsWithMoons = useMemo(() => ({ ...deepPlanets, ...moonsHelio }), [deepPlanets, moonsHelio])
+    deepActive && (moonsWanted || (targetSystem != null && MOON_SYSTEMS.includes(targetSystem))), simulationTime, deepPlanets, serverEpoch)
+  const allPlanets = useMemo(() => ({ ...deepPlanets, ...dwarfs?.planets, ...moonsHelio }), [deepPlanets, dwarfs, moonsHelio])
+  const allOrbits = useMemo(() => ({ ...planetOrbits, ...dwarfs?.orbits }), [planetOrbits, dwarfs])
 
   return {
-    setDeepWanted, deepActive, deepList, deepListError, deepTrajectories, deepPlanets: planetsWithMoons, planetOrbits, deepDataError, deepBlock, deepSelectedId,
+    setDeepWanted, deepActive, deepList, deepListError, deepTrajectories, deepPlanets: allPlanets, planetOrbits: allOrbits,
+    deepDataError: deepDataError || (targetNeedsDwarfs && dwarfsFailed ? 'JPL Horizons data is temporarily unavailable.' : ''), deepBlock, deepSelectedId,
     deepLocal: localLoaded ?? flyby, deepLocalPending, setMoonsWanted, moonsLocal,
   }
 }

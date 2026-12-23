@@ -11,9 +11,12 @@ import {
  * with the IAU rotation model (pole direction and prime meridian), so axial tilt and spin follow the
  * simulation clock. Planets are drawn only once they would be more than about a pixel across, and their
  * textures load the first time they are drawn. Earth is the Cesium globe itself and is not drawn here.
- * The large moons of Jupiter and Saturn are drawn the same way, at their planet's position plus their own offset.
+ * The large moons of Jupiter and Saturn, and Charon, are drawn the same way, at their planet's position plus their own offset.
  *
  * Textures: Solar System Scope (https://www.solarsystemscope.com/textures/), CC BY 4.0, built from NASA data.
+ * Pluto (colour) and Charon: New Horizons maps, NASA/JHUAPL/SwRI and USGS. Ceres: Dawn map, NASA/JPL/DLR via USGS.
+ * Their southern areas in polar night during the visit were never photographed and are filled with a plain average
+ * tone. Eris and Makemake have never been mapped, so they are plain globes.
  * Rotation: IAU WGCCRE 2015 report (Archinal et al. 2018), constant and linear terms only; Mars uses the IAU 2009
  * model instead, and the Moon the 2015 report's full model with its periodic terms (they move its face by up
  * to ~3.5°). Days count in TDB, as in Horizons.
@@ -35,7 +38,9 @@ type PlanetBody = {
   ring?: { inner: number; outer: number; texture: string }
   /** Glows by itself instead of being lit by the Sun (the Sun itself). */
   emissive?: boolean
-  /** For a moon of Jupiter or Saturn: the planet it orbits, which lists it under its moons. */
+  /** A dwarf planet: listed apart from the planets, and hidden with the "Dwarf planets" setting. */
+  dwarf?: boolean
+  /** For a moon of Jupiter, Saturn or Pluto: the planet it orbits, which lists it under its moons. */
   parent?: string
   /** Pole (ra, dec) and prime meridian (degrees) at `days` since J2000, for bodies whose rotation has periodic terms. */
   orientation?: (days: number) => { ra: number; dec: number; w: number }
@@ -111,7 +116,14 @@ export const PLANET_BODIES: Record<string, PlanetBody> = {
   iapetus: { radii: [734.5, 734.5], pole: [318.16, 75.03], w0: 355.2, rate: 4.5379572, texture: 'iapetus', parent: 'saturn' },
   uranus: { radii: [25559, 24973], pole: [257.311, -15.175], w0: 203.81, rate: -501.1600928, texture: 'uranus' },
   neptune: { radii: [24764, 24341], pole: [299.36, 43.46], w0: 249.978, rate: 541.1397757, texture: 'neptune' },
-  pluto: { radii: [1188.3, 1188.3], pole: [132.993, -6.163], w0: 302.695, rate: 56.3625225, texture: null, tint: '#c8b39a' },
+  // Dwarf planets, inner to outer. Ceres and Pluto follow the IAU 2015 report. The poles of Makemake and Eris aren't
+  // known; their plain globes look the same from every side, so ecliptic north and the measured spin rate stand in.
+  ceres: { radii: [482.1, 445.9], pole: [291.418, 66.764], w0: 170.65, rate: 952.1532, texture: 'ceres', dwarf: true },
+  pluto: { radii: [1188.3, 1188.3], pole: [132.993, -6.163], w0: 302.695, rate: 56.3625225, texture: 'pluto', dwarf: true },
+  // Pluto and Charon always show each other the same face.
+  charon: { radii: [606, 606], pole: [132.993, -6.163], w0: 122.695, rate: 56.3625225, texture: 'charon', parent: 'pluto' },
+  makemake: { radii: [717, 717], pole: [270, 66.56], w0: 0, rate: 378.4, texture: null, tint: '#c79f86', dwarf: true },
+  eris: { radii: [1163, 1163], pole: [270, 66.56], w0: 0, rate: 22.8, texture: null, tint: '#dcdad6', dwarf: true },
 }
 
 export const planetName = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`
@@ -119,13 +131,25 @@ export const planetName = (key: string) => `${key.charAt(0).toUpperCase()}${key.
 export const bodyInSentence = (key: string) => key === 'moon' || key === 'sun' ? `the ${planetName(key)}` : planetName(key)
 
 /** What kind of body a Planets-tab entry is, for headers. */
-export const bodyKind = (key: string) => key === 'sun' ? 'Star' : key === 'moon' ? 'Moon of Earth' : PLANET_BODIES[key]?.parent ? `Moon of ${planetName(PLANET_BODIES[key].parent!)}` : 'Planet'
+export const bodyKind = (key: string) => key === 'sun' ? 'Star' : key === 'moon' ? 'Moon of Earth' : PLANET_BODIES[key]?.parent ? `Moon of ${planetName(PLANET_BODIES[key].parent!)}` : PLANET_BODIES[key]?.dwarf ? 'Dwarf planet' : 'Planet'
 
-/** The Sun, the planets, the Moon and Pluto: the bodies listed on their own, not under a planet. */
+/** The Sun, the planets, the Moon and the dwarf planets: the bodies listed on their own, not under a planet. */
 export const MAIN_BODIES = Object.keys(PLANET_BODIES).filter((key) => !PLANET_BODIES[key].parent)
 
 /** The moons listed under a planet, inner to outer. */
 export const moonsOf = (planet: string) => Object.keys(PLANET_BODIES).filter((key) => PLANET_BODIES[key].parent === planet)
+
+/** The dwarf planets, inner to outer. */
+export const DWARF_PLANETS = MAIN_BODIES.filter((key) => PLANET_BODIES[key].dwarf)
+
+/** The dwarf planet a body is or orbits (Charon gives Pluto), or null for everything else. */
+export function dwarfSystem(key: string | null | undefined) {
+  const main = key ? PLANET_BODIES[key]?.parent ?? key : null
+  return main && PLANET_BODIES[main]?.dwarf ? main : null
+}
+
+/** Planets with moons drawn here: Jupiter, Saturn and Pluto. */
+export const MOON_SYSTEMS = MAIN_BODIES.filter((key) => moonsOf(key).length)
 
 /** Camera range (m) that frames a planet, with its rings, when flying to it. */
 export function planetViewRange(key: string) {

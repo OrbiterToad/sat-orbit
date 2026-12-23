@@ -1,5 +1,5 @@
 import type { FarRow } from '../catalogue/farRows'
-import { MAIN_BODIES, moonsOf, PLANET_BODIES, planetName } from '../far/planetBodies'
+import { DWARF_PLANETS, MAIN_BODIES, moonsOf, PLANET_BODIES, planetName } from '../far/planetBodies'
 import { siteById } from '../far/surfaceSites'
 import type { FarTarget } from '../lagrange'
 
@@ -21,7 +21,8 @@ export type Destination = { name: string; target: FarTarget | null; note?: strin
 export const body = (key: string): Destination => ({
   name: planetName(key), target: key === 'earth' ? null : { kind: 'planet', planet: key },
 })
-export const planets = MAIN_BODIES.filter(key => key !== 'moon').map(body)
+export const planets = MAIN_BODIES.filter(key => key !== 'moon' && !DWARF_PLANETS.includes(key)).map(body)
+export const dwarfPlanets = DWARF_PLANETS.map(body)
 
 export function exploreBody(key: string, rows: FarRow[]) {
   const parent = key === 'moon' ? 'earth' : PLANET_BODIES[key]?.parent

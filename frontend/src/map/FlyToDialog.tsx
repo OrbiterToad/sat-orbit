@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Navigation, X } from 'lucide-react'
 import { isLagrangeTarget, type FarTarget } from '../lagrange'
-import { MAIN_BODIES, moonsOf, planetName } from '../far/planetBodies'
+import { DWARF_PLANETS, MAIN_BODIES, MOON_SYSTEMS, moonsOf, planetName } from '../far/planetBodies'
 import './fly-to.css'
 
 /** A rough surface colour per body, for the round swatch on each button. */
@@ -18,6 +18,9 @@ const SWATCH: Record<string, string> = {
   uranus: 'radial-gradient(circle at 35% 35%, #d6f6f8, #8fd4dc 65%, #5ea7b0)',
   neptune: 'radial-gradient(circle at 35% 35%, #a9c4ff, #3f63d6 65%, #263f96)',
   pluto: 'radial-gradient(circle at 35% 35%, #ead8c2, #c8b39a 65%, #8f7c66)',
+  ceres: 'radial-gradient(circle at 35% 35%, #cfccc5, #96938d 70%, #5f5d59)',
+  makemake: 'radial-gradient(circle at 35% 35%, #efc9b2, #c79f86 65%, #8a6450)',
+  eris: 'radial-gradient(circle at 35% 35%, #ffffff, #dcdad6 65%, #a09e9a)',
   io: 'radial-gradient(circle at 35% 35%, #fff3a1, #e2c44f 65%, #b0862e)',
   europa: 'radial-gradient(circle at 35% 35%, #f4ece0, #cdbfa8 70%, #9b8b74)',
   titan: 'radial-gradient(circle at 35% 35%, #f6cf86, #d49a45 70%, #9c6a26)',
@@ -40,11 +43,13 @@ export function FlyTo({ farTarget, onFarTarget, onGoHome, farView }: {
   const planet = farTarget?.kind === 'planet' ? farTarget.planet : null
   const body = (key: string): Destination => ({ key, label: planetName(key), target: { kind: 'planet', planet: key }, current: planet === key })
   const groups: { title: string; items: Destination[] }[] = [
-    { title: 'Sun and planets', items: MAIN_BODIES.filter((key) => key !== 'moon').flatMap((key) => key === 'mars'
+    { title: 'Sun and planets', items: MAIN_BODIES.filter((key) => key !== 'moon' && !DWARF_PLANETS.includes(key)).flatMap((key) => key === 'mars'
       // Earth sits between Venus and Mars; flying there returns to the Earth view.
       ? [{ key: 'earth', label: 'Earth', target: null, current: !farView }, body(key)] : [body(key)]) },
+    // Always listed, also when the "Show dwarf planets" setting is off: the one flown to is then drawn on its own.
+    { title: 'Dwarf planets', items: DWARF_PLANETS.map(body) },
     { title: 'Moon of Earth', items: [body('moon')] },
-    ...MAIN_BODIES.filter((key) => moonsOf(key).length).map((key) => ({ title: `Moons of ${planetName(key)}`, items: moonsOf(key).map(body) })),
+    ...MOON_SYSTEMS.map((key) => ({ title: `${moonsOf(key).length > 1 ? 'Moons' : 'Moon'} of ${planetName(key)}`, items: moonsOf(key).map(body) })),
     { title: 'Lagrange points', items: [{ key: 'lagrange', label: 'L1 and L2', target: { kind: 'point', point: 'both' } as FarTarget,
       current: isLagrangeTarget(farTarget) && farTarget.kind === 'point' }] },
   ]

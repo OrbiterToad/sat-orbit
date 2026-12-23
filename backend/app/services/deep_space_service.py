@@ -40,6 +40,15 @@ PLANETS = [
     {"key": "neptune", "name": "Neptune", "id": "8", "body": "899", "period_days": 60_195.0, "soi_km": 86_800_000, "gm": 6_835_099.5},
     {"key": "pluto", "name": "Pluto", "id": "999", "body": "999", "orbit_id": "9", "period_days": 90_560.0, "soi_km": 3_100_000, "gm": 869.6},
 ]
+
+# Dwarf planets other than Pluto, kept apart from PLANETS because nothing orbits or flies past them today, so
+# spacecraft discovery and flyby checks can skip them. IDs are small-body numbers ("1;" is Ceres). Horizons covers
+# small bodies from 1600 to 2500, so the long orbits of Makemake and Eris start in the past to fit in one lap.
+DWARF_PLANETS = [
+    {"key": "ceres", "name": "Ceres", "id": "1;", "period_days": 1_682.0, "orbit_start": datetime(2026, 1, 1, tzinfo=timezone.utc)},
+    {"key": "makemake", "name": "Makemake", "id": "136472;", "period_days": 111_764.0, "orbit_start": datetime(1873, 1, 1, tzinfo=timezone.utc)},
+    {"key": "eris", "name": "Eris", "id": "136199;", "period_days": 204_170.0, "orbit_start": datetime(1746, 1, 1, tzinfo=timezone.utc)},
+]
 PLANET_BY_KEY = {planet["key"]: planet for planet in PLANETS}
 ORBIT_START = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
@@ -91,8 +100,8 @@ def _series(vectors: dict) -> dict:
     }
 
 
-async def planets_trajectory(at: datetime) -> dict:
-    """Daily heliocentric samples for every planet over the 2-year window around `at`.
+async def planets_trajectory(at: datetime, bodies: list[dict] = PLANETS) -> dict:
+    """Daily heliocentric samples for every planet (or `bodies`) over the 2-year window around `at`.
 
     All bodies share one sampling grid, so `times` is given once at the top level and each planet
     only carries its own `times` if its grid differs. Positions are rounded to 1 km and velocities
@@ -102,7 +111,7 @@ async def planets_trajectory(at: datetime) -> dict:
     planets = {}
     shared_times = None
     fetched_at = None
-    for planet in PLANETS:
+    for planet in bodies:
         vectors = await heliocentric(planet["id"], start, stop, "1 d", PLANET_CACHE_TTL_SECONDS)
         fetched_at = vectors["fetched_at"]
         samples = vectors["samples"]
@@ -123,20 +132,26 @@ async def planets_trajectory(at: datetime) -> dict:
     }
 
 
-async def planet_orbits() -> dict:
-    """One full orbit per planet, ~360 samples each, so even Neptune's 165-year orbit stays light."""
-    start = ORBIT_START
+async def planet_orbits(bodies: list[dict] = PLANETS) -> dict:
+    """One full orbit per planet (or per body in `bodies`), ~360 samples each, so even Neptune's 165-year orbit stays light."""
     orbits = {}
     fetched_at = None
-    for planet in PLANETS:
+    for planet in bodies:
         if not planet.get("orbit", True):
             continue
+        start = planet.get("orbit_start", ORBIT_START)
         stop = start + timedelta(days=planet["period_days"])
         # Pluto's body ephemeris doesn't span a whole 248-year orbit, so its orbit line uses the barycentre.
         vectors = await heliocentric(planet.get("orbit_id", planet["id"]), start, stop, "360", PLANET_CACHE_TTL_SECONDS)
         fetched_at = vectors["fetched_at"]
         orbits[planet["key"]] = {"name": planet["name"], "positions_km": _series(vectors)["positions_km"]}
     return {"frame": "heliocentric-ecliptic-j2000", "fetched_at": fetched_at, "orbits": orbits}
+
+
+async def dwarf_planets(at: datetime) -> dict:
+    """Ceres, Makemake and Eris: daily samples as in planets_trajectory, plus one full orbit each."""
+    trajectory = await planets_trajectory(at, DWARF_PLANETS)
+    return {**trajectory, "orbits": (await planet_orbits(DWARF_PLANETS))["orbits"]}
 
 
 async def spacecraft_trajectory(spacecraft_id: int, at: datetime) -> dict:

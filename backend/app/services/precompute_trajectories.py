@@ -53,17 +53,18 @@ async def build() -> dict:
         await add(entry["id"], l_start, l_stop, "1 h", GEOCENTRIC, "FRAME")
 
     d_start, d_stop = today - timedelta(days=DEEP_BEFORE_DAYS), today + timedelta(days=DEEP_AFTER_DAYS)
-    for planet in deep_space_service.PLANETS:
+    bodies = [*deep_space_service.PLANETS, *deep_space_service.DWARF_PLANETS]
+    for planet in bodies:
         await add(planet["id"], d_start, d_stop, "1 d", HELIOCENTRIC, "ECLIPTIC")
     for entry in registry["spacecraft"]:
         classification = str(entry.get("classification", ""))
         if classification == "deep-space" or classification.startswith("planet-orbiter:"):
             await add(entry["id"], d_start, d_stop, "1 d", HELIOCENTRIC, "ECLIPTIC")
 
-    orbit_start = deep_space_service.ORBIT_START
-    for planet in deep_space_service.PLANETS:
+    for planet in bodies:
         if not planet.get("orbit", True):
             continue
+        orbit_start = planet.get("orbit_start", deep_space_service.ORBIT_START)
         # Same ID as deep_space_service.planet_orbits asks for (Pluto's orbit line uses its barycentre, 9).
         await add(planet.get("orbit_id", planet["id"]), orbit_start, orbit_start + timedelta(days=planet["period_days"]), "360", HELIOCENTRIC, "ECLIPTIC")
 

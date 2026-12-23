@@ -47,7 +47,7 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, {
   const {
     darkBasemap, setDarkBasemap, showSatelliteImagery, setShowSatelliteImagery, showCountryLabels, setShowCountryLabels,
     showStars, setShowStars, showStarNames, setShowStarNames, showPlanetOrbits, setShowPlanetOrbits, showHalos, setShowHalos,
-    showCatalogueDots, setShowCatalogueDots,
+    showDwarfPlanets, setShowDwarfPlanets, showCatalogueDots, setShowCatalogueDots,
   } = settings
   const [theme, setTheme] = useTheme()
   const { imageryError, imageryReady, tilesLoading, countryLabelsError, countryLabelsReady } = status
@@ -97,6 +97,7 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, {
     <section className="settings-group" aria-labelledby="settings-deep">
       <h3 id="settings-deep">Deep space</h3>
       <SwitchRow label="Planet orbits" hint="Fade in planet orbits when zoomed far from Earth." checked={showPlanetOrbits} onChange={setShowPlanetOrbits}/>
+      <SwitchRow label="Show dwarf planets" hint="Ceres, Pluto, Makemake and Eris in the Sun-centred view. When off, you can still visit them from Fly to." checked={showDwarfPlanets} onChange={setShowDwarfPlanets}/>
       <SwitchRow label="Halo orbits" hint="Idealised three-body loops around L1 and L2." checked={showHalos} onChange={setShowHalos}/>
     </section>
     <section className="settings-group" aria-labelledby="settings-data">

@@ -16,8 +16,8 @@ type MoonsResponse = {
 export type MoonSeries = { name: string; planet: string; series: HelioSeries }
 
 /**
- * The large moons of Jupiter and Saturn: fine planet-centred samples for a 10-day block (plus margins) around
- * the simulation time, loaded only once they are wanted (near Jupiter or Saturn, or one of them is picked).
+ * The large moons of Jupiter and Saturn, and Charon: fine planet-centred samples for a 10-day block (plus margins) around
+ * the simulation time, loaded only once they are wanted (near one of those planets, or one of them is picked).
  * Returns them planet-centred, and as heliocentric series built on the planets' own samples, so they can be
  * drawn and targeted like planets.
  */

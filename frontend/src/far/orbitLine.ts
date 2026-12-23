@@ -4,6 +4,7 @@ import { interpolateHelio, type HelioSeries } from '../deepSpace'
 const PERIOD_DAYS: Record<string, number> = {
   mercury: 87.969, venus: 224.701, earth: 365.256, mars: 686.98, jupiter: 4332.59,
   saturn: 10759.22, uranus: 30688.5, neptune: 60195, pluto: 90560,
+  ceres: 1682, makemake: 111_764, eris: 204_170,
 }
 const DAY = 86_400_000
 const HOUR = 3_600_000

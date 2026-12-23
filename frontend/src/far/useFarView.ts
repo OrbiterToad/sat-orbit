@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { Cartesian2, Cartesian3, Matrix3, SceneMode, type Viewer } from 'cesium'
 import { isDeepTarget, isLagrangeTarget, rotatingToFixed, type FarTarget, type RotatingSeries } from '../lagrange'
 import { presetRanges, type HelioSeries } from '../deepSpace'
-import { planetName, planetViewRange, PLANET_BODIES } from './planetBodies'
+import { dwarfSystem, planetName, planetViewRange, PLANET_BODIES } from './planetBodies'
 import { siteById } from './surfaceSites'
 import { deepLive, lagrangeLive } from './farLive'
 import type { Globe } from '../map/useGlobe'
@@ -24,6 +24,8 @@ type FarViewOptions = {
   deep: DeepSpaceData
   showHalos: boolean
   showPlanetOrbits: boolean
+  /** When off, a dwarf planet (with its moon and orbit) is drawn only while it is the target. */
+  showDwarfPlanets: boolean
   /** The catalogue's other far spacecraft, drawn as faint dots (empty when the setting is off). */
   lagrangeOthers?: Map<number, RotatingSeries>
   deepOthers?: Map<number, HelioSeries>
@@ -41,7 +43,7 @@ type FarViewOptions = {
 export function useFarView(options: FarViewOptions) {
   const {
     globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
-    lagrange, deep, showHalos, showPlanetOrbits, showMoon, lagrangeOthers, deepOthers, flyAlongRef,
+    lagrange, deep, showHalos, showPlanetOrbits, showDwarfPlanets, showMoon, lagrangeOthers, deepOthers, flyAlongRef,
   } = options
   const showMoonRef = useRef(showMoon)
   showMoonRef.current = showMoon
@@ -78,19 +80,23 @@ export function useFarView(options: FarViewOptions) {
     })
   }, [lagrangeList, lagrangeTrajectories, lagrangePoints, halos, farTarget, showHalos, lagrangeOthers, globeAttempt, globeReady, farScenesReady, lagrangeSceneRef])
 
+  // With dwarf planets off, only the one being visited is drawn (also for a craft or its flyby there).
+  const visitedDwarf = dwarfSystem(farTarget?.kind === 'planet' ? farTarget.planet : deepLocal?.planet)
   useEffect(() => {
+    const drawn = <T,>(bodies: Record<string, T>) => showDwarfPlanets ? bodies
+      : Object.fromEntries(Object.entries(bodies).filter(([key]) => [null, visitedDwarf].includes(dwarfSystem(key))))
     deepSceneRef.current?.setData({
       list: deepList?.spacecraft ?? [],
       trajectories: new Map([...deepTrajectories].map(([id, value]) => [id, value.series])),
-      planets: deepPlanets,
-      orbits: planetOrbits,
+      planets: drawn(deepPlanets),
+      orbits: drawn(planetOrbits),
       selectedId: deepSelectedId,
       local: deepLocal,
       showPlanetOrbits,
       others: deepOthers,
       moons: moonsLocal,
     })
-  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, showPlanetOrbits, deepOthers, moonsLocal, globeAttempt, globeReady, farScenesReady, deepSceneRef])
+  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, showPlanetOrbits, showDwarfPlanets, visitedDwarf, deepOthers, moonsLocal, globeAttempt, globeReady, farScenesReady, deepSceneRef])
 
   // One loop drives both far scenes and the far camera, and switches to the Sun-centred frame when zooming far out.
   useEffect(() => {
@@ -148,7 +154,7 @@ export function useFarView(options: FarViewOptions) {
           : target?.kind === 'planet' ? deepScene.planetAt(target.planet, time)
           : target?.kind === 'preset' ? [0, 0, 0] : deepScene.earthAt(time))
         deepScene.update(time, distance)
-        if (deepScene.nearGiantPlanet) setMoonsWanted(true)
+        if (deepScene.nearMoonSystem) setMoonsWanted(true)
       }
     })
     // Scene refs are rebuilt with the globe, which globeAttempt and globeReady track.
