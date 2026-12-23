@@ -13,7 +13,7 @@ const dishPaths = ['M4 10a7.31 7.31 0 0 0 10 10Z', 'm9 15 3-3', 'M17 13a6 6 0 0 
 /** A ground-station pin as an SVG data URL. 34 × 42 px; the tip is at the bottom centre. */
 export function stationPinImage(color: string) {
   const dish = dishPaths.map((d) => `<path d="${d}"/>`).join('')
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42">`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="68" height="84" viewBox="0 0 34 42">`
     + `<path d="M17 40.5C17 40.5 3 26.6 3 17a14 14 0 0 1 28 0c0 9.6-14 23.5-14 23.5Z" fill="${stationColors.fill}" stroke="${stationColors.outline}" stroke-width="4" stroke-linejoin="round"/>`
     + `<path d="M17 40.5C17 40.5 3 26.6 3 17a14 14 0 0 1 28 0c0 9.6-14 23.5-14 23.5Z" fill="${stationColors.fill}" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`
     + `<g transform="translate(7.5 7.5) scale(0.8)" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${dish}</g>`

@@ -3,6 +3,7 @@ import {
   Matrix3, Ray, SceneMode, SceneTransforms, ScreenSpaceEventHandler, ScreenSpaceEventType, Transforms, VerticalOrigin,
   type JulianDate, type Scene,
 } from 'cesium'
+import { pickAround } from './sharpness'
 import { NEARBY_LIMIT_LY, REFERENCE_STARS, formatLightYears, starAngles } from './starCatalogue'
 
 /** Ring colours, shared with the settings text. */
@@ -18,7 +19,7 @@ const SELECTED_SCALE = 1.45
 
 function ringImage(color: string, size: number) {
   const r = size / 2 - 1.5
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size * 2}" height="${size * 2}" viewBox="0 0 ${size} ${size}">`
     + `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#04070c" stroke-opacity="0.55" stroke-width="3"/>`
     + `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="1.4"/>`
     + `</svg>`
@@ -116,7 +117,7 @@ export class StarLabels {
    */
   starAt(position: Cartesian2): number | null {
     if (!this.active) return null
-    const picked: unknown = this.scene.pick(position)
+    const picked: unknown = pickAround(this.scene, position, 3)
     const pickedId = (picked as { id?: { starIndex?: number } } | undefined)?.id
     if (typeof pickedId?.starIndex === 'number') return pickedId.starIndex
     if (picked) return null

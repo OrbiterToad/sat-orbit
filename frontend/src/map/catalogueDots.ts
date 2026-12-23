@@ -6,6 +6,7 @@ import {
 import { API } from '../api'
 import type { FarTarget } from '../lagrange'
 import { satelliteDisplayName, type Satellite } from '../satelliteSearch'
+import { pickAround } from './sharpness'
 import type { Globe } from './useGlobe'
 
 /** Colour of the catalogue dots, shared with the map legend. */
@@ -163,7 +164,7 @@ export function useCatalogueDots(globe: Globe, options: DotOptions) {
 
     const pickDot = (screen: Cartesian2) => {
       if (!points.show) return null
-      const picked = scene.pick(screen, 14, 14) as { primitive?: unknown; id?: unknown } | undefined
+      const picked = pickAround(scene, screen, 14) as { primitive?: unknown; id?: unknown } | undefined
       return picked && typeof picked.id === 'number' && dots.get(picked.id) === picked.primitive ? picked.id : null
     }
     pickRef.current = pickDot
@@ -176,7 +177,7 @@ export function useCatalogueDots(globe: Globe, options: DotOptions) {
       lastMove = now
       // In the L1/L2 and deep-space views the far scenes draw the dots; name the one under the pointer.
       if (state.current.show && (farTargetRef.current || farCameraRef.current?.engaged)) {
-        const picked = scene.pick(event.endPosition, 14, 14) as { id?: { lagrangeId?: number; deepId?: number } } | undefined
+        const picked = pickAround(scene, event.endPosition, 14) as { id?: { lagrangeId?: number; deepId?: number } } | undefined
         const lagrangeId = picked?.id?.lagrangeId ?? null
         const deepId = picked?.id?.deepId ?? null
         lagrangeSceneRef.current?.hover(lagrangeId)
