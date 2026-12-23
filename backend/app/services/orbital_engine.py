@@ -125,23 +125,24 @@ def _earth_fixed_positions(tle, times):
     return teme.transform_to(ITRS(obstime=obstimes)), velocities
 
 
-def orbit_at(tle, start: datetime, minutes: int, step_seconds: int) -> list[dict]:
+def orbit_at(tle, start: datetime, minutes: int, step_seconds: int) -> dict:
+    """The satellite's details once, plus `positions`: one sample per step with only what changes along the path."""
     if start.tzinfo is None:
         start = start.replace(tzinfo=timezone.utc)
     start = start.astimezone(timezone.utc)
     check_time(tle, start, start + timedelta(minutes=minutes) if start < LATEST_TIME else start)
     times = [start + timedelta(seconds=offset) for offset in range(0, minutes * 60 + 1, step_seconds)]
+    metadata = _position_metadata(tle)
     if not times:
-        return []
+        return {**metadata, "positions": []}
     itrs, velocities = _earth_fixed_positions(tle, times)
     geodetic = itrs.earth_location
     ground = EarthLocation.from_geodetic(geodetic.lon, geodetic.lat, 10 * u.km)
-    metadata = _position_metadata(tle)
     samples = zip(
         times, geodetic.lat.deg, geodetic.lon.deg, geodetic.height.to_value(u.km), velocities,
         itrs.cartesian.xyz.to_value(u.km).T, np.column_stack([component.to_value(u.km) for component in ground.geocentric]),
     )
-    return [{**metadata, **_position_sample(*sample)} for sample in samples]
+    return {**metadata, "positions": [_position_sample(*sample) for sample in samples]}
 
 def catalogue_positions(tles, times: list[datetime]) -> dict:
     """Earth-fixed positions of many satellites at a few moments, for drawing the catalogue as dots.
