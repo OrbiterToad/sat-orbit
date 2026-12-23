@@ -218,7 +218,6 @@
 .lagrange-group{margin-top:10px}.lagrange-footnote{color:var(--ink-6f7f90);font:.75rem/1.5 'DM Mono';margin:14px 2px}
 .lagrange-note{color:var(--ink-8593a3)!important;font-size:.75rem!important;margin:10px 0 0!important}.lagrange-buttons{display:flex;flex-wrap:wrap;gap:5px}.back-to-earth{margin-top:14px;width:100%;min-height:36px}
 .about-card h3 svg{vertical-align:-2px;margin-right:4px}
-.frame-label{position:absolute;left:20px;top:100px;max-width:calc(100% - 40px);z-index:2;display:flex;flex-direction:column;gap:3px;padding:8px 11px;border:1px solid var(--ink-26323e);border-radius:6px;background:var(--ink-0b121cf2);color:var(--accent-d8e6a8);font:600 .8125rem var(--font-body)}.frame-label span{color:var(--ink-8796a6);font:.75rem 'DM Mono';font-weight:400}
 .far-label{color:var(--second-f2c16b);display:inline-flex;align-items:center;gap:4px}
 .mission-select+.mission-select{margin-top:8px}.mission-select select:focus-visible{outline-offset:1px}.mission-select+.active-filters,.mission-select+.section-label{margin-top:12px}
 .startup-status{position:absolute;z-index:3;top:20px;left:20px;width:min(360px,calc(100% - 32px));padding:14px 15px 13px;border:1px solid var(--ink-2d3a47);border-radius:8px;background:var(--ink-0b121cf5);box-shadow:0 14px 40px #0008;color:var(--ink-dce5ee)}
@@ -277,7 +276,7 @@
 .selection-loading-count{flex:none;color:var(--ink-7d8b9b);font:.75rem/1 'DM Mono',monospace;font-variant-numeric:tabular-nums}
 .selection-loading ol{display:flex;flex-wrap:wrap;gap:4px 12px;margin:9px 0 0;padding:0;list-style:none}
 .selection-loading .startup-step svg{width:13px}
-@media(max-width:879px){.selection-loading{top:96px;left:16px}.selection-loading~.frame-label{visibility:hidden}}
+@media(max-width:879px){.selection-loading{top:96px;left:16px}}
 
 .station-form-heading{display:flex;flex-direction:column;gap:3px}.station-form-heading strong{color:var(--ink-dfe8f1);font:600 .875rem var(--font-body)}.station-form-heading small{color:var(--ink-8695a5);font:.75rem/1.4 var(--font-body)}
 .station-form label{min-width:0}.station-form input{width:100%;box-sizing:border-box}

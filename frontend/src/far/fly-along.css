@@ -3,5 +3,5 @@
 .fly-along-caption span{color:var(--ink-8796a6);font:.75rem/1.4 var(--font-body)}
 /* While riding, the model stands in for the craft's icon, and a scale at the model's distance would mean nothing. */
 .globe-wrap:has(.fly-along-caption[data-model=true]) .spacecraft-marker{visibility:hidden}
-.globe-wrap:has(.fly-along-caption) :is(.scale-bar,.frame-label){display:none}
+.globe-wrap:has(.fly-along-caption) .scale-bar{display:none}
 @media(max-width:879px){.fly-along-caption{bottom:56px;font-size:.75rem}.fly-along-caption span{font-size:.6875rem}}
