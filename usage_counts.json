@@ -1,6 +1,6 @@
 {
  "since": "2026-12-17",
- "saved_at": "2026-12-23T14:20:32.590136+00:00",
+ "saved_at": "2026-12-23T14:49:08.420568+00:00",
  "days": {
   "2026-12-17": {
    "images_tab": 23,
@@ -88,7 +88,8 @@
    "speed": 1,
    "planet": 2,
    "solar_system": 1,
-   "satellite": 4
+   "satellite": 4,
+   "lagrange": 1
   }
  }
 }
