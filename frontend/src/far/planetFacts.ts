@@ -1,7 +1,8 @@
 import { formatNumber } from '../format'
 /**
  * Physical facts for planets in the Selected object tab, from NASA's Planetary Fact Sheet
- * (https://nssdc.gsfc.nasa.gov/planetary/factsheet/). Moon counts are confirmed moons as of 2025.
+ * (https://nssdc.gsfc.nasa.gov/planetary/factsheet/). Ceres, Makemake and Eris use JPL's planetary physical parameters
+ * (https://ssd.jpl.nasa.gov/planets/phys_par.html); Eris's size is from its 2010 stellar occultation. Moon counts are confirmed moons as of 2025.
  */
 export type PlanetFacts = {
   summary: string
@@ -13,7 +14,8 @@ export type PlanetFacts = {
   rotationHours: number
   /** Orbital period in Earth days. */
   yearDays: number
-  tiltDeg: number
+  /** Null where it has never been measured. */
+  tiltDeg: number | null
   moons: number
   meanTempC: number
 }
@@ -39,6 +41,10 @@ export const PLANET_FACTS: Record<string, PlanetFacts> = {
   uranus: { summary: 'An ice giant tipped on its side, so each pole gets decades of continuous sunlight and then darkness.', mass: 86.8, diameterKm: 51118, gravity: 8.7, rotationHours: -17.2, yearDays: 30589, tiltDeg: 97.8, moons: 29, meanTempC: -195 },
   neptune: { summary: 'The farthest planet, an ice giant with the fastest winds measured in the Solar System. Voyager 2 is the only spacecraft to have visited.', mass: 102, diameterKm: 49528, gravity: 11.0, rotationHours: 16.1, yearDays: 59800, tiltDeg: 28.3, moons: 16, meanTempC: -200 },
   pluto: { summary: 'A dwarf planet in the Kuiper Belt. New Horizons flew past in 2015 and found nitrogen-ice plains and mountains of water ice.', mass: 0.0130, diameterKm: 2376, gravity: 0.7, rotationHours: -153.3, yearDays: 90560, tiltDeg: 122.5, moons: 5, meanTempC: -225 },
+  charon: { summary: 'Pluto’s largest moon, half as wide as Pluto itself, so the two circle a point in the space between them. New Horizons photographed its dark red north pole in 2015.', mass: 0.001586, diameterKm: 1212, gravity: 0.29, rotationHours: 153.3, yearDays: 6.39, tiltDeg: 0, moons: 0, meanTempC: -220 },
+  ceres: { summary: 'The largest object in the asteroid belt and the closest dwarf planet. NASA’s Dawn orbited it from 2015 to 2018 and found bright salt deposits in Occator crater.', mass: 0.000938, diameterKm: 964, gravity: 0.27, rotationHours: 9.07, yearDays: 1683, tiltDeg: 4, moons: 0, meanTempC: -105 },
+  makemake: { summary: 'A reddish, icy dwarf planet beyond Neptune, coated in frozen methane. No spacecraft has visited and its surface has never been mapped, so its globe here is a plain colour.', mass: 0.0031, diameterKm: 1434, gravity: 0.4, rotationHours: 22.8, yearDays: 112_329, tiltDeg: null, moons: 1, meanTempC: -239 },
+  eris: { summary: 'Slightly smaller than Pluto but heavier. Its discovery in 2005 led to the term “dwarf planet”. No spacecraft has visited and its surface has never been mapped, so its globe here is a plain colour.', mass: 0.0166, diameterKm: 2326, gravity: 0.82, rotationHours: 378.7, yearDays: 203_649, tiltDeg: null, moons: 1, meanTempC: -231 },
 }
 
 export function formatRotation(hours: number) {

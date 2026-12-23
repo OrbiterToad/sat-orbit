@@ -1,4 +1,4 @@
-"""The large moons of Jupiter and Saturn, relative to their planet's centre, from JPL Horizons.
+"""The large moons of Jupiter and Saturn, and Pluto's moon Charon, relative to their planet's centre, from JPL Horizons.
 
 Io goes round Jupiter in 1.8 days, so the daily heliocentric samples used for planets would put it
 thousands of km off. Each moon is instead sampled planet-centred (ecliptic J2000) at about 1/40 of its
@@ -27,6 +27,7 @@ MOONS = [
     {"key": "rhea", "name": "Rhea", "id": "605", "planet": "saturn", "center": "699", "period_days": 4.518},
     {"key": "titan", "name": "Titan", "id": "606", "planet": "saturn", "center": "699", "period_days": 15.945},
     {"key": "iapetus", "name": "Iapetus", "id": "608", "planet": "saturn", "center": "699", "period_days": 79.33},
+    {"key": "charon", "name": "Charon", "id": "901", "planet": "pluto", "center": "999", "period_days": 6.387},
 ]
 MOON_BY_KEY = {moon["key"]: moon for moon in MOONS}
 

@@ -7,6 +7,7 @@ const WIKI_TITLES: Record<string, string> = {
   titan: 'Titan (moon)', saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune', pluto: 'Pluto',
   io: 'Io (moon)', europa: 'Europa (moon)', ganymede: 'Ganymede (moon)', callisto: 'Callisto (moon)', mimas: 'Mimas (moon)',
   enceladus: 'Enceladus', tethys: 'Tethys (moon)', dione: 'Dione (moon)', rhea: 'Rhea (moon)', iapetus: 'Iapetus (moon)',
+  charon: 'Charon (moon)', ceres: 'Ceres (dwarf planet)', makemake: 'Makemake', eris: 'Eris (dwarf planet)',
 }
 
 /** Planet card: the article's lead photo, our one-line summary and a short Wikipedia intro. */

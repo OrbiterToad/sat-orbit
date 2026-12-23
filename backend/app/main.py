@@ -474,9 +474,18 @@ async def deep_space_planets(at: datetime | None = None):
         raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
 
 
+@app.get("/api/deep-space/dwarf-planets")
+async def deep_space_dwarf_planets(at: datetime | None = None):
+    """Ceres, Makemake and Eris (Pluto comes with the planets): daily positions around `at` and one full orbit each."""
+    try:
+        return await deep_space_service.dwarf_planets(_utc(at))
+    except (HorizonsUnavailable, NoEphemeris) as exc:
+        raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
+
+
 @app.get("/api/deep-space/moons")
 async def deep_space_moons(at: datetime | None = None):
-    """The large moons of Jupiter and Saturn, planet-centred and sampled every 1 to 6 hours around `at`."""
+    """The large moons of Jupiter and Saturn, and Charon, planet-centred and sampled every 1 to 6 hours around `at`."""
     try:
         return await moon_service.moons_trajectory(_utc(at))
     except (HorizonsUnavailable, NoEphemeris) as exc:

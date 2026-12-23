@@ -75,7 +75,7 @@ function bodyLive(planet: string, deep: DeepSpaceData, time: number): DeepLive {
   return { fromSun: 0, fromEarth: km, lightSeconds: km / LIGHT_KM_S, heliocentricSpeed: null, relativeSpeed: null }
 }
 
-/** A moon of Jupiter or Saturn: its distance from its planet, from the fine planet-centred samples. */
+/** A moon of Jupiter, Saturn or Pluto: its distance from its planet, from the fine planet-centred samples. */
 function parentDistance(planet: string, deep: DeepSpaceData, time: number) {
   const parent = PLANET_BODIES[planet]?.parent
   const local = parent && deep.moonsLocal?.[planet]?.series

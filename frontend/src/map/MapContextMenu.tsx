@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Cartesian2 } from 'cesium'
 import type { FarRow } from '../catalogue/farRows'
-import { body, exploreBody, exploreCraft, planets, type Destination } from './mapDestinations'
+import { body, exploreBody, exploreCraft, dwarfPlanets, planets, type Destination } from './mapDestinations'
 import { ArrowLeft, ChevronRight, Images, MapPin, Moon, Navigation, Rocket, Check, Crosshair, Earth, Focus, Info, Layers, Link2, LocateFixed, Orbit, Route, Satellite, Sparkles, Star, type LucideIcon } from 'lucide-react'
 import { setSatelliteLinkParams } from '../SatelliteShare'
 import type { DataSource } from '../preferences'
@@ -95,7 +95,10 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
     } else if (far.kind === 'planet') {
       const { parent, moons, orbiters, sites, related } = exploreBody(far.planet, context.farRows)
       if (parent) explore.push(action('Go to ' + planetName(parent), Earth, () => fly(body(parent).target)))
-      if (far.planet === 'sun') browse('Planets', Earth, planets.filter(item => item.name !== title))
+      if (far.planet === 'sun') {
+        browse('Planets', Earth, planets.filter(item => item.name !== title))
+        browse('Dwarf planets', Earth, dwarfPlanets)
+      }
       browse(parent ? 'Other moons' : 'Moons', Moon, moons)
       browse('Orbiters', Orbit, orbiters)
       browse('Landing sites', MapPin, sites)
@@ -129,6 +132,7 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
       explore.push(action('Go to Moon', Moon, () => fly(body('moon').target)))
     }
     browse('Sun and planets', Earth, planets)
+    browse('Dwarf planets', Earth, dwarfPlanets)
     browse('View presets', Navigation, [
       { name: 'Inner planets', target: { kind: 'preset', preset: 'inner' } },
       { name: 'Outer planets', target: { kind: 'preset', preset: 'outer' } },
@@ -140,7 +144,10 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
   const layers: Item[] = []
   const toggle = (label: string, icon: LucideIcon, checked: boolean, set: (value: boolean) => void) =>
     layers.push({ label, icon, checked, run: () => set(!checked) })
-  if (inertialView) toggle('Planet orbits', Orbit, settings.showPlanetOrbits, settings.setShowPlanetOrbits)
+  if (inertialView) {
+    toggle('Planet orbits', Orbit, settings.showPlanetOrbits, settings.setShowPlanetOrbits)
+    toggle('Dwarf planets', Earth, settings.showDwarfPlanets, settings.setShowDwarfPlanets)
+  }
   else if (farView) toggle('Halo orbits', Orbit, settings.showHalos, settings.setShowHalos)
   else {
     toggle('Ground track', Route, props.showGroundTrack, props.onShowGroundTrack)

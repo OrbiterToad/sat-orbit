@@ -4,7 +4,7 @@ import type { LagrangeData } from './far/useLagrangeData'
 import type { DeepSpaceData } from './far/useDeepSpaceData'
 import type { LoadingStep } from './SelectionLoading'
 import { siteById } from './far/surfaceSites'
-import { planetName } from './far/planetBodies'
+import { dwarfSystem, planetName } from './far/planetBodies'
 
 const presetNames = { inner: 'the inner solar system', outer: 'the outer solar system', heliosphere: 'the heliosphere' }
 
@@ -53,7 +53,8 @@ export function startupLoadingSteps({ farTarget, catalogue, name, position, orbi
     return steps
   }
 
-  const planetsStatus: StartupStep = deep.deepPlanets.earth ? 'done' : deep.deepDataError ? 'failed' : 'loading'
+  const needed = farTarget.kind === 'planet' && dwarfSystem(farTarget.planet) ? farTarget.planet : 'earth'
+  const planetsStatus: StartupStep = deep.deepPlanets[needed] ? 'done' : deep.deepDataError ? 'failed' : 'loading'
   const steps: LoadingStep[] = [catalogueStep, { label: 'Planet positions', status: planetsStatus }]
   if (farTarget.kind === 'deep') {
     const craft = deep.deepList?.spacecraft.find((item) => item.id === farTarget.id)

@@ -55,7 +55,7 @@ export function SurfaceSiteHeader({ site, live, share }: { site: SurfaceSite; li
 /** The Sun, a planet or a moon: its kind, then distance from Earth, distance from the Sun or its planet, and signal (or light) delay. */
 export function BodyHeader({ planet, title, kind, live, parentDistance, share }: {
   planet: string; title: string; kind: string; live: DeepLive
-  /** A moon of Jupiter or Saturn: km from its planet's centre. */
+  /** A moon of Jupiter, Saturn or Pluto: km from its planet's centre. */
   parentDistance: { name: string; km: number } | null
   share?: ReactNode
 }) {

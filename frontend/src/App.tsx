@@ -133,13 +133,13 @@ export default function App() {
   useFollowCamera(globe, { follow, position, selectedId, speed: clock.speed, reducedMotion, farTarget })
   const marker = useSpacecraftMarker(globe, tracking.satellitePositionAt, currentAnimationTimestamp, farTargetRef)
   const lagrange = useLagrangeData(serverEpoch, farTarget, simulationTime)
-  const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime)
+  const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime, settings.showDwarfPlanets)
   useCesiumClock(globe, currentAnimationTimestamp)
   const farDots = useFarDots({ show: settings.showCatalogueDots, ids: dotIds, farTarget, lagrange, deep })
   const flyAlong = useFlyAlong({ globe, farTarget, deepList: deep.deepList, lagrangeList: lagrange.lagrangeList, reducedMotion, onLeave: () => setFarFlight((value) => value + 1) })
   const { autoInertial, goHome } = useFarView({
     globe, flyAlongRef: flyAlong.ref, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
-    lagrange, deep, ...farDots, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showMoon: settings.showMoon,
+    lagrange, deep, ...farDots, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showDwarfPlanets: settings.showDwarfPlanets, showMoon: settings.showMoon,
   })
   const far = describeFarSelection(farTarget, lagrange, deep, simulationTime)
   const brokenLink = useBrokenLink({ linkedId: sharedSatellite?.id, linkedFar: sharedSatellite?.far ?? null, satellites, catalogLoading,
@@ -150,11 +150,11 @@ export default function App() {
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack,
       showStars: settings.showStars, showStarNames: settings.showStarNames, showCountryLabels: settings.showCountryLabels,
       darkBasemap: settings.darkBasemap, showSatelliteImagery: settings.showSatelliteImagery, use2D,
-      showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, catalogueDotsOn: settings.showCatalogueDots, simulationSpeed: clock.speed,
+      showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showDwarfPlanets: settings.showDwarfPlanets, catalogueDotsOn: settings.showCatalogueDots, simulationSpeed: clock.speed,
       groundStationId: stations.activeGroundStation ?? initialPreferences.groundStationId,
     })
   }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, settings.showStars, settings.showStarNames,
-    settings.showCountryLabels, settings.darkBasemap, settings.showSatelliteImagery, use2D, settings.showHalos, settings.showPlanetOrbits,
+    settings.showCountryLabels, settings.darkBasemap, settings.showSatelliteImagery, use2D, settings.showHalos, settings.showPlanetOrbits, settings.showDwarfPlanets,
     settings.showCatalogueDots, clock.speed, stations.activeGroundStation, initialPreferences])
 
   const selectSatellite = useCallback((id: number) => {

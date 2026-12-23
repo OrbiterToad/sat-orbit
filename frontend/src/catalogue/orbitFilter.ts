@@ -21,7 +21,7 @@ const earthClassTitles: Record<string, string> = {
 }
 const lagrangeTitles: Record<string, string> = { L1: 'Sun–Earth L1', L2: 'Sun–Earth L2' }
 // Planets and moons in order out from the Sun, so the chips read like the solar system.
-const bodyOrder = ['mercury', 'venus', 'moon', 'mars', 'jupiter', 'saturn', 'titan', 'uranus', 'neptune', 'pluto']
+const bodyOrder = ['mercury', 'venus', 'moon', 'mars', 'ceres', 'jupiter', 'saturn', 'titan', 'uranus', 'neptune', 'pluto']
 const subOrder: Partial<Record<Region, string[]>> = { earth: ['LEO', 'MEO', 'GEO', 'HEO'], lagrange: ['L1', 'L2'], planet: bodyOrder, surface: bodyOrder }
 
 /** The chip text and tooltip for a place within a region. */
