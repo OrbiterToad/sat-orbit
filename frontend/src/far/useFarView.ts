@@ -5,6 +5,7 @@ import { presetRanges, type HelioSeries } from '../deepSpace'
 import { dwarfSystem, planetName, planetViewRange, PLANET_BODIES } from './planetBodies'
 import { siteById } from './surfaceSites'
 import { deepLive, lagrangeLive } from './farLive'
+import { pickAround } from '../map/sharpness'
 import type { Globe } from '../map/useGlobe'
 import type { LagrangeData } from './useLagrangeData'
 import type { DeepSpaceData } from './useDeepSpaceData'
@@ -245,7 +246,7 @@ export function useFarView(options: FarViewOptions) {
 /** The L1/L2 or deep-space spacecraft under a click in a far view, if any. */
 export function pickFarTarget(viewer: Viewer, position: Cartesian2, includeSurface = false): FarTarget | null {
   // A little slack, so small dots are easy to tap.
-  const picked: unknown = viewer.scene.pick(position, 14, 14)
+  const picked: unknown = pickAround(viewer.scene, position, 14)
   const pickedId = (picked as { id?: { lagrangeId?: number; deepId?: number; planet?: string; surfacePlanet?: string } } | undefined)?.id
   if (includeSurface && pickedId?.surfacePlanet) return { kind: 'planet', planet: pickedId.surfacePlanet }
   if (typeof pickedId?.deepId === 'number') return { kind: 'deep', id: pickedId.deepId }

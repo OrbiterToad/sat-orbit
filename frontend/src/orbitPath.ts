@@ -83,9 +83,11 @@ function smoothPositions(samples: OrbitSample[], field: 'ecef_km' | 'ground_ecef
 
 function arrowImage() {
   const image = document.createElement('canvas')
-  image.width = 28
-  image.height = 20
+  // Twice the drawn size, so the triangle stays sharp on high-density screens.
+  image.width = 56
+  image.height = 40
   const context = image.getContext('2d')!
+  context.scale(2, 2)
   context.beginPath()
   context.moveTo(3, 2)
   context.lineTo(25, 10)
