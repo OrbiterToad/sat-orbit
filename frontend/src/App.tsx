@@ -23,7 +23,7 @@ import { Timeline } from './timeline/Timeline'
 import { useCesiumClock } from './timeline/useCesiumClock'
 import { useDisplaySettings } from './settings/useDisplaySettings'
 import { useUsageCounts } from './usage/usageCounts'
-import { SettingsDialog } from './settings/SettingsDialog'
+import { SettingsPanel } from './settings/SettingsPanel'
 import { useGlobe } from './map/useGlobe'
 import { useGlobeDrag } from './map/useGlobeDrag'
 import { useRenderPacing } from './map/renderPacing'
@@ -73,7 +73,6 @@ export default function App() {
   const [startupDismissed, setStartupDismissed] = useState(false)
   const [startupSlow, setStartupSlow] = useState(false)
   const preferredSource = useRef(initialPreferences.dataSource)
-  const settingsDialog = useRef<HTMLDialogElement>(null)
   const clock = useSimulationClock(sharedSatellite?.time, initialPreferences.simulationSpeed)
   const { simulationTime, reducedMotion, currentAnimationTimestamp, currentAnimationTime } = clock
   const [selectedId, setSelectedId] = useState(sharedSatellite?.id ?? initialPreferences.selectedId)
@@ -356,8 +355,7 @@ export default function App() {
     <TopBar clock={clock} satellites={satellites} farRows={switcherFarRows} recentIds={recentIds} selectedId={selectedId} catalogLoading={catalogLoading}
       onSelect={(id) => { selectSatellite(id); setRightTab('object') }}
       onSelectFar={selectFar}
-      globeReady={globeReady} globeOnly={globeOnly} onToggleGlobeOnly={() => setGlobeOnly((value) => !value)}
-      onOpenSettings={() => settingsDialog.current?.showModal()}/>
+      globeReady={globeReady} globeOnly={globeOnly} onToggleGlobeOnly={() => setGlobeOnly((value) => !value)}/>
     <section ref={sheet.workspaceRef} className={`workspace sheet-${sheet.size} ${sheet.dragging ? 'sheet-dragging' : ''}`}>
       <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
         className={`sidebar left-panel ${sheet.panel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
@@ -441,14 +439,14 @@ export default function App() {
             setMobilePanel(null)
             globeEl.current?.focus()
           }} simulationTime={simulationTime}/>}
+        settings={<SettingsPanel settings={settings} status={globe} dataSource={dataSource} onDataSource={(source) => {
+          preferredSource.current = source
+          setDataSource(source)
+        }}/>}
         about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue}/>}/>
       <MobileSheetBar sheet={sheet} summary={selectedStar !== null ? { title: REFERENCE_STARS[selectedStar]?.name ?? 'Star', detail: 'Star' } : sheetSummary(selection, farTarget, far)}/>
     </section>
     <Timeline clock={clock} solarSystem={farTarget?.kind === 'preset' || (autoInertial && !farTarget)}/>
-    <SettingsDialog ref={settingsDialog} settings={settings} status={globe} dataSource={dataSource} onDataSource={(source) => {
-      preferredSource.current = source
-      setDataSource(preferredSource.current)
-    }}/>
     <PassAlertToasts/>
     <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}
       showing={farTarget ? far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? 'the selected view' : selectedName}/>
