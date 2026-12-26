@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatLocalTime } from '../SimulationTimePicker'
 import type { SimulationSpeed } from '../preferences'
 
-/** Most real time one tick may add at faster speeds, so waking from sleep at 1 day/s doesn't jump decades. */
+/** Most real time one tick may add at faster speeds, so waking from sleep at 1 h/s doesn't jump years. */
 const maxFastTickMs = 10_000
 const motionQuery = '(prefers-reduced-motion: reduce)'
 
