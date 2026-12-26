@@ -2,8 +2,7 @@ import { formatNumber, formatDate } from './format'
 import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
 import { Database } from 'lucide-react'
-import { SpacecraftShape } from './shape/SpacecraftShape'
-import type { SpacecraftBuild } from './shape/families'
+import { SpacecraftModel } from './shape/SpacecraftModel'
 
 /** Side-panel pieces shared by Earth satellites and spacecraft beyond Earth orbit. */
 
@@ -11,13 +10,12 @@ export type DiscosMetadata = {
   norad_id: number | null; name: string | null; cospar_id: string | null; object_class: string | null; mission: string | null
   mass_kg: number | null; shape: string | null
   dimensions_m: { width: number | null; height: number | null; depth: number | null; diameter: number | null; span: number | null }
-  /** Cross-section areas in m²; missing in records cached before Dec 2026. */
-  cross_section_m2?: { max: number | null; min: number | null; avg: number | null } | null
   first_epoch: string | null; launch_epoch: string | null; operators: string[]; active: boolean | null
 }
+/** Platform and maker from GCAT, or Wikidata for the platform where GCAT has none. */
+export type SpacecraftBuild = { bus: string | null; manufacturer: string | null; source?: string; bus_source?: string }
 export type MetadataResponse = {
   available: boolean; fetched_at: string; source?: string; source_url?: string; cache_stale?: boolean; metadata: DiscosMetadata | null
-  /** Platform, maker and sizes from GCAT (Wikidata for the bus where GCAT has none). */
   build?: SpacecraftBuild | null
 }
 type MissionSummaryResponse = { summary: string | null; source_url: string | null }
@@ -80,9 +78,8 @@ export function DiscosCard({ entry, message, error = false, note, catalogueName 
         <div><small>Object type</small><b>{metadata.object_class || unavailable}</b></div>
         <div><small>Mass</small><b>{metadata.mass_kg != null ? `${formatNumber(metadata.mass_kg)} kg` : unavailable}</b></div>
         <div><small>Shape</small><b title={metadata.shape ?? undefined}>{metadata.shape ? formatShape(metadata.shape) : unavailable}</b></div>
-        <SpacecraftShape key={metadata.norad_id ?? metadata.name ?? ''} shape={metadata.shape} dimensions={metadata.dimensions_m}
-          crossSection={metadata.cross_section_m2} noradId={metadata.norad_id} name={metadata.name ?? catalogueName ?? 'this spacecraft'} catalogueName={catalogueName}
-          build={entry.build} mission={metadata.mission}/>
+        <SpacecraftModel key={metadata.norad_id ?? metadata.name ?? ''} noradId={metadata.norad_id} bus={entry.build?.bus}
+          name={metadata.name ?? catalogueName ?? 'this spacecraft'}/>
         {entry.build?.bus && <div className="metadata-wide"><small>Platform</small><b>{formatPlatform(entry.build)}</b></div>}
         <div className="metadata-wide"><small>Dimensions</small><b>{formatDimensions(metadata.dimensions_m)}</b></div>
         {metadata.launch_epoch && <div><small>Launch</small><b>{formatDate(metadata.launch_epoch)}</b></div>}

@@ -1,4 +1,4 @@
-"""How each catalogue satellite is built: its platform ("bus"), maker and GCAT's sizes and shape.
+"""How each catalogue satellite is built: its platform ("bus") and maker.
 
 Sources:
 - GCAT, Jonathan McDowell's General Catalog of Artificial Space Objects (CC BY 4.0,
@@ -44,16 +44,6 @@ def _blank(value: str | None) -> bool:
     return value is None or value.strip() in ("", "-")
 
 
-def _number(value: str | None) -> float | None:
-    if _blank(value):
-        return None
-    try:
-        number = float(value)
-    except ValueError:
-        return None
-    return number if number > 0 else None
-
-
 def parse_gcat(text: str, wanted: set[int]) -> dict[str, dict]:
     """Rows of GCAT's satcat.tsv for the wanted NORAD numbers, trimmed to the build fields."""
     lines = text.splitlines()
@@ -74,10 +64,6 @@ def parse_gcat(text: str, wanted: set[int]) -> dict[str, dict]:
         out[str(norad)] = {
             "bus": clean("Bus"),
             "manufacturer": clean("Manufacturer"),
-            "shape": clean("Shape"),
-            "length_m": _number(row.get("Length")),
-            "diameter_m": _number(row.get("Diameter")),
-            "span_m": _number(row.get("Span")),
             "source": "GCAT",
         }
     return out
@@ -114,8 +100,7 @@ async def build(norad_ids: set[int]) -> dict:
             logger.warning("Wikidata bus lookup failed, keeping GCAT only: %r", exc)
             buses = {}
     for norad, bus in buses.items():
-        records.setdefault(norad, {"bus": None, "manufacturer": None, "shape": None, "length_m": None,
-                                   "diameter_m": None, "span_m": None, "source": "Wikidata"})
+        records.setdefault(norad, {"bus": None, "manufacturer": None, "source": "Wikidata"})
         records[norad]["bus"] = bus
         records[norad]["bus_source"] = "Wikidata"
     return {

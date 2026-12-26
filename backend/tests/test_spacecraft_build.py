@@ -9,6 +9,6 @@ def test_parse_gcat_keeps_wanted_rows_and_blanks_dashes():
     rows = parse_gcat(text, {19548})
     assert set(rows) == {"19548"}
     assert rows["19548"]["bus"] == "TDRS"
-    assert rows["19548"]["span_m"] == 17.4
+    assert rows["19548"]["manufacturer"] == "TRW"
     blank = parse_gcat(text, {1})["1"]
-    assert blank["bus"] is None and blank["span_m"] is None and blank["length_m"] == 28.0
+    assert blank["bus"] is None and blank["manufacturer"] is None
