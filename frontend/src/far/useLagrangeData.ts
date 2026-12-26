@@ -17,6 +17,7 @@ export function useLagrangeData(serverEpoch: number, farTarget: FarTarget | null
   const [halos, setHalos] = useState<Partial<Record<LagrangeClass, HaloOrbit>>>({})
   const [lagrangeDataError, setLagrangeDataError] = useState('')
   const { attempt, retryLater } = useRetry()
+  const { attempt: listAttempt, retryLater: retryListLater } = useRetry()
 
   useEffect(() => {
     let alive = true
@@ -30,15 +31,15 @@ export function useLagrangeData(serverEpoch: number, farTarget: FarTarget | null
         setLagrangeList({ ...data, spacecraft: withFriendlyNames(data.spacecraft) })
         setLagrangeListError('')
         if (data.status !== 'ready') timer = window.setTimeout(load, 20_000)
-      } catch {
+      } catch (error) {
         if (!alive) return
         setLagrangeListError('The L1/L2 spacecraft list is unavailable.')
-        timer = window.setTimeout(load, 60_000)
+        retryListLater(error)
       }
     }
     void load()
     return () => { alive = false; window.clearTimeout(timer) }
-  }, [serverEpoch])
+  }, [serverEpoch, listAttempt, retryListLater])
 
   // Horizons data comes in 30-day blocks; the backend serves ±60 days around each block.
   const lagrangeBlock = Math.floor(simulationTime.getTime() / (30 * 86_400_000))

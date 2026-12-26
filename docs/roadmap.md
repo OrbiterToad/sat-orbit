@@ -289,6 +289,7 @@ A second find-only check of the live site, plus two reports from a phone. Full n
 Things where you'd expect them, and clicks that do what you'd expect.
 
 - [x] **One place for planet facts** — The Planets tab is gone; the Sun, planets and moons show in Selected object, with distance, signal delay and distance from the Sun in the header.
+- [x] **Say when a planet can't load** — When planet positions, landing sites, Lagrange points or the spacecraft lists fail to load, the bar at the top of the map says so and that it is trying again, instead of silently staying on Earth. The lists are retried soon, like the rest.
 - [x] **Fly to window** — Replaces the Go to planet dropdown, in every view.
 - [x] **Every pick opens Selected object** — Map, catalogue, quick switch, panel lists, the selected marker, and stars (which no longer open a floating card).
 - [x] **Icons in Quick switch** — The Sun, planets and moons show the same round pictures as Fly to; spacecraft, rovers and landers show their catalogue icon.

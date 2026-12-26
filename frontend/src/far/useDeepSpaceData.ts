@@ -33,6 +33,7 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   const [planetOrbits, setPlanetOrbits] = useState<PlanetOrbitsResponse['orbits']>({})
   const [deepDataError, setDeepDataError] = useState('')
   const { attempt, retryLater } = useRetry()
+  const { attempt: listAttempt, retryLater: retryListLater } = useRetry()
 
   useEffect(() => {
     let alive = true
@@ -40,21 +41,21 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
     const load = async () => {
       try {
         const response = await fetch(`${API}/deep-space/spacecraft`)
-        if (!response.ok) throw new Error(String(response.status))
+        if (!response.ok) throw new Error(`Deep-space list returned ${response.status}`)
         const data = await response.json() as DeepList
         if (!alive) return
         setDeepList({ ...data, spacecraft: withFriendlyNames(data.spacecraft) })
         setDeepListError('')
         if (data.status !== 'ready') timer = window.setTimeout(load, 20_000)
-      } catch {
+      } catch (error) {
         if (!alive) return
         setDeepListError('The deep-space spacecraft list is unavailable.')
-        timer = window.setTimeout(load, 60_000)
+        retryListLater(error)
       }
     }
     void load()
     return () => { alive = false; window.clearTimeout(timer) }
-  }, [serverEpoch])
+  }, [serverEpoch, listAttempt, retryListLater])
 
   const deepActive = deepWanted || isDeepTarget(farTarget)
   const deepBlock = Math.floor(simulationTime.getTime() / (120 * 86_400_000))
