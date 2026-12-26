@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2, Settings2 } from 'lucide-react'
+import { Maximize2, Minimize2 } from 'lucide-react'
 import { BrandIcon } from './BrandIcon'
 import { SatelliteSwitcher } from './SatelliteSwitcher'
 import type { Satellite as CatalogueSatellite } from './satelliteSearch'
@@ -6,8 +6,8 @@ import type { SimulationClock } from './timeline/useSimulationClock'
 import type { FarRow } from './catalogue/farRows'
 import type { FarTarget } from './lagrange'
 
-/** The brand, the local and UTC simulation clocks, the quick switcher, globe view and settings. */
-export function TopBar({ clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly, onOpenSettings }: {
+/** The brand, the local and UTC simulation clocks, the quick switcher and globe view. */
+export function TopBar({ clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly }: {
   clock: SimulationClock
   satellites: CatalogueSatellite[]
   farRows: FarRow[]
@@ -19,7 +19,6 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
   globeReady: boolean
   globeOnly: boolean
   onToggleGlobeOnly: () => void
-  onOpenSettings: () => void
 }) {
   const { enabled: timeSimulation, viewingSimulatedTime, simulationIsoTime, localSimulationTime } = clock
   return <header className="topbar">
@@ -45,7 +44,6 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
         onClick={onToggleGlobeOnly}>
         {globeOnly ? <Minimize2 size={17} aria-hidden="true"/> : <Maximize2 size={17} aria-hidden="true"/>}
       </button>
-      <button className="icon-button" aria-label="Settings" aria-haspopup="dialog" onClick={onOpenSettings}><Settings2 size={17}/></button>
     </div>
   </header>
 }

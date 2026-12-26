@@ -1,9 +1,9 @@
-import { forwardRef, useId, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { useId, type ReactNode } from 'react'
 import { StatusMessage } from '../SpacecraftInfo'
 import type { DisplaySettings } from './useDisplaySettings'
 import type { DataSource } from '../preferences'
 import { themes, useTheme } from '../theme/theme'
+import { ResetSession } from './ResetSession'
 import './settings.css'
 
 type MapLayerStatus = { imageryError: string; imageryReady: boolean; tilesLoading: boolean; countryLabelsError: string; countryLabelsReady: boolean }
@@ -37,15 +37,15 @@ function ChoiceRow<T extends string>({ label, hint, value, options, onChange, ch
   </div>
 }
 
-/** The settings modal, grouped into Look, Time, Map, Sky, Catalogue, Deep space and Data. */
-export const SettingsDialog = forwardRef<HTMLDialogElement, {
+/** The Settings tab of the right-hand panel, grouped into Look, Time, Map, Sky, Catalogue, Deep space and Data. */
+export function SettingsPanel({ settings, status, dataSource, onDataSource, timeSimulation, onTimeSimulation }: {
   settings: DisplaySettings
   status: MapLayerStatus
   dataSource: DataSource
   onDataSource: (source: DataSource) => void
   timeSimulation: boolean
   onTimeSimulation: (value: boolean) => void
-}>(function SettingsDialog({ settings, status, dataSource, onDataSource, timeSimulation, onTimeSimulation }, ref) {
+}) {
   const {
     darkBasemap, setDarkBasemap, showSatelliteImagery, setShowSatelliteImagery, showCountryLabels, setShowCountryLabels,
     showStars, setShowStars, showStarNames, setShowStarNames, showPlanetOrbits, setShowPlanetOrbits, showHalos, setShowHalos,
@@ -65,13 +65,7 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, {
     setShowStarNames(next === 'names')
   }
 
-  return <dialog ref={ref} className="settings-modal" aria-labelledby="settings-title" onClick={(event) => {
-    if (event.target !== event.currentTarget) return
-    const bounds = event.currentTarget.getBoundingClientRect()
-    if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
-      event.currentTarget.close()
-    }
-  }}><header><h2 id="settings-title">Settings</h2><button className="icon-button" aria-label="Close settings" onClick={(event) => event.currentTarget.closest('dialog')?.close()}><X size={17}/></button></header>
+  return <>
     <section className="settings-group" aria-labelledby="settings-look">
       <h3 id="settings-look">Look</h3>
       <ChoiceRow label="Colour theme" hint="Highlight and background colours for the whole site." value={theme} onChange={setTheme}
@@ -112,5 +106,6 @@ export const SettingsDialog = forwardRef<HTMLDialogElement, {
         value={dataSource} onChange={onDataSource}
         options={[{ value: 'auto', label: 'Auto' }, { value: 'celestrak', label: 'CelesTrak' }, { value: 'sample', label: 'Sample' }]}/>
     </section>
-  </dialog>
-})
+    <ResetSession/>
+  </>
+}
