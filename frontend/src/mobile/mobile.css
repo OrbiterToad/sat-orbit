@@ -24,7 +24,6 @@
     font:600 .8125rem var(--font-body);cursor:pointer;padding:0 10px}
   .mobile-panels .sheet-catalogue{flex:none}
   .mobile-panels .sheet-summary{flex:1;min-width:0;text-align:left}
-  .mobile-panels .sheet-settings{flex:none;width:40px;padding:0;justify-content:center}
   .mobile-panels .sheet-size{flex:none;width:40px;padding:0;justify-content:center}
   .mobile-panels .sheet-tab[aria-expanded=true]{color:var(--accent-daf47e);border-color:var(--accent-56653c);background:var(--accent-20291d)}
   .sheet-summary .live-dot{flex:none;margin:0}
@@ -44,8 +43,8 @@
   /* The map's edge moves with the sheet. */
   .workspace:not(.sheet-dragging) .globe-wrap{transition:bottom .24s cubic-bezier(.2,.8,.2,1)}
 
-  /* Catalogue: the sheet's bar has the sidebar's tabs, and filters fold behind a button. */
-  .left-panel .left-tabs{display:none}
+  /* Catalogue: the heading repeats the sheet tab, and filters fold behind a button. */
+  .left-panel .panel-heading{display:none}
   .catalogue-search-row{display:flex;gap:6px;margin-bottom:8px}
   .catalogue-search-row .search{flex:1;min-width:0;height:38px}
   .catalogue-search-row .search input{font-size:16px}

@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode } from 'react'
-import { Images, Info, MapPin, Satellite } from 'lucide-react'
+import { Images, Info, MapPin, Satellite, Settings2 } from 'lucide-react'
 import type { Position } from '../api'
 import type { DataSource } from '../preferences'
 import type { Satellite as CatalogueSatellite } from '../satelliteSearch'
@@ -8,6 +8,7 @@ export const detailTabs = [
   { id: 'object', label: 'Selected object', Icon: Satellite },
   { id: 'images', label: 'Images', Icon: Images },
   { id: 'observation', label: 'Ground stations and passes', Icon: MapPin },
+  { id: 'settings', label: 'Settings', Icon: Settings2 },
   { id: 'about', label: 'About', Icon: Info },
 ] as const
 export type DetailTab = (typeof detailTabs)[number]['id']
@@ -23,8 +24,8 @@ export type SelectedSatellite = {
   selectedPosition: Position | null
 }
 
-/** The right-hand panel: icon tabs, the pinned object header and the four tab panels. */
-export function DetailsPanel({ rightTab, onTabChange, mobileOpen, header, object, images, observation, about }: {
+/** The right-hand panel: icon tabs, the pinned object header and the five tab panels. */
+export function DetailsPanel({ rightTab, onTabChange, mobileOpen, header, object, images, observation, settings, about }: {
   rightTab: DetailTab
   onTabChange: (tab: DetailTab) => void
   mobileOpen: boolean
@@ -33,6 +34,7 @@ export function DetailsPanel({ rightTab, onTabChange, mobileOpen, header, object
   object: ReactNode
   images: ReactNode
   observation: ReactNode
+  settings: ReactNode
   about: ReactNode
 }) {
   const handleTabKeys = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -62,6 +64,7 @@ export function DetailsPanel({ rightTab, onTabChange, mobileOpen, header, object
       {images}
     </div>
     <div role="tabpanel" id="panel-observation" aria-labelledby="tab-observation" hidden={rightTab !== 'observation'} tabIndex={0}>{rightTab === 'observation' && observation}</div>
+    <div role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden={rightTab !== 'settings'} tabIndex={0}>{rightTab === 'settings' && settings}</div>
     <div role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden={rightTab !== 'about'} tabIndex={0}>{rightTab === 'about' && about}</div>
   </aside>
 }

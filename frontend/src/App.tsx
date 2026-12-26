@@ -22,7 +22,6 @@ import { useCesiumClock } from './timeline/useCesiumClock'
 import { useDisplaySettings } from './settings/useDisplaySettings'
 import { useUsageCounts } from './usage/usageCounts'
 import { SettingsPanel } from './settings/SettingsPanel'
-import { LeftPanel } from './panels/LeftPanel'
 import { useGlobe } from './map/useGlobe'
 import { useRenderPacing } from './map/renderPacing'
 import { fitOrbitView, flyToSatellite, useFollowCamera, useOrbitPath, useSpacecraftMarker } from './map/mapLayers'
@@ -183,7 +182,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (mobilePanel) document.getElementById(mobilePanel === 'details' ? 'satellite-details' : 'satellite-catalogue')?.focus({ preventScroll: true })
+    if (mobilePanel) document.getElementById(`satellite-${mobilePanel}`)?.focus({ preventScroll: true })
   }, [mobilePanel])
 
   // A clicked star shows in Selected object until something else is picked or it is closed.
@@ -317,16 +316,14 @@ export default function App() {
       onSelectFar={selectFar}
       globeReady={globeReady} globeOnly={globeOnly} onToggleGlobeOnly={() => setGlobeOnly((value) => !value)}/>
     <section ref={sheet.workspaceRef} className={`workspace sheet-${sheet.size} ${sheet.dragging ? 'sheet-dragging' : ''}`}>
-      <LeftPanel tab={sheet.leftTab} onTabChange={sheet.setLeftTab} mobileOpen={sheet.panel !== 'details'}
-        catalogue={<SatelliteCatalogue shown={sheet.leftTab === 'catalogue'} satellites={satellites} loading={catalogLoading} error={catalogError}
+      <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
+        className={`sidebar left-panel ${sheet.panel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
+        <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError}
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
           deep={deep.deepList} deepError={deep.deepListError} selectedFarDetail={selectedFarDetail(far)?.detail}
-          onSelectFar={selectFar} onSelect={selectSatellite} onFavorite={toggleFavorite} onVisibleIds={setDotIds} onOpenFilters={openFullSheet}/>}
-        settings={<SettingsPanel settings={settings} status={globe} dataSource={dataSource} onDataSource={(source) => {
-          preferredSource.current = source
-          setDataSource(source)
-        }}/>}/>
+          onSelectFar={selectFar} onSelect={selectSatellite} onFavorite={toggleFavorite} onVisibleIds={setDotIds} onOpenFilters={openFullSheet}/>
+      </aside>
       <div className="globe-wrap"><div ref={globeEl} className="globe" id="orbit-map" role="region" tabIndex={globeReady ? 0 : -1} aria-label="Orbit map" aria-describedby="map-keyboard-help"
         onKeyDown={(event) => handleMapKeys(event, globe.viewerRef.current, {
           picking: stations.mapPickingRef.current,
@@ -393,6 +390,10 @@ export default function App() {
         observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedName}
           farName={farTarget ? farPassesNote(farTarget, far) : null} globeReady={globeReady}
           onStartPicking={() => globeEl.current?.focus()} simulationTime={simulationTime}/>}
+        settings={<SettingsPanel settings={settings} status={globe} dataSource={dataSource} onDataSource={(source) => {
+          preferredSource.current = source
+          setDataSource(source)
+        }}/>}
         about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}/>}/>
       <MobileSheetBar sheet={sheet} summary={selectedStar !== null ? { title: REFERENCE_STARS[selectedStar]?.name ?? 'Star', detail: 'Star' } : sheetSummary(selection, farTarget, far)}/>
     </section>

@@ -36,7 +36,7 @@ function ChoiceRow<T extends string>({ label, hint, value, options, onChange, ch
   </div>
 }
 
-/** The Settings tab of the left sidebar, grouped into Look, Map, Sky, Catalogue, Deep space and Data. */
+/** The Settings tab of the right-hand panel, grouped into Look, Map, Sky, Catalogue, Deep space and Data. */
 export function SettingsPanel({ settings, status, dataSource, onDataSource }: {
   settings: DisplaySettings
   status: MapLayerStatus

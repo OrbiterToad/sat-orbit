@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, List, Settings2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, List } from 'lucide-react'
 import type { FarTarget } from '../lagrange'
 import { deepRowDetail } from '../far/farRowDetail'
 import { formatNumber } from '../format'
@@ -26,7 +26,7 @@ export function sheetSummary(selection: SelectedSatellite, farTarget: FarTarget 
   }
 }
 
-/** The phone sheet's handle bar: drag to resize, switch between the catalogue, the selected object's details and the settings. */
+/** The phone sheet's handle bar: drag to resize, switch between the catalogue and the selected object's details. */
 export function MobileSheetBar({ sheet, summary }: { sheet: MobileSheet; summary: { title: string; detail: string } }) {
   const { mobilePanel, setMobilePanel, size, setSize, dragHandlers } = sheet
   return <nav className="mobile-panels sheet-bar" aria-label="Dashboard panels" {...dragHandlers}>
@@ -41,11 +41,6 @@ export function MobileSheetBar({ sheet, summary }: { sheet: MobileSheet; summary
         onClick={() => setMobilePanel((current) => current === 'details' ? null : 'details')}>
         <span className="live-dot" aria-hidden="true"/>
         <span className="sheet-summary-text"><strong>{summary.title}</strong><small>{summary.detail}</small></span>
-      </button>
-      <button type="button" className="sheet-tab sheet-settings" aria-label="Settings" title="Settings" aria-controls="satellite-catalogue"
-        aria-expanded={mobilePanel === 'settings'}
-        onClick={() => setMobilePanel((current) => current === 'settings' ? null : 'settings')}>
-        <Settings2 size={17} aria-hidden="true"/>
       </button>
       <button type="button" className="sheet-size" aria-label={size === 'full' ? 'Shrink panel' : 'Expand panel to full screen'}
         title={size === 'full' ? 'Shrink panel' : 'Full screen'}

@@ -24,3 +24,4 @@
 /* Long option lists (the colour themes) wrap instead of squeezing their labels. */
 .settings-choice:has(> :nth-child(5)){display:flex;flex-wrap:wrap}
 .settings-choice:has(> :nth-child(5)) > button{flex:1 1 auto;padding:0 10px;white-space:nowrap}
+#panel-settings > .settings-group:first-child{margin-top:0}

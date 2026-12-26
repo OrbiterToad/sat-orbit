@@ -27,8 +27,6 @@ const viewTitles: Partial<Record<(typeof catalogueViews)[number], string>> = { R
 const placeOf = (satellite: Satellite): Place => isFar(satellite) ? satellite.far.place : { region: 'earth', sub: satellite.category }
 
 type CatalogueProps = {
-  /** Whether the catalogue's tab is open; it stays mounted behind the settings. */
-  shown: boolean
   satellites: Satellite[]
   loading: boolean
   error: string
@@ -51,7 +49,7 @@ type CatalogueProps = {
 }
 
 export const SatelliteCatalogue = memo(function SatelliteCatalogue({
-  shown, satellites, loading, error, selectedId, favoriteIds, onSelect, onFavorite,
+  satellites, loading, error, selectedId, favoriteIds, onSelect, onFavorite,
   lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar, selectedFarDetail, onVisibleIds, onOpenFilters,
 }: CatalogueProps) {
   const [view, setView] = useState<(typeof catalogueViews)[number]>('All')
@@ -67,16 +65,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const listRef = useRef<HTMLDivElement>(null)
   // Something picked elsewhere (the map, a link, the quick switch) is scrolled into view in the list, if it is there.
   const selectedKey = farTarget ? JSON.stringify(farTarget) : String(selectedId)
-  /** What was selected when the settings covered the list; coming back keeps the scroll position if that is unchanged. */
-  const keyWhenHidden = useRef<string | null>(null)
   useEffect(() => {
-    if (!shown) {
-      keyWhenHidden.current ??= selectedKey
-      return
-    }
-    const unchanged = keyWhenHidden.current === selectedKey
-    keyWhenHidden.current = null
-    if (unchanged) return
     const id = requestAnimationFrame(() => {
       const list = listRef.current
       const row = list?.querySelector<HTMLElement>('.satellite-row.selected')
@@ -87,7 +76,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       list.scrollTop += rowBox.top - listBox.top - (listBox.height - rowBox.height) / 2
     })
     return () => cancelAnimationFrame(id)
-  }, [selectedKey, loading, deep, lagrange, shown])
+  }, [selectedKey, loading, deep, lagrange])
   const availableMissions = missionIds.filter((id) => satellites.some((satellite) => satellite.mission_collections?.includes(id)))
   const activeMission = mission !== 'ALL' && availableMissions.includes(mission) ? mission : 'ALL'
   const favorites = new Set(favoriteIds)
@@ -153,6 +142,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   }
 
   return <>
+    <h2 className="panel-heading">Catalogue <span className="count">{(payloads.length + farRows.length).toString().padStart(2, '0')}</span></h2>
     <div className="catalogue-search-row">
     <form className="search" role="search" onSubmit={(event) => {
       event.preventDefault()
