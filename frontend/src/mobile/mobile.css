@@ -55,7 +55,6 @@
   .catalogue-filters[data-open=false]{display:none}
   .catalogue-filters .catalogue-views{margin-top:0}
   .catalogue-filters .filter-row{margin:10px 0 0}
-  .active-filters{margin:0 0 8px}
 
   /* Timeline: one compact row; the ±30 min scrubber only at peek height, nothing at full height. */
   .timeline{grid-template-columns:minmax(0,1fr) auto}
