@@ -3,9 +3,17 @@ import { Search, X } from 'lucide-react'
 import { rankSatellites, satelliteDisplayName, type Satellite } from './satelliteSearch'
 import { SearchMatch } from './SearchMatch'
 import { buildBodyRows, isFar, type FarRow } from './catalogue/farRows'
+import { CatalogueIcon, catalogueIconKind } from './catalogue/CatalogueIcon'
+import { BodySwatch } from './map/BodySwatch'
 import type { FarTarget } from './lagrange'
 
 const bodyRows = buildBodyRows()
+
+/** The Sun, planets and moons look as in Fly to; everything else has its catalogue row's icon. */
+function ResultIcon({ item }: { item: Satellite }) {
+  const far = isFar(item) ? item.far : undefined
+  return far?.target.kind === 'planet' ? <BodySwatch body={far.target.planet}/> : <CatalogueIcon kind={catalogueIconKind(item, far)}/>
+}
 
 type SwitcherProps = {
   satellites: Satellite[]
@@ -123,6 +131,7 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
       <ul id="switcher-results" className="switcher-results" role="listbox" aria-label="Catalogue matches">
         {matches.map((satellite) => <li key={satellite.id} id={`switcher-option-${satellite.id}`}
           role="option" aria-selected={satellite.id === active?.id} onClick={() => choose(satellite)}>
+          <span className="switcher-icon"><ResultIcon item={satellite}/></span>
           <strong><SearchMatch text={satelliteDisplayName(satellite)} query={query}/></strong>
           <small>{isFar(satellite) ? satellite.far.label : <><SearchMatch text={`NORAD ${satellite.norad_id}`} query={query}/> · {satellite.category}</>}</small>
         </li>)}

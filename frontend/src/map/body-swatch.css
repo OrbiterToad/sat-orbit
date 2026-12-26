@@ -1,0 +1,4 @@
+/* Round pictures of the Sun, planets and moons. */
+.body-swatch{position:relative;flex:none;width:22px;height:22px;border-radius:50%;box-shadow:inset -4px -3px 6px #0007}
+.body-swatch.ringed::after{content:'';position:absolute;left:-6px;right:-6px;top:9px;height:4px;border-radius:50%;border:1.5px solid var(--tint-e9d7a8);transform:rotate(-18deg)}
+.body-swatch.lagrange{background:none;box-shadow:none;border:1.5px dashed var(--ink-b5bfcb)}

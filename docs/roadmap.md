@@ -291,6 +291,7 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **One place for planet facts** — The Planets tab is gone; the Sun, planets and moons show in Selected object, with distance, signal delay and distance from the Sun in the header.
 - [x] **Fly to window** — Replaces the Go to planet dropdown, in every view.
 - [x] **Every pick opens Selected object** — Map, catalogue, quick switch, panel lists, the selected marker, and stars (which no longer open a floating card).
+- [x] **Icons in Quick switch** — The Sun, planets and moons show the same round pictures as Fly to; spacecraft, rovers and landers show their catalogue icon.
 - [x] **Images for planets and moons**; none offered for overview views.
 - [x] **Orbit data source in Settings**, not About.
 - [x] **Moon and site wording, km near the Moon, Find selected in far views, phone View menu and Filters.**
