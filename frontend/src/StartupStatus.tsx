@@ -53,7 +53,11 @@ export function StartupStatus({ server, startedAt, name, dataSteps, onRetry, onD
 
   return <section className="startup-status" aria-labelledby="startup-status-heading">
     <header>
-      <h2 id="startup-status-heading">{heading}</h2>
+      <div>
+        <h2 id="startup-status-heading">{heading}</h2>
+        {/* Phones show only this line instead of the text and steps below. */}
+        {server === 'waking' && <small className="startup-hint" aria-hidden="true">{elapsed} s · can take up to a minute</small>}
+      </div>
       <button type="button" className="startup-dismiss" aria-label="Hide loading progress" title="Hide" onClick={onDismiss}><X size={15}/></button>
     </header>
     <p role="status" aria-live="polite">
