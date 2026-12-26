@@ -190,7 +190,7 @@ async def satellite_images(
 ):
     try:
         tle = await get_tle(satellite_id, source)
-        return _uncached_if_incomplete(response, await get_satellite_images(tle.norad_id, tle.name.strip(), source, at))
+        return _uncached_if_incomplete(response, await get_satellite_images(tle.norad_id, tle.name.strip(), source, at, cospar_id=tle.cospar_id))
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
@@ -478,7 +478,7 @@ async def far_spacecraft_images(spacecraft_id: int, response: Response):
     registry, _ = await lagrange_service.get_registry()
     entry = _far_entry(registry, spacecraft_id)
     try:
-        return _uncached_if_incomplete(response, await get_satellite_images(spacecraft_id, entry["name"].strip(), "horizons", None, direct_imagery=False))
+        return _uncached_if_incomplete(response, await get_satellite_images(spacecraft_id, entry["name"].strip(), "horizons", None, direct_imagery=False, cospar_id=entry.get("cospar_id")))
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(502, "Spacecraft images are temporarily unavailable.") from exc
 

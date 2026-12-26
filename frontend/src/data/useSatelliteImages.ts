@@ -40,10 +40,11 @@ export function useSatelliteImages({ selectedId, dataSource, farImageId, siteNam
     setImagesLoading(true)
     setImagesError('')
     setSatelliteImages(null)
+    // v=2: browsers keep answers for a day, and older ones are missing every Wikimedia photo.
     const at = encodeURIComponent(`${imageryDate}T23:59:59Z`)
-    const url = siteName != null ? `${API}/far/sites/images?name=${encodeURIComponent(siteName)}`
-      : farImageId != null ? `${API}/far/spacecraft/${farImageId}/images`
-        : `${API}/satellites/${selectedId}/images?source=${dataSource}&at=${at}`
+    const url = siteName != null ? `${API}/far/sites/images?name=${encodeURIComponent(siteName)}&v=2`
+      : farImageId != null ? `${API}/far/spacecraft/${farImageId}/images?v=2`
+        : `${API}/satellites/${selectedId}/images?source=${dataSource}&at=${at}&v=2`
     void fetchImageResult<SatelliteImages>(url, signal)
       .then((result) => { if (!signal.aborted) setSatelliteImages(result) })
       .catch(() => { if (!signal.aborted) setImagesError('Image sources are unavailable. Reload images to try again.') })

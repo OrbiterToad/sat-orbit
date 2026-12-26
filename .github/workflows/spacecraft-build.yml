@@ -1,7 +1,8 @@
 name: Refresh spacecraft build data
 
 # Weekly: each catalogue satellite's platform (bus), maker and sizes from GCAT, with Wikidata's
-# spacecraft bus where GCAT has none. Saved as spacecraft_build.json on the orbital-data branch.
+# spacecraft bus where GCAT has none, and the photos Wikidata links to each satellite. Saved as
+# spacecraft_build.json and image_links.json on the orbital-data branch.
 on:
   schedule:
     - cron: '17 4 * * 1'
@@ -37,10 +38,19 @@ jobs:
         run: |
           python -m pip install 'httpx>=0.27,<1' 'sgp4>=2.23,<3'
           python -m app.services.spacecraft_build
+      - name: Build image_links.json
+        # Wikidata is sometimes overloaded: last week's photo links stay in place then.
+        continue-on-error: true
+        env:
+          PYTHONPATH: backend
+          TLE_CACHE_PATH: orbital-data/tle_catalog.json
+          IMAGE_LINKS_PATH: orbital-data/image_links.json
+        run: python -m app.services.image_links
       - name: Publish
         working-directory: orbital-data
         run: |
           git add -- spacecraft_build.json
+          if [ -f image_links.json ]; then git add -- image_links.json; fi
           if git diff --cached --quiet; then
             echo "Spacecraft build data unchanged."
             exit 0

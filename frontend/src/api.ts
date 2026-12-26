@@ -11,6 +11,8 @@ export type CatalogueFreshness = {
 }
 export type SatelliteImages = {
   spacecraft_photos: { available: boolean; results: ImageResult[]; message: string | null; sources: string[] }
+  /** Pictures of the same model, platform, rocket or station, for craft that were never photographed themselves. */
+  model_photos?: { label: string; kind: 'model' | 'platform' | 'rocket' | 'station'; note: string; results: ImageResult[] } | null
   satellite_imagery: { direct_products: ImageResult[]; mission_fallback: ImageResult[]; message: string | null; fallback_message: string | null }
 }
 export type GroundStation = { id: number; name: string; latitude: number; longitude: number; altitude_m: number; min_elevation_deg: number }
