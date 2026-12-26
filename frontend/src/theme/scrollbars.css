@@ -1,0 +1,19 @@
+/* One slim scrollbar for everything that scrolls, in the current theme's colours.
+   The two blocks must not overlap: Chrome ignores ::-webkit-scrollbar wherever
+   scrollbar-color is set, and would bring back the arrow buttons. */
+@media (pointer:fine){
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+  ::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:5px;background:var(--ink-42546b) content-box}
+  ::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background-color:var(--ink-63778f)}
+  /* Keep the thumb clear of the rounded corners of windows. */
+  .settings-modal::-webkit-scrollbar-track{margin-block:8px}
+}
+/* Firefox, and touch screens, whose own scrollbars only show while scrolling. */
+@supports not selector(::-webkit-scrollbar){
+  :root{scrollbar-color:var(--ink-42546b) transparent}
+  *{scrollbar-width:thin}
+}
+@media not all and (pointer:fine){
+  :root{scrollbar-color:var(--ink-42546b) transparent}
+}

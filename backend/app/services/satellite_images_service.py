@@ -41,12 +41,12 @@ OTHER_SUBJECT = re.compile(r"\b(?:crew portrait|astronaut portrait|astronauts? (
 # Titles of events about a mission rather than pictures of the craft ("Apollo 11 50th Anniversary Celebration").
 EVENT_TITLE = re.compile(r"\b(?:anniversary|celebration|ceremony|exhibit|exhibition|press conference|briefing)\b", re.I)
 # Files in a craft's own Wikimedia category that don't show it: its logo, launch, or pictures it took.
-NOT_THE_CRAFT = re.compile(r"\b(?:logo|patch|emblem|insignia|stamps?|map|coverage|footprint|trajectory|orbit diagram|chart|graph|full.?disk|damage proxy|interior|crew-\d+|astronauts?|press conference|falcon (?:9|heavy)|ariane|pslv|mission \(\d+|control (?:room|cent(?:re|er)))\b", re.I)
+NOT_THE_CRAFT = re.compile(r"\b(?:logo|patch|emblem|insignia|stamps?|map|coverage|footprint|trajectory|orbit diagram|chart|graph|full.?disk|damage proxy|interior|crew-\d+|astronauts?|crew members?|portraits?|training|cake|debris|agreements?|processing facility|field campaign|data|altitude|ground ?track|spectr\w+|comparison|observations?|views? of|nebula|galaxy|deep field|press conference|falcon (?:9|heavy)|ariane|pslv|mission \(\d+|control (?:room|cent(?:re|er)))\b", re.I)
 # "Tianhe before launch" and "TDRS-K satellite before launch" show the craft itself, on the ground.
 BEFORE_LAUNCH = re.compile(r"\b(?:before|prior to|prepar\w+ for|pre-?)\s*launch\b", re.I)
 ILLUSTRATION = re.compile(r"(?:illustration|render|artist|concept|impression|\bart\b|\bCGI\b|diagram|mock-?up|\bmodel|spacecraft model|\bmaquette|\bvisuali[sz]ation|\.svg$)", re.I)
 # Names like "Terra", "Thor 5" or "Galaxy 19" match plenty that never flew, so a name search needs one of these too.
-SPACE_CONTEXT = re.compile(r"\b(?:satellites?|spacecraft|space ?(?:station|craft|probe|telescope)|orbit(?:s|al|er|ing)?|payload|nasa|esa|isro|jaxa|cnsa|roscosmos)\b", re.I)
+SPACE_CONTEXT = re.compile(r"\b(?:satellites?|spacecraft|space ?(?:station|craft|probe|telescope))\b", re.I)
 IMAGE_FILE = re.compile(r"\.(?:jpe?g|png|webp|gif)$", re.I)
 MISSION_TERMS = re.compile(r"\b(?:earth|ocean|land|cloud|view from|photographed|photography|captured|taken from|observation|image of|photo of)\b", re.I)
 
@@ -144,7 +144,21 @@ def _commons_candidate(page: dict, aliases: tuple[str, ...]) -> dict | None:
         return None
     if not _has_identity(title, aliases) and not re.search(r"\b(?:photo|photograph|pictured|view of|image of)\b", title, re.I):
         return None
+    if NOT_THE_CRAFT.search(title):
+        return None
+    # "Hudson MetOp-B": a picture from the satellite, not of it.
+    names = "|".join(re.escape(alias) for alias in aliases)
+    if re.search(rf"\b(?:from|by|with|using)\s+(?:the\s+)?(?:\w+\s+)?(?:{names})\b", description, re.I):
+        return None
     return _commons_photo(page)
+
+
+def _names_the_craft(title: str, names: tuple[str, ...]) -> bool:
+    """Whether a file name opens with the craft ("The Soyuz MS-29 spacecraft ..."). The categories of well-known
+    craft also hold meetings, charts and views from them, which mention the craft later on or not at all."""
+    words = [word for word in _normalize(title).split() if word not in ("the", "a", "an")]
+    heads = {tokens[0] for name in names if (tokens := _normalize(name).split()) and len(tokens[0]) > 2}
+    return bool(words) and words[0] in heads
 
 
 async def _load_cached(key: tuple[int, str, str, str], fetch) -> dict:
@@ -242,7 +256,7 @@ async def _fetch_far_links(cospar_id: str) -> dict:
     return found.get("craft", {"files": [], "category": None})
 
 
-async def _fetch_linked_photos(files: tuple[str, ...], category: str | None) -> dict:
+async def _fetch_linked_photos(files: tuple[str, ...], category: str | None, aliases: tuple[str, ...]) -> dict:
     """Photos Wikidata links to the craft: its own picture first, then the rest of its Commons category."""
     pages = []
     if files:
@@ -254,7 +268,9 @@ async def _fetch_linked_photos(files: tuple[str, ...], category: str | None) -> 
         photo = _commons_photo(page)
         if photo is None or NOT_THE_CRAFT.search(photo["title"]) or LAUNCH.search(BEFORE_LAUNCH.sub("", photo["title"])) or EVENT_TITLE.search(photo["title"]) or OTHER_SUBJECT.search(photo["title"]):
             continue
-        if photo["title"] not in files and not IMAGE_FILE.search(photo["title"]):
+        if photo["title"] not in files and not (
+            IMAGE_FILE.search(photo["title"]) and _names_the_craft(photo["title"], (category or "", *aliases))
+        ):
             continue
         results.append(photo)
     # The hand-chosen picture leads; after it, real photos come before drawings.
@@ -317,8 +333,8 @@ async def get_satellite_images(
             link = None
         if not link or not (link.get("files") or link.get("category")):
             return {"results": []}
-        return await _load_cached((norad_id, source, "linked-photos", name_key),
-                                  lambda: _fetch_linked_photos(tuple(link["files"]), link["category"]))
+        return await _load_cached((norad_id, source, "linked-photos-2", name_key),
+                                  lambda: _fetch_linked_photos(tuple(link["files"]), link["category"], aliases))
 
     async def family_photos() -> dict:
         if family is None:
@@ -331,7 +347,7 @@ async def get_satellite_images(
     photo_calls = (
         linked_photos(),
         _load_cached((norad_id, source, "nasa-photos", name_key), lambda: _fetch_nasa_photos(aliases)),
-        _load_cached((norad_id, source, "commons-search", name_key), lambda: _fetch_commons_photos(aliases)),
+        _load_cached((norad_id, source, "commons-search-2", name_key), lambda: _fetch_commons_photos(aliases)),
         family_photos(),
     )
     *photo_responses, family_response = await asyncio.gather(*photo_calls, return_exceptions=True)

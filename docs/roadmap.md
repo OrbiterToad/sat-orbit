@@ -69,7 +69,7 @@ Updated: 2026-12-26
 - [x] **Make the direction-of-travel triangle easier to see** — Increase its size enough to stay legible at normal zoom levels. Use a filled triangle without an outline, matching the upcoming track’s color and aligned with the line so it reads as part of the track.
 - [x] **Render the spacecraft above its tracks** — Keep the selected spacecraft marker and label in front wherever its orbit or ground track overlaps them. Preserve globe occlusion when the spacecraft is behind Earth.
 - [x] **Consolidate the map controls** — Group **2D / 3D**, **Follow**, and **Fit orbit** in one map toolbar. Keep playback, speed, and **Return to now** together in the timeline.
-- [x] **Add a distraction-free globe view** — Collapse both sidebars with one control while keeping the selected satellite, orbit, and timeline visible. Use the same control to restore the panels.
+- [x] **Add a distraction-free globe view** — Collapse both sidebars and the time controls with one control while keeping the selected satellite and orbit visible. Playback carries on as it was. Use the same control to restore everything.
 
 ### Selection, dashboard and settings
 
@@ -189,7 +189,7 @@ Things that are alike should look and work alike. Found by comparing Earth satel
 - [x] **One format for coordinates, units and dates** — Every latitude and longitude is now two decimals with N/S and E/W ("6.22° N, 101.21° W"), and launch and landing dates read "18 Feb 2021", from the shared helpers in `format.ts`. The site-only "Ground speed" in km/h goes with the landing-site sections item.
 - [x] **One word for what's listed** — The heading says "Satellites", search asks for a "NORAD ID", the map button is "Find satellite" or "Find spacecraft", and the map legend calls a rover "Satellite". Use neutral wording ("Catalogue", "Search name or ID…", one find button).
 - [x] **Map marker matches the catalogue icon** — MMX has a rocket in the list but the satellite glyph on the map.
-- [x] **Clearer orbit filter** — The row mixes orbit classes with rovers (RV), SSO/PO look like the other chips but act as separate toggles, and planet orbiters ("At Mars") sit under DS. Group into Earth orbit, Lagrange, Deep space, At a planet, On a surface, with SSO/PO styled as their own set.
+- [x] **Clearer orbit filter** — The row mixes orbit classes with rovers (RV), SSO/PO look like the other chips but act as separate toggles, and planet orbiters ("At Mars") sit under DS. Group into Earth orbit, Lagrange, Deep space, At a planet, On a surface, with SSO/PO styled as their own set. (2026-12-26: now one dropdown beside Mission instead of rows of buttons, so more results fit.)
 - [x] **Same font on the phone bottom bar** — An Earth satellite's fact uses the normal font ("414 km · 7.67 km/s"), a far craft's uses monospace; it also rounds 413.5 km to 414 km.
 - [x] **Images tab for landing sites** — Showed the ISS's photos; now searches NASA and Wikimedia Commons for the lander or rover itself.
 - [x] **About tab for far craft and sites** — Explain JPL Horizons ephemerides for far spacecraft and the published landing coordinates for sites, in place of TLEs, SGP4 and the ground track.
