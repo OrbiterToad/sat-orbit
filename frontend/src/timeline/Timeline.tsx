@@ -29,7 +29,7 @@ function pickRange(speed: number, solarSystem: boolean) {
 /** Playback, speed, the scrubber, the date picker and Return to now. `solarSystem` widens the scrubber for the Sun-centred view. */
 export function Timeline({ clock, solarSystem = false }: { clock: SimulationClock; solarSystem?: boolean }) {
   const {
-    simulationTime, setSimulationTime, scrubberAnchor, setScrubberAnchor, wallClock, reducedMotion,
+    simulationTime, setSimulationTime, scrubberAnchor, setScrubberAnchor, wallClock, returnToNow,
     isPlaying, setIsPlaying, speed, setSpeed, currentAnimationTime, viewingSimulatedTime,
   } = clock
   const scrubberOffset = Math.round((simulationTime.getTime() - (scrubberAnchor ?? wallClock)) / 1000)
@@ -73,12 +73,7 @@ export function Timeline({ clock, solarSystem = false }: { clock: SimulationCloc
         setScrubberAnchor(time.getTime())
         setIsPlaying(false)
       }}/>
-      <button className="now-button" data-simulated={viewingSimulatedTime} onClick={() => {
-        setSimulationTime(new Date())
-        setScrubberAnchor(null)
-        setSpeed(1)
-        setIsPlaying(!reducedMotion)
-      }}><span/> Return to now</button>
+      <button className="now-button" data-simulated={viewingSimulatedTime} onClick={returnToNow}><span/> Return to now</button>
     </div>
   </footer>
 }

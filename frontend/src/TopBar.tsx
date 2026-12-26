@@ -20,7 +20,7 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
   globeOnly: boolean
   onToggleGlobeOnly: () => void
 }) {
-  const { viewingSimulatedTime, simulationIsoTime, localSimulationTime } = clock
+  const { enabled: timeSimulation, viewingSimulatedTime, simulationIsoTime, localSimulationTime } = clock
   return <header className="topbar">
     <div className="brand"><div className="brand-mark"><BrandIcon/></div><div><strong>sat<span>·</span>orbit</strong></div></div>
     <div className="top-center">
@@ -39,8 +39,7 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
       <SatelliteSwitcher satellites={satellites} farRows={farRows} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
         onSelect={onSelect} onSelectFar={onSelectFar}/>
       <button type="button" className="icon-button globe-view-button" aria-label="Globe view" disabled={!globeReady}
-        aria-pressed={globeOnly} aria-controls="satellite-catalogue satellite-details simulation-controls"
-       
+        aria-pressed={globeOnly} aria-controls={`satellite-catalogue satellite-details${timeSimulation ? ' simulation-controls' : ''}`}
         onClick={onToggleGlobeOnly}>
         {globeOnly ? <Minimize2 size={17} aria-hidden="true"/> : <Maximize2 size={17} aria-hidden="true"/>}
       </button>

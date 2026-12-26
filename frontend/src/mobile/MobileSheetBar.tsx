@@ -43,7 +43,6 @@ export function MobileSheetBar({ sheet, summary }: { sheet: MobileSheet; summary
         <span className="sheet-summary-text"><strong>{summary.title}</strong><small>{summary.detail}</small></span>
       </button>
       <button type="button" className="sheet-size" aria-label={size === 'full' ? 'Shrink panel' : 'Expand panel to full screen'}
-       
         onClick={() => {
           if (size === 'full') setSize('half')
           else {
