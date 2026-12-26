@@ -1,6 +1,6 @@
 {
  "since": "2026-12-17",
- "saved_at": "2026-12-25T20:13:20.177878+00:00",
+ "saved_at": "2026-12-26T15:17:07.549391+00:00",
  "days": {
   "2026-12-17": {
    "images_tab": 23,
@@ -106,6 +106,10 @@
    "landing_site": 1,
    "catalogue_dots": 1,
    "time_travel": 1,
+   "satellite": 1
+  },
+  "2026-12-26": {
+   "visit": 1,
    "satellite": 1
   }
  }
