@@ -12,6 +12,7 @@ import { pickFarTarget } from '../far/useFarView'
 import { REFERENCE_STARS } from './starCatalogue'
 import { homeView } from './useGlobe'
 import type { MapOverlayProps } from './MapOverlay'
+import { visibleTop } from './globeFraming'
 import { useMapPress } from './useMapPress'
 import './map-context.css'
 
@@ -183,7 +184,10 @@ export function MapContextMenu(props: MapOverlayProps) {
     const el = panel.current
     if (!el || !menu) return
     const parent = el.parentElement!
-    const { x, y } = menu.point
+    // The point is in canvas coordinates; the menu is placed in the visible part of the map.
+    const x = menu.point.x
+    const scene = globe.viewerRef.current?.scene
+    const y = menu.point.y - (scene ? visibleTop(scene) : 0)
     const place = (at: number, size: number, limit: number) =>
       Math.max(6, Math.min(limit - size - 6, at + size + 14 <= limit ? at + 8 : at - size - 8))
     if (!section) {
@@ -197,7 +201,7 @@ export function MapContextMenu(props: MapOverlayProps) {
     const focus = section ? buttons[1] : buttons.find(item => item.dataset.label === returnTo.current) ?? buttons[0]
     focus?.focus({ preventScroll: true })
     if (focus && focus.offsetTop + focus.offsetHeight > el.clientHeight) el.scrollTop = focus.offsetTop
-  }, [menu, section])
+  }, [menu, section, globe.viewerRef])
 
   useEffect(() => {
     if (!menu) return
