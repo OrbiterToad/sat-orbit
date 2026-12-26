@@ -1,0 +1,84 @@
+/* The time bar: playback on the left, the scrubber, then Jump to time and Return to now. */
+.timeline{height:var(--timeline-h);flex:none;display:flex;align-items:center;gap:24px;padding:0 20px;z-index:2;background:var(--ink-0b111a);border-top:1px solid var(--ink-202a36)}
+.time-info{display:flex;align-items:center;gap:6px;flex:none}
+.time-step,.playback-toggle{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:50%;background:transparent;color:var(--ink-aab8c6);cursor:pointer}
+.time-step:hover{background:var(--ink-1b2733)}
+.playback-toggle{width:38px;height:38px;border-color:var(--accent-455437);background:var(--accent-273421);color:var(--accent-d9ef91)}
+.playback-toggle svg{fill:currentColor}
+.speed-select{height:34px;margin-left:4px;padding:0 6px;border:1px solid var(--ink-2b3744);border-radius:6px;background:var(--ink-101822);color:var(--ink-c7d3de);font:.8125rem 'DM Mono',monospace}
+.timeline-actions{display:flex;align-items:center;gap:8px;flex:none}
+.time-jump,.now-button{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:1px solid var(--ink-2b3744);border-radius:6px;background:var(--ink-111923);color:var(--ink-cbd7e1);font:600 .8125rem var(--font-body);white-space:nowrap;cursor:pointer}
+.now-button{border-color:var(--accent-344235);background:var(--accent-171f19);color:var(--accent-d4ed8d)}
+.now-button span{width:6px;height:6px;border-radius:50%;background:var(--accent-c8ea73);box-shadow:0 0 7px var(--accent-b9df65)}
+.now-button[data-simulated=true]{border-color:var(--accent-74934f);background:var(--accent-2b3b23);color:var(--accent-e9f8ba)}
+
+/* --line-y is the line's middle. The invisible input on top does the dragging, and reaches half a thumb
+   past both ends so that its own thumb, and with it the pointer, stays exactly on the drawn one. */
+.timeline-track{--line-y:24px;--thumb:16px;flex:1;min-width:0;display:flex;gap:16px;height:48px}
+.tick-label{flex:none;color:var(--ink-8492a0);font:.75rem/1 'DM Mono',monospace;white-space:nowrap;margin-top:calc(var(--line-y) - 6px)}
+.scrubber{position:relative;flex:1;min-width:0}
+.timeline-slider{position:absolute;z-index:2;inset:0 auto auto calc(var(--thumb) / -2);width:calc(100% + var(--thumb));height:100%;margin:0;opacity:0;cursor:grab;touch-action:none}
+.scrubber[data-dragging=true] .timeline-slider{cursor:grabbing}
+.timeline-slider::-webkit-slider-runnable-track{height:100%}
+.timeline-slider::-webkit-slider-thumb{-webkit-appearance:none;width:var(--thumb);height:100%}
+.timeline-slider::-moz-range-thumb{box-sizing:border-box;width:var(--thumb);height:100%;border:0}
+.scrubber-line{position:absolute;left:0;right:0;top:calc(var(--line-y) - 2px);height:4px;border-radius:2px;background:var(--ink-34404d)}
+.scrubber-fill{position:absolute;inset-block:0;border-radius:2px;background:var(--accent-d5ee82);opacity:.75}
+.scrubber-now{position:absolute;top:-4px;width:2px;height:12px;margin-left:-1px;border-radius:1px;background:var(--ink-aab8c6)}
+.scrubber-thumb{position:absolute;top:50%;width:var(--thumb);height:var(--thumb);margin:calc(var(--thumb) / -2) 0 0 calc(var(--thumb) / -2);border:3px solid var(--ink-0b111a);border-radius:50%;background:var(--accent-d5ee82);box-shadow:0 0 0 1px var(--accent-d5ee82);transition:left .16s ease-out,transform .12s,box-shadow .12s}
+.scrubber-fill{transition:left .16s ease-out,right .16s ease-out}
+.scrubber[data-glide=true] .scrubber-thumb{transition:left 1s linear,transform .12s,box-shadow .12s}
+.scrubber[data-glide=true] .scrubber-fill{transition:left 1s linear,right 1s linear}
+.scrubber[data-dragging=true] .scrubber-thumb{transition:transform .12s,box-shadow .12s}
+.scrubber[data-dragging=true] .scrubber-fill{transition:none}
+.timeline-slider:hover~.scrubber-line .scrubber-thumb{transform:scale(1.15)}
+.scrubber[data-dragging=true] .scrubber-thumb{transform:scale(1.25)!important;box-shadow:0 0 0 1px var(--accent-d5ee82),0 0 0 7px color-mix(in srgb,var(--accent-d5ee82) 22%,transparent)}
+.timeline-slider:focus-visible~.scrubber-line .scrubber-thumb{outline:2px solid var(--accent-d8fa68);outline-offset:4px}
+/* Times fade out at the ends as they slide past. */
+.scrubber-ticks{position:absolute;inset:calc(var(--line-y) + 6px) 0 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.scrubber-ticks i{position:absolute;top:0;width:1px;height:3px;background:var(--ink-566574)}
+.scrubber-ticks i[data-major=true]{height:5px}
+.scrubber-ticks span{position:absolute;top:7px;left:0;transform:translateX(-50%);color:var(--ink-8492a0);font:normal .6875rem/1 'DM Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scrubber-preview{position:absolute;z-index:3;bottom:calc(100% - var(--line-y) + 13px);transform:translateX(-50%);padding:4px 8px;border:1px solid var(--ink-3b4a57);border-radius:5px;background:var(--ink-1b2733);color:var(--ink-e7edf7);font:500 .75rem/1 'DM Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.scrubber-preview small{margin-left:4px;color:var(--accent-d4ed8d);font-size:.6875rem}
+
+@media(min-width:880px){
+  .app-shell{--timeline-h:72px}
+  /* The catalogue runs down to the bottom of the window, with the time bar beside it. */
+  .left-panel{margin-bottom:calc(-1 * var(--timeline-h))}
+  .app-shell:not(.globe-only) .timeline{margin-left:var(--catalogue-w)}
+}
+@media(min-width:880px) and (max-width:1279px){
+  .timeline{gap:16px;padding:0 14px}
+  .time-jump{width:34px;padding:0;gap:0;justify-content:center;font-size:0}
+  .scrubber-ticks i[data-minor-label=true] span{display:none}
+}
+@media(min-width:880px) and (max-width:1023px){.tick-label{display:none}}
+
+@media(max-width:879px){
+  /* One compact row, with the scrubber under it only while the sheet is closed, and nothing at full height.
+     Both fold away at the sheet's pace, since they change the height that the sheet and the globe sit in. */
+  .timeline{height:auto;max-height:140px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:6px 8px max(6px,env(safe-area-inset-bottom));
+    transition:max-height .24s cubic-bezier(.2,.8,.2,1),padding .24s cubic-bezier(.2,.8,.2,1),visibility 0s}
+  .time-info{min-width:0;gap:2px}
+  .time-step,.playback-toggle{width:36px;height:36px}
+  .speed-select{flex:none;min-width:58px}
+  .timeline-actions{gap:4px}
+  .time-jump{width:36px;padding:0;gap:0;justify-content:center;font-size:0}
+  .now-button{padding:0 8px;font-size:.75rem}
+  .timeline-track{--line-y:14px;--thumb:20px;grid-column:1/-1;grid-row:2;gap:14px;height:40px;padding:0 4px;
+    transition:height .24s cubic-bezier(.2,.8,.2,1),margin .24s cubic-bezier(.2,.8,.2,1),visibility 0s}
+  .tick-label{font-size:.6875rem}
+  .scrubber-ticks{top:calc(var(--line-y) + 9px)}
+  .scrubber-ticks span{top:6px}
+  .scrubber-preview{bottom:calc(100% - var(--line-y) + 20px);padding:6px 10px;font-size:.875rem;box-shadow:0 4px 14px #0006}
+  .app-shell:not(.sheet-peek) .timeline-track{height:0;margin-top:-6px;overflow:hidden;visibility:hidden}
+  .sheet-full .timeline{max-height:0;padding-block:0;border-top-width:0;overflow:hidden;visibility:hidden}
+}
+@media(max-width:370px){
+  .time-info{gap:0}
+  .time-step,.playback-toggle{width:32px}
+  .speed-select{margin-left:2px;padding:0 2px}
+  .scrubber-ticks i[data-minor-label=true] span{display:none}
+}
+@media(prefers-reduced-motion:reduce){.timeline,.timeline-track,.scrubber *{transition:none!important}}
