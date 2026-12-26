@@ -26,6 +26,7 @@ const bufferMaxSamples = 360
 /** Coarsest buffered step, as a fraction of the orbit period, that still draws a smooth orbit. */
 const minSamplesPerOrbit = 20
 const fastPositionGapMs = 3000
+const FIRST_POSITION_RETRY_MS = 15_000
 
 /**
  * The orbit request for `at`. At normal speeds it is exactly the drawn path. At fast playback it also
@@ -66,6 +67,7 @@ export function useSatelliteTracking(options: TrackingOptions) {
   const [rawPositionError, setPositionError] = useState('')
   const [rawOrbitError, setOrbitError] = useState('')
   const [orbitTrack, setOrbitTrack] = useState<OrbitTrack | null>(null)
+  const [attempt, setAttempt] = useState(0)
   // Requests that fail while the server wakes up run again once it answers, so they read as still loading.
   const positionError = serverWaiting ? '' : rawPositionError
   const orbitError = serverWaiting ? '' : rawOrbitError
@@ -215,13 +217,26 @@ export function useSatelliteTracking(options: TrackingOptions) {
       controller.abort()
       window.clearTimeout(positionTimer)
     }
-  }, [selectedId, dataSource, orbitKey, lastSelection, serverEpoch])
+  }, [selectedId, dataSource, orbitKey, lastSelection, serverEpoch, attempt])
+
+  // Without a first position there is nothing to show, so keep asking, also while the simulation is paused.
+  const nothingYet = Boolean(rawPositionError) && !position
+  useEffect(() => {
+    if (!nothingYet) return
+    const again = () => setAttempt((value) => value + 1)
+    const timer = window.setTimeout(again, FIRST_POSITION_RETRY_MS)
+    window.addEventListener('online', again)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('online', again)
+    }
+  }, [nothingYet])
 
   useEffect(() => {
     refreshTrackingRef.current(simulationTime)
-    // Only a new satellite, source, ten-second bucket or server wake-up triggers a refresh.
+    // Only a new satellite, source, ten-second bucket or server wake-up (or another try after a failure) triggers a refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, dataSource, timeBucket, serverEpoch])
+  }, [selectedId, dataSource, timeBucket, serverEpoch, attempt])
 
   return { position, positionError, orbitTrack, orbitError, orbitKey, satellitePositionAt }
 }

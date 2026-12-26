@@ -54,14 +54,24 @@ function notify(alert: PassAlert) {
   timers.delete(alert.id)
   emit()
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+  // A phone can pause the page and only run this long after the pass.
+  if (Date.parse(alert.set ?? alert.peak) < Date.now()) return
   const minutes = Math.max(0, Math.round((Date.parse(alert.rise) - Date.now()) / 60_000))
+  void showNotification(`${alert.satelliteName} rises ${minutes ? `in ${minutes} min` : 'now'}`, {
+    body: `Over ${alert.stationName} · peak ${alert.maxElevation.toFixed(0)}° at azimuth ${alert.peakAzimuth.toFixed(0)}°`,
+    tag: alert.id,
+    icon: `${import.meta.env.BASE_URL}icon-192.png`,
+  })
+}
+
+/** Goes through the site's service worker, because Chrome on Android refuses notifications made by the page itself. */
+async function showNotification(title: string, options: NotificationOptions) {
   try {
-    new Notification(`${alert.satelliteName} rises ${minutes ? `in ${minutes} min` : 'now'}`, {
-      body: `Over ${alert.stationName} · peak ${alert.maxElevation.toFixed(0)}° at azimuth ${alert.peakAzimuth.toFixed(0)}°`,
-      tag: alert.id,
-    })
+    const registration = await navigator.serviceWorker?.getRegistration()
+    if (registration?.active) return await registration.showNotification(title, options)
+    new Notification(title, options)
   } catch {
-    // Some mobile browsers only show notifications from a service worker; the in-app reminder still shows.
+    // The reminder inside the page still shows.
   }
 }
 

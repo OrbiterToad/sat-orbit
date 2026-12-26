@@ -51,7 +51,7 @@ export function PassAlertActions({ pass, context, leadMinutes }: { pass: PassPre
     addPassAlert(alert)
     if (Date.parse(pass.rise_time) - leadMinutes * 60_000 <= Date.now()) return setNote(`This pass rises in under ${leadMinutes} min.`)
     setNote(system
-      ? `Reminder set ${leadMinutes} min before rise. Keep this tab open.`
+      ? `Reminder set ${leadMinutes} min before rise. Keep this tab open.${window.matchMedia('(pointer: coarse)').matches ? ' Phones can pause a page in the background, so add later passes to your calendar.' : ''}`
       : `Reminder set in this tab only${typeof Notification !== 'undefined' && Notification.permission === 'denied' ? ' (notifications are blocked)' : ''}. Keep it open, or add the pass to your calendar.`)
   }
 
