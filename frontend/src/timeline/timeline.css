@@ -44,6 +44,7 @@
 
 @media(min-width:880px) and (min-height:500.02px){
   .app-shell{--timeline-h:72px}
+  .app-shell.no-timeline{--timeline-h:0px}
   /* The catalogue runs down to the bottom of the window, with the time bar beside it. */
   .left-panel{margin-bottom:calc(-1 * var(--timeline-h))}
   .app-shell:not(.globe-only) .timeline{margin-left:var(--catalogue-w)}
@@ -56,6 +57,8 @@
 @media(min-width:880px) and (min-height:500.02px) and (max-width:1023px){.tick-label{display:none}}
 
 @media(max-width:879px),(max-height:500px){
+  /* Without the time bar, the drawer's bar is what sits above the phone's home indicator. */
+  .app-shell.no-timeline:not(.globe-only){padding-bottom:env(safe-area-inset-bottom);background:var(--ink-0b111a)}
   /* One compact row, with the scrubber under it only while the sheet is closed, and nothing at full height.
      Both fold away at the sheet's pace, since they change the height that the sheet and the globe sit in. */
   .timeline{height:auto;max-height:140px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:6px 8px max(6px,env(safe-area-inset-bottom));

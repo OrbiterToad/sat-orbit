@@ -37,12 +37,14 @@ function ChoiceRow<T extends string>({ label, hint, value, options, onChange, ch
   </div>
 }
 
-/** The Settings tab of the right-hand panel, grouped into Look, Map, Sky, Catalogue, Deep space and Data. */
-export function SettingsPanel({ settings, status, dataSource, onDataSource }: {
+/** The Settings tab of the right-hand panel, grouped into Look, Time, Map, Sky, Catalogue, Deep space and Data. */
+export function SettingsPanel({ settings, status, dataSource, onDataSource, timeSimulation, onTimeSimulation }: {
   settings: DisplaySettings
   status: MapLayerStatus
   dataSource: DataSource
   onDataSource: (source: DataSource) => void
+  timeSimulation: boolean
+  onTimeSimulation: (value: boolean) => void
 }) {
   const {
     darkBasemap, setDarkBasemap, showSatelliteImagery, setShowSatelliteImagery, showCountryLabels, setShowCountryLabels,
@@ -68,6 +70,10 @@ export function SettingsPanel({ settings, status, dataSource, onDataSource }: {
       <h3 id="settings-look">Look</h3>
       <ChoiceRow label="Colour theme" hint="Highlight and background colours for the whole site." value={theme} onChange={setTheme}
         options={themes.map(({ value, label }) => ({ value, label }))}/>
+    </section>
+    <section className="settings-group" aria-labelledby="settings-time">
+      <h3 id="settings-time">Time</h3>
+      <SwitchRow label="Time simulation" hint="Adds a time bar to pause, speed up or jump to another time." checked={timeSimulation} onChange={onTimeSimulation}/>
     </section>
     <section className="settings-group" aria-labelledby="settings-map">
       <h3 id="settings-map">Map</h3>

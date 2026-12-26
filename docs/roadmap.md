@@ -298,6 +298,7 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Moon and site wording, km near the Moon, Find selected in far views, phone View menu and Filters.**
 - [x] **Local time first** in the top clock; Jump to time takes local time.
 - [x] **Better time bar** — A larger thumb that stays under the pointer, clock times and dates along the line, a mark for the present and a time preview while hovering or dragging. On desktop the catalogue runs to the bottom of the window with the time bar beside it.
+- [x] **Time simulation is optional** — Settings → Time turns the time bar on. Off by default: every view then follows the current time and the bar is hidden.
 - [x] **Settings in the right sidebar** — A Settings tab just before About, on desktop and in the phone drawer, instead of a settings window opened from the top bar.
 - [x] **Reset session** — A button at the end of the settings deletes everything the site saved in the browser, after asking, and opens it like a first visit.
 - [x] **New standard settings** — Satellite basemap, no country labels and no dwarf planets. Visitors who changed any of these keep their choices.
