@@ -48,7 +48,7 @@ export function useFarView(options: FarViewOptions) {
   } = options
   const showMoonRef = useRef(showMoon)
   showMoonRef.current = showMoon
-  const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady, farScenesReady, loadFarScenes } = globe
+  const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady, farScenesReady, farScenesFailed, loadFarScenes } = globe
   const { lagrangeList, lagrangeTrajectories, lagrangePoints, halos } = lagrange
   const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, deepLocalPending, orbiterPlanet, setMoonsWanted, moonsLocal } = deep
   const frameKindRef = useRef<'rotating' | 'inertial'>('rotating')
@@ -63,11 +63,12 @@ export function useFarView(options: FarViewOptions) {
   // …or when zooming far enough out that the Sun-centred view will take over.
   useEffect(() => {
     const viewer = viewerRef.current
-    if (!viewer || farScenesReady) return
+    // After a failure, wait for the next pick or a reload: asking on every frame would never stop.
+    if (!viewer || farScenesReady || farScenesFailed) return
     return viewer.scene.preRender.addEventListener(() => {
       if (Cartesian3.magnitude(viewer.camera.positionWC) > 1e9) loadFarScenes()
     })
-  }, [globeAttempt, globeReady, farScenesReady, viewerRef, loadFarScenes])
+  }, [globeAttempt, globeReady, farScenesReady, farScenesFailed, viewerRef, loadFarScenes])
 
   useEffect(() => {
     lagrangeSceneRef.current?.setData({

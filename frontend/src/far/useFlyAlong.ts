@@ -24,6 +24,7 @@ export function useFlyAlong({ globe, farTarget, deepList, lagrangeList, orbitMis
   lookRef.current = look
   const [caption, setCaption] = useState('')
   const [modelShown, setModelShown] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const id = farTarget?.kind === 'deep' || farTarget?.kind === 'spacecraft' ? farTarget.id : null
   const craft = farTarget?.kind === 'deep' ? deepList?.spacecraft.find((item) => item.id === id)
@@ -40,6 +41,7 @@ export function useFlyAlong({ globe, farTarget, deepList, lagrangeList, orbitMis
   if (riddenKey !== key) {
     setRiddenKey(key)
     setLook(null)
+    setLoadFailed(false)
   }
 
   const active = look !== null && available
@@ -51,7 +53,11 @@ export function useFlyAlong({ globe, farTarget, deepList, lagrangeList, orbitMis
       if (cancelled || viewer.isDestroyed()) return
       ref.current = new FlyAlong(viewer.scene, id, reducedMotion, circles)
       ref.current.lookAt(lookRef.current ?? 'earth')
-    }).catch(() => { if (!cancelled) setLook(null) })
+    }).catch(() => {
+      if (cancelled) return
+      setLook(null)
+      setLoadFailed(true)
+    })
     const timer = window.setInterval(() => {
       setCaption(ref.current?.caption ?? '')
       setModelShown(Boolean(ref.current?.modelShown))
@@ -67,6 +73,7 @@ export function useFlyAlong({ globe, farTarget, deepList, lagrangeList, orbitMis
   }, [active, id, circles, reducedMotion, viewerRef, globeAttempt, farScenesReady])
 
   const lookAt = useCallback((next: FlyAlongLook) => {
+    setLoadFailed(false)
     setLook(next)
     ref.current?.lookAt(next)
   }, [])
@@ -78,7 +85,7 @@ export function useFlyAlong({ globe, farTarget, deepList, lagrangeList, orbitMis
     onLeave()
   }
 
-  return { ref, available, look: active ? look : null, lookAt, leave, caption, modelShown, aheadName: ahead ? planetName(ahead) : 'Ahead' }
+  return { ref, available, look: active ? look : null, loadFailed, lookAt, leave, caption, modelShown, aheadName: ahead ? planetName(ahead) : 'Ahead' }
 }
 
 export type FlyAlongView = ReturnType<typeof useFlyAlong>
