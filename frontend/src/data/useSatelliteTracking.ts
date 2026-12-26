@@ -116,7 +116,8 @@ export function useSatelliteTracking(options: TrackingOptions) {
       const { samples, times, historyMs, aheadMs } = buffer
       if (ringMode(aheadMs)) {
         // One revolution from now, redrawn every tick of the clock (each second of playback).
-        const periodMs = orbitDetails.period * 60_000
+        // One request covers at most 3 days, so an orbit longer than that (MMS takes 84 hours) shows as much as it holds.
+        const periodMs = Math.min(orbitDetails.period * 60_000, aheadMs - 2 * (times[1] - times[0]))
         if (time < times[0] - 1 || time + periodMs > times[times.length - 1] + 1) return false
         const first = Math.max(0, sampleAtOrAfter(times, time) - 1)
         const last = Math.min(times.length - 1, sampleAtOrAfter(times, times[first] + periodMs))

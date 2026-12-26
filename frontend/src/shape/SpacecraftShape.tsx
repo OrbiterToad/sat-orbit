@@ -1,10 +1,10 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { drawShape, shapeOverride, type CrossSection, type ShapeDimensions } from './shapeDrawing'
 import { nasaModelFor } from './nasaModels'
 import { familyShape, type SpacecraftBuild } from './families'
+import { LazyModelViewer } from './LazyModelViewer'
 import './shape.css'
 
-const ModelViewer = lazy(() => import('./ModelViewer'))
 const SCALE_STEPS = [0.5, 1, 2, 5, 10, 20, 50, 100]
 
 /** Picture of the spacecraft in the Mission and spacecraft card: a drawing from ESA's shape code, or NASA's 3D model. */
@@ -29,11 +29,7 @@ export function SpacecraftShape({ shape: esaShape, dimensions: esaDimensions, cr
       <button type="button" role="tab" aria-selected={view === 'model'} onClick={() => setView('model')}>3D model</button>
       <button type="button" role="tab" aria-selected={view === 'drawing'} onClick={() => setView('drawing')}>Drawing</button>
     </div>}
-    {showModel ? <>
-      <Suspense fallback={<div className="shape-model"><span className="shape-model-status" role="status">Loading 3D model…</span></div>}>
-        <ModelViewer url={model.url} label={name} page={model.page} ownColours={model.ownColours} platform={model.platform}/>
-      </Suspense>
-    </> : shape && <ShapeDrawing shape={shapeOverride(noradId) ?? shape} corrected={Boolean(shapeOverride(noradId))} familyNote={family?.why}
+    {showModel ? <LazyModelViewer url={model.url} label={name} page={model.page} ownColours={model.ownColours} platform={model.platform}/> : shape && <ShapeDrawing shape={shapeOverride(noradId) ?? shape} corrected={Boolean(shapeOverride(noradId))} familyNote={family?.why}
       dimensions={dimensions} crossSection={family ? null : crossSection} name={name}/>}
   </div>
 }

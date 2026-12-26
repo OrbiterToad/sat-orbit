@@ -50,7 +50,7 @@ export function useFarView(options: FarViewOptions) {
   showMoonRef.current = showMoon
   const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady, farScenesReady, loadFarScenes } = globe
   const { lagrangeList, lagrangeTrajectories, lagrangePoints, halos } = lagrange
-  const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, deepLocalPending, setMoonsWanted, moonsLocal } = deep
+  const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, deepLocalPending, orbiterPlanet, setMoonsWanted, moonsLocal } = deep
   const frameKindRef = useRef<'rotating' | 'inertial'>('rotating')
   const autoInertialRef = useRef(false)
   const [autoInertial, setAutoInertial] = useState(false)
@@ -93,11 +93,12 @@ export function useFarView(options: FarViewOptions) {
       orbits: drawn(planetOrbits),
       selectedId: deepSelectedId,
       local: deepLocal,
+      orbiterPlanet,
       showPlanetOrbits,
       others: deepOthers,
       moons: moonsLocal,
     })
-  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, showPlanetOrbits, showDwarfPlanets, visitedDwarf, deepOthers, moonsLocal, globeAttempt, globeReady, farScenesReady, deepSceneRef])
+  }, [deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, orbiterPlanet, showPlanetOrbits, showDwarfPlanets, visitedDwarf, deepOthers, moonsLocal, globeAttempt, globeReady, farScenesReady, deepSceneRef])
 
   // One loop drives both far scenes and the far camera, and switches to the Sun-centred frame when zooming far out.
   useEffect(() => {
@@ -199,6 +200,8 @@ export function useFarView(options: FarViewOptions) {
           : farTarget.kind === 'planet' ? planetViewRange(farTarget.planet)
           : farTarget.kind === 'site' ? planetViewRange(siteById(farTarget.site)?.body ?? '') * 0.9
           : farTarget.kind === 'deep' && deepScene.localViewRange(farTarget.id, now) ? deepScene.localViewRange(farTarget.id, now)!
+          // An orbiter whose orbit isn't loaded is shown as its planet (see positionOf).
+          : farTarget.kind === 'deep' && orbiterPlanet ? planetViewRange(orbiterPlanet) * 1.2
           : Math.min(2e14, Math.max(2e10, 0.6 * Math.hypot(...position) * 1000))
         frameKindRef.current = 'inertial'
         // Rovers and landers are seen from straight above their site, so the planet never hides them.
@@ -206,7 +209,7 @@ export function useFarView(options: FarViewOptions) {
           : farTarget.kind === 'site' ? deepScene.siteView(farTarget.site, now) ?? undefined : undefined
         // A craft far out in the solar system: turn the view so the Sun and inner planets sit straight above it
         // on screen, clear of the map controls down the right-hand edge.
-        if (!view && farTarget.kind === 'deep' && !deepScene.localViewRange(farTarget.id, now)) view = sunAheadView(position)
+        if (!view && farTarget.kind === 'deep' && !orbiterPlanet && !deepScene.localViewRange(farTarget.id, now)) view = sunAheadView(position)
         farCamera.flyTo(position, range, { rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration, false, view)
       } else if (previousFarTarget.current && farCamera.engaged) {
         if (frameKindRef.current === 'rotating') {
@@ -260,7 +263,8 @@ export function describeFarSelection(farTarget: FarTarget | null, lagrange: Lagr
   const deepSpacecraft = farTarget?.kind === 'deep' ? deep.deepList?.spacecraft.find((item) => item.id === farTarget.id) ?? null : null
   const deepTrajectory = deepSpacecraft ? deep.deepTrajectories.get(deepSpacecraft.id) : undefined
   const deepLiveValues = deepSpacecraft ? deepLive(deepTrajectory?.series, deep.deepPlanets.earth?.series, simulationTime.getTime()) : null
-  const deepMessage = deep.deepDataError || (deepSpacecraft && deepTrajectory && !deepLiveValues ? 'This time is outside the loaded Horizons window.' : '')
+  const deepMessage = deep.deepDataError || (deep.deepLocalMissing && deep.orbiterPlanet && deepLiveValues
+    ? `JPL Horizons has no orbit for this spacecraft at this time, so it is shown at ${deep.orbiterPlanet === 'moon' ? 'the Moon' : planetName(deep.orbiterPlanet)} without one.` : '') || (deepSpacecraft && deepTrajectory && !deepLiveValues ? 'This time is outside the loaded Horizons window.' : '')
   const farSpacecraft = farTarget?.kind === 'spacecraft' ? lagrange.lagrangeList?.spacecraft.find((item) => item.id === farTarget.id) ?? null : null
   const farTrajectory = farSpacecraft ? lagrange.lagrangeTrajectories.get(farSpacecraft.id) : undefined
   const farLive = farSpacecraft ? lagrangeLive(farTrajectory?.series, farTrajectory?.speeds, lagrange.lagrangePoints, simulationTime.getTime()) : null

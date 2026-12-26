@@ -4,14 +4,14 @@ from os import getenv
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from app.services.tle_service import get_catalog_with_freshness, get_tle, group_membership
 from app.services.orbit_classification import mission_collections, recently_launched
-from app.services.orbital_engine import catalogue_positions, position_at, orbit_at, orbital_parameters, orbit_summary
+from app.services.orbital_engine import FIRST_LAUNCH, LATEST_TIME, catalogue_positions, position_at, orbit_at, orbital_parameters, orbit_summary
 from app.services.orbital_engine import passes_for_station
 from app.services.discos_service import get_discos_metadata
 from app.services.gibs_service import get_gibs_imagery
@@ -38,6 +38,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(OverflowError)
+async def date_out_of_range(request: Request, exc: OverflowError):
+    """Dates at the very edge of the calendar (years 1 and 9999) can't be shifted to UTC or widened into a window."""
+    return JSONResponse({"detail": "This date is out of range."}, status_code=422)
 
 
 @app.on_event("startup")
@@ -117,6 +123,12 @@ async def satellites_positions(
     if not 1 <= samples <= 5 or not 10 <= step_seconds <= 600:
         raise HTTPException(422, "samples must be 1–5 and step_seconds 10–600.")
     start = at or datetime.now(timezone.utc)
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    # SGP4 gets slower the further a time is from the elements, and here it runs for the whole catalogue: the year
+    # 9999 would keep the server busy for minutes.
+    if not FIRST_LAUNCH <= start < LATEST_TIME:
+        raise HTTPException(422, f"Positions are only predicted from {FIRST_LAUNCH.year} to {LATEST_TIME.year}.")
     times = [start + timedelta(seconds=step_seconds * index) for index in range(samples)]
     try:
         catalogue = await get_catalog_with_freshness(source)
@@ -172,12 +184,13 @@ async def satellite_imagery(satellite_id: int, at: datetime | None = None):
 @app.get("/api/satellites/{satellite_id}/images")
 async def satellite_images(
     satellite_id: int,
+    response: Response,
     at: datetime | None = None,
     source: Literal["auto", "sample", "celestrak"] = "auto",
 ):
     try:
         tle = await get_tle(satellite_id, source)
-        return await get_satellite_images(tle.norad_id, tle.name.strip(), source, at)
+        return _uncached_if_incomplete(response, await get_satellite_images(tle.norad_id, tle.name.strip(), source, at))
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
@@ -245,9 +258,22 @@ async def satellite_spacecraft_image(satellite_id: int, source: Literal["auto", 
         raise HTTPException(502, "NASA Image Library is temporarily unavailable.") from exc
 
 
+# Horizons covers small bodies from 1600 to 2500; the margin leaves room for the window loaded around each date.
+FAR_YEARS = (1602, 2498)
+
+
 def _utc(at: datetime | None) -> datetime:
     at = at or datetime.now(timezone.utc)
+    if not FAR_YEARS[0] <= at.year < FAR_YEARS[1]:
+        raise HTTPException(422, f"Far-space positions are only available from {FAR_YEARS[0]} to {FAR_YEARS[1]}.")
     return at.replace(tzinfo=timezone.utc) if at.tzinfo is None else at.astimezone(timezone.utc)
+
+
+def _uncached_if_incomplete(response: Response, images: dict) -> dict:
+    """Keep browsers from holding on to an image list for a day when one of its sources failed to answer."""
+    if images.pop("incomplete", False):
+        response.headers["Cache-Control"] = "no-store"
+    return images
 
 
 def _without_ephemeris(entries: list[dict], center: str, ref_plane: str, step: str) -> list[dict]:
@@ -289,7 +315,9 @@ async def lagrange_spacecraft(class_: Literal["L1", "L2"] | None = Query(None, a
 async def lagrange_points(at: datetime | None = None):
     try:
         return await lagrange_service.points_trajectory(_utc(at))
-    except (HorizonsUnavailable, NoEphemeris) as exc:
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no positions for this time.") from exc
+    except HorizonsUnavailable as exc:
         raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
 
 
@@ -445,24 +473,24 @@ async def far_spacecraft_mission_summary(spacecraft_id: int):
 
 
 @app.get("/api/far/spacecraft/{spacecraft_id}/images")
-async def far_spacecraft_images(spacecraft_id: int):
+async def far_spacecraft_images(spacecraft_id: int, response: Response):
     """Photos of an L1/L2 or deep-space spacecraft and mission images, from NASA and Wikimedia Commons."""
     registry, _ = await lagrange_service.get_registry()
     entry = _far_entry(registry, spacecraft_id)
     try:
-        return await get_satellite_images(spacecraft_id, entry["name"].strip(), "horizons", None, direct_imagery=False)
+        return _uncached_if_incomplete(response, await get_satellite_images(spacecraft_id, entry["name"].strip(), "horizons", None, direct_imagery=False))
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(502, "Spacecraft images are temporarily unavailable.") from exc
 
 
 @app.get("/api/far/sites/images")
-async def landing_site_images(name: str = Query(min_length=2, max_length=48, pattern=r"^[\w ’'().-]+$")):
+async def landing_site_images(response: Response, name: str = Query(min_length=2, max_length=48, pattern=r"^[\w ’'().-]+$")):
     """Photos of a lander or rover at a fixed landing site (the frontend's site list), from NASA and Wikimedia Commons."""
     aliases = site_aliases(name)
     if not aliases:
         raise HTTPException(422, "Landing site name is empty.")
     try:
-        return await get_satellite_images(0, name, "site", None, direct_imagery=False, aliases=aliases)
+        return _uncached_if_incomplete(response, await get_satellite_images(0, name, "site", None, direct_imagery=False, aliases=aliases))
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(502, "Landing site images are temporarily unavailable.") from exc
 
@@ -471,7 +499,9 @@ async def landing_site_images(name: str = Query(min_length=2, max_length=48, pat
 async def deep_space_planets(at: datetime | None = None):
     try:
         return await deep_space_service.planets_trajectory(_utc(at))
-    except (HorizonsUnavailable, NoEphemeris) as exc:
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no positions for this time.") from exc
+    except HorizonsUnavailable as exc:
         raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
 
 
@@ -480,7 +510,9 @@ async def deep_space_dwarf_planets(at: datetime | None = None):
     """Ceres, Makemake and Eris (Pluto comes with the planets): daily positions around `at` and one full orbit each."""
     try:
         return await deep_space_service.dwarf_planets(_utc(at))
-    except (HorizonsUnavailable, NoEphemeris) as exc:
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no positions for this time.") from exc
+    except HorizonsUnavailable as exc:
         raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
 
 
@@ -489,7 +521,9 @@ async def deep_space_moons(at: datetime | None = None):
     """The large moons of Jupiter and Saturn, and Charon, planet-centred and sampled every 1 to 6 hours around `at`."""
     try:
         return await moon_service.moons_trajectory(_utc(at))
-    except (HorizonsUnavailable, NoEphemeris) as exc:
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no positions for this time.") from exc
+    except HorizonsUnavailable as exc:
         raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc
 
 
@@ -497,5 +531,7 @@ async def deep_space_moons(at: datetime | None = None):
 async def deep_space_planet_orbits():
     try:
         return await deep_space_service.planet_orbits()
-    except (HorizonsUnavailable, NoEphemeris) as exc:
+    except NoEphemeris as exc:
+        raise HTTPException(404, "Horizons has no positions for this time.") from exc
+    except HorizonsUnavailable as exc:
         raise HTTPException(503, "JPL Horizons is temporarily unavailable.") from exc

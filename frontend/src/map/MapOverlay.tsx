@@ -98,6 +98,14 @@ export function MapOverlay(props: MapOverlayProps) {
   const trackShown = craftShown && !flyAlong.look
   const markerShown = craftShown || farTarget?.kind === 'site'
   const viewer = () => globe.viewerRef.current
+  /** Back to the starting view of whatever is showing: Earth, or the far target. */
+  const resetView = () => {
+    // Also ends a fly-along.
+    if (farTarget) return onFindSpacecraft()
+    if (farView) return onGoHome()
+    onFollow(false)
+    viewer()?.camera.setView({ destination: homeView() })
+  }
   // Phones fold the view buttons and Fly to into one menu; wide screens show them in a row.
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [legendOpen, setLegendOpen] = useState(false)
@@ -148,7 +156,7 @@ export function MapOverlay(props: MapOverlayProps) {
       <div className="map-controls map-zoom-controls">
         <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => zoom(viewer(), 'in')}><ZoomIn size={17}/></button>
         <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => zoom(viewer(), 'out')}><ZoomOut size={17}/></button>
-        <button type="button" title="Reset view" aria-label="Reset view" onClick={() => viewer()?.camera.setView({ destination: homeView() })}><LocateFixed size={16}/></button>
+        <button type="button" title="Reset view" aria-label="Reset view" onClick={resetView}><LocateFixed size={16}/></button>
         <button type="button" className="find-satellite" disabled={farTarget ? false : autoInertial || !hasPosition} onClick={() => {
           if (!farTarget) return onFindSatellite()
           onFindSpacecraft()

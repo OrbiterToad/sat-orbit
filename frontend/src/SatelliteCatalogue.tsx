@@ -29,7 +29,6 @@ type CatalogueProps = {
   satellites: Satellite[]
   loading: boolean
   error: string
-  notice: string
   selectedId: number
   favoriteIds: number[]
   onSelect: (id: number) => void
@@ -49,7 +48,7 @@ type CatalogueProps = {
 }
 
 export const SatelliteCatalogue = memo(function SatelliteCatalogue({
-  satellites, loading, error, notice, selectedId, favoriteIds, onSelect, onFavorite,
+  satellites, loading, error, selectedId, favoriteIds, onSelect, onFavorite,
   lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar, selectedFarDetail, onVisibleIds, onOpenFilters,
 }: CatalogueProps) {
   const [view, setView] = useState<(typeof catalogueViews)[number]>('All')
@@ -195,7 +194,6 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     </div>}
     {/* Shown / in this view: "Featured 11 / 11", "Showing 9 / 1267". */}
     <div className="section-label">{view === 'All' ? 'Showing' : view} <span>{visibleSatellites.length} / {scopedSatellites.length}</span></div>
-    {notice && <p className="status-message catalogue-notice" role="status">{notice}</p>}
     <div className="satellite-list" ref={listRef}>
       <p className={`status-message empty-list ${error || farError ? 'status-message-error' : ''}`} role="status">{farStatus || message}</p>
       {/* An empty Favorites list has nothing to clear; its message says how to add one. */}

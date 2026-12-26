@@ -24,7 +24,14 @@ export default function ModelViewer({ url, label, page, ownColours = false, plat
     const element = host.current
     if (!element) return
     setStatus('loading')
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    } catch {
+      // No WebGL. Thrown from an effect, this would take the whole page down.
+      setStatus('error')
+      return
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     element.appendChild(renderer.domElement)
     const scene = new THREE.Scene()

@@ -58,6 +58,7 @@
   border-bottom: 1px solid var(--ink-27313c);
 }
 .map-context .context-back strong { margin-left: auto; padding: 3px 0; font-size: .875rem; }
+.globe-wrap { -webkit-tap-highlight-color: transparent; } /* Phones flash the whole map blue on every tap otherwise. */
 .spacecraft-marker, .globe canvas { -webkit-touch-callout: none; user-select: none; }
 @media (pointer: coarse), (max-width: 879px) {
   .map-context button { min-height: 44px; }

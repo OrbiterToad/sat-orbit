@@ -219,7 +219,11 @@ export function createTrackMaterial(dashCount: number, transition: number) {
           float phase = fract(time * dashCount);
           float edge = fwidth(time * dashCount);
           float dash = 1.0 - smoothstep(0.55 - edge, 0.55 + edge, phase);
-          float outline = smoothstep(0.26, 0.44, abs(materialInput.st.t - 0.5));
+          // Cesium rebuilds the position across the line from gl_FragCoord.w, which some phone GPUs get wrong. The value
+          // is then stuck at 0 or far outside 0 to 1, and the dark outline would cover the whole line. Leave it out instead.
+          float across = materialInput.st.t;
+          float outline = across > -0.5 && across < 1.5 ? smoothstep(0.26, 0.44, abs(across - 0.5)) : 0.0;
+          outline *= smoothstep(0.002, 0.01, fwidth(across));
           vec3 color = mix(pastColor.rgb, upcomingColor.rgb, upcoming);
           material.emission = czm_gammaCorrect(mix(color, vec3(0.012, 0.02, 0.04), outline));
           material.alpha = fade * mix(dash, 1.0, upcoming);

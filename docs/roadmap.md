@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-23
+Updated: 2026-12-26
 
 ## Completed foundation
 
@@ -256,6 +256,27 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [x] **Low · Unlabelled dropdowns** — Checked: both already have names (the Mission label and a hidden "Go to planet" label), so nothing to change.
 - [x] **Low · Usage card date format** — "since 2026-12-17" instead of "17 Dec 2026".
 - [x] **Low · No minimum-elevation field for ground stations** — Always 10°.
+
+## Bug hunt (2026-12-26)
+
+A second find-only check of the live site, plus two reports from a phone. Full notes are in the project's `bug-hunt/` files.
+
+- [x] **High · Blank page without WebGL** — The 3D model box threw while starting and took the whole page down. It now shows a message.
+- [x] **High · Blank page when the 3D model code can't load** — For example in a tab left open across a release.
+- [x] **High · Reset view in far views** — It sent the camera to Earth or empty space while a far craft stayed selected. It now returns to that craft's starting view, ends a fly-along, and near Earth switches Follow off so the view stays.
+- [x] **High · One address could tie up the backend** — `/api/satellites/positions` took any year. It now covers 1957 to 2100, like single satellites.
+- [x] **Medium · Black trajectories on phones** — Probable cause, not yet confirmed on the phone: a value some phone GPUs get wrong made the lines' dark outline cover them.
+- [x] **Medium · Map flashes blue on a tap** — The phone browser's own tap highlight covered the whole map.
+- [x] **Medium · Planet orbiters lost after fast playback** — Their orbit loads again once playback slows down, and the planet stays in view until then.
+- [x] **Medium · Planets, moons and L1/L2 data never retried** — They now try again every 30 seconds, and Try again reloads them.
+- [x] **Medium · Pass requests during fast playback** — Passes load only while the Observation tab is open, at most every 5 seconds.
+- [x] **Medium · Mars Odyssey missing at Mars** — Horizons has no orbit for it any more. It now shows at Mars with a note, and keeps its ESA details.
+- [x] **Low · Unknown satellite links** — They open the last satellite shown, or the ISS, with one message instead of two.
+- [x] **Low · Star card stays open** when the current satellite is picked again.
+- [x] **Low · Reminders more than 25 days ahead** never fired.
+- [x] **Low · Orbits longer than 3 days** were drawn wrong at 1 week/s and faster.
+- [x] **Low · Extreme dates** gave server errors in the far-space routes.
+- [x] **Low · Incomplete photo lists** were kept by browsers for a day after a source failed.
 
 ## Interface pass (2026-12-17)
 
