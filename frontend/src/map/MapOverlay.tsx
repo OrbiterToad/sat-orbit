@@ -15,6 +15,7 @@ import { catalogueDotColor } from './catalogueDots'
 import { planetName } from '../far/planetBodies'
 import { siteById } from '../far/surfaceSites'
 import { MapContextMenu, type ContextActions } from './MapContextMenu'
+import { useMarkerPassThrough } from './useMarkerPassThrough'
 import { ScaleBar } from './ScaleBar'
 import { zoomDistance } from './zoomDistance'
 import { FlyAlongButtons, FlyAlongCaption } from '../far/FlyAlongControls'
@@ -94,6 +95,7 @@ export function MapOverlay(props: MapOverlayProps) {
     orbitError, position, flyAlong,
   } = props
   const { mapError } = globe
+  useMarkerPassThrough(globe, onMarkerClick)
   const craftShown = !farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep'
   // The fly-along view hides the craft's own path.
   const trackShown = craftShown && !flyAlong.look
@@ -121,8 +123,8 @@ export function MapOverlay(props: MapOverlayProps) {
   return <>
     {!pickingStationLocation && <MapContextMenu {...props}/>}
     <div key={markerLabel} ref={markerRef} className="spacecraft-marker" hidden aria-hidden="true">
-      <span className="spacecraft-marker-icon" onClick={onMarkerClick}><CatalogueGlyph kind={markerKind} size={14}/></span>
-      <span className="spacecraft-marker-label" onClick={onMarkerClick}>{markerLabel}</span>
+      <span className="spacecraft-marker-icon"><CatalogueGlyph kind={markerKind} size={14}/></span>
+      <span className="spacecraft-marker-label">{markerLabel}</span>
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
     <FlyAlongCaption view={flyAlong}/>
