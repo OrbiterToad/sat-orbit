@@ -7,30 +7,21 @@ export type Place = { region: Region; sub: string }
 export type RegionFilter = { region: Region | 'ALL'; sub: string }
 export const anyPlace: RegionFilter = { region: 'ALL', sub: 'ALL' }
 
-export const regions: { id: Region; label: string; title: string }[] = [
-  { id: 'earth', label: 'Earth orbit', title: 'Satellites orbiting Earth' },
-  { id: 'lagrange', label: 'Lagrange', title: 'Spacecraft at the Sun–Earth L1 and L2 points' },
-  { id: 'deep', label: 'Deep space', title: 'Probes travelling between the planets or leaving the solar system' },
-  { id: 'planet', label: 'At a planet', title: 'Spacecraft orbiting another planet or moon' },
-  { id: 'surface', label: 'On a surface', title: 'Landers and rovers on another planet or moon' },
+export const regions: { id: Region; label: string }[] = [
+  { id: 'earth', label: 'Earth orbit' },
+  { id: 'lagrange', label: 'Lagrange' },
+  { id: 'deep', label: 'Deep space' },
+  { id: 'planet', label: 'At a planet' },
+  { id: 'surface', label: 'On a surface' },
 ]
-export const regionLabel = (region: Region) => regions.find((item) => item.id === region)?.label ?? region
 
 const earthClassTitles: Record<string, string> = {
   LEO: 'Low Earth orbit', MEO: 'Medium Earth orbit', GEO: 'Geostationary orbit', HEO: 'Highly elliptical orbit',
 }
 const lagrangeTitles: Record<string, string> = { L1: 'Sun–Earth L1', L2: 'Sun–Earth L2' }
-// Planets and moons in order out from the Sun, so the chips read like the solar system.
+// Planets and moons in order out from the Sun, so the list reads like the solar system.
 const bodyOrder = ['mercury', 'venus', 'moon', 'mars', 'ceres', 'jupiter', 'saturn', 'titan', 'uranus', 'neptune', 'pluto']
 const subOrder: Partial<Record<Region, string[]>> = { earth: ['LEO', 'MEO', 'GEO', 'HEO'], lagrange: ['L1', 'L2'], planet: bodyOrder, surface: bodyOrder }
-
-/** The chip text and tooltip for a place within a region. */
-export function subLabel(region: Region, sub: string) {
-  if (region === 'earth') return { label: sub, title: earthClassTitles[sub] ?? sub }
-  if (region === 'lagrange') return { label: sub, title: lagrangeTitles[sub] ?? sub }
-  const name = sub === 'moon' ? 'Moon' : planetName(sub)
-  return { label: name, title: region === 'planet' ? `Orbiting ${sub === 'moon' ? 'the Moon' : name}` : `On ${sub === 'moon' ? 'the Moon' : name}` }
-}
 
 export function sortSubs(region: Region, subs: string[]) {
   const order = subOrder[region] ?? []
@@ -48,13 +39,13 @@ export function farPlace(classification: string, surface?: unknown): Place {
 export const matchesPlace = (place: Place, filter: RegionFilter) =>
   filter.region === 'ALL' || (place.region === filter.region && (filter.sub === 'ALL' || place.sub === filter.sub))
 
-/** The words for an active place filter, for the removable chip beside search. */
-export function placeFilterLabel(filter: RegionFilter) {
-  if (filter.region === 'ALL') return ''
-  if (filter.sub === 'ALL') return regionLabel(filter.region)
-  const { label } = subLabel(filter.region, filter.sub)
-  return filter.region === 'planet' ? `At ${filter.sub === 'moon' ? 'the Moon' : label}`
-    : filter.region === 'surface' ? `On ${filter.sub === 'moon' ? 'the Moon' : label}` : label
+/** The dropdown's words for a place; they also have to make sense alone, once the dropdown is closed. */
+export function placeOptionLabel(region: Region, sub: string) {
+  if (sub === 'ALL') return { earth: 'All Earth orbits', lagrange: 'L1 and L2', deep: 'Deep space', planet: 'At any planet', surface: 'On any surface' }[region]
+  if (region === 'earth') return earthClassTitles[sub] ? `${sub} · ${earthClassTitles[sub]}` : sub
+  if (region === 'lagrange') return lagrangeTitles[sub] ?? sub
+  if (region === 'deep') return 'Deep space'
+  return `${region === 'planet' ? 'At' : 'On'} ${sub === 'moon' ? 'the Moon' : planetName(sub)}`
 }
 
 export const orbitShapeLabels: Record<OrbitTag, string> = { SSO: 'Sun-synchronous', PO: 'Polar' }

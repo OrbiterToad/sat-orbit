@@ -12,12 +12,13 @@ import { surfaceLabel } from './far/SurfaceIcons'
 import { CatalogueIcon, catalogueIconKind } from './catalogue/CatalogueIcon'
 import './catalogue/catalogue-icon.css'
 import './catalogue/catalogue-row.css'
+import './catalogue/orbit-filter.css'
 import { SURFACE_SITES, siteId } from './far/surfaceSites'
 import { planetName } from './far/planetBodies'
 import { deepRowDetail, earthRowDetail, lagrangeRowDetail, orbitClassName } from './far/farRowDetail'
 import { OrbitFilter } from './catalogue/OrbitFilter'
 import { buildFarRows, isFar, type FarRow } from './catalogue/farRows'
-import { anyPlace, farPlace, matchesPlace, orbitShapeLabels, placeFilterLabel, type Place, type RegionFilter } from './catalogue/orbitFilter'
+import { anyPlace, farPlace, matchesPlace, type Place, type RegionFilter } from './catalogue/orbitFilter'
 const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
 const isPayload = (satellite: Satellite) => !satellite.object_kind || satellite.object_kind === 'payload'
@@ -112,7 +113,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   useEffect(() => {
     onVisibleIds?.(visibleIds ? visibleIds.split(',').map(Number) : [])
   }, [visibleIds, onVisibleIds])
-  const activeFilterCount = [view !== 'All', activePlace.region !== 'ALL', activeTag !== 'ALL', activeMission !== 'ALL'].filter(Boolean).length
+  const activeFilterCount = [view !== 'All', activePlace.region !== 'ALL', activeMission !== 'ALL'].filter(Boolean).length
   const hasFilters = activeFilterCount > 0
   const farList = deepCategory ? deep : farCategory ? lagrange : null
   const farError = deepCategory ? deepError : farCategory ? lagrangeError : ''
@@ -138,13 +139,6 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     setOrbitTag('ALL')
     setMission('ALL')
     searchInput.current?.focus()
-  }
-
-  function filterChip(label: string, onRemove: () => void) {
-    return <button key={label} className="filter-chip" aria-label={`Remove ${label} filter`} onClick={() => {
-      onRemove()
-      searchInput.current?.focus()
-    }}>{label}<X size={12} aria-hidden="true"/></button>
   }
 
   return <>
@@ -176,22 +170,16 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       {availableViews.map((item) => <button key={item} className="filter" aria-pressed={view === item} title={viewTitles[item]}
         onClick={() => { setView(item); setPlace(anyPlace) }}>{item}</button>)}
     </div>
-    {availableMissions.length > 0 && <label className="mission-select">
-      <span>Mission</span>
-      <select value={activeMission} onChange={(event) => setMission(event.target.value as MissionCollection | 'ALL')}>
+    <div className="catalogue-selects">
+      {availableMissions.length > 0 && <select aria-label="Mission" value={activeMission} data-active={activeMission !== 'ALL'}
+        onChange={(event) => setMission(event.target.value as MissionCollection | 'ALL')}>
         <option value="ALL">All missions</option>
         {availableMissions.map((id) => <option key={id} value={id}>{missionCollections[id]}</option>)}
-      </select>
-    </label>}
-    <OrbitFilter places={places} value={activePlace} onChange={setPlace}
-      tags={availableTags} activeTag={activeTag} onTag={setOrbitTag}/>
+      </select>}
+      <OrbitFilter places={places} value={activePlace} tags={availableTags} activeTag={activeTag}
+        onChange={(where, tag) => { setPlace(where); setOrbitTag(tag) }}/>
     </div>
-    {hasFilters && <div className="active-filters" role="group" aria-label="Active search filters">
-      {view !== 'All' && filterChip(view === 'Recent' ? 'Launched in the last 30 days' : view, () => setView('All'))}
-      {activeMission !== 'ALL' && filterChip(missionCollections[activeMission], () => setMission('ALL'))}
-      {activePlace.region !== 'ALL' && filterChip(placeFilterLabel(activePlace), () => setPlace(anyPlace))}
-      {activeTag !== 'ALL' && filterChip(orbitShapeLabels[activeTag], () => setOrbitTag('ALL'))}
-    </div>}
+    </div>
     {/* Shown / in this view: "Featured 11 / 11", "Showing 9 / 1267". */}
     <div className="section-label">{view === 'All' ? 'Showing' : view} <span>{visibleSatellites.length} / {scopedSatellites.length}</span></div>
     <div className="satellite-list" ref={listRef}>
