@@ -51,7 +51,7 @@ export function SimulationTimePicker({ currentTime, onJump }: PickerProps) {
   }
 
   return <>
-    <button type="button" className="time-jump" onClick={open} aria-haspopup="dialog">
+    <button type="button" className="time-jump" title="Jump to time" onClick={open} aria-haspopup="dialog">
       <CalendarClock size={16} aria-hidden="true"/> Jump to time
     </button>
     <dialog ref={dialog} className="settings-modal time-dialog" aria-labelledby="time-picker-title">

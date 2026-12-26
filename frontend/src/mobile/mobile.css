@@ -56,16 +56,6 @@
   .catalogue-filters .catalogue-views{margin-top:0}
   .catalogue-filters .filter-row{margin:10px 0 0}
 
-  /* Timeline: one compact row; the ±30 min scrubber only at peek height, nothing at full height. */
-  .timeline{grid-template-columns:minmax(0,1fr) auto}
-  .timeline .time-info{min-width:0}
-  .speed-select{flex:none;min-width:58px}
-  .time-jump{font-size:0;gap:0;min-height:30px;min-width:30px;justify-content:center}
-  /* Both fold away at the sheet's pace, since they change the height that the sheet and the globe sit in. */
-  .timeline{max-height:120px;transition:max-height .24s cubic-bezier(.2,.8,.2,1),padding .24s cubic-bezier(.2,.8,.2,1),visibility 0s}
-  .timeline-track{height:20px;transition:height .24s cubic-bezier(.2,.8,.2,1),min-height .24s cubic-bezier(.2,.8,.2,1),margin .24s cubic-bezier(.2,.8,.2,1),visibility 0s}
-  .app-shell:not(.sheet-peek) .timeline-track{height:0;min-height:0;margin-top:-5px;overflow:hidden;visibility:hidden}
-  .sheet-full .timeline{max-height:0;padding-block:0;border-top-width:0;overflow:hidden;visibility:hidden}
 
   /* Map: view buttons and planet picker in one menu, legend behind an info button. */
   .map-view-toggle{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;color:var(--ink-d8e2ec);font:600 .8125rem var(--font-body);cursor:pointer}
@@ -112,14 +102,6 @@
   .startup-status :is(ol,.startup-retry),.selection-loading ol,.selection-loading-head :is(svg,.selection-loading-count){display:none}
   .startup-status p{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0 0 0 0)}
 }
-/* Narrow phones: with "Jump to time" as an icon the controls still fit on one row. */
-@media(max-width:370px){
-  .timeline{grid-template-columns:minmax(0,1fr) auto}
-  .timeline .time-info{grid-column:1;grid-row:1;justify-content:flex-start}
-  .timeline-track{grid-column:1/-1;grid-row:2}
-  .timeline-actions{grid-column:2;grid-row:1;gap:4px}
-  .time-step,.playback-toggle{min-width:26px}
-}
 @media(max-width:879px) and (prefers-reduced-motion:reduce){
-  .workspace :is(.sheet-bar,.sidebar,.globe-wrap),.timeline,.timeline-track{transition:none!important}
+  .workspace :is(.sheet-bar,.sidebar,.globe-wrap){transition:none!important}
 }

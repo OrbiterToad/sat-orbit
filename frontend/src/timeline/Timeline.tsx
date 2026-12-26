@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
-import { Activity, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { simulationSpeeds, speedLabel } from '../preferences'
 import { SimulationTimePicker } from '../SimulationTimePicker'
+import { Scrubber, type ScrubberRange } from './Scrubber'
 import type { SimulationClock } from './useSimulationClock'
+import './timeline.css'
 
-type Range = { seconds: number; step: number; stepMs: number; stepName: string; start: string; end: string; span: string }
+type Range = ScrubberRange & { stepMs: number; stepName: string }
 const DAY = 86_400
 /**
  * Scrubber ranges, narrowest first. The timeline uses the narrowest that holds about 30 seconds of playback
@@ -12,10 +14,10 @@ const DAY = 86_400
  * where 30 minutes barely moves a planet.
  */
 const ranges: Range[] = [
-  { seconds: 1800, step: 30, stepMs: 60_000, stepName: 'minute', start: '−30 min', end: '+30 min', span: '30 minutes' },
-  { seconds: 6 * 3600, step: 300, stepMs: 600_000, stepName: '10 minutes', start: '−6 h', end: '+6 h', span: '6 hours' },
-  { seconds: 3 * DAY, step: 1800, stepMs: 3_600_000, stepName: 'hour', start: '−3 d', end: '+3 d', span: '3 days' },
-  { seconds: 182 * DAY, step: 3600, stepMs: DAY * 1000, stepName: 'day', start: '−6 mo', end: '+6 mo', span: '6 months' },
+  { seconds: 1800, dragStep: 1, keyStep: 30, scale: 'minutes', stepMs: 60_000, stepName: 'minute', start: '−30 min', end: '+30 min', span: '30 minutes' },
+  { seconds: 6 * 3600, dragStep: 10, keyStep: 300, scale: 'hours', stepMs: 600_000, stepName: '10 minutes', start: '−6 h', end: '+6 h', span: '6 hours' },
+  { seconds: 3 * DAY, dragStep: 60, keyStep: 1800, scale: 'days', stepMs: 3_600_000, stepName: 'hour', start: '−3 d', end: '+3 d', span: '3 days' },
+  { seconds: 182 * DAY, dragStep: 3600, keyStep: 21_600, scale: 'months', stepMs: DAY * 1000, stepName: 'day', start: '−6 mo', end: '+6 mo', span: '6 months' },
 ]
 const SOLAR_MIN_SECONDS = 182 * DAY
 
@@ -38,11 +40,19 @@ export function Timeline({ clock, solarSystem = false }: { clock: SimulationCloc
   useEffect(() => {
     if (outOfRange) setScrubberAnchor(simulationTime.getTime())
   }, [outOfRange, simulationTime, setScrubberAnchor])
-  const sliderOffset = Math.max(-range.seconds, Math.min(range.seconds, scrubberOffset))
-  const markerPercent = ((sliderOffset + range.seconds) / (2 * range.seconds)) * 100
+  const step = (direction: 1 | -1) => {
+    setSimulationTime((value) => new Date(value.getTime() + direction * range.stepMs))
+    setIsPlaying(false)
+  }
 
-  return <footer className="timeline" id="simulation-controls" tabIndex={-1}>
-    <div className="time-info"><Activity size={16}/><span>Simulation time</span><button className="time-step" title={`Back one ${range.stepName}`} onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()-range.stepMs));setIsPlaying(false)}}><SkipBack size={12}/></button><button className="playback-toggle" title={isPlaying?'Pause':'Resume'} aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={()=>{if(isPlaying)setSimulationTime(currentAnimationTime());setIsPlaying(!isPlaying)}}>{isPlaying?<Pause size={13}/>:<Play size={13}/>}</button><button className="time-step" title={`Forward one ${range.stepName}`} onClick={()=>{setSimulationTime((value)=>new Date(value.getTime()+range.stepMs));setIsPlaying(false)}}><SkipForward size={12}/></button>
+  return <footer className="timeline" id="simulation-controls" role="group" aria-label="Simulation time" tabIndex={-1}>
+    <div className="time-info">
+      <button className="time-step" title={`Back one ${range.stepName}`} onClick={() => step(-1)}><SkipBack size={15}/></button>
+      <button className="playback-toggle" title={isPlaying ? 'Pause' : 'Resume'} aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={() => {
+        if (isPlaying) setSimulationTime(currentAnimationTime())
+        setIsPlaying(!isPlaying)
+      }}>{isPlaying ? <Pause size={16}/> : <Play size={16}/>}</button>
+      <button className="time-step" title={`Forward one ${range.stepName}`} onClick={() => step(1)}><SkipForward size={15}/></button>
       <select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event) => {
         const nextSpeed = simulationSpeeds[event.currentTarget.selectedIndex]
         if (nextSpeed === undefined) return
@@ -52,16 +62,11 @@ export function Timeline({ clock, solarSystem = false }: { clock: SimulationCloc
         {simulationSpeeds.map((value) => <option key={value} value={value}>{speedLabel(value)}</option>)}
       </select>
     </div>
-    <div className="timeline-track"><span className="tick-label start">{range.start}</span><div className="track-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><div className="time-marker" style={{left:`${markerPercent}%`}}><span/></div></div>
-      <input className="timeline-slider" aria-label={scrubberAnchor === null
-        ? `Simulation time within ${range.span} of now`
-        : `Simulation time within ${range.span} of the chosen time`}
-        type="range" min={-range.seconds} max={range.seconds} step={range.step} value={sliderOffset} onChange={(event) => {
-          setSimulationTime(new Date((scrubberAnchor ?? Date.now()) + Number(event.target.value) * 1000))
-          setIsPlaying(false)
-        }}/>
-      <span className="tick-label end">{range.end}</span>
-    </div>
+    <Scrubber range={range} center={scrubberAnchor ?? wallClock} centeredOnNow={scrubberAnchor === null} now={wallClock}
+      time={simulationTime.getTime()} offset={scrubberOffset} glide={isPlaying && speed > 1} onScrub={(offset) => {
+        setSimulationTime(new Date((scrubberAnchor ?? Date.now()) + offset * 1000))
+        setIsPlaying(false)
+      }}/>
     <div className="timeline-actions">
       <SimulationTimePicker currentTime={currentAnimationTime} onJump={(time) => {
         setSimulationTime(time)
