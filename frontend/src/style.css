@@ -32,9 +32,17 @@
 .satellite-list mark,.switcher-results mark{color:var(--accent-effcb7);background:var(--accent-36452b);border-radius:2px}
 .switcher-trigger{display:inline-flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid var(--ink-2b3744);border-radius:6px;background:var(--ink-101822);color:var(--ink-dce4ef);font:600 .875rem var(--font-body);white-space:nowrap;cursor:pointer}
 .switcher-trigger kbd{padding:1px 5px;border:1px solid var(--ink-354354);border-radius:3px;color:var(--ink-aab9c8);font:.75rem 'DM Mono',monospace}
-.switcher-dialog{width:min(510px,calc(100% - 32px))}
+/* Pinned to the top so the search box stays put as results change; the list shrinks to fit above a phone keyboard. */
+.settings-modal.switcher-dialog{--switcher-top:max(16px,env(safe-area-inset-top));width:min(510px,calc(100% - 32px));margin:var(--switcher-top) auto auto;max-height:calc(var(--visible-height,100dvh) - var(--switcher-top) - 16px)}
+.switcher-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+.switcher-dialog > :not(.switcher-results){flex:none}
+/* Phones on their side: keep room for a result or two above the keyboard. */
+@media (max-height:500px){
+  .settings-modal.switcher-dialog{--switcher-top:max(8px,env(safe-area-inset-top));max-height:calc(var(--visible-height,100dvh) - var(--switcher-top) - 8px);padding:10px 14px}
+  .switcher-dialog .switcher-search{margin:6px 0}
+}
 .switcher-search{margin:16px 0 10px}
-.switcher-results{max-height:min(45dvh,360px);margin:0;padding:0;overflow-y:auto;list-style:none}
+.switcher-results{min-height:0;max-height:360px;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain;list-style:none}
 .switcher-results li{display:grid;gap:3px;padding:9px 12px;border:1px solid transparent;border-radius:5px;cursor:pointer}
 .switcher-results li:hover{background:var(--ink-1a2733)}
 .switcher-results li[aria-selected=true]{border-color:var(--accent-56653c);background:var(--accent-20291d);color:var(--accent-e6f4b5)}
@@ -297,6 +305,7 @@
 .coordinate-input{position:relative;display:block}.coordinate-input input{padding-right:20px}.coordinate-input span{position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--ink-6f7e8e);pointer-events:none}
 .station-form-actions{display:grid;grid-template-columns:auto 1fr;gap:7px}.station-form-actions button{min-height:34px;padding:0 12px;border:1px solid var(--accent-465638);border-radius:4px;background:var(--accent-1b241a);color:var(--accent-d6ec99);font:0.75rem 'DM Mono';cursor:pointer}.station-form-actions .station-form-cancel{border-color:var(--ink-2a3542);background:transparent;color:var(--ink-a3b0bd)}
 @media (max-width:760px){.station-form input{font-size:16px}}
+@media (max-width:760px),(pointer:coarse){.switcher-search input{font-size:16px}}
 .planet-list{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px}.planet-moons{margin:8px 0 4px}.planet-moons .section-label{display:block;margin:0 0 6px}.planet-summary h3{display:flex;align-items:center;gap:7px}.planet-summary h3 svg{color:var(--accent-b8d87b)}
 .planet-spacecraft{list-style:none;margin:0 0 8px;padding:0;border:1px solid var(--ink-222d39);border-radius:6px;overflow:hidden}.planet-spacecraft li+li{border-top:1px solid var(--ink-222d39)}.planet-spacecraft button{width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:0;background:transparent;color:var(--ink-dce4ef);text-align:left;cursor:pointer}.planet-spacecraft button:hover{background:var(--ink-131d27)}.planet-spacecraft span{display:flex;flex-direction:column;gap:3px;min-width:0}.planet-spacecraft strong{font:500 .875rem var(--font-body);overflow-wrap:anywhere}.planet-spacecraft small{font:.75rem 'DM Mono';color:var(--ink-8493a2)}.planet-spacecraft svg{color:var(--ink-738294);flex:none}
 .surface-heading{display:flex;align-items:center;gap:6px}
