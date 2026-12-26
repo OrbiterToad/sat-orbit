@@ -59,6 +59,17 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
     }
   }, [active])
 
+  // The on-screen keyboard covers the page without resizing it, so the window is told how much height is really visible.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const update = () =>
+      dialog.current?.style.setProperty('--visible-height', `${Math.round(viewport.height * viewport.scale)}px`)
+    update()
+    viewport.addEventListener('resize', update)
+    return () => viewport.removeEventListener('resize', update)
+  }, [])
+
   function choose(item: Satellite) {
     if (isFar(item)) onSelectFar(item.far.target)
     else onSelect(item.id)
