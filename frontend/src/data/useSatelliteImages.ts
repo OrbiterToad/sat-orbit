@@ -7,8 +7,8 @@ async function fetchImageResult<T>(url: string, signal: AbortSignal): Promise<T>
   return response.json() as Promise<T>
 }
 
-/** Spacecraft photos and imagery, loaded only on request and reset when the selection changes. */
-export function useSatelliteImages({ selectedId, dataSource, farImageId, siteName, imageryDate }: {
+/** Spacecraft photos and imagery, loaded once for each selection when the Images tab first shows it. */
+export function useSatelliteImages({ selectedId, dataSource, farImageId, siteName, imageryDate, active }: {
   selectedId: number
   dataSource: string
   /** A far spacecraft whose images replace the Earth satellite's. */
@@ -16,14 +16,19 @@ export function useSatelliteImages({ selectedId, dataSource, farImageId, siteNam
   /** A landing site (lander or rover) whose images replace the Earth satellite's. */
   siteName: string | null
   imageryDate: string
+  /** The Images tab is open on something that has images. */
+  active: boolean
 }) {
   const imageRequestRef = useRef<AbortController | null>(null)
   const [satelliteImages, setSatelliteImages] = useState<SatelliteImages | null>(null)
   const [imagesLoading, setImagesLoading] = useState(false)
   const [imagesRequested, setImagesRequested] = useState(false)
+  /** Whether the current selection's images are loading or loaded; a failed load may run again. */
+  const startedRef = useRef(false)
   const [imagesError, setImagesError] = useState('')
 
   useEffect(() => {
+    startedRef.current = false
     setImagesRequested(false)
     setSatelliteImages(null)
     setImagesLoading(false)
@@ -36,6 +41,7 @@ export function useSatelliteImages({ selectedId, dataSource, farImageId, siteNam
     const controller = new AbortController()
     imageRequestRef.current = controller
     const { signal } = controller
+    startedRef.current = true
     setImagesRequested(true)
     setImagesLoading(true)
     setImagesError('')
@@ -47,9 +53,19 @@ export function useSatelliteImages({ selectedId, dataSource, farImageId, siteNam
         : `${API}/satellites/${selectedId}/images?source=${dataSource}&at=${at}&v=2`
     void fetchImageResult<SatelliteImages>(url, signal)
       .then((result) => { if (!signal.aborted) setSatelliteImages(result) })
-      .catch(() => { if (!signal.aborted) setImagesError('Image sources are unavailable. Reload images to try again.') })
+      .catch(() => {
+        if (signal.aborted) return
+        startedRef.current = false
+        setImagesError('Image sources are unavailable right now.')
+      })
       .finally(() => { if (!signal.aborted) setImagesLoading(false) })
   }
+
+  // Opening the tab loads the images, and opening it again after a failure tries once more.
+  useEffect(() => {
+    if (active && !startedRef.current) loadImages()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, selectedId, dataSource, farImageId, siteName])
 
   return { satelliteImages, imagesLoading, imagesRequested, imagesError, loadImages }
 }
