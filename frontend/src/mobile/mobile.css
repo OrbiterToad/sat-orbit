@@ -73,9 +73,9 @@
   .map-view-menu .map-view-controls button{justify-content:flex-start;display:flex;align-items:center;text-align:left}
   .map-view-menu .map-view-controls button+button{border-left:0;border-top:1px solid var(--ink-26323e)}
   /* The map footer lets taps through to the globe, so its button has to ask for them. */
-  .legend-toggle{pointer-events:auto;display:grid;place-items:center;width:36px;height:36px;color:var(--ink-aebaca);cursor:pointer;grid-area:toggle;justify-self:start}
+  .legend-toggle{pointer-events:auto;display:grid;place-items:center;width:36px;height:36px;color:var(--ink-aebaca);cursor:pointer}
   .legend-toggle[aria-expanded=true]{color:var(--accent-d8fa68)}
-  .map-footer{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'status status' 'legend legend' 'toggle coordinates'}
+  .map-footer{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'stop stop' 'status status' 'legend legend' 'buttons coordinates'}
   .map-footer[data-legend-open=false] :is(.map-legend,.coordinates){display:none}
   .map-footer .map-legend{padding:6px 8px;border:1px solid var(--ink-26323e);border-radius:6px;background:var(--ink-0b111aeb)}
 

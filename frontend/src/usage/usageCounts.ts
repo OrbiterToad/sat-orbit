@@ -13,7 +13,7 @@ export type UsageEvent =
   | 'visit' | 'satellite' | 'lagrange' | 'deep_space' | 'planet' | 'landing_site' | 'solar_system'
   | 'images_tab' | 'planets_tab' | 'observation_tab' | 'about_tab'
   | 'ground_station' | 'use_my_location' | 'pass_alert' | 'share_link'
-  | 'time_travel' | 'speed' | 'map_2d' | 'star_names' | 'catalogue_dots' | 'walkthrough'
+  | 'time_travel' | 'speed' | 'map_2d' | 'star_names' | 'catalogue_dots' | 'places'
 
 const counted = new Set<UsageEvent>()
 

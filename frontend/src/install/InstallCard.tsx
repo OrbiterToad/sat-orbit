@@ -8,7 +8,7 @@ export function InstallCard() {
   return <section className="about-card"><h3><Smartphone size={14}/> Install as an app</h3>
     {way === 'installed' ? <p role="status">Installed. Open sat-orbit from its icon.</p> : <>
       <p>Open sat-orbit from its own icon, without the browser’s bars. It still needs an internet connection.</p>
-      {way === 'prompt' && <button type="button" className="filter walkthrough-replay" onClick={() => void promptInstall()}>Install sat-orbit</button>}
+      {way === 'prompt' && <button type="button" className="filter install-button" onClick={() => void promptInstall()}>Install sat-orbit</button>}
       {way === 'ios' && <p>Open your browser’s <b>Share</b> menu, choose <b>Add to Home Screen</b>, then tap <b>Add</b>. In Safari, Share may be behind the <b>•••</b> button.</p>}
       {way === 'android' && <p>Open your browser’s menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>}
     </>}
