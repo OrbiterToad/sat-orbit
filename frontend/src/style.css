@@ -170,7 +170,7 @@
 .metric dd+dd{color:var(--ink-a2afbe);font-size:.8125rem;line-height:1.35}
 :is(.simulation-clock,.time-picker-local,.utc-time-form input,.speed-select,.tick-label,.count,.section-label > span,.satellite-row-details,.object-sub,.object-measurements dd,.coords-grid strong,.metric dd:first-of-type,.coordinates,.tle-age,.tle-epoch b,.station-summary small,.pass-countdown,.upcoming-pass-list dd){font-variant-numeric:tabular-nums}
 .mobile-panels{display:none}
-.globe-only .sidebar,.globe-only .mobile-panels{display:none}
+.globe-only :is(.sidebar,.mobile-panels,.timeline){display:none}
 @media(max-width:879px){
   body{min-width:0;min-height:100dvh}
   .app-shell{height:100dvh}
