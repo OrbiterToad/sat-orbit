@@ -38,6 +38,7 @@ import { usePassPredictions } from './observation/usePassPredictions'
 import { useLagrangeData } from './far/useLagrangeData'
 import { useDeepSpaceData } from './far/useDeepSpaceData'
 import { describeFarSelection, pickFarTarget, useFarView } from './far/useFarView'
+import { useLoadFailure } from './newRelease'
 import { useFlyAlong } from './far/useFlyAlong'
 import { useFarDots } from './far/useFarDots'
 import { selectedFarDetail } from './far/farRowDetail'
@@ -140,6 +141,7 @@ export default function App() {
     globe, flyAlongRef: flyAlong.ref, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
     lagrange, deep, ...farDots, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showDwarfPlanets: settings.showDwarfPlanets, showMoon: settings.showMoon,
   })
+  const viewLoadFailed = useLoadFailure(globe.farScenesFailed || flyAlong.loadFailed, Boolean(farTarget), clock.timeLinkParam)
   const far = describeFarSelection(farTarget, lagrange, deep, simulationTime)
   const brokenLink = useBrokenLink({ linkedId: sharedSatellite?.id, linkedFar: sharedSatellite?.far ?? null, satellites, catalogLoading,
     lagrangeList: lagrange.lagrangeList, deepList: deep.deepList, setFarTarget })
@@ -348,7 +350,7 @@ export default function App() {
           hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={flyAlong.leave} flyAlong={flyAlong}
           onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && (farView || clock.speed <= MAX_DOT_SPEED)}
           showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
-          visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe}
+          visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe} viewLoadFailed={viewLoadFailed}
           orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}
       </div>
       <DetailsPanel rightTab={rightTab} onTabChange={setRightTab} mobileOpen={sheet.panel === 'details'}
