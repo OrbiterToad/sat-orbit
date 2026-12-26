@@ -63,7 +63,11 @@ export function SelectionLoading({ name, steps, reducedMotion }: {
   return <section className="selection-loading" aria-label={`Loading ${name}`}>
     <div className="selection-loading-head">
       <LoaderCircle size={15} className="startup-spinner" aria-hidden="true"/>
-      <strong>Loading {name}</strong>
+      <div>
+        <strong>Loading {name}</strong>
+        {/* Phones show only this second row instead of the count and steps. */}
+        <small className="loading-subtitle" aria-hidden="true">{done + 1}/{steps.length} · {current?.label}</small>
+      </div>
       <span className="selection-loading-count">{done}/{steps.length}</span>
     </div>
     <div className="startup-progress" role="progressbar" aria-label={`Loading ${name}`}

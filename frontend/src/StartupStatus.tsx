@@ -46,17 +46,22 @@ export function StartupStatus({ server, startedAt, name, dataSteps, onRetry, onD
   const failed = steps.some((step) => step.status === 'failed')
   const serverProgress = serverReady ? 1 : server === 'unreachable' ? 0 : Math.min(0.9, elapsed / expectedWakeSeconds)
   const progress = Math.round(((serverProgress + steps.slice(1).filter((step) => step.status === 'done').length) / steps.length) * 100)
-  const heading = server === 'unreachable' ? 'The data server isn’t responding'
+  const heading = server === 'unreachable' ? 'Server not responding'
     : failed ? 'Some data didn’t load'
-      : server === 'waking' ? 'Waking up the data server…'
+      : server === 'waking' ? 'Waking up the server…'
         : `Loading ${name}…`
+
+  const current = steps.find((step) => step.status === 'loading') ?? steps.find((step) => step.status === 'waiting')
 
   return <section className="startup-status" aria-labelledby="startup-status-heading">
     <header>
       <div>
         <h2 id="startup-status-heading">{heading}</h2>
-        {/* Phones show only this line instead of the text and steps below. */}
-        {server === 'waking' && <small className="startup-hint" aria-hidden="true">{elapsed} s · can take up to a minute</small>}
+        {/* Phones show only this second row instead of the text, steps and button below. */}
+        {failed ? <button type="button" className="loading-subtitle" onClick={onRetry}>Tap to try again</button>
+          : <small className="loading-subtitle" aria-hidden="true">
+            {server === 'waking' ? `${elapsed} s · can take a minute` : `${steps.filter((step) => step.status === 'done').length + 1}/${steps.length} · ${current?.label}`}
+          </small>}
       </div>
       <button type="button" className="startup-dismiss" aria-label="Hide loading progress" title="Hide" onClick={onDismiss}><X size={15}/></button>
     </header>

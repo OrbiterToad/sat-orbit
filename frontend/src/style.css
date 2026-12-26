@@ -270,7 +270,8 @@
 .selection-loading{position:absolute;z-index:3;top:20px;left:20px;width:min(280px,calc(100% - 32px));padding:11px 13px 12px;border:1px solid var(--ink-2d3a47);border-radius:8px;background:var(--ink-0b121cf0);box-shadow:0 10px 30px #0007;color:var(--ink-dce5ee);pointer-events:none}
 .selection-loading-head{display:flex;align-items:center;gap:8px;margin-bottom:9px;font:600 .875rem/1.35 var(--font-display);color:var(--ink-eef3f8)}
 .selection-loading-head svg{flex:none;color:var(--accent-d8fa68)}
-.selection-loading-head strong{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.selection-loading-head div{flex:1;min-width:0}
+.selection-loading-head strong{font-weight:600;overflow-wrap:anywhere}
 .selection-loading-count{flex:none;color:var(--ink-7d8b9b);font:.75rem/1 'DM Mono',monospace;font-variant-numeric:tabular-nums}
 .selection-loading ol{display:flex;flex-wrap:wrap;gap:4px 12px;margin:9px 0 0;padding:0;list-style:none}
 .selection-loading .startup-step svg{width:13px}
