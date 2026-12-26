@@ -62,6 +62,13 @@ export function useMapPress({ globeEl, viewerRef, contextPress }: Globe,
       const marker = document.elementFromPoint(left + center.x, top + center.y)?.closest('.spacecraft-marker')
       callbacks.current.prepare(center, Boolean(marker))()
     }
+    // The marker sits over the canvas, so scrolling on it has to be passed on for the map to zoom.
+    const passWheel = (e: WheelEvent) => {
+      if (e.target === canvas || !isMap(e.target)) return
+      // Cesium zooms towards the last pointer position it saw, which was outside the marker.
+      canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: e.clientX, clientY: e.clientY, pointerType: 'mouse', bubbles: true }))
+      if (!canvas.dispatchEvent(new WheelEvent('wheel', e))) e.preventDefault()
+    }
     const reset = () => { cancel(); callbacks.current.dismiss() }
     const controller = new AbortController()
     const options = { capture: true, signal: controller.signal }
@@ -75,6 +82,7 @@ export function useMapPress({ globeEl, viewerRef, contextPress }: Globe,
     window.addEventListener('blur', reset, { signal: controller.signal })
     window.addEventListener('resize', reset, options)
     map.addEventListener('wheel', reset, options)
+    wrap.addEventListener('wheel', passWheel, { ...options, passive: false })
     return () => {
       controller.abort()
       cancel()
