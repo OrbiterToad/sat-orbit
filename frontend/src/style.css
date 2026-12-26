@@ -235,10 +235,23 @@
 .startup-step-done{color:var(--ink-a9b6c3)}
 .startup-step-done svg{color:var(--accent-b8ed57)}
 .startup-step-failed,.startup-step-failed svg{color:var(--tint-f2a091)}
+/* A failed load takes its status colour: orange when some data is missing, red when the server doesn't answer. */
+.startup-warning{--tone:var(--tint-ff9f45)}
+.startup-error{--tone:var(--tint-ff6b5e)}
+.startup-status:is(.startup-warning,.startup-error){border-color:color-mix(in srgb,var(--tone) 55%,transparent)}
+.startup-status:is(.startup-warning,.startup-error) header>div{flex:1}
+.startup-status:is(.startup-warning,.startup-error) h2{color:var(--tone)}
+.startup-status:is(.startup-warning,.startup-error) .startup-progress{background:color-mix(in srgb,var(--tone) 40%,transparent)}
+.startup-status:is(.startup-warning,.startup-error) .startup-progress span{background:var(--tone)}
+.startup-tone-icon{flex:none;margin-top:3px;color:var(--tone)}
+/* Porcelain's accent is red, which would make normal loading look like an error. */
+:root[data-theme=porcelain] :is(.startup-normal,.selection-loading) .startup-progress span{background:var(--second-f0b45a)}
+:root[data-theme=porcelain] :is(.startup-status,.selection-loading) :is(.startup-spinner,.startup-step-done svg){color:var(--second-f0b45a)}
+/* The loading card already says the orbit is loading. */
+.globe-wrap:has(.startup-status,.selection-loading) .orbit-status:not(.status-message-error){display:none}
 .startup-spinner{animation:startup-spin 1s linear infinite}
 @keyframes startup-spin{to{transform:rotate(360deg)}}
 .startup-retry{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin-top:12px;background:var(--ink-101822);color:var(--ink-dce4ec)}
-@media(max-width:879px){.startup-status{top:96px;left:16px}}
 @media(prefers-reduced-motion:reduce){.startup-spinner{animation:none}.startup-progress span{transition:none}}
 .use-location-button:disabled{opacity:.7;cursor:progress}
 .use-location-message{margin:-6px 0 14px}
@@ -271,11 +284,11 @@
 .selection-loading{position:absolute;z-index:3;top:20px;left:20px;width:min(280px,calc(100% - 32px));padding:11px 13px 12px;border:1px solid var(--ink-2d3a47);border-radius:8px;background:var(--ink-0b121cf0);box-shadow:0 10px 30px #0007;color:var(--ink-dce5ee);pointer-events:none}
 .selection-loading-head{display:flex;align-items:center;gap:8px;margin-bottom:9px;font:600 .875rem/1.35 var(--font-display);color:var(--ink-eef3f8)}
 .selection-loading-head svg{flex:none;color:var(--accent-d8fa68)}
-.selection-loading-head strong{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.selection-loading-head div{flex:1;min-width:0}
+.selection-loading-head strong{font-weight:600;overflow-wrap:anywhere}
 .selection-loading-count{flex:none;color:var(--ink-7d8b9b);font:.75rem/1 'DM Mono',monospace;font-variant-numeric:tabular-nums}
 .selection-loading ol{display:flex;flex-wrap:wrap;gap:4px 12px;margin:9px 0 0;padding:0;list-style:none}
 .selection-loading .startup-step svg{width:13px}
-@media(max-width:879px){.selection-loading{top:96px;left:16px}}
 
 .station-form-heading{display:flex;flex-direction:column;gap:3px}.station-form-heading strong{color:var(--ink-dfe8f1);font:600 .875rem var(--font-body)}.station-form-heading small{color:var(--ink-8695a5);font:.75rem/1.4 var(--font-body)}
 .station-form label{min-width:0}.station-form input{width:100%;box-sizing:border-box}

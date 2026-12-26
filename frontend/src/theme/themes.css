@@ -30,6 +30,8 @@
   --tint-ffb2a5:#ffb2a5;
   --tint-ffcf70:#ffcf70;
   --tint-ffd36b:#ffd36b;
+  --tint-ff9f45:#ff9f45;
+  --tint-ff6b5e:#ff6b5e;
 }
 :root,:root[data-theme=gold]{
   --accent-10170a:#15120c;
@@ -1589,4 +1591,6 @@
   --tint-ffb2a5:#c21c00;
   --tint-ffcf70:#c28100;
   --tint-ffd36b:#c28800;
+  --tint-ff9f45:#b54a00;
+  --tint-ff6b5e:#c4161c;
 }

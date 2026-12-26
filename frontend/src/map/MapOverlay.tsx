@@ -188,7 +188,7 @@ export function MapOverlay(props: MapOverlayProps) {
           <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
           {mapError && <button type="button" className="filter" onClick={onRetryMap}>Retry map imagery</button>}
         </div>}
-        <StatusMessage message={orbitMessage} error={Boolean(orbitError)}/>
+        <StatusMessage className="orbit-status" message={orbitMessage} error={Boolean(orbitError)}/>
       </div>
       {/* Latitude and longitude only mean something on Earth; far views show a distance scale there instead. */}
       {farView ? <ScaleBar globe={globe}/> : <div className="coordinates">{position ? formatLatLon(position.latitude, position.longitude) : ''}</div>}

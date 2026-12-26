@@ -2,8 +2,8 @@ const storageKey = 'sat-orbit.preferences'
 const previousBasemapKey = 'sat-orbit.basemap-style'
 
 export type DataSource = 'auto' | 'sample' | 'celestrak'
-export const simulationSpeeds = [1, 10, 60, 300, 3600, 86400, 604800, 2592000] as const
-export const speedLabel = (speed: number) => ({ 3600: '1 h/s', 86400: '1 day/s', 604800: '1 wk/s', 2592000: '30 d/s' } as Record<number, string>)[speed] ?? `${speed}×`
+export const simulationSpeeds = [1, 10, 60, 300, 3600] as const
+export const speedLabel = (speed: number) => speed === 3600 ? '1 h/s' : `${speed}×`
 export type SimulationSpeed = (typeof simulationSpeeds)[number]
 
 export const defaultPreferences = {
@@ -60,7 +60,11 @@ export function loadPreferences(): Preferences {
     if (groundStationId === '' || (typeof groundStationId === 'number' && Number.isSafeInteger(groundStationId) && groundStationId > 0)) {
       preferences.groundStationId = groundStationId
     }
-    preferences.simulationSpeed = simulationSpeeds.find((speed) => speed === simulationSpeed) ?? defaultPreferences.simulationSpeed
+    // Speeds above 1 h/s were removed; a saved one becomes the fastest still offered.
+    const fastest = simulationSpeeds[simulationSpeeds.length - 1]
+    preferences.simulationSpeed = typeof simulationSpeed === 'number' && simulationSpeed > fastest
+      ? fastest
+      : simulationSpeeds.find((speed) => speed === simulationSpeed) ?? defaultPreferences.simulationSpeed
     for (const key of Object.keys(defaultPreferences) as (keyof Preferences)[]) {
       const value = values[key]
       if (key !== 'selectedId' && key !== 'dataSource' && key !== 'favoriteIds' && key !== 'recentIds' &&
