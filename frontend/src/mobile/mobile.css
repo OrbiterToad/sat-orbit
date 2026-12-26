@@ -1,5 +1,5 @@
 /* Wide screens: the phone-only controls stay hidden and the folded groups show inline. */
-.filters-toggle,.map-view-toggle,.legend-toggle{display:none}
+.filters-toggle,.map-view-toggle,.legend-toggle,.loading-subtitle{display:none}
 .catalogue-search-row,.map-view-menu{display:contents}
 
 @media(max-width:879px){
@@ -88,6 +88,28 @@
   .map-footer{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'status status' 'legend legend' 'toggle coordinates'}
   .map-footer[data-legend-open=false] :is(.map-legend,.coordinates){display:none}
   .map-footer .map-legend{padding:6px 8px;border:1px solid var(--ink-26323e);border-radius:6px;background:var(--ink-0b111aeb)}
+
+  /* Loading progress: a line along the top edge of the map, with a label hanging from it on the left.
+     Every state's label has a title row and a subtitle row, so its height never changes. It stays narrower
+     than the space beside the map view button, so it never covers the controls. */
+  .startup-status,.selection-loading{inset:0 0 auto;width:auto;padding:0;border:0;border-radius:0;background:none;box-shadow:none;pointer-events:none}
+  .startup-status .startup-progress,.selection-loading .startup-progress{position:absolute;inset:0 0 auto;height:3px;border-radius:0}
+  .startup-status header,.selection-loading-head{position:relative;display:flex;align-items:center;gap:4px;width:fit-content;max-width:calc(100% - 156px);height:52px;margin:0;padding:3px 12px 0;
+    border:1px solid var(--ink-26323e);border-width:0 1px 1px 0;border-radius:0 0 8px 0;background:var(--ink-0b121cf2)}
+  .startup-status header{padding-right:4px;pointer-events:auto}
+  .startup-status header>div,.selection-loading-head>div{flex:1;min-width:0}
+  .startup-status h2,.selection-loading-head strong,.loading-subtitle{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .startup-status h2,.selection-loading-head strong{font-size:.8125rem;line-height:18px}
+  .loading-subtitle{width:100%;padding:0;border:0;background:none;color:var(--ink-9eabb9);font:.6875rem/16px var(--font-body);text-align:left;font-variant-numeric:tabular-nums}
+  button.loading-subtitle{color:var(--ink-dce5ee);cursor:pointer}
+  .startup-status:is(.startup-warning,.startup-error){border:0}
+  .startup-status:is(.startup-warning,.startup-error) header{border-color:color-mix(in srgb,var(--tone) 55%,transparent)}
+  .startup-tone-icon{margin:0 3px 0 0}
+  /* The whole label is the tap target for trying again, apart from its close button. */
+  button.loading-subtitle::after{content:'';position:absolute;inset:0}
+  .startup-status .startup-dismiss{position:relative;z-index:1;width:36px;height:40px;margin:0}
+  .startup-status :is(ol,.startup-retry),.selection-loading ol,.selection-loading-head :is(svg,.selection-loading-count){display:none}
+  .startup-status p{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0 0 0 0)}
 }
 /* Narrow phones: with "Jump to time" as an icon the controls still fit on one row. */
 @media(max-width:370px){

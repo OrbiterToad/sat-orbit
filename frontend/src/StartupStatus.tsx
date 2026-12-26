@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Circle, LoaderCircle, RotateCcw, TriangleAlert, X } from 'lucide-react'
+import { Check, Circle, LoaderCircle, OctagonAlert, RotateCcw, TriangleAlert, X } from 'lucide-react'
 import type { ServerState } from './startup'
 import type { LoadingStep } from './SelectionLoading'
 
@@ -46,14 +46,28 @@ export function StartupStatus({ server, startedAt, name, dataSteps, onRetry, onD
   const failed = steps.some((step) => step.status === 'failed')
   const serverProgress = serverReady ? 1 : server === 'unreachable' ? 0 : Math.min(0.9, elapsed / expectedWakeSeconds)
   const progress = Math.round(((serverProgress + steps.slice(1).filter((step) => step.status === 'done').length) / steps.length) * 100)
-  const heading = server === 'unreachable' ? 'The data server isn’t responding'
-    : failed ? 'Some data didn’t load'
-      : server === 'waking' ? 'Waking up the data server…'
+  const heading = server === 'unreachable' ? 'No server response'
+    : failed ? 'Some data missing'
+      : server === 'waking' ? 'Waking up the server…'
         : `Loading ${name}…`
 
-  return <section className="startup-status" aria-labelledby="startup-status-heading">
+  const current = steps.find((step) => step.status === 'loading') ?? steps.find((step) => step.status === 'waiting')
+
+  // Part of the data failing is a warning; no server at all is an error.
+  const tone = server === 'unreachable' ? 'error' : failed ? 'warning' : 'normal'
+
+  return <section className={`startup-status startup-${tone}`} aria-labelledby="startup-status-heading">
     <header>
-      <h2 id="startup-status-heading">{heading}</h2>
+      {tone === 'warning' && <TriangleAlert size={16} className="startup-tone-icon" aria-hidden="true"/>}
+      {tone === 'error' && <OctagonAlert size={16} className="startup-tone-icon" aria-hidden="true"/>}
+      <div>
+        <h2 id="startup-status-heading">{heading}</h2>
+        {/* Phones show only this second row instead of the text, steps and button below. */}
+        {failed ? <button type="button" className="loading-subtitle" onClick={onRetry}>Tap to try again</button>
+          : <small className="loading-subtitle" aria-hidden="true">
+            {server === 'waking' ? `${elapsed} s · can take a minute` : `${steps.filter((step) => step.status === 'done').length + 1}/${steps.length} · ${current?.label}`}
+          </small>}
+      </div>
       <button type="button" className="startup-dismiss" aria-label="Hide loading progress" title="Hide" onClick={onDismiss}><X size={15}/></button>
     </header>
     <p role="status" aria-live="polite">
