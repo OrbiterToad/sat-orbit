@@ -1,6 +1,6 @@
 {
  "since": "2026-12-17",
- "saved_at": "2026-12-26T19:46:21.427109+00:00",
+ "saved_at": "2026-12-26T19:54:31.961188+00:00",
  "days": {
   "2026-12-17": {
    "images_tab": 23,
@@ -109,18 +109,21 @@
    "satellite": 1
   },
   "2026-12-26": {
-   "visit": 83,
+   "visit": 146,
    "satellite": 15,
-   "speed": 4,
-   "time_travel": 9,
-   "images_tab": 2,
-   "map_2d": 3,
-   "planet": 8,
+   "speed": 5,
+   "time_travel": 11,
+   "images_tab": 9,
+   "map_2d": 7,
+   "planet": 13,
    "observation_tab": 3,
    "pass_alert": 1,
-   "solar_system": 3,
+   "solar_system": 4,
    "share_link": 1,
-   "landing_site": 1
+   "landing_site": 3,
+   "about_tab": 1,
+   "deep_space": 4,
+   "lagrange": 1
   }
  }
 }
