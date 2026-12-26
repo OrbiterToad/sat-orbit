@@ -44,13 +44,13 @@ type CatalogueProps = {
   selectedFarDetail?: string
   /** Reports the ids the list currently shows (NORAD ids, and negative Horizons ids for far spacecraft), for the globe's catalogue dots. */
   onVisibleIds?: (ids: number[]) => void
-  /** Phones grow the sheet so the list still shows under the opened filters. */
-  onOpenFilters?: () => void
+  /** Phones grow the sheet so the list still shows under the opened filters, or above the keyboard while searching. */
+  onNeedRoom?: () => void
 }
 
 export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   satellites, loading, error, selectedId, favoriteIds, onSelect, onFavorite,
-  lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar, selectedFarDetail, onVisibleIds, onOpenFilters,
+  lagrange, lagrangeError, farTarget, deep, deepError, onSelectFar, selectedFarDetail, onVisibleIds, onNeedRoom,
 }: CatalogueProps) {
   const [view, setView] = useState<(typeof catalogueViews)[number]>('All')
   const [query, setQuery] = useState('')
@@ -63,20 +63,43 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     ? { ...row, far: { ...row.far, detail: selectedFarDetail } } : row)
   const searchInput = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const stopLiningUp = useRef(() => {})
   // Something picked elsewhere (the map, a link, the quick switch) is scrolled into view in the list, if it is there.
   const selectedKey = farTarget ? JSON.stringify(farTarget) : String(selectedId)
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      const list = listRef.current
-      const row = list?.querySelector<HTMLElement>('.satellite-row.selected')
-      if (!list || !row || list.clientHeight === 0) return
+    const list = listRef.current
+    if (!list) return
+    const showSelected = () => {
+      const row = list.querySelector<HTMLElement>('.satellite-row.selected')
+      if (!row || list.clientHeight === 0) return
       const rowBox = row.getBoundingClientRect()
       const listBox = list.getBoundingClientRect()
       if (rowBox.top >= listBox.top && rowBox.bottom <= listBox.bottom) return
       list.scrollTop += rowBox.top - listBox.top - (listBox.height - rowBox.height) / 2
-    })
-    return () => cancelAnimationFrame(id)
+    }
+    // On phones the list is squeezed almost flat behind the closed sheet, so it is lined up again as the sheet
+    // opens, until the visitor moves the list themselves.
+    const observer = new ResizeObserver(showSelected)
+    const stop = () => observer.disconnect()
+    observer.observe(list)
+    list.addEventListener('pointerdown', stop)
+    list.addEventListener('wheel', stop, { passive: true })
+    stopLiningUp.current = stop
+    return () => {
+      stop()
+      list.removeEventListener('pointerdown', stop)
+      list.removeEventListener('wheel', stop)
+    }
   }, [selectedKey, loading, deep, lagrange])
+  // A new search or filter starts at its first result.
+  const resultsKey = [query, view, place.region, place.sub, orbitTag, mission].join('|')
+  const shownResults = useRef(resultsKey)
+  useEffect(() => {
+    if (shownResults.current === resultsKey) return
+    shownResults.current = resultsKey
+    stopLiningUp.current()
+    if (listRef.current) listRef.current.scrollTop = 0
+  }, [resultsKey])
   const availableMissions = missionIds.filter((id) => satellites.some((satellite) => satellite.mission_collections?.includes(id)))
   const activeMission = mission !== 'ALL' && availableMissions.includes(mission) ? mission : 'ALL'
   const favorites = new Set(favoriteIds)
@@ -154,14 +177,14 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     }}>
       <Search size={16} aria-hidden="true"/>
       <input ref={searchInput} type="search" aria-label="Search the catalogue by name or ID" value={query}
-        onChange={(event) => setQuery(event.target.value)} placeholder="Search name or ID…"/>
+        onFocus={onNeedRoom} onChange={(event) => setQuery(event.target.value)} placeholder="Search name or ID…"/>
       {query && <button type="button" className="search-clear" aria-label="Clear search" onClick={() => {
         setQuery('')
         searchInput.current?.focus()
       }}><X size={15} aria-hidden="true"/></button>}
     </form>
     <button type="button" className="filter filters-toggle" aria-expanded={filtersOpen} aria-controls="catalogue-filters"
-      onClick={() => { if (!filtersOpen) onOpenFilters?.(); setFiltersOpen((open) => !open) }}>
+      onClick={() => { if (!filtersOpen) onNeedRoom?.(); setFiltersOpen((open) => !open) }}>
       <SlidersHorizontal size={14} aria-hidden="true"/> Filters{activeFilterCount > 0 && <span className="filters-count">{activeFilterCount}</span>}
     </button>
     </div>

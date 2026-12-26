@@ -21,8 +21,19 @@
 /* The card already says what the ride looks at. */
 .globe-wrap:has(.place-stop) .fly-along-caption{visibility:hidden}
 
-@media(max-width:879px){
+/* Picking a location on the map puts its own hint there. */
+.globe-wrap:has(.map-pick-hint) .place-stop{display:none}
+
+@media(max-width:879px),(max-height:500px){
   .settings-modal.places-dialog{width:100%;max-width:none;margin:auto 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:16px 16px 0 0}
   .places-grid{grid-template-columns:repeat(2,1fr);margin-top:12px}
 }
-@media(max-width:879px) and (orientation:landscape){.places-grid{grid-template-columns:repeat(3,1fr)}}
+/* A phone on its side: all six pictures fit, and the card stays one slim row. */
+@media(max-height:500px){
+  .places-grid{grid-template-columns:repeat(3,1fr)}
+  .places-grid button{aspect-ratio:auto;height:max(96px,calc(50dvh - 80px))}
+  .place-stop{width:min(640px,100%);grid-template-columns:minmax(0,1fr) auto auto;align-items:center;padding:8px 10px 8px 14px}
+  .place-stop p{font-size:.8125rem}
+  .place-stop div{grid-column:2;grid-row:1}
+  .place-stop .place-stop-close{margin:0}
+}

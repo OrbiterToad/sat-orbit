@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { isPhoneLayout } from './phoneLayout'
+import { useSheetHistory } from './useSheetHistory'
 
 export type SheetPanel = 'catalogue' | 'details'
 export type SheetSize = 'peek' | 'half' | 'full'
 
 const sizes: SheetSize[] = ['peek', 'half', 'full']
-/** Height of the always-visible bar at the top of the sheet (keep in step with --sheet-bar in mobile.css). */
-export const SHEET_BAR_PX = 58
-/** Share of the workspace that the half-height sheet covers (keep in step with mobile.css). */
-const HALF_SHARE = 0.52
 const DRAG_START_PX = 8
 /** Touch moves on the panel itself must be claimed before the browser starts scrolling, so this is smaller. */
 const PULL_START_PX = 3
@@ -17,13 +15,19 @@ const FLICK_SPEED = 0.45
 /** Only movement this recent (ms) counts towards the release speed. */
 const FLICK_WINDOW_MS = 100
 
-const heightFor = (target: SheetSize, workspace: number) =>
-  target === 'peek' ? SHEET_BAR_PX : target === 'half' ? workspace * HALF_SHARE : workspace
+type Heights = Record<SheetSize, number>
+
+/** The sheet's three heights in px. The stylesheets set the bar's height and the half-open share, which differ on a phone on its side. */
+function sheetHeights(workspace: HTMLElement): Heights {
+  const style = getComputedStyle(workspace)
+  const full = workspace.getBoundingClientRect().height
+  return { peek: parseFloat(style.getPropertyValue('--sheet-bar')), half: full * parseFloat(style.getPropertyValue('--sheet-half')) / 100, full }
+}
 
 /** Where the sheet settles after a drag. Heights in px; `speed` is positive when the sheet is growing. */
-function settle(start: SheetSize, startHeight: number, height: number, speed: number, workspace: number): SheetSize {
-  if (speed > FLICK_SPEED) return sizes.find((size) => heightFor(size, workspace) > height) ?? 'full'
-  if (speed < -FLICK_SPEED) return [...sizes].reverse().find((size) => heightFor(size, workspace) < height) ?? 'peek'
+function settle(start: SheetSize, startHeight: number, height: number, speed: number, heights: Heights): SheetSize {
+  if (speed > FLICK_SPEED) return sizes.find((size) => heights[size] > height) ?? 'full'
+  if (speed < -FLICK_SPEED) return [...sizes].reverse().find((size) => heights[size] < height) ?? 'peek'
   const moved = height - startHeight
   if (Math.abs(moved) < SNAP_PX) return start
   // Snap to the closest height in the drag direction, at least one step from where the drag began.
@@ -31,7 +35,7 @@ function settle(start: SheetSize, startHeight: number, height: number, speed: nu
   const candidates = moved > 0 ? sizes.slice(index + 1) : sizes.slice(0, index).reverse()
   if (candidates.length === 0) return start
   return candidates.reduce((best, candidate) =>
-    Math.abs(heightFor(candidate, workspace) - height) < Math.abs(heightFor(best, workspace) - height) ? candidate : best)
+    Math.abs(heights[candidate] - height) < Math.abs(heights[best] - height) ? candidate : best)
 }
 
 /** Whether a touch on the panel may move the sheet: controls that use the drag themselves keep it. */
@@ -61,6 +65,7 @@ export function useMobileSheet() {
   const workspaceRef = useRef<HTMLElement>(null)
 
   const mobilePanel = size === 'peek' ? null : panel
+  const wentBack = useSheetHistory(size !== 'peek', useCallback((open: boolean) => setSize(open ? 'half' : 'peek'), []))
 
   /** Same contract as the old two-button panel switch: null drops to peek, a panel opens it at half height (or keeps full). */
   const setMobilePanel = useCallback((next: SheetPanel | null | ((current: SheetPanel | null) => SheetPanel | null)) => {
@@ -82,9 +87,10 @@ export function useMobileSheet() {
     const workspace = workspaceRef.current
     if (!workspace) return null
     const box = workspace.getBoundingClientRect()
+    const heights = sheetHeights(workspace)
     // Measured rather than taken from `size`, so a sheet caught mid-animation doesn't jump.
     const bar = workspace.querySelector('.sheet-bar')
-    const startHeight = bar ? box.bottom - bar.getBoundingClientRect().top : heightFor(size, box.height)
+    const startHeight = bar ? box.bottom - bar.getBoundingClientRect().top : heights[size]
     let height = startHeight
     let samples = [{ y: touchY, time: touchTime }]
     if (nextPanel) setPanel(nextPanel)
@@ -94,7 +100,7 @@ export function useMobileSheet() {
     currentDrag.current = drag
     const move = (y: number, time: number) => {
       if (currentDrag.current !== drag) return
-      height = Math.max(SHEET_BAR_PX, Math.min(box.height, startHeight - (y - startY)))
+      height = Math.max(heights.peek, Math.min(heights.full, startHeight - (y - startY)))
       samples = [...samples.filter((sample) => time - sample.time < FLICK_WINDOW_MS), { y, time }]
       workspace.style.setProperty('--sheet-h', `${height}px`)
     }
@@ -107,7 +113,7 @@ export function useMobileSheet() {
       const recent = samples.filter((sample) => time - sample.time < FLICK_WINDOW_MS)
       const first = recent[0], last = recent[recent.length - 1]
       const speed = first && last.time > first.time ? (first.y - last.y) / (last.time - first.time) : 0
-      setSize(settle(size, startHeight, height, speed, box.height))
+      setSize(settle(size, startHeight, height, speed, heights))
     }
     return { move, end }
   }, [size])
@@ -190,7 +196,7 @@ export function useMobileSheet() {
       if (event.touches.length > 1) return finish(event.timeStamp, true)
       const target = event.target as Element
       const panelElement = target.closest('.sidebar')
-      if (!panelElement || ownsTouch(target) || !window.matchMedia('(max-width: 879px)').matches) return
+      if (!panelElement || ownsTouch(target) || !isPhoneLayout()) return
       const { identifier, clientX, clientY } = event.touches[0]
       touch = { id: identifier, x: clientX, y: clientY, time: event.timeStamp, scrollers: scrollersWithin(target, panelElement) }
     }
@@ -225,7 +231,7 @@ export function useMobileSheet() {
   }, [])
 
   return {
-    panel, size, mobilePanel, setMobilePanel, setSize, dragging, workspaceRef,
+    panel, size, mobilePanel, setMobilePanel, setSize, dragging, workspaceRef, wentBack,
     dragHandlers: { onPointerDown },
   }
 }

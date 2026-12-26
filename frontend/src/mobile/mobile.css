@@ -2,11 +2,11 @@
 .filters-toggle,.map-view-toggle,.legend-toggle,.loading-subtitle{display:none}
 .catalogue-search-row,.map-view-menu{display:contents}
 
-@media(max-width:879px){
+@media(max-width:879px),(max-height:500px){
   /* Bottom sheet: peek (bar only), half and full height. --sheet-h is the sheet's height, --globe-bottom where the visible map ends:
      at the top of the sheet, but never above the half-height sheet. --globe-h (set in useMobileSheet) is the height the globe is drawn at. */
-  .workspace{--sheet-bar:58px;--sheet-h:var(--sheet-bar);--globe-bottom:min(var(--sheet-h),52%)}
-  .workspace.sheet-half{--sheet-h:52%}
+  .workspace{--sheet-bar:58px;--sheet-half:52%;--sheet-h:var(--sheet-bar);--globe-bottom:min(var(--sheet-h),var(--sheet-half))}
+  .workspace.sheet-half{--sheet-h:var(--sheet-half)}
   .workspace.sheet-full{--sheet-h:100%}
   .globe-only .workspace{--globe-bottom:0px}
   .workspace .globe-wrap{position:absolute;inset:0 0 var(--globe-bottom) 0}
@@ -42,6 +42,9 @@
   .workspace.sheet-peek:not(.sheet-dragging) .sidebar{visibility:hidden;transition:bottom .24s cubic-bezier(.2,.8,.2,1),height .24s cubic-bezier(.2,.8,.2,1),visibility 0s .24s}
   /* The map's edge moves with the sheet. */
   .workspace:not(.sheet-dragging) .globe-wrap{transition:bottom .24s cubic-bezier(.2,.8,.2,1)}
+
+  /* The keyboard covers the lower half of the screen, so this window sits at the top. */
+  .time-dialog{margin-top:12px}
 
   /* Catalogue: the heading repeats the sheet tab, and filters fold behind a button. */
   .left-panel .panel-heading{display:none}
@@ -102,6 +105,6 @@
   .startup-status :is(ol,.startup-retry),.selection-loading ol,.selection-loading-head :is(svg,.selection-loading-count){display:none}
   .startup-status p{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0 0 0 0)}
 }
-@media(max-width:879px) and (prefers-reduced-motion:reduce){
+@media(max-width:879px) and (prefers-reduced-motion:reduce),(max-height:500px) and (prefers-reduced-motion:reduce){
   .workspace :is(.sheet-bar,.sidebar,.globe-wrap){transition:none!important}
 }
