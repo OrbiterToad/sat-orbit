@@ -1,18 +1,24 @@
 import asyncio
+import html
 import os
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 
-from app.services import source_health
+from app.services import image_links, source_health, spacecraft_build
 from app.services.cache_store import read_cache, write_cache
 from app.services.gibs_service import get_gibs_imagery
+from app.services.image_families import Family, family_for
 
 NASA_IMAGES_API = "https://images-api.nasa.gov/search"
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+# Wikimedia serves previews from thumb.wikimedia.org (since late 2026) and originals from upload.wikimedia.org.
+COMMONS_IMAGE_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
+# One of the preview widths Wikimedia keeps ready; other widths are rounded up.
+COMMONS_PREVIEW_WIDTH = 960
 CACHE_DIR = Path(os.getenv("DATA_DIR", "/data")) / "satellite_images"
 CACHE_TTL = timedelta(hours=24)
 PHOTO_LIMIT = 8
@@ -23,6 +29,10 @@ ALIASES = {
     25544: ("International Space Station", "ISS"),
     25994: ("Terra", "EOS AM-1"),
     32783: ("Cartosat 2A", "Cartosat-2A"),
+    # "CSS" alone finds web style sheets.
+    48274: ("Tiangong space station", "Chinese Space Station", "Tianhe core module"),
+    53239: ("Wentian", "Tiangong space station"),
+    54216: ("Mengtian", "Tiangong space station"),
 }
 NON_PHOTO = re.compile(r"\b(?:illustration|rendering|artist(?:.?s)? (?:concept|impression)|animation|diagram|mockup|scale model|infographic|logo|patch)\b", re.I)
 LAUNCH = re.compile(r"\b(?:launch(?:es|ed|ing)?|liftoff|rocket|booster|launchpad|launch pad|fairing)\b", re.I)
@@ -30,6 +40,14 @@ OTHER_CRAFT = re.compile(r"\b(?:space shuttle|shuttle orbiter|soyuz spacecraft|d
 OTHER_SUBJECT = re.compile(r"\b(?:crew portrait|astronaut portrait|astronauts? (?:inside|aboard)|spacewalk|extravehicular activity|e v a|earth (?:view|image|photo)|view from|as seen from|captured by|acquired by|taken by|taken from)\b", re.I)
 # Titles of events about a mission rather than pictures of the craft ("Apollo 11 50th Anniversary Celebration").
 EVENT_TITLE = re.compile(r"\b(?:anniversary|celebration|ceremony|exhibit|exhibition|press conference|briefing)\b", re.I)
+# Files in a craft's own Wikimedia category that don't show it: its logo, launch, or pictures it took.
+NOT_THE_CRAFT = re.compile(r"\b(?:logo|patch|emblem|insignia|stamps?|map|coverage|footprint|trajectory|orbit diagram|chart|graph|full.?disk|damage proxy|interior|crew-\d+|astronauts?|press conference|falcon (?:9|heavy)|ariane|pslv|mission \(\d+|control (?:room|cent(?:re|er)))\b", re.I)
+# "Tianhe before launch" and "TDRS-K satellite before launch" show the craft itself, on the ground.
+BEFORE_LAUNCH = re.compile(r"\b(?:before|prior to|prepar\w+ for|pre-?)\s*launch\b", re.I)
+ILLUSTRATION = re.compile(r"(?:illustration|render|artist|concept|impression|\bart\b|\bCGI\b|diagram|mock-?up|\bmodel|spacecraft model|\bmaquette|\bvisuali[sz]ation|\.svg$)", re.I)
+# Names like "Terra", "Thor 5" or "Galaxy 19" match plenty that never flew, so a name search needs one of these too.
+SPACE_CONTEXT = re.compile(r"\b(?:satellites?|spacecraft|space ?(?:station|craft|probe|telescope)|orbit(?:s|al|er|ing)?|payload|nasa|esa|isro|jaxa|cnsa|roscosmos)\b", re.I)
+IMAGE_FILE = re.compile(r"\.(?:jpe?g|png|webp|gif)$", re.I)
 MISSION_TERMS = re.compile(r"\b(?:earth|ocean|land|cloud|view from|photographed|photography|captured|taken from|observation|image of|photo of)\b", re.I)
 
 _cache: dict[tuple[int, str, str, str], tuple[datetime, dict]] = {}
@@ -89,31 +107,44 @@ def _photo_candidate(item: dict, aliases: tuple[str, ...], source: str) -> dict 
     }
 
 
-def _commons_candidate(page: dict, aliases: tuple[str, ...]) -> dict | None:
-    title = page.get("title") or ""
+def _commons_photo(page: dict) -> dict | None:
+    """A Wikimedia Commons file as an image result, whatever it shows."""
+    title = re.sub(r"^File:", "", page.get("title") or "")
     imageinfo = (page.get("imageinfo") or [{}])[0]
     metadata = imageinfo.get("extmetadata") or {}
-    description = " ".join(str(metadata.get(key, {}).get("value", "")) for key in ("ImageDescription", "ObjectName"))
-    combined = f"{title} {description}"
-    if not _has_identity(combined, aliases) or NON_PHOTO.search(combined) or LAUNCH.search(title) or EVENT_TITLE.search(title) or OTHER_CRAFT.search(combined) or OTHER_SUBJECT.search(combined):
-        return None
-    if not _has_identity(title, aliases) and not re.search(r"\b(?:photo|photograph|pictured|view of|image of)\b", title, re.I):
-        return None
-    image_url = imageinfo.get("thumburl") or imageinfo.get("url")
-    if not image_url or not image_url.startswith("https://upload.wikimedia.org/"):
+    image_url = (imageinfo.get("thumburl") or imageinfo.get("url") or "").split("?")[0]
+    address = urlsplit(image_url)
+    if not title or address.scheme != "https" or address.hostname not in COMMONS_IMAGE_HOSTS:
         return None
     artist = metadata.get("Artist", {}).get("value", "")
     license_name = metadata.get("LicenseShortName", {}).get("value", "")
     attribution = " · ".join(part for part in (artist, license_name) if part)
     return {
-        "title": re.sub(r"^File:", "", title),
+        "title": title,
         "image_url": image_url,
         "source": "Wikimedia Commons",
-        "source_url": imageinfo.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/{quote(title.replace(' ', '_'))}",
+        "source_url": imageinfo.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/File:{quote(title.replace(' ', '_'))}",
         "date_created": metadata.get("DateTimeOriginal", {}).get("value") or None,
-        "credit": re.sub(r"<[^>]+>", "", attribution) or "Wikimedia Commons",
+        "credit": html.unescape(re.sub(r"<[^>]+>", "", attribution)).strip() or "Wikimedia Commons",
         "category": "spacecraft",
+        "illustration": bool(ILLUSTRATION.search(title)),
     }
+
+
+def _commons_candidate(page: dict, aliases: tuple[str, ...]) -> dict | None:
+    """A file found by name search, only if its title and caption say it shows the craft."""
+    title = page.get("title") or ""
+    metadata = ((page.get("imageinfo") or [{}])[0]).get("extmetadata") or {}
+    description = " ".join(str(metadata.get(key, {}).get("value", "")) for key in ("ImageDescription", "ObjectName"))
+    combined = f"{title} {description}"
+    context = f"{combined} {metadata.get('Categories', {}).get('value', '')}"
+    if not _has_identity(combined, aliases) or not SPACE_CONTEXT.search(context):
+        return None
+    if NON_PHOTO.search(combined) or LAUNCH.search(title) or EVENT_TITLE.search(title) or OTHER_CRAFT.search(combined) or OTHER_SUBJECT.search(combined):
+        return None
+    if not _has_identity(title, aliases) and not re.search(r"\b(?:photo|photograph|pictured|view of|image of)\b", title, re.I):
+        return None
+    return _commons_photo(page)
 
 
 async def _load_cached(key: tuple[int, str, str, str], fetch) -> dict:
@@ -133,12 +164,15 @@ async def _load_cached(key: tuple[int, str, str, str], fetch) -> dict:
             _cache[key] = cached
             if now - cached[0] < CACHE_TTL:
                 return cached[1]
-        health_key = "nasa_images" if category == "nasa-photos" else "commons"
+        # Wikidata only points at Commons files, so it has no row of its own on the data health card.
+        health_key = {"nasa-photos": "nasa_images", "wikidata": None}.get(category, "commons")
         try:
             result = await fetch()
-            source_health.ok(health_key)
+            if health_key:
+                source_health.ok(health_key)
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-            source_health.failed(health_key, source_health.describe(exc))
+            if health_key:
+                source_health.failed(health_key, source_health.describe(exc))
             if cached:
                 return cached[1]
             raise
@@ -173,24 +207,64 @@ async def _fetch_nasa_photos(aliases: tuple[str, ...]) -> dict:
     }
 
 
-async def _fetch_commons_photos(aliases: tuple[str, ...]) -> dict:
+async def _commons_pages(query: dict) -> list[dict]:
+    """Files from the Commons API with their preview, caption and licence, in the API's order."""
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
         response = await client.get(COMMONS_API, params={
-            "action": "query", "generator": "search", "gsrsearch": f'"{aliases[0]}"',
-            "gsrnamespace": 6, "gsrlimit": 40, "prop": "imageinfo",
-            "iiprop": "url|extmetadata", "iiurlwidth": 1000, "format": "json",
+            "action": "query", "prop": "imageinfo", "iiprop": "url|extmetadata",
+            "iiurlwidth": COMMONS_PREVIEW_WIDTH, "format": "json", **query,
         }, headers={"User-Agent": USER_AGENT})
         response.raise_for_status()
         payload = response.json()
-    pages = (payload.get("query") or {}).get("pages") or {}
+    if "error" in payload:
+        raise ValueError(f"Wikimedia Commons answered: {payload['error'].get('code')}")
+    pages = list(((payload.get("query") or {}).get("pages") or {}).values())
+    return sorted(pages, key=lambda page: page.get("index", 0))
+
+
+async def _fetch_commons_photos(aliases: tuple[str, ...]) -> dict:
+    pages = await _commons_pages({"generator": "search", "gsrsearch": f'"{aliases[0]}"', "gsrnamespace": 6, "gsrlimit": 40})
+    return {"results": _unique([_commons_candidate(page, aliases) for page in pages])[:PHOTO_LIMIT]}
+
+
+async def _fetch_commons_files(files: tuple[str, ...]) -> dict:
+    """Hand-picked files by title, in the order given. Files deleted from Commons are left out."""
+    pages = await _commons_pages({"titles": "|".join(f"File:{name}" for name in files)})
+    order = {name: index for index, name in enumerate(files)}
+    photos = _unique([_commons_photo(page) for page in pages])
+    return {"results": sorted(photos, key=lambda photo: order.get(photo["title"], len(order)))}
+
+
+async def _fetch_far_links(cospar_id: str) -> dict:
+    """What Wikidata links to a far craft's COSPAR ID. Earth satellites use the weekly file in image_links."""
+    async with httpx.AsyncClient(timeout=10, follow_redirects=True) as client:
+        found = await image_links.fetch(client, [("craft", None, cospar_id)])
+    return found.get("craft", {"files": [], "category": None})
+
+
+async def _fetch_linked_photos(files: tuple[str, ...], category: str | None) -> dict:
+    """Photos Wikidata links to the craft: its own picture first, then the rest of its Commons category."""
+    pages = []
+    if files:
+        pages += await _commons_pages({"titles": "|".join(f"File:{name}" for name in files)})
+    if category:
+        pages += await _commons_pages({"generator": "categorymembers", "gcmtitle": f"Category:{category}", "gcmtype": "file", "gcmlimit": 50})
     results = []
-    seen = set()
-    for page in pages.values():
-        photo = _commons_candidate(page, aliases)
-        if photo and photo["image_url"] not in seen:
-            results.append(photo)
-            seen.add(photo["image_url"])
-    return {"results": results[:PHOTO_LIMIT], "message": None if results else "No verified spacecraft photos were found in Wikimedia Commons."}
+    for page in pages:
+        photo = _commons_photo(page)
+        if photo is None or NOT_THE_CRAFT.search(photo["title"]) or LAUNCH.search(BEFORE_LAUNCH.sub("", photo["title"])) or EVENT_TITLE.search(photo["title"]) or OTHER_SUBJECT.search(photo["title"]):
+            continue
+        if photo["title"] not in files and not IMAGE_FILE.search(photo["title"]):
+            continue
+        results.append(photo)
+    # The hand-chosen picture leads; after it, real photos come before drawings.
+    results = sorted(_unique(results), key=lambda photo: (photo["title"] not in files, photo["illustration"]))
+    return {"results": results[:PHOTO_LIMIT]}
+
+
+def _unique(photos: list[dict | None]) -> list[dict]:
+    """Drop empty results and repeats, keeping the first of each image."""
+    return list({photo["image_url"]: photo for photo in reversed([photo for photo in photos if photo])}.values())[::-1]
 
 
 def _mission_candidate(item: dict, aliases: tuple[str, ...]) -> dict | None:
@@ -219,23 +293,58 @@ def _mission_candidate(item: dict, aliases: tuple[str, ...]) -> dict | None:
 
 async def get_satellite_images(
     norad_id: int, satellite_name: str, source: str = "auto", requested_at: datetime | None = None, direct_imagery: bool = True,
-    aliases: tuple[str, ...] | None = None,
+    aliases: tuple[str, ...] | None = None, cospar_id: str | None = None,
 ) -> dict:
     """Photos of a spacecraft and imagery it captured. Spacecraft beyond Earth orbit pass their Horizons ID with
     source "horizons" and `direct_imagery=False`, since NASA GIBS only holds Earth-observation products.
     `incomplete` is true when a source failed to answer.
-    Landing sites pass source "site" and their own search names in `aliases`."""
+    Landing sites pass source "site" and their own search names in `aliases`.
+    `model_photos` holds pictures of the same model or platform, apart from the craft's own photos."""
     aliases = aliases or _aliases(norad_id, satellite_name)
     name_key = re.sub(r"[^a-z0-9]+", "-", _normalize(satellite_name)).strip("-")[:48] or "unknown"
+    earth_satellite = source not in ("horizons", "site")
+    family: Family | None = None
+    if earth_satellite:
+        build = await spacecraft_build.lookup(norad_id)
+        family = family_for(satellite_name, (build or {}).get("bus"))
+
+    async def linked_photos() -> dict:
+        if earth_satellite:
+            link = await image_links.lookup(norad_id)
+        elif cospar_id:
+            link = await _load_cached((norad_id, source, "wikidata", name_key), lambda: _fetch_far_links(cospar_id))
+        else:
+            link = None
+        if not link or not (link.get("files") or link.get("category")):
+            return {"results": []}
+        return await _load_cached((norad_id, source, "linked-photos", name_key),
+                                  lambda: _fetch_linked_photos(tuple(link["files"]), link["category"]))
+
+    async def family_photos() -> dict:
+        if family is None:
+            return {"results": []}
+        # Shared by the whole family, so 60 satellites of one kind cost one request a day.
+        family_key = re.sub(r"[^a-z0-9]+", "-", _normalize(family.label)).strip("-")
+        return await _load_cached((0, "family", f"{family.kind}-photos", family_key), lambda: _fetch_commons_files(family.files))
+
+    # Linked photos come first: they are tied to the craft's catalogue number, the searches only to its name.
     photo_calls = (
+        linked_photos(),
         _load_cached((norad_id, source, "nasa-photos", name_key), lambda: _fetch_nasa_photos(aliases)),
-        _load_cached((norad_id, source, "commons-photos", name_key), lambda: _fetch_commons_photos(aliases)),
+        _load_cached((norad_id, source, "commons-search", name_key), lambda: _fetch_commons_photos(aliases)),
+        family_photos(),
     )
-    photo_responses = await asyncio.gather(*photo_calls, return_exceptions=True)
+    *photo_responses, family_response = await asyncio.gather(*photo_calls, return_exceptions=True)
     photos = []
     mission_photos = []
     errors = []
-    seen = set()
+    model_photos = []
+    if isinstance(family_response, Exception):
+        errors.append(str(family_response))
+    else:
+        model_photos = family_response["results"]
+    # Wikidata gives every GPS IIF satellite the same picture: that one belongs with the model's photos.
+    seen = {photo["image_url"] for photo in model_photos}
     # NASA files whole series under one caption (every Hubble result was "History of Hubble Space
     # Telescope (HST)"), so keep at most two photos with the same title.
     titles: dict[str, int] = {}
@@ -252,7 +361,7 @@ async def get_satellite_images(
             seen.add(photo["image_url"])
             titles[title] = titles.get(title, 0) + 1
 
-    photos_failed = len(errors) == len(photo_responses)
+    photos_failed = all(isinstance(result, Exception) for result in photo_responses[1:])
     if not direct_imagery:
         direct_result = {"available": False, "message": "NASA GIBS only holds Earth imagery, so this spacecraft has no direct imagery there."}
     else:
@@ -283,6 +392,9 @@ async def get_satellite_images(
             ),
             "sources": ["NASA Image and Video Library", "Wikimedia Commons"],
         },
+        "model_photos": {
+            "label": family.label, "kind": family.kind, "note": family.note(), "results": model_photos[:PHOTO_LIMIT],
+        } if family and model_photos else None,
         "satellite_imagery": {
             "direct_products": direct_products,
             "mission_fallback": [] if direct_products else fallback_results[:PHOTO_LIMIT],

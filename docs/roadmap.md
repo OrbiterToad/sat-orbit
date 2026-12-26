@@ -278,6 +278,12 @@ A second find-only check of the live site, plus two reports from a phone. Full n
 - [x] **Low · Extreme dates** gave server errors in the far-space routes.
 - [x] **Low · Incomplete photo lists** were kept by browsers for a day after a source failed.
 
+## Satellite photos (2026-12-26)
+
+- [x] **Wikimedia photos missing everywhere** — Wikimedia moved its previews to a new address and every photo from it was dropped.
+- [x] **Photos by catalogue number** — Wikidata links photos to satellites whatever they are called, so the Tiangong modules and others find theirs.
+- [x] **Photos of the same model** — Starlink, GPS, BeiDou, telecom platforms, rocket stages and about 70 other families show pictures of their design, labelled as such.
+
 ## Interface pass (2026-12-17)
 
 Things where you'd expect them, and clicks that do what you'd expect.

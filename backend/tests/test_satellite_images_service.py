@@ -84,6 +84,20 @@ class SatelliteImagesServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("direct_platform", result["satellite_imagery"]["direct_products"][0]["category"])
         self.assertEqual([], result["satellite_imagery"]["mission_fallback"])
 
+    def test_commons_previews_on_the_new_thumbnail_host_are_kept(self):
+        """Regression: Wikimedia moved previews to thumb.wikimedia.org and every Commons photo was dropped."""
+        page = {"title": "File:SAOCOM 1A satellite.jpg", "imageinfo": [{
+            "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/SAOCOM_1A_satellite.jpg/960px-SAOCOM_1A_satellite.jpg?utm_source=commons",
+            "extmetadata": {"ImageDescription": {"value": "The SAOCOM 1A satellite during integration"}}}]}
+        photo = images._commons_candidate(page, ("SAOCOM 1A",))
+        self.assertTrue(photo["image_url"].endswith("/960px-SAOCOM_1A_satellite.jpg"))
+
+    def test_style_sheets_are_not_photos_of_the_chinese_space_station(self):
+        page = {"title": "File:CSS logo and example.png", "imageinfo": [{
+            "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/CSS.png/960px-CSS.png",
+            "extmetadata": {"ImageDescription": {"value": "A CSS style sheet"}}}]}
+        self.assertIsNone(images._commons_candidate(page, ("CSS",)))
+
 
 if __name__ == "__main__":
     unittest.main()
