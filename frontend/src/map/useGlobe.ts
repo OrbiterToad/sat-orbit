@@ -108,7 +108,11 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   // The far views' scenes (and the planet textures they use) load the first time a far view is needed.
   const [farScenesWanted, setFarScenesWanted] = useState(false)
   const [farScenesReady, setFarScenesReady] = useState(false)
-  const loadFarScenes = useCallback(() => setFarScenesWanted(true), [])
+  const [farScenesFailed, setFarScenesFailed] = useState(false)
+  const loadFarScenes = useCallback(() => {
+    setFarScenesFailed(false)
+    setFarScenesWanted(true)
+  }, [])
 
   useEffect(() => {
     const container = globeEl.current
@@ -262,7 +266,9 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
       viewer.scene.requestRender()
     }).catch(() => {
       // Offline or a stale deploy: ask again the next time a far view is opened.
-      if (!cancelled) setFarScenesWanted(false)
+      if (cancelled) return
+      setFarScenesWanted(false)
+      setFarScenesFailed(true)
     })
     return () => { cancelled = true }
   }, [farScenesWanted, globeReady, globeAttempt])
@@ -355,7 +361,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
   const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
   return {
-    contextPress, starLabelsRef, globeEl, retryGlobeButton, viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef, farScenesReady, loadFarScenes,
+    contextPress, starLabelsRef, globeEl, retryGlobeButton, viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef, farScenesReady, farScenesFailed, loadFarScenes,
     globeAttempt, globeReady, globeError, retryGlobe, selectedStar, setSelectedStar,
     imageryError, imageryReady, tilesLoading, countryLabelsError, countryLabelsReady,
     mapError: imageryProblem || (showCountryLabels ? countryLabelsError : ''),
