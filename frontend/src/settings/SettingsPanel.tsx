@@ -3,6 +3,7 @@ import { StatusMessage } from '../SpacecraftInfo'
 import type { DisplaySettings } from './useDisplaySettings'
 import type { DataSource } from '../preferences'
 import { themes, useTheme } from '../theme/theme'
+import { ResetSession } from './ResetSession'
 import './settings.css'
 
 type MapLayerStatus = { imageryError: string; imageryReady: boolean; tilesLoading: boolean; countryLabelsError: string; countryLabelsReady: boolean }
@@ -99,5 +100,6 @@ export function SettingsPanel({ settings, status, dataSource, onDataSource }: {
         value={dataSource} onChange={onDataSource}
         options={[{ value: 'auto', label: 'Auto' }, { value: 'celestrak', label: 'CelesTrak' }, { value: 'sample', label: 'Sample' }]}/>
     </section>
+    <ResetSession/>
   </>
 }

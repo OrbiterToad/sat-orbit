@@ -299,6 +299,7 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Local time first** in the top clock; Jump to time takes local time.
 - [x] **Better time bar** — A larger thumb that stays under the pointer, clock times and dates along the line, a mark for the present and a time preview while hovering or dragging. On desktop the catalogue runs to the bottom of the window with the time bar beside it.
 - [x] **Settings in the right sidebar** — A Settings tab just before About, on desktop and in the phone drawer, instead of a settings window opened from the top bar.
+- [x] **Reset session** — A button at the end of the settings deletes everything the site saved in the browser, after asking, and opens it like a first visit.
 - [x] **New standard settings** — Satellite basemap, no country labels and no dwarf planets. Visitors who changed any of these keep their choices.
 
 ## Colour themes (2026-12-18)

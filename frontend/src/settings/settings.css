@@ -25,3 +25,9 @@
 .settings-choice:has(> :nth-child(5)){display:flex;flex-wrap:wrap}
 .settings-choice:has(> :nth-child(5)) > button{flex:1 1 auto;padding:0 10px;white-space:nowrap}
 #panel-settings > .settings-group:first-child{margin-top:0}
+.reset-session{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:38px;margin:18px 0 8px}
+.settings-modal.reset-dialog{width:min(420px,calc(100% - 32px))}
+.settings-modal.reset-dialog p{margin-top:12px}
+.reset-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.reset-actions .filter{min-height:38px;padding:6px 14px}
+.reset-actions .reset-confirm{color:var(--tint-ff6b5e);border-color:color-mix(in srgb,var(--tint-ff6b5e) 55%,transparent)}
