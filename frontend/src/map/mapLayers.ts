@@ -3,6 +3,7 @@ import { BoundingSphere, Cartesian2, Cartesian3, Color, IntersectionTests, Matri
 import { createDirectionArrow, createOrbitPath, type OrbitTrack } from '../orbitPath'
 import type { FarTarget } from '../lagrange'
 import type { Position } from '../api'
+import { visibleFitScale, visibleTop } from './globeFraming'
 import type { Globe } from './useGlobe'
 
 /** Draws the selected satellite's orbit, ground track and direction-of-travel arrow, updated every frame. */
@@ -116,9 +117,11 @@ export function useSpacecraftMarker(globe: Globe, satellitePositionAt: (result: 
         const farMarker = far
         projected = SceneTransforms.worldToWindowCoordinates(scene, satellite, windowPoint)
         const { clientWidth, clientHeight } = scene.canvas
-        const outsideCanvas = !projected || projected.x < 0 || projected.y < 0 ||
-          projected.x > clientWidth || projected.y > clientHeight
-        if (outsideCanvas) message = 'Selected satellite is off-screen.'
+        // On phones the canvas runs on beyond the part of the map that the sheet leaves free.
+        const top = visibleTop(scene)
+        const outsideMap = !projected || projected.x < 0 || projected.y < top ||
+          projected.x > clientWidth || projected.y > clientHeight - top
+        if (outsideMap) message = 'Selected satellite is off-screen.'
         if (scene.mode === SceneMode.SCENE3D) {
           Cartesian3.clone(camera.positionWC, sightline.origin)
           Cartesian3.subtract(satellite, sightline.origin, sightline.direction)
@@ -178,6 +181,6 @@ export function fitOrbitView(viewer: Viewer, orbitTrack: OrbitTrack) {
   const path = BoundingSphere.fromPoints(positions)
   const earth = new BoundingSphere(Cartesian3.ZERO, viewer.scene.globe.ellipsoid.maximumRadius)
   const bounds = BoundingSphere.union(earth, path)
-  bounds.radius *= 1.2
+  bounds.radius *= 1.2 * visibleFitScale(viewer.scene)
   viewer.camera.flyToBoundingSphere(bounds, { duration: 0 })
 }

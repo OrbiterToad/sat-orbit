@@ -3,12 +3,17 @@
 .catalogue-search-row,.map-view-menu{display:contents}
 
 @media(max-width:879px){
-  /* Bottom sheet: peek (bar only), half and full height. --sheet-h is the sheet's height, --globe-bottom where the globe ends. */
-  .workspace{--sheet-bar:58px;--sheet-h:var(--sheet-bar);--globe-bottom:var(--sheet-bar)}
-  .workspace.sheet-half{--sheet-h:52%;--globe-bottom:52%}
-  .workspace.sheet-full{--sheet-h:100%;--globe-bottom:52%}
+  /* Bottom sheet: peek (bar only), half and full height. --sheet-h is the sheet's height, --globe-bottom where the visible map ends:
+     at the top of the sheet, but never above the half-height sheet. --globe-h (set in useMobileSheet) is the height the globe is drawn at. */
+  .workspace{--sheet-bar:58px;--sheet-h:var(--sheet-bar);--globe-bottom:min(var(--sheet-h),52%)}
+  .workspace.sheet-half{--sheet-h:52%}
+  .workspace.sheet-full{--sheet-h:100%}
   .globe-only .workspace{--globe-bottom:0px}
   .workspace .globe-wrap{position:absolute;inset:0 0 var(--globe-bottom) 0}
+  /* Centred in the visible map and running on under the sheet, so it slides with the sheet instead of being resized. */
+  .workspace .globe-wrap{--globe-top:calc(50% - var(--globe-h,100%)/2)}
+  .workspace .cesium-widget canvas{position:absolute;left:0;top:var(--globe-top);height:var(--globe-h,100%)}
+  .workspace .spacecraft-marker{top:var(--globe-top)}
 
   .mobile-panels.sheet-bar{display:flex;flex-direction:column;align-items:stretch;position:absolute;left:0;right:0;bottom:calc(var(--sheet-h) - var(--sheet-bar));height:var(--sheet-bar);z-index:4;
     padding:0 8px 6px;gap:0;background:var(--ink-0b111a);border-top:1px solid var(--ink-3b4a57);border-radius:12px 12px 0 0;box-shadow:0 -8px 24px var(--ink-070b1277);touch-action:none;user-select:none}
@@ -35,8 +40,8 @@
   /* The current panel stays laid out behind the closed bar, so a drag or the closing animation always has it to show.
      It is only hidden (from keyboard and screen readers too) once the sheet has finished closing. */
   .workspace.sheet-peek:not(.sheet-dragging) .sidebar{visibility:hidden;transition:bottom .24s cubic-bezier(.2,.8,.2,1),height .24s cubic-bezier(.2,.8,.2,1),visibility 0s .24s}
-  /* A rising sheet covers the globe before the globe shrinks to fit above it, so no gap shows in between. */
-  .app-shell:not(.globe-only) .workspace:is(.sheet-half,.sheet-full):not(.sheet-dragging) .globe-wrap{transition:bottom 0s .24s}
+  /* The map's edge moves with the sheet. */
+  .workspace:not(.sheet-dragging) .globe-wrap{transition:bottom .24s cubic-bezier(.2,.8,.2,1)}
 
   /* Catalogue: the heading repeats the sheet tab, and filters fold behind a button. */
   .left-panel .panel-heading{display:none}
@@ -57,8 +62,11 @@
   .timeline .time-info{min-width:0}
   .speed-select{flex:none;min-width:58px}
   .time-jump{font-size:0;gap:0;min-height:30px;min-width:30px;justify-content:center}
-  .app-shell:not(.sheet-peek) .timeline-track{display:none}
-  .sheet-full .timeline{display:none}
+  /* Both fold away at the sheet's pace, since they change the height that the sheet and the globe sit in. */
+  .timeline{max-height:120px;transition:max-height .24s cubic-bezier(.2,.8,.2,1),padding .24s cubic-bezier(.2,.8,.2,1),visibility 0s}
+  .timeline-track{height:20px;transition:height .24s cubic-bezier(.2,.8,.2,1),min-height .24s cubic-bezier(.2,.8,.2,1),margin .24s cubic-bezier(.2,.8,.2,1),visibility 0s}
+  .app-shell:not(.sheet-peek) .timeline-track{height:0;min-height:0;margin-top:-5px;overflow:hidden;visibility:hidden}
+  .sheet-full .timeline{max-height:0;padding-block:0;border-top-width:0;overflow:hidden;visibility:hidden}
 
   /* Map: view buttons and planet picker in one menu, legend behind an info button. */
   .map-view-toggle{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;color:var(--ink-d8e2ec);font:600 .8125rem var(--font-body);cursor:pointer}
@@ -91,5 +99,5 @@
   .time-step,.playback-toggle{min-width:26px}
 }
 @media(max-width:879px) and (prefers-reduced-motion:reduce){
-  .workspace :is(.sheet-bar,.sidebar,.globe-wrap){transition:none!important}
+  .workspace :is(.sheet-bar,.sidebar,.globe-wrap),.timeline,.timeline-track{transition:none!important}
 }
