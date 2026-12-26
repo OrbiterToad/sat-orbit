@@ -31,6 +31,13 @@ function fetchCartoKey() {
     .catch(() => undefined)
 }
 
+/** Low-detail imagery that ships with the site and, unlike the online maps, reaches both poles. */
+function loadNaturalEarth() {
+  return TileMapServiceImageryProvider.fromUrl(buildModuleUrl('Assets/Textures/NaturalEarthII'), {
+    credit: new Credit('Natural Earth', true),
+  })
+}
+
 /**
  * The basemap key. Earth must not wait for a sleeping backend: a key saved on an earlier visit is
  * used at once (and refreshed in the background), and a first visit falls back to the bundled
@@ -95,7 +102,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   const retryGlobeButton = useRef<HTMLButtonElement>(null)
   const restoreGlobeFocus = useRef(false)
   const viewerRef = useRef<Viewer | null>(null)
-  const basemapLayersRef = useRef<{ light: ImageryLayer; dark: ImageryLayer } | null>(null)
+  const basemapLayersRef = useRef<{ light: ImageryLayer; dark: ImageryLayer; poles: ImageryLayer } | null>(null)
   const satelliteLayerRef = useRef<ImageryLayer | null>(null)
   const countryLabelsLayerRef = useRef<ImageryLayer | null>(null)
   const showCountryLabelsRef = useRef(showCountryLabels)
@@ -169,9 +176,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
       if (key) {
         return { light: createCartoBasemap('light', key), dark: createCartoBasemap('dark', key), darkBrightness: 1 }
       }
-      const provider = await TileMapServiceImageryProvider.fromUrl(buildModuleUrl('Assets/Textures/NaturalEarthII'), {
-        credit: new Credit('Natural Earth', true),
-      })
+      const provider = await loadNaturalEarth()
       return { light: provider, dark: provider, darkBrightness: 0.5 }
     })
     const light = ImageryLayer.fromProviderAsync(basemaps.then((layers) => layers.light))
@@ -181,7 +186,11 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     }), { show: false })
     viewer.imageryLayers.add(light)
     viewer.imageryLayers.add(dark)
-    basemapLayersRef.current = { light, dark }
+    // Satellite tiles stop at 85° north and south, and Cesium smears the lowest layer's edge on to the poles as stripes.
+    // Lying underneath, this layer fills the poles instead.
+    const poles = ImageryLayer.fromProviderAsync(loadNaturalEarth(), { show: false })
+    viewer.imageryLayers.add(poles)
+    basemapLayersRef.current = { light, dark, poles }
     viewer.scene.backgroundColor = Color.fromCssColorString('#070b12')
     viewer.scene.globe.baseColor = Color.fromCssColorString('#111b29')
     viewer.scene.globe.showGroundAtmosphere = false
@@ -339,6 +348,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     if (basemap) {
       basemap.light.show = !satelliteImageryVisible && !darkBasemap
       basemap.dark.show = !satelliteImageryVisible && darkBasemap
+      basemap.poles.show = satelliteImageryVisible
     }
     if (showCountryLabels && countryLabelsLayerRef.current) viewer.imageryLayers.raiseToTop(countryLabelsLayerRef.current)
   }, [darkBasemap, showSatelliteImagery, showCountryLabels, imageryReady, globeAttempt])
