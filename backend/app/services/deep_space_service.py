@@ -263,10 +263,15 @@ async def spacecraft_metrics(spacecraft_id: int, classification: str, at: dateti
     if classification.startswith("planet-orbiter:"):
         planet = PLANET_BY_KEY.get(classification.split(":", 1)[1])
         if planet:
-            day = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
-            vectors = await horizons_service.get_vectors(
-                spacecraft_id, day, day + timedelta(minutes=1), "1 m", center=f"500@{planet['body']}", ref_plane="'BODY EQUATOR'",
-            )
+            hour = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+            try:
+                vectors = await horizons_service.get_vectors(
+                    spacecraft_id, hour, hour + timedelta(minutes=1), "1 m", center=f"500@{planet['body']}", ref_plane="'BODY EQUATOR'",
+                )
+            except horizons_service.NoEphemeris:
+                # The weekly file can reach past the orbit Horizons has now (Mars Odyssey in December 2026). The
+                # distances above and the ESA record still stand, so only the orbit's numbers are left out.
+                return result
             state = vectors["samples"][0]
             elements = orbital_elements(np.array(state["r"]), np.array(state["v"]), planet["gm"])
             tags = ["AO"] if planet["key"] == "mars" and is_areostationary(elements) else []

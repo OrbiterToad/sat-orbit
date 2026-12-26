@@ -223,6 +223,7 @@ async def get_satellite_images(
 ) -> dict:
     """Photos of a spacecraft and imagery it captured. Spacecraft beyond Earth orbit pass their Horizons ID with
     source "horizons" and `direct_imagery=False`, since NASA GIBS only holds Earth-observation products.
+    `incomplete` is true when a source failed to answer.
     Landing sites pass source "site" and their own search names in `aliases`."""
     aliases = aliases or _aliases(norad_id, satellite_name)
     name_key = re.sub(r"[^a-z0-9]+", "-", _normalize(satellite_name)).strip("-")[:48] or "unknown"
@@ -251,12 +252,14 @@ async def get_satellite_images(
             seen.add(photo["image_url"])
             titles[title] = titles.get(title, 0) + 1
 
+    photos_failed = len(errors) == len(photo_responses)
     if not direct_imagery:
         direct_result = {"available": False, "message": "NASA GIBS only holds Earth imagery, so this spacecraft has no direct imagery there."}
     else:
         try:
             direct_result = await get_gibs_imagery(norad_id, requested_at)
-        except (httpx.HTTPError, ValueError):
+        except (httpx.HTTPError, ValueError) as exc:
+            errors.append(str(exc))
             direct_result = {"available": False, "message": "Direct satellite imagery is temporarily unavailable."}
 
     direct_products = []
@@ -275,7 +278,7 @@ async def get_satellite_images(
             "available": bool(photos), "results": photos[:PHOTO_LIMIT],
             "message": None if photos else (
                 "NASA and Wikimedia Commons are temporarily unavailable."
-                if len(errors) == len(photo_responses)
+                if photos_failed
                 else "No verified photos of this spacecraft were found."
             ),
             "sources": ["NASA Image and Video Library", "Wikimedia Commons"],
@@ -286,4 +289,6 @@ async def get_satellite_images(
             "message": direct_result.get("message") if not direct_products else None,
             "fallback_message": None if fallback_results else "No mission-related images were found in NASA's image library.",
         },
+        # A source failed, so the route tells browsers not to cache this answer (and removes the flag).
+        "incomplete": bool(errors),
     }
