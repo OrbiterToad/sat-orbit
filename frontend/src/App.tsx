@@ -70,7 +70,9 @@ export default function App() {
   const [startupSlow, setStartupSlow] = useState(false)
   const preferredSource = useRef(initialPreferences.dataSource)
   const settingsDialog = useRef<HTMLDialogElement>(null)
-  const clock = useSimulationClock(sharedSatellite?.time, initialPreferences.simulationSpeed)
+  const clock = useSimulationClock({
+    initialEnabled: initialPreferences.timeSimulation, initialTime: sharedSatellite?.time, initialSpeed: initialPreferences.simulationSpeed,
+  })
   const { simulationTime, reducedMotion, currentAnimationTimestamp, currentAnimationTime } = clock
   const [selectedId, setSelectedId] = useState(sharedSatellite?.id ?? initialPreferences.selectedId)
   const [dataSource, setDataSource] = useState(sharedSatellite?.source ?? initialPreferences.dataSource)
@@ -154,12 +156,13 @@ export default function App() {
       selectedId, favoriteIds, recentIds, dataSource: preferredSource.current, follow, showGroundTrack,
       showStars: settings.showStars, showStarNames: settings.showStarNames, showCountryLabels: settings.showCountryLabels,
       darkBasemap: settings.darkBasemap, showSatelliteImagery: settings.showSatelliteImagery, use2D,
-      showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showDwarfPlanets: settings.showDwarfPlanets, catalogueDotsOn: settings.showCatalogueDots, simulationSpeed: clock.speed,
+      showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showDwarfPlanets: settings.showDwarfPlanets, catalogueDotsOn: settings.showCatalogueDots,
+      timeSimulation: clock.enabled, simulationSpeed: clock.speed,
       groundStationId: stations.activeGroundStation ?? initialPreferences.groundStationId,
     })
   }, [selectedId, favoriteIds, recentIds, dataSource, follow, showGroundTrack, settings.showStars, settings.showStarNames,
     settings.showCountryLabels, settings.darkBasemap, settings.showSatelliteImagery, use2D, settings.showHalos, settings.showPlanetOrbits, settings.showDwarfPlanets,
-    settings.showCatalogueDots, clock.speed, stations.activeGroundStation, initialPreferences])
+    settings.showCatalogueDots, clock.enabled, clock.speed, stations.activeGroundStation, initialPreferences])
 
   const selectSatellite = useCallback((id: number) => {
     const fromMobileCatalogue = window.matchMedia('(max-width: 879px)').matches &&
@@ -290,7 +293,7 @@ export default function App() {
     fitOrbitView(viewer, orbitTrack)
   }
 
-  return <main className={`app-shell sheet-${sheet.size} ${globeOnly ? 'globe-only' : ''}`}>
+  return <main className={`app-shell sheet-${sheet.size} ${globeOnly ? 'globe-only' : ''} ${clock.enabled ? '' : 'no-timeline'}`}>
     <div className="skip-links">
       <a href={globeReady ? '#orbit-map' : '#globe-status'}>Skip to orbit map</a>
       <a href="#information-tabs" onClick={(event) => {
@@ -305,12 +308,12 @@ export default function App() {
           requestAnimationFrame(() => document.getElementById('information-tabs')?.focus())
         }
       }}>Skip to information panels</a>
-      <a href="#simulation-controls" onClick={(event) => {
+      {clock.enabled && <a href="#simulation-controls" onClick={(event) => {
         if (!globeOnly) return
         event.preventDefault()
         setGlobeOnly(false)
         requestAnimationFrame(() => document.getElementById('simulation-controls')?.focus())
-      }}>Skip to simulation controls</a>
+      }}>Skip to simulation controls</a>}
     </div>
     <TopBar clock={clock} satellites={satellites} farRows={switcherFarRows} recentIds={recentIds} selectedId={selectedId} catalogLoading={catalogLoading}
       onSelect={(id) => { selectSatellite(id); setRightTab('object') }}
@@ -395,14 +398,15 @@ export default function App() {
         about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}/>}/>
       <MobileSheetBar sheet={sheet} summary={selectedStar !== null ? { title: REFERENCE_STARS[selectedStar]?.name ?? 'Star', detail: 'Star' } : sheetSummary(selection, farTarget, far)}/>
     </section>
-    <Timeline clock={clock} solarSystem={farTarget?.kind === 'preset' || (autoInertial && !farTarget)}/>
-    <SettingsDialog ref={settingsDialog} settings={settings} status={globe} dataSource={dataSource} onDataSource={(source) => {
+    {clock.enabled && <Timeline clock={clock} solarSystem={farTarget?.kind === 'preset' || (autoInertial && !farTarget)}/>}
+    <SettingsDialog ref={settingsDialog} settings={settings} status={globe} dataSource={dataSource}
+      timeSimulation={clock.enabled} onTimeSimulation={clock.setEnabled} onDataSource={(source) => {
       preferredSource.current = source
       setDataSource(preferredSource.current)
     }}/>
     <PassAlertToasts/>
     <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}
       showing={farTarget ? far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? 'the selected view' : selectedName}/>
-    <Walkthrough open={walkthroughOpen && (globeReady || Boolean(globeError))} onClose={() => setWalkthroughOpen(false)}/>
+    <Walkthrough timeSimulation={clock.enabled} open={walkthroughOpen && (globeReady || Boolean(globeError))} onClose={() => setWalkthroughOpen(false)}/>
   </main>
 }

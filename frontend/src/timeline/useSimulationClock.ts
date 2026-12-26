@@ -6,8 +6,18 @@ import type { SimulationSpeed } from '../preferences'
 const maxFastTickMs = 10_000
 const motionQuery = '(prefers-reduced-motion: reduce)'
 
-/** The simulation clock: the simulated moment, playback state and speed, and the smooth animation time between ticks. */
-export function useSimulationClock(initialTime: Date | null | undefined, initialSpeed: SimulationSpeed) {
+/**
+ * The simulation clock: the simulated moment, playback state and speed, and the smooth animation time between ticks.
+ * With time simulation off it simply shows the current time: nothing can pause, move or speed it up.
+ */
+export function useSimulationClock({ initialEnabled, initialTime: linkedTime, initialSpeed }: {
+  initialEnabled: boolean
+  initialTime: Date | null | undefined
+  initialSpeed: SimulationSpeed
+}) {
+  const [enabled, setEnabledState] = useState(initialEnabled)
+  // A moment from an old link needs the time bar to leave it again.
+  const initialTime = initialEnabled ? linkedTime : null
   const animationAnchorRef = useRef({ time: Date.now(), wall: performance.now() })
   const playingRef = useRef(true)
   const speedRef = useRef(1)
@@ -15,8 +25,8 @@ export function useSimulationClock(initialTime: Date | null | undefined, initial
   const [scrubberAnchor, setScrubberAnchor] = useState<number | null>(initialTime?.getTime() ?? null)
   const [wallClock, setWallClock] = useState(() => Date.now())
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia(motionQuery).matches)
-  const [isPlaying, setIsPlaying] = useState(() => !reducedMotion && !initialTime)
-  const [speed, setSpeed] = useState(initialSpeed)
+  const [isPlaying, setIsPlaying] = useState(() => !initialEnabled || (!reducedMotion && !initialTime))
+  const [speed, setSpeed] = useState<SimulationSpeed>(initialEnabled ? initialSpeed : 1)
   playingRef.current = isPlaying && !reducedMotion
   speedRef.current = speed
 
@@ -28,11 +38,11 @@ export function useSimulationClock(initialTime: Date | null | undefined, initial
     const preference = window.matchMedia(motionQuery)
     const update = () => {
       setReducedMotion(preference.matches)
-      if (preference.matches) setIsPlaying(false)
+      if (preference.matches && enabled) setIsPlaying(false)
     }
     preference.addEventListener('change', update)
     return () => preference.removeEventListener('change', update)
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
     let lastTick = Date.now()
@@ -43,10 +53,11 @@ export function useSimulationClock(initialTime: Date | null | undefined, initial
       const elapsed = speed === 1 ? now - lastTick : Math.min(now - lastTick, maxFastTickMs)
       lastTick = now
       setWallClock(now)
-      if (isPlaying) setSimulationTime((current) => new Date(current.getTime() + speed * elapsed))
+      if (!enabled) setSimulationTime(new Date(now))
+      else if (isPlaying) setSimulationTime((current) => new Date(current.getTime() + speed * elapsed))
     }, 1000)
     return () => clearInterval(id)
-  }, [isPlaying, speed])
+  }, [enabled, isPlaying, speed])
 
   const currentAnimationTimestamp = useCallback(() => {
     const anchor = animationAnchorRef.current
@@ -55,11 +66,25 @@ export function useSimulationClock(initialTime: Date | null | undefined, initial
   }, [])
   const currentAnimationTime = () => new Date(currentAnimationTimestamp())
 
+  const returnToNow = () => {
+    setSimulationTime(new Date())
+    setScrubberAnchor(null)
+    setSpeed(1)
+    setIsPlaying(!reducedMotion)
+  }
+  /** Switching time simulation on starts from the current time, and switching it off goes back there. */
+  const setEnabled = (next: boolean) => {
+    returnToNow()
+    setIsPlaying(true)
+    setEnabledState(next)
+  }
+
   const timeOffset = Math.round((simulationTime.getTime() - wallClock) / 1000)
-  const viewingSimulatedTime = !isPlaying || speed !== 1 || Math.abs(timeOffset) > 3
+  const viewingSimulatedTime = enabled && (!isPlaying || speed !== 1 || Math.abs(timeOffset) > 3)
   const simulationIsoTime = simulationTime.toISOString()
 
   return {
+    enabled, setEnabled, returnToNow,
     simulationTime, setSimulationTime, scrubberAnchor, setScrubberAnchor, wallClock,
     reducedMotion, isPlaying, setIsPlaying, speed, setSpeed,
     currentAnimationTimestamp, currentAnimationTime,

@@ -298,6 +298,7 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Moon and site wording, km near the Moon, Find selected in far views, phone View menu and Filters.**
 - [x] **Local time first** in the top clock; Jump to time takes local time.
 - [x] **Better time bar** — A larger thumb that stays under the pointer, clock times and dates along the line, a mark for the present and a time preview while hovering or dragging. On desktop the catalogue runs to the bottom of the window with the time bar beside it.
+- [x] **Time simulation is optional** — Settings → Time turns the time bar on. Off by default: every view then follows the current time and the bar is hidden.
 
 ## Colour themes (2026-12-18)
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowRight, Check, Compass, X } from 'lucide-react'
 import './walkthrough.css'
 
@@ -33,12 +33,14 @@ type Step = {
   /** Candidate targets in order of preference. The first visible one is highlighted. */
   targets: string[]
   phoneTargets?: string[]
+  /** Only shown while time simulation is on, since the step points at the time bar. */
+  timeSimulation?: boolean
 }
 
-const steps: Step[] = [
+const allSteps: Step[] = [
   {
     title: 'Welcome to sat-orbit',
-    body: 'Follow satellites around the Earth and see where they will be at any moment. This short tour shows you how to find a satellite, move around the globe and control time. It takes about a minute.',
+    body: 'Follow satellites around the Earth and see where they are right now. This short tour shows you how to find a satellite and move around the globe. It takes about a minute.',
     targets: [],
   },
   {
@@ -61,12 +63,14 @@ const steps: Step[] = [
   },
   {
     title: 'Control time',
+    timeSimulation: true,
     body: 'Play or pause the simulation, step back or forward, or pick a speed of up to 1 hour per second. Drag along the timeline to move around the current time: 30 minutes either side at normal speed, wider when you speed up.',
     targets: ['#simulation-controls .time-info', '#simulation-controls'],
     phoneTargets: ['#simulation-controls'],
   },
   {
     title: 'Jump to any moment',
+    timeSimulation: true,
     body: 'Choose an exact date and time to see where a satellite will be. When you are done exploring, Return to now brings the clock back to the present.',
     targets: ['#simulation-controls .timeline-actions', '#simulation-controls'],
   },
@@ -118,11 +122,13 @@ function placeCard(target: Box | null, card: { width: number; height: number }):
 
 type WalkthroughProps = {
   open: boolean
+  timeSimulation: boolean
   onClose: (outcome: WalkthroughOutcome) => void
 }
 
-export function Walkthrough({ open, onClose }: WalkthroughProps) {
+export function Walkthrough({ open, timeSimulation, onClose }: WalkthroughProps) {
   const [index, setIndex] = useState(0)
+  const steps = useMemo(() => allSteps.filter((item) => timeSimulation || !item.timeSimulation), [timeSimulation])
   const [target, setTarget] = useState<Box | null>(null)
   const [placement, setPlacement] = useState<Placement | null>(null)
   const [phone, setPhone] = useState(() => window.matchMedia(phoneQuery).matches)
@@ -164,7 +170,7 @@ export function Walkthrough({ open, onClose }: WalkthroughProps) {
     }
     measure()
     return () => cancelAnimationFrame(frame)
-  }, [open, index, phone])
+  }, [open, index, phone, steps])
 
   useLayoutEffect(() => {
     if (!open || !card.current) return
