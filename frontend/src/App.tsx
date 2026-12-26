@@ -304,7 +304,12 @@ export default function App() {
           requestAnimationFrame(() => document.getElementById('information-tabs')?.focus())
         }
       }}>Skip to information panels</a>
-      <a href="#simulation-controls">Skip to simulation controls</a>
+      <a href="#simulation-controls" onClick={(event) => {
+        if (!globeOnly) return
+        event.preventDefault()
+        setGlobeOnly(false)
+        requestAnimationFrame(() => document.getElementById('simulation-controls')?.focus())
+      }}>Skip to simulation controls</a>
     </div>
     <TopBar clock={clock} satellites={satellites} farRows={switcherFarRows} recentIds={recentIds} selectedId={selectedId} catalogLoading={catalogLoading}
       onSelect={(id) => { selectSatellite(id); setRightTab('object') }}

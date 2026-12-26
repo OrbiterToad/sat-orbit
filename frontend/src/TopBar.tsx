@@ -40,8 +40,8 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
       <SatelliteSwitcher satellites={satellites} farRows={farRows} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
         onSelect={onSelect} onSelectFar={onSelectFar}/>
       <button type="button" className="icon-button globe-view-button" aria-label="Globe view" disabled={!globeReady}
-        aria-pressed={globeOnly} aria-controls="satellite-catalogue satellite-details"
-        title={globeOnly ? 'Restore catalogue and details' : 'Hide catalogue and details'}
+        aria-pressed={globeOnly} aria-controls="satellite-catalogue satellite-details simulation-controls"
+        title={globeOnly ? 'Show panels and time controls' : 'Hide panels and time controls'}
         onClick={onToggleGlobeOnly}>
         {globeOnly ? <Minimize2 size={17} aria-hidden="true"/> : <Maximize2 size={17} aria-hidden="true"/>}
       </button>

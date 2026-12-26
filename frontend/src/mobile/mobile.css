@@ -55,7 +55,6 @@
   .catalogue-filters[data-open=false]{display:none}
   .catalogue-filters .catalogue-views{margin-top:0}
   .catalogue-filters .filter-row{margin:10px 0 0}
-  .active-filters{margin:0 0 8px}
 
 
   /* Map: view buttons and planet picker in one menu, legend behind an info button. */
