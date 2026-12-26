@@ -91,7 +91,7 @@
 .status-message{margin:8px 0;color:var(--ink-a5b1be);font:0.875rem/1.5 var(--font-body)}
 .status-message-error{color:var(--tint-f2a091)}
 .status-message:empty{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.map-footer{position:absolute;inset:auto 19px 10px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'status status' 'legend coordinates';align-items:end;gap:8px 12px;pointer-events:none}
+.map-footer{position:absolute;inset:auto 19px 10px 22px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:'stop stop stop' 'status status status' 'buttons legend coordinates';align-items:end;gap:8px 12px;pointer-events:none}
 .map-status{grid-area:status}
 .map-footer{z-index:2}
 .map-legend{width:fit-content;padding:5px 8px;border:1px solid var(--ink-324252);border-radius:5px;background:var(--ink-0b121cf2);color:var(--ink-e0e8f1)}
@@ -316,3 +316,4 @@
 /* Sun in the Planets tab: live SDO image and its view switcher. */
 .sun-photo{height:auto;aspect-ratio:1;max-height:340px;display:flex;align-items:center;justify-content:center}.sun-photo a{display:block;height:100%;aspect-ratio:1}.sun-photo .data-empty{margin:0;padding:20px;text-align:center}
 .sun-views{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.sun-caption{font-size:12px;opacity:.8;margin:0 0 10px}.planet-summary h3 svg.lucide-sun{color:var(--tint-ffd36b)}
+.install-button{margin-top:10px;min-height:34px;padding:5px 12px}

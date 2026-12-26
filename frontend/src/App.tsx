@@ -12,7 +12,9 @@ import { loadLastSelection, saveLastSelection, useServerWakeUp } from './startup
 import { featuredSatellites, satelliteDisplayName } from './satelliteSearch'
 import { tidyName } from './nameCasing'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from './lagrange'
-import { Walkthrough, walkthroughSeen } from './Walkthrough'
+import { PlacesDialog } from './places/PlacesDialog'
+import { SPACE_STATION_ID, type Place } from './places/places'
+import { usePlaces } from './places/usePlaces'
 import { StatusMessage } from './SpacecraftInfo'
 import { TopBar } from './TopBar'
 import { buildFarRows } from './catalogue/farRows'
@@ -92,7 +94,6 @@ export default function App() {
   const [dotIds, setDotIds] = useState<number[]>([])
   const sheet = useMobileSheet()
   const { mobilePanel, setMobilePanel } = sheet
-  const [walkthroughOpen, setWalkthroughOpen] = useState(() => !walkthroughSeen())
   const [farTarget, setFarTarget] = useState<FarTarget | null>(() => sharedSatellite?.far ?? null)
   const [farFlight, setFarFlight] = useState(0)
   const farTargetRef = useRef<FarTarget | null>(null)
@@ -211,6 +212,24 @@ export default function App() {
     // On phones a star has no marker of its own to tap, so its details open in the sheet straight away.
     if (selectedStar !== null) setMobilePanel('details')
   }, [pickKey, selectedStar, setMobilePanel])
+
+  const visitPlace = (place: Place) => {
+    if (place.target) selectFar(place.target)
+    else {
+      if (autoInertial) goHome()
+      selectSatellite(SPACE_STATION_ID)
+      setFollowPaused(false)
+      setFollow(true)
+    }
+    if (!place.passes) return
+    // Passes are in the Observation tab, so bypass the automatic switch to Selected object.
+    lastPick.current = selectionKey(SPACE_STATION_ID, null, null)
+    setGlobeOnly(false)
+    setRightTab('observation')
+    setMobilePanel('details')
+  }
+  const places = usePlaces({ openedFromLink: Boolean(sharedSatellite), selectedId, farTarget, flyAlong,
+    passes, stationName: stations.activeStation?.name, simulationTime, onVisit: visitPlace })
 
   // A location picked on the map fills in the station form, so show it.
   useEffect(() => {
@@ -397,7 +416,7 @@ export default function App() {
           use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={following} onFollow={(value) => { setFollowPaused(false); setFollow(value) }}
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
           hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={flyAlong.leave} flyAlong={flyAlong}
-          onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && (farView || clock.speed <= MAX_DOT_SPEED)}
+          onGoHome={goHome} places={places} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && (farView || clock.speed <= MAX_DOT_SPEED)}
           showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe} viewLoadFailed={viewLoadFailed}
           orbitError={orbitError} position={position}/>}
@@ -428,13 +447,13 @@ export default function App() {
           preferredSource.current = source
           setDataSource(source)
         }}/>}
-        about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue} onShowWalkthrough={() => setWalkthroughOpen(true)}/>}/>
+        about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue}/>}/>
       <MobileSheetBar sheet={sheet} summary={selectedStar !== null ? { title: REFERENCE_STARS[selectedStar]?.name ?? 'Star', detail: 'Star' } : sheetSummary(selection, farTarget, far)}/>
     </section>
     {clock.enabled && <Timeline clock={clock} solarSystem={farTarget?.kind === 'preset' || (autoInertial && !farTarget)}/>}
     <PassAlertToasts/>
     <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}
       showing={farTarget ? far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? 'the selected view' : selectedName}/>
-    <Walkthrough timeSimulation={clock.enabled} open={walkthroughOpen && (globeReady || Boolean(globeError))} onClose={() => setWalkthroughOpen(false)}/>
+    <PlacesDialog places={places} ready={globeReady || Boolean(globeError)}/>
   </main>
 }

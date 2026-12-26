@@ -153,7 +153,7 @@ Updated: 2026-12-26
 - [x] **Cache headers** — Let the browser and a CDN cache orbit and catalogue responses, for faster repeat visits and less load on the backend. Each API response now says how long it stays fresh (a day for photos and summaries, minutes for "now" data) and carries an ETag so expired copies are revalidated cheaply; errors are never cached.
 - [x] **Privacy-friendly usage counts** — Count which features get used without tracking visitors, shown subtly in the About tab.
 - [ ] **Asteroid and Kuiper belts** — Faint bands in the Sun-centred view. Low priority.
-- [ ] **Guided tours** — Short narrated tours such as "Voyager's journey", built on the walkthrough. Lowest priority.
+- [x] **Places to go first** — A first visit opens "Where to first?" with six pictures: the Space Station, when it flies over you, Apollo 11, Curiosity, Saturn and Voyager 1. Each flies there, says one line about it and offers the next, which also covers the guided tours idea. The **Places** button on the map brings it back. Replaces the walkthrough; shared links open without it.
 - [ ] **Historic moments** — Famous dates such as Apollo 11's landing that jump the clock and camera there. Lowest priority, like guided tours.
 - [x] **Tidier settings** — Group the settings into **Map** (Basemap: Light · Dark · Satellite, plus a Country labels switch), **Sky** (Stars: Off · Stars · Stars with names), **Catalogue** (dots switch) and **Deep space** (planet orbits, halo orbits). Use switches instead of checkboxes and a three-way picker where options exclude each other. Drop the Sun and Moon settings so they always show, like the planets (the Moon stays hidden in deep-space views). Carry saved choices over to the new options.
 
