@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Search, X } from 'lucide-react'
 import { rankSatellites, satelliteDisplayName, type Satellite } from './satelliteSearch'
 import { SearchMatch } from './SearchMatch'
@@ -21,6 +21,7 @@ type SwitcherProps = {
 export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, loading, onSelect, onSelectFar }: SwitcherProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const pressedOutside = useRef(false)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const matches = query.trim() ? rankSatellites([...satellites, ...farRows, ...bodyRows], query).slice(0, 20)
@@ -76,6 +77,12 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
     dialog.current?.close()
   }
 
+  function isOutside(event: MouseEvent<HTMLDialogElement>) {
+    if (event.target !== event.currentTarget) return false
+    const bounds = event.currentTarget.getBoundingClientRect()
+    return event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom
+  }
+
   function handleSearchKeys(event: KeyboardEvent<HTMLInputElement>) {
     if (!active || event.nativeEvent.isComposing) return
     const index = Math.min(activeIndex, matches.length - 1)
@@ -94,7 +101,10 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
       aria-haspopup="dialog" aria-keyshortcuts="/">
       <Search size={16} aria-hidden="true"/> <span>Quick switch</span><kbd aria-hidden="true">/</kbd>
     </button>
-    <dialog ref={dialog} className="settings-modal switcher-dialog" aria-labelledby="switcher-title">
+    <dialog ref={dialog} className="settings-modal switcher-dialog" aria-labelledby="switcher-title"
+      // A click or tap outside closes the window, but dragging out of it (selecting the search text) does not.
+      onPointerDown={(event) => { pressedOutside.current = isOutside(event) }}
+      onClick={(event) => { if (pressedOutside.current && isOutside(event)) event.currentTarget.close() }}>
       <header>
         <h2 id="switcher-title">Quick switch</h2>
         <form method="dialog"><button className="icon-button" aria-label="Close quick switch"><X size={17} aria-hidden="true"/></button></form>
