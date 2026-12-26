@@ -1,5 +1,7 @@
 const storageKey = 'sat-orbit.preferences'
 const previousBasemapKey = 'sat-orbit.basemap-style'
+/** Saved with the preferences; raise it when the defaults change. Version 2 (2026-12-26): satellite basemap, no country labels or dwarf planets. */
+const defaultsVersion = 2
 
 export type DataSource = 'auto' | 'sample' | 'celestrak'
 export const simulationSpeeds = [1, 10, 60, 300, 3600] as const
@@ -17,13 +19,13 @@ export const defaultPreferences = {
   showGroundTrack: false,
   showStars: true,
   showStarNames: false,
-  showCountryLabels: true,
+  showCountryLabels: false,
   darkBasemap: false,
-  showSatelliteImagery: false,
+  showSatelliteImagery: true,
   use2D: false,
   showHalos: true,
   showPlanetOrbits: true,
-  showDwarfPlanets: true,
+  showDwarfPlanets: false,
   // Renamed from showCatalogueDots when the default became off, so the old saved "on" doesn't carry over.
   catalogueDotsOn: false,
 }
@@ -33,12 +35,27 @@ type Preferences = typeof defaultPreferences
 export function loadPreferences(): Preferences {
   const preferences = { ...defaultPreferences }
   try {
-    preferences.darkBasemap = localStorage.getItem(previousBasemapKey) === 'dark'
+    if (localStorage.getItem(previousBasemapKey) === 'dark') {
+      preferences.darkBasemap = true
+      preferences.showSatelliteImagery = false
+    }
     const raw = localStorage.getItem(storageKey)
     if (!raw) return preferences
     const saved: unknown = JSON.parse(raw)
     if (!saved || typeof saved !== 'object') return preferences
     const values = saved as Record<string, unknown>
+
+    // Every visit saves all settings, chosen or not. Someone whose settings all still match the first defaults
+    // never changed them, so they get the new ones; anyone else keeps exactly what they had.
+    if (values.defaultsVersion !== defaultsVersion) {
+      const first = { showCountryLabels: true, darkBasemap: false, showSatelliteImagery: false, showDwarfPlanets: true }
+      const keys = Object.keys(first) as (keyof typeof first)[]
+      const untouched = keys.every((key) => (values[key] ?? first[key]) === first[key])
+      for (const key of keys) {
+        if (untouched) delete values[key]
+        else values[key] ??= first[key]
+      }
+    }
 
     const { selectedId, dataSource, groundStationId, simulationSpeed } = values
     if (typeof selectedId === 'number' && Number.isSafeInteger(selectedId) && selectedId > 0) {
@@ -80,7 +97,7 @@ export function loadPreferences(): Preferences {
 
 export function savePreferences(preferences: Preferences) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(preferences))
+    localStorage.setItem(storageKey, JSON.stringify({ ...preferences, defaultsVersion }))
   } catch {
     // The settings still apply for the current session.
   }
