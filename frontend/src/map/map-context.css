@@ -60,6 +60,6 @@
 .map-context .context-back strong { margin-left: auto; padding: 3px 0; font-size: .875rem; }
 .globe-wrap { -webkit-tap-highlight-color: transparent; } /* Phones flash the whole map blue on every tap otherwise. */
 .spacecraft-marker, .globe canvas { -webkit-touch-callout: none; user-select: none; }
-@media (pointer: coarse), (max-width: 879px) {
+@media (pointer: coarse), (max-width: 879px), (max-height: 500px) {
   .map-context button { min-height: 44px; }
 }

@@ -21,6 +21,7 @@ import {
 const scratchMarker = new Cartesian3()
 const scratchPlanet = new Cartesian3()
 const scratchTranslation = new Matrix4()
+const scratchInverse = new Matrix4()
 const scratchCenter = new Cartesian3()
 const scratchCraft = new Cartesian3()
 const scratchDirection = new Cartesian3()
@@ -81,7 +82,7 @@ type DeepSceneData = {
  * Geometry stays in heliocentric metres; one model matrix per frame places it in Cesium's world.
  * Cesium renders relative to the eye in model space, which keeps 10¹³ m coordinates stable.
  */
-/** Farthest a name is drawn from the camera during a ride (metres). */
+/** Farthest a name is drawn from the camera (metres). */
 const NAME_REACH = 2e10
 
 export class DeepSpaceScene {
@@ -312,24 +313,25 @@ export class DeepSpaceScene {
     this.placeNames(time)
   }
 
-  /** Names go with their dots, but from a ride only so far out: beyond about 1 AU Cesium garbles text seen from a camera this close to something.
-   * Dots and names draw over everything, so the ones behind the planet right below the craft are left out. */
+  /** Names go with their dots, but only so far out: beyond about 1 AU Cesium garbles the text, so a farther name is drawn
+   * nearer along the same line of sight, where it looks the same. During a ride, dots and names draw over everything, so the ones behind the planet right below the craft are left out. */
   private placeNames(time: number) {
     const from = this.riding && this.data.selectedId !== null ? this.positionOf(this.data.selectedId, time) : null
-    const camera = from && kmToCartesian(from, scratchCraft)
+    const rider = from && kmToCartesian(from, scratchCraft)
+    const camera = rider ?? Matrix4.multiplyByPoint(Matrix4.inverseTransformation(this.modelMatrix, scratchInverse), this.scene.camera.positionWC, scratchCraft)
     const orbit = this.localOrbit
-    const planet = camera && orbit && this.planetAt(orbit.planet, time)
+    const planet = rider && orbit && this.planetAt(orbit.planet, time)
     const center = planet && Cartesian3.subtract(kmToCartesian(planet, scratchCenter), camera, scratchCenter)
     const reach = center ? Cartesian3.magnitude(center) : 0
     const radius = (orbit && PLANET_BODIES[orbit.planet]?.radii[1] || 0) * 1000
     for (const { point, label } of [...this.planetMarkers, ...this.dots]) {
-      const offset = camera && Cartesian3.subtract(point.position, camera, scratchOffset)
-      const distance = offset ? Cartesian3.magnitude(offset) : 0
-      if (center && offset && distance > reach) {
+      const offset = Cartesian3.subtract(point.position, camera, scratchOffset)
+      const distance = Cartesian3.magnitude(offset)
+      if (center && distance > reach) {
         const along = Cartesian3.dot(center, offset) / distance
         if (along > 0 && reach * reach - along * along < radius * radius) point.show = label.show = false
       }
-      label.position = camera && offset && distance > NAME_REACH
+      label.position = distance > NAME_REACH
         ? Cartesian3.add(camera, Cartesian3.multiplyByScalar(offset, NAME_REACH / distance, offset), offset) : point.position
     }
   }
