@@ -3,29 +3,8 @@ import { createPortal } from 'react-dom'
 import { Navigation, X } from 'lucide-react'
 import { isLagrangeTarget, type FarTarget } from '../lagrange'
 import { DWARF_PLANETS, MAIN_BODIES, MOON_SYSTEMS, moonsOf, planetName } from '../far/planetBodies'
+import { BodySwatch } from './BodySwatch'
 import './fly-to.css'
-
-/** A rough surface colour per body, for the round swatch on each button. */
-const SWATCH: Record<string, string> = {
-  sun: 'radial-gradient(circle at 35% 35%, #fff4c2, #ffb52e 55%, #e8741a)',
-  mercury: 'radial-gradient(circle at 35% 35%, #c9c2b8, #8a837a 70%, #5d5852)',
-  venus: 'radial-gradient(circle at 35% 35%, #f6e2b3, #d9b26f 70%, #a9844a)',
-  earth: 'radial-gradient(circle at 35% 35%, #9fd3ff, #2f78c4 60%, #1d4f86)',
-  moon: 'radial-gradient(circle at 35% 35%, #e4e4e4, #a3a3a3 70%, #6e6e6e)',
-  mars: 'radial-gradient(circle at 35% 35%, #f0a273, #c4572b 65%, #8a3519)',
-  jupiter: 'repeating-linear-gradient(180deg, #e8d3b0 0 3px, #c99a6b 3px 5px, #f1e3c8 5px 7px)',
-  saturn: 'repeating-linear-gradient(180deg, #f3e2b6 0 3px, #d8bd85 3px 6px)',
-  uranus: 'radial-gradient(circle at 35% 35%, #d6f6f8, #8fd4dc 65%, #5ea7b0)',
-  neptune: 'radial-gradient(circle at 35% 35%, #a9c4ff, #3f63d6 65%, #263f96)',
-  pluto: 'radial-gradient(circle at 35% 35%, #ead8c2, #c8b39a 65%, #8f7c66)',
-  ceres: 'radial-gradient(circle at 35% 35%, #cfccc5, #96938d 70%, #5f5d59)',
-  makemake: 'radial-gradient(circle at 35% 35%, #efc9b2, #c79f86 65%, #8a6450)',
-  eris: 'radial-gradient(circle at 35% 35%, #ffffff, #dcdad6 65%, #a09e9a)',
-  io: 'radial-gradient(circle at 35% 35%, #fff3a1, #e2c44f 65%, #b0862e)',
-  europa: 'radial-gradient(circle at 35% 35%, #f4ece0, #cdbfa8 70%, #9b8b74)',
-  titan: 'radial-gradient(circle at 35% 35%, #f6cf86, #d49a45 70%, #9c6a26)',
-}
-const swatch = (key: string) => SWATCH[key] ?? 'radial-gradient(circle at 35% 35%, #e6e9ec, #a9afb6 70%, #747a82)'
 
 type Destination = { key: string; label: string; target: FarTarget | null; current: boolean }
 
@@ -80,8 +59,7 @@ export function FlyTo({ farTarget, onFarTarget, onGoHome, farView }: {
         <h3>{group.title}</h3>
         <div className="fly-to-grid">
           {group.items.map((item) => <button key={item.key} type="button" aria-current={item.current || undefined} onClick={() => go(item)}>
-            <i className={`fly-to-swatch ${item.key === 'saturn' ? 'ringed' : ''} ${item.key === 'lagrange' ? 'lagrange' : ''}`}
-              style={item.key === 'lagrange' ? undefined : { background: swatch(item.key) }} aria-hidden="true"/>
+            <BodySwatch body={item.key}/>
             <span>{item.label}</span>
           </button>)}
         </div>
