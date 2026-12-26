@@ -1,0 +1,28 @@
+/* A phone on its side: one-row bars above and below the map, and the sheet as a column on the right, so both the map
+   and the panel keep a usable height. Half open fills that column; full covers the whole map. Loaded after mobile.css. */
+@media(max-height:500px) and (orientation:landscape){
+  .topbar{display:flex;gap:12px;padding:5px 12px}
+  .top-center{flex:1;justify-content:flex-end;gap:12px}
+
+  .workspace{--sheet-w:min(46%,400px);--sheet-bar:46px;--sheet-half:100%}
+  .workspace .sheet-bar{left:auto;width:var(--sheet-w);padding:4px 6px;border-left:1px solid var(--ink-3b4a57);border-radius:12px 0 0}
+  .sheet-handle{display:none}
+  .workspace .sidebar{left:auto;width:var(--sheet-w);border-left:1px solid var(--ink-3b4a57)}
+  .workspace.sheet-full :is(.sheet-bar,.sidebar){width:100%;border-left:0}
+  .workspace .globe-wrap{bottom:0}
+  .app-shell:not(.globe-only) .workspace:is(.sheet-half,.sheet-full) .globe-wrap{right:var(--sheet-w)}
+  /* The closed bar covers the map's bottom right corner. */
+  .app-shell:not(.globe-only) .workspace.sheet-peek .map-footer{right:calc(var(--sheet-w) + 10px)}
+
+  .map-zoom-controls{flex-direction:row}
+  .map-zoom-controls button+button{border-top:0;border-left:1px solid var(--ink-26323e)}
+  .map-view-menu .map-view-controls{flex-direction:row}
+  .map-view-menu .map-view-controls button+button{border-top:0;border-left:1px solid var(--ink-26323e)}
+
+  .timeline{display:flex;gap:12px;padding:3px 12px}
+  .app-shell:not(.sheet-peek) .timeline-track{height:40px;margin-top:0;visibility:visible}
+}
+@media(max-height:500px) and (orientation:landscape) and (max-width:799px){
+  .tick-label,.scrubber-ticks i[data-minor-label=true] span{display:none}
+  .timeline,.top-center{gap:8px}
+}

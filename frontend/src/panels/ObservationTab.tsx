@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { formatLatLon } from '../format'
 import { Activity, LocateFixed, MapPin, Radio, Trash2 } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
@@ -22,19 +23,27 @@ export function ObservationTab({ stations, passes, satelliteName, farName, globe
   const {
     groundStations, groundStationId, setGroundStationId, stationsLoading, stationsError, stationActionError,
     showStationForm, setShowStationForm, stationName, setStationName, stationLatitude, setStationLatitude, stationLongitude, setStationLongitude, stationMinElevation, setStationMinElevation,
-    pickingStationLocation, setPicking, mapPickButton, stationNameInput, saveGroundStation, deleteGroundStation,
+    pickingStationLocation, setPicking, mapPickButton, stationNameInput, pickCount, saveGroundStation, deleteGroundStation,
   } = stations
   const { passWindow, passLoading, passError, refreshPasses } = passes
+  const form = useRef<HTMLFormElement>(null)
+  const shownPick = useRef(pickCount)
+  useEffect(() => {
+    const scroller = form.current?.closest('[role=tabpanel]')
+    if (!form.current || !scroller || shownPick.current === pickCount) return
+    shownPick.current = pickCount
+    scroller.scrollTop += form.current.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8
+  }, [pickCount])
   return <>
     <h2 className="tab-heading">Ground stations</h2>
-    <button ref={mapPickButton} disabled={!globeReady} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;setPicking(next);if(next)onStartPicking()}}><MapPin size={15}/>{pickingStationLocation?'Click the globe to set location':'Pick location on map'}</button>
+    <button ref={mapPickButton} disabled={!globeReady} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;setPicking(next);if(next)onStartPicking()}}><MapPin size={15}/>{pickingStationLocation?'Cancel picking':'Pick location on map'}</button>
     <UseMyLocationButton stations={stations}/>
     <div className="position-card observer-card"><select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {formatLatLon(station.latitude, station.longitude)}</option>)}</select>
       <StatusMessage message={stationsLoading ? 'Loading observer locations…' : stationsError || (groundStations.length === 0 ? 'No observer locations saved.' : '')} error={Boolean(stationsError)}/>
       {groundStationId!==''&&(()=>{const station=groundStations.find((item)=>item.id===groundStationId);return station?<div className="station-summary"><span><small>Passes above {station.min_elevation_deg}°</small></span><button className="station-delete" type="button" aria-label={`Delete ${station.name}`} onClick={()=>deleteGroundStation(station.id)}><Trash2 size={15}/></button></div>:null})()}
       <button className="station-add" onClick={()=>setShowStationForm(!showStationForm)}><LocateFixed size={13}/>{showStationForm?'Cancel':'Add ground station'}</button>
     </div>
-    {showStationForm&&<form className="station-form" onSubmit={saveGroundStation} aria-labelledby="station-form-title">
+    {showStationForm&&<form ref={form} className="station-form" onSubmit={saveGroundStation} aria-labelledby="station-form-title">
       <div className="station-form-heading"><strong id="station-form-title">New ground station</strong></div>
       <label>Station name<input ref={stationNameInput} required maxLength={80} value={stationName} onChange={(event)=>setStationName(event.target.value)} placeholder="Home observer"/></label>
       <div className="station-coordinates">

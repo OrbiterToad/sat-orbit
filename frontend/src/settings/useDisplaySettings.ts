@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { loadPreferences } from '../preferences'
 
-/** The globe display toggles shown in the settings dialog. */
+/** The globe display toggles shown in the Settings tab. */
 export function useDisplaySettings(initial: ReturnType<typeof loadPreferences>) {
   const [showStars, setShowStars] = useState(initial.showStars)
   const [showStarNames, setShowStarNames] = useState(initial.showStarNames)

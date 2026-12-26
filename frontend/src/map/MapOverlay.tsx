@@ -1,7 +1,7 @@
 import { formatLatLon } from '../format'
 import { useEffect, useState, type RefObject } from 'react'
 import { CatalogueGlyph, type CatalogueIconKind } from '../catalogue/CatalogueIcon'
-import { ChevronDown, Crosshair, Info, Layers, LocateFixed, MapPin, ZoomIn, ZoomOut } from 'lucide-react'
+import { ChevronDown, Compass, Crosshair, Info, Layers, LocateFixed, MapPin, ZoomIn, ZoomOut } from 'lucide-react'
 import { orbitColors } from '../orbitPath'
 import { isLagrangeTarget, type FarTarget } from '../lagrange'
 import { FlyTo } from './FlyToDialog'
@@ -20,6 +20,8 @@ import { ScaleBar } from './ScaleBar'
 import { zoomDistance } from './zoomDistance'
 import { FlyAlongButtons, FlyAlongCaption } from '../far/FlyAlongControls'
 import type { FlyAlongView } from '../far/useFlyAlong'
+import { PlaceStop } from '../places/PlaceStop'
+import type { PlacesView } from '../places/usePlaces'
 
 /** Short name of the current view for the phone "View" menu button. */
 function viewName(farTarget: FarTarget | null, farView: boolean, use2D: boolean) {
@@ -51,6 +53,7 @@ export type MapOverlayProps = {
   farView: boolean
   autoInertial: boolean
   flyAlong: FlyAlongView
+  places: PlacesView
   use2D: boolean
   onUse2D: (value: boolean) => void
   reducedMotion: boolean
@@ -59,6 +62,8 @@ export type MapOverlayProps = {
   orbitReady: boolean
   onFitOrbit: () => void
   hasPosition: boolean
+  /** Stops picking an observer location on the map. */
+  onCancelPicking: () => void
   onFindSatellite: () => void
   onFindSpacecraft: () => void
   onGoHome: () => void
@@ -89,10 +94,10 @@ function zoom(viewer: Viewer | null | undefined, direction: 'in' | 'out') {
 /** Everything drawn over the globe once it is running: the spacecraft marker, map toolbar, legend and map status. */
 export function MapOverlay(props: MapOverlayProps) {
   const {
-    globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
+    globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, onCancelPicking, farTarget, onFarTarget, inertialView, farView, autoInertial,
     use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap, viewLoadFailed,
-    orbitError, position, flyAlong,
+    orbitError, position, flyAlong, places,
   } = props
   const { mapError } = globe
   useMarkerPassThrough(globe, onMarkerClick)
@@ -128,7 +133,8 @@ export function MapOverlay(props: MapOverlayProps) {
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
     <FlyAlongCaption view={flyAlong}/>
-    {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> Click the map or press Enter to pick its center</div>}
+    {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> {window.matchMedia('(pointer: coarse)').matches ? 'Tap the map to set the location' : 'Click the map or press Enter to pick its center'}
+      <button type="button" onClick={onCancelPicking}>Cancel</button></div>}
     <div className="map-toolbar" role="group" aria-label="Map controls">
       <button type="button" className="map-controls map-view-toggle" aria-expanded={viewMenuOpen} aria-controls="map-view-menu"
         onClick={() => setViewMenuOpen((open) => !open)}>
@@ -167,9 +173,13 @@ export function MapOverlay(props: MapOverlayProps) {
       </div>
     </div>
     <div className="map-footer" data-legend-open={legendOpen}>
+      <PlaceStop places={places}/>
+      <div className="map-footer-buttons">
+      <button type="button" className="map-controls places-button" aria-haspopup="dialog" onClick={places.show}><Compass size={16} aria-hidden="true"/>Places</button>
       <button type="button" className="map-controls legend-toggle" aria-expanded={legendOpen} aria-controls="map-legend"
         aria-label={legendOpen ? 'Hide legend' : 'Show legend'}
         onClick={() => setLegendOpen((open) => !open)}><Info size={16} aria-hidden="true"/></button>
+      </div>
       <div id="map-legend" className="map-legend" role="group" aria-label="Orbit legend">
         {/* Planet, preset and point views have no selected craft, so its marker and track entries are left out. */}
         {markerShown && <span><i className="legend-dot" aria-hidden="true"/> Selected</span>}

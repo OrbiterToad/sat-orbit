@@ -6,4 +6,4 @@
 /* A dropdown that narrows the list is lit like a pressed filter button. */
 .catalogue-selects select[data-active=true]{border-color:var(--accent-56653c);background:var(--accent-20291d);color:var(--accent-daf47e)}
 .catalogue-selects :is(option,optgroup){background:var(--ink-0d151f);color:var(--ink-dce4ef)}
-@media(max-width:879px){.catalogue-selects{margin-bottom:0}.catalogue-selects select{min-height:40px}}
+@media(max-width:879px),(max-height:500px){.catalogue-selects{margin-bottom:0}.catalogue-selects select{min-height:40px}}

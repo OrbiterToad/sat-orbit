@@ -1,3 +1,4 @@
+import { phoneQuery } from '../mobile/phoneLayout'
 import { useEffect, useState } from 'react'
 import { Cartesian2, Cartesian3, PerspectiveFrustum } from 'cesium'
 import type { Globe } from './useGlobe'
@@ -56,7 +57,7 @@ export function ScaleBar({ globe }: { globe: Globe }) {
     const viewer = globe.viewerRef.current
     if (!viewer) return
     const { scene, camera } = viewer
-    const phone = window.matchMedia('(max-width: 879px)')
+    const phone = window.matchMedia(phoneQuery)
     const update = () => {
       const farCamera = globe.farCameraRef.current
       const canvas = scene.canvas

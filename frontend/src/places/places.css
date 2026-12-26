@@ -1,0 +1,39 @@
+/* "Where to first?" window: a centred window on wide screens, a sheet from the bottom on phones that leaves the globe in sight. */
+.settings-modal.places-dialog{width:min(680px,calc(100% - 32px));padding:20px}
+.settings-modal.places-dialog::backdrop{background:#0006;backdrop-filter:none}
+.settings-modal.places-dialog h2{margin:0;outline:none}
+.places-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+/* The pictures are dark in every theme, so their text is always light. */
+.places-grid button{position:relative;aspect-ratio:36/25;padding:0;border:1px solid var(--ink-2b3744);border-radius:10px;overflow:hidden;background:#05070a;color:#fff;text-align:left;cursor:pointer}
+.places-grid img{display:block;width:100%;height:100%;object-fit:cover}
+.places-grid span{position:absolute;inset:auto 0 0;padding:30px 11px 10px;background:linear-gradient(#0000,#05080de6 50%);font:600 .9375rem/1.25 var(--font-body)}
+.places-grid button:focus-visible{outline:2px solid var(--accent-d8fa68);outline-offset:2px}
+
+/* Bottom of the map: the Places button and, after picking a place, the card about it. */
+.map-footer-buttons{grid-area:buttons;display:flex;align-items:end;gap:6px}
+.places-button{pointer-events:auto;display:flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;color:var(--ink-dce4ef);font:600 .8125rem var(--font-body);cursor:pointer}
+.place-stop{grid-area:stop;justify-self:center;width:min(440px,100%);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 8px;padding:12px 14px 14px;border:1px solid var(--ink-2b3744);border-radius:10px;background:var(--ink-0b121cf2);pointer-events:auto}
+.place-stop p{margin:0;color:var(--ink-e0e8f1);font:.9375rem/1.45 var(--font-body)}
+.place-stop div{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px}
+.place-stop button{min-height:40px;padding:0 14px;border:1px solid var(--ink-2b3744);border-radius:7px;background:var(--ink-121c27);color:var(--ink-dce5ee);font:600 .875rem var(--font-body);cursor:pointer}
+.place-stop .place-stop-next{border-color:var(--accent-6d8645);background:var(--accent-26351f);color:var(--accent-e3f6a2)}
+.place-stop .place-stop-close{display:grid;place-items:center;width:32px;min-height:32px;margin:-6px -8px 0 0;padding:0;border-color:transparent;background:none;color:var(--ink-8493a2)}
+/* The card already says what the ride looks at. */
+.globe-wrap:has(.place-stop) .fly-along-caption{visibility:hidden}
+
+/* Picking a location on the map puts its own hint there. */
+.globe-wrap:has(.map-pick-hint) .place-stop{display:none}
+
+@media(max-width:879px),(max-height:500px){
+  .settings-modal.places-dialog{width:100%;max-width:none;margin:auto 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:16px 16px 0 0}
+  .places-grid{grid-template-columns:repeat(2,1fr);margin-top:12px}
+}
+/* A phone on its side: all six pictures fit, and the card stays one slim row. */
+@media(max-height:500px){
+  .places-grid{grid-template-columns:repeat(3,1fr)}
+  .places-grid button{aspect-ratio:auto;height:max(96px,calc(50dvh - 80px))}
+  .place-stop{width:min(640px,100%);grid-template-columns:minmax(0,1fr) auto auto;align-items:center;padding:8px 10px 8px 14px}
+  .place-stop p{font-size:.8125rem}
+  .place-stop div{grid-column:2;grid-row:1}
+  .place-stop .place-stop-close{margin:0}
+}
