@@ -6,7 +6,7 @@ export const simulationSpeeds = [1, 10, 60, 300, 3600, 86400, 604800, 2592000] a
 export const speedLabel = (speed: number) => ({ 3600: '1 h/s', 86400: '1 day/s', 604800: '1 wk/s', 2592000: '30 d/s' } as Record<number, string>)[speed] ?? `${speed}×`
 export type SimulationSpeed = (typeof simulationSpeeds)[number]
 
-const defaults = {
+export const defaultPreferences = {
   selectedId: 25544,
   favoriteIds: [] as number[],
   recentIds: [] as number[],
@@ -28,10 +28,10 @@ const defaults = {
   catalogueDotsOn: false,
 }
 
-type Preferences = typeof defaults
+type Preferences = typeof defaultPreferences
 
 export function loadPreferences(): Preferences {
-  const preferences = { ...defaults }
+  const preferences = { ...defaultPreferences }
   try {
     preferences.darkBasemap = localStorage.getItem(previousBasemapKey) === 'dark'
     const raw = localStorage.getItem(storageKey)
@@ -60,8 +60,8 @@ export function loadPreferences(): Preferences {
     if (groundStationId === '' || (typeof groundStationId === 'number' && Number.isSafeInteger(groundStationId) && groundStationId > 0)) {
       preferences.groundStationId = groundStationId
     }
-    preferences.simulationSpeed = simulationSpeeds.find((speed) => speed === simulationSpeed) ?? defaults.simulationSpeed
-    for (const key of Object.keys(defaults) as (keyof Preferences)[]) {
+    preferences.simulationSpeed = simulationSpeeds.find((speed) => speed === simulationSpeed) ?? defaultPreferences.simulationSpeed
+    for (const key of Object.keys(defaultPreferences) as (keyof Preferences)[]) {
       const value = values[key]
       if (key !== 'selectedId' && key !== 'dataSource' && key !== 'favoriteIds' && key !== 'recentIds' &&
           key !== 'groundStationId' && key !== 'simulationSpeed' && typeof value === 'boolean') {

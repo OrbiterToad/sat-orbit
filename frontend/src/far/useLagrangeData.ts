@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { API } from '../api'
 import { withFriendlyNames } from './farNames'
+import { useRetry } from './useRetry'
 import {
   isLagrangeTarget, toSeries,
   type FarTarget, type HaloOrbit, type LagrangeClass, type LagrangeList, type LagrangePoints, type LagrangeTrajectory, type RotatingSeries,
@@ -15,6 +16,7 @@ export function useLagrangeData(serverEpoch: number, farTarget: FarTarget | null
   const [lagrangeWindowKey, setLagrangeWindowKey] = useState('')
   const [halos, setHalos] = useState<Partial<Record<LagrangeClass, HaloOrbit>>>({})
   const [lagrangeDataError, setLagrangeDataError] = useState('')
+  const { attempt, retryLater } = useRetry()
 
   useEffect(() => {
     let alive = true
@@ -80,15 +82,17 @@ export function useLagrangeData(serverEpoch: number, farTarget: FarTarget | null
             window: windowKey,
           }))
         }
-      } catch {
-        if (!signal.aborted) setLagrangeDataError('JPL Horizons data is temporarily unavailable.')
+      } catch (error) {
+        if (signal.aborted) return
+        setLagrangeDataError('JPL Horizons data is temporarily unavailable.')
+        retryLater(error)
       }
     }
     void load()
     return () => controller.abort()
     // Trajectories, points and halos are read as a cache; only a new target, list or block triggers loading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLagrangeTarget(farTarget), farTarget?.kind === 'spacecraft' ? farTarget.id : null, lagrangeSpacecraftIds, lagrangeBlock])
+  }, [isLagrangeTarget(farTarget), farTarget?.kind === 'spacecraft' ? farTarget.id : null, lagrangeSpacecraftIds, lagrangeBlock, serverEpoch, attempt])
 
   return { lagrangeList, lagrangeListError, lagrangeTrajectories, lagrangePoints, halos, lagrangeDataError, lagrangeBlock }
 }

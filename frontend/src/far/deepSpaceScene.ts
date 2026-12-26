@@ -69,6 +69,8 @@ type DeepSceneData = {
   others?: Map<number, HelioSeries>
   /** Fine planet-centred samples for the selected spacecraft, when it orbits a planet. */
   local: LocalOrbit | null
+  /** The planet the selected spacecraft orbits or stands on, if any. */
+  orbiterPlanet: string | null
   /** The moons of Jupiter, Saturn and Pluto relative to their planet, for their orbit rings (null until loaded). */
   moons?: Record<string, { planet: string; series: HelioSeries }> | null
   showPlanetOrbits: boolean
@@ -93,7 +95,7 @@ export class DeepSpaceScene {
   private readonly labels = new LabelCollection()
   private readonly frame: CameraFrame = { rotation: new Matrix3(), origin: new Cartesian3() }
   private readonly modelMatrix = new Matrix4()
-  private data: DeepSceneData = { list: [], trajectories: new Map(), planets: {}, orbits: {}, selectedId: null, local: null, showPlanetOrbits: true }
+  private data: DeepSceneData = { list: [], trajectories: new Map(), planets: {}, orbits: {}, selectedId: null, local: null, orbiterPlanet: null, showPlanetOrbits: true }
   private orbitLines: { key: string; line: Polyline; color: Color; samples: number[][]; builtAt: number | null }[] = []
   private moving: { series: HelioSeries; point: PointPrimitive; label: Label }[] = []
   private planetMarkers: { key: string; point: PointPrimitive; label: Label; color: Color }[] = []
@@ -194,7 +196,7 @@ export class DeepSpaceScene {
       const id = { deepId: spacecraft.id }
       // A planet orbiter's path is drawn around its planet instead, from the fine local samples (see update).
       // Rovers and landers have no path: they sit still on the turning planet.
-      if (selected && (this.localOrbit || spacecraft.surface)) continue
+      if (selected && (this.localOrbit || spacecraft.surface || data.orbiterPlanet)) continue
       if (selected) {
         const path = createFarPath(this.scene, this.lines, series.times, (time) => interpolateHelio(series, time), this.modelMatrix)
         path.show = this.lines.show
@@ -522,7 +524,8 @@ export class DeepSpaceScene {
 
   /**
    * Heliocentric position (km): its planet plus the fine local samples for a planet orbiter, or plus its
-   * turning surface site for a rover or lander, else the daily samples.
+   * turning surface site for a rover or lander, else the daily samples. Those can't follow an orbit of a few
+   * hours (between them the curve swings far away from the planet), so without fine samples an orbiter is put at its planet.
    */
   positionOf(id: number, time: number) {
     const orbit = this.localOrbit
@@ -530,6 +533,10 @@ export class DeepSpaceScene {
       const planet = this.planetAt(orbit.planet, time)
       const local = orbit.site ? bodyFixedToEcliptic(orbit.planet, time, orbit.site) : interpolateHelio(orbit.series, time)
       if (planet && local) return [planet[0] + local[0], planet[1] + local[1], planet[2] + local[2]]
+    }
+    if (id === this.data.selectedId && this.data.orbiterPlanet && !this.riding) {
+      const planet = this.planetAt(this.data.orbiterPlanet, time)
+      if (planet) return planet
     }
     const series = this.data.trajectories.get(id)
     return series ? interpolateHelio(series, time) : null

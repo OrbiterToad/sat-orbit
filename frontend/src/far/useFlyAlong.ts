@@ -12,8 +12,8 @@ export type FlyAlongLook = 'earth' | 'ahead'
  * The fly-along camera: rides just behind the selected far spacecraft, looking back at Earth or ahead to its
  * target. The view itself (see flyAlong.ts) loads the first time it is used, and useFarView runs it each frame.
  */
-export function useFlyAlong({ globe, farTarget, deepList, lagrangeList, reducedMotion, onLeave }: {
-  globe: Globe; farTarget: FarTarget | null; deepList: DeepList | null; lagrangeList: LagrangeList | null; reducedMotion: boolean
+export function useFlyAlong({ globe, farTarget, deepList, lagrangeList, orbitMissing, reducedMotion, onLeave }: {
+  globe: Globe; farTarget: FarTarget | null; deepList: DeepList | null; lagrangeList: LagrangeList | null; orbitMissing: boolean; reducedMotion: boolean
   /** Flies back to the ordinary view of the craft. */
   onLeave: () => void
 }) {
@@ -29,7 +29,8 @@ export function useFlyAlong({ globe, farTarget, deepList, lagrangeList, reducedM
   const craft = farTarget?.kind === 'deep' ? deepList?.spacecraft.find((item) => item.id === id)
     : farTarget?.kind === 'spacecraft' ? lagrangeList?.spacecraft.find((item) => item.id === id) : undefined
   // Rovers and landers stay put on their planet, so there is nothing to ride along with.
-  const available = Boolean(craft) && !(craft && 'surface' in craft && craft.surface)
+  // The same goes for an orbiter whose orbit isn't known at this time.
+  const available = Boolean(craft) && !orbitMissing && !(craft && 'surface' in craft && craft.surface)
   const circles = craft?.classification.match(/^planet-orbiter:(\w+)$/)?.[1] ?? null
   const ahead = circles ?? (id === null ? null : destinationOf(id, craft?.classification === 'L1'))
 

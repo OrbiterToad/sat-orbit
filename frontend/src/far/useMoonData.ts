@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { API } from '../api'
+import { useRetry } from './useRetry'
 import { interpolateHelio, interpolateVelocity, toHelioSeries, type HelioSeries } from '../deepSpace'
 
 // The backend's 10-day blocks count from 2000-01-01; asking for a block's middle gets that block plus 2.5 days each side.
@@ -23,11 +24,11 @@ export type MoonSeries = { name: string; planet: string; series: HelioSeries }
  */
 export function useMoonData(wanted: boolean, simulationTime: Date, planets: Record<string, { name: string; series: HelioSeries }>, serverEpoch: number) {
   const [moons, setMoons] = useState<{ block: number; moons: Record<string, MoonSeries> } | null>(null)
-  const [failedBlock, setFailedBlock] = useState<number | null>(null)
+  const { attempt, retryLater } = useRetry()
   const block = Math.floor((simulationTime.getTime() - BLOCK_EPOCH) / BLOCK_MS)
 
   useEffect(() => {
-    if (!wanted || moons?.block === block || failedBlock === block) return
+    if (!wanted || moons?.block === block) return
     const controller = new AbortController()
     const at = new Date(BLOCK_EPOCH + (block + 0.5) * BLOCK_MS).toISOString()
     void (async () => {
@@ -40,14 +41,14 @@ export function useMoonData(wanted: boolean, simulationTime: Date, planets: Reco
           block,
           moons: Object.fromEntries(Object.entries(data.moons).map(([key, moon]) => [key, { name: moon.name, planet: moon.planet, series: toHelioSeries(moon) }])),
         })
-      } catch {
+      } catch (error) {
         // Without fine samples the moons stay hidden (Titan keeps its daily path).
-        if (!controller.signal.aborted) setFailedBlock(block)
+        if (!controller.signal.aborted) retryLater(error)
       }
     })()
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted, block, serverEpoch])
+  }, [wanted, block, serverEpoch, attempt])
 
   const local = moons?.moons ?? null
   const heliocentric = useMemo(() => {

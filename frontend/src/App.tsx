@@ -58,7 +58,6 @@ import { selectedIconKind } from './catalogue/CatalogueIcon'
 export default function App() {
   const [initialPreferences] = useState(loadPreferences)
   const [sharedSatellite] = useState(readSatelliteLink)
-  const pendingSharedId = useRef(sharedSatellite?.id)
   const [lastSelection] = useState(loadLastSelection)
   const server = useServerWakeUp()
   const serverEpoch = server.epoch
@@ -91,10 +90,10 @@ export default function App() {
   // Images follow the selected spacecraft beyond Earth orbit; Lagrange-point and planet views keep the Earth satellite's.
   const farImageId = farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep' ? farTarget.id : null
 
-  const catalogue = useCatalogue({ dataSource, serverEpoch, serverWaiting, pendingSharedId, setSelectedId })
-  const { satellites, catalogLoading, catalogError, setCatalogNotice } = catalogue
+  const catalogue = useCatalogue({ dataSource, serverEpoch, serverWaiting, fallbackId: initialPreferences.selectedId, setSelectedId })
+  const { satellites, catalogLoading, catalogError } = catalogue
   const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId })
-  const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime })
+  const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime, active: rightTab === 'observation' })
   const discos = useDiscosMetadata(selectedId, serverEpoch, serverWaiting)
   // Landing sites, planets and moons search photos by name; spacecraft by their own id.
   const imageSiteName = farTarget?.kind === 'site' ? siteById(farTarget.site)?.name ?? null
@@ -120,7 +119,7 @@ export default function App() {
       setGlobeOnly(false)
     },
   })
-  const { globeEl, globeReady, globeError } = globe
+  const { globeEl, globeReady, globeError, selectedStar, setSelectedStar } = globe
   useRenderPacing(globe, { isPlaying: clock.isPlaying, speed: clock.speed, reducedMotion })
   useStationMarkers(globe, stations.groundStations, stations.groundStationId, farTarget)
   const dots = useCatalogueDots(globe, { ids: dotIds.filter((id) => id > 0), satellites, show: settings.showCatalogueDots, selectedId, dataSource, serverEpoch,
@@ -133,10 +132,10 @@ export default function App() {
   useFollowCamera(globe, { follow, position, selectedId, speed: clock.speed, reducedMotion, farTarget })
   const marker = useSpacecraftMarker(globe, tracking.satellitePositionAt, currentAnimationTimestamp, farTargetRef)
   const lagrange = useLagrangeData(serverEpoch, farTarget, simulationTime)
-  const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime, settings.showDwarfPlanets)
+  const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime, settings.showDwarfPlanets, clock.isPlaying ? clock.speed : 0)
   useCesiumClock(globe, currentAnimationTimestamp)
   const farDots = useFarDots({ show: settings.showCatalogueDots, ids: dotIds, farTarget, lagrange, deep })
-  const flyAlong = useFlyAlong({ globe, farTarget, deepList: deep.deepList, lagrangeList: lagrange.lagrangeList, reducedMotion, onLeave: () => setFarFlight((value) => value + 1) })
+  const flyAlong = useFlyAlong({ globe, farTarget, deepList: deep.deepList, lagrangeList: lagrange.lagrangeList, orbitMissing: deep.deepLocalMissing, reducedMotion, onLeave: () => setFarFlight((value) => value + 1) })
   const { autoInertial, goHome } = useFarView({
     globe, flyAlongRef: flyAlong.ref, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
     lagrange, deep, ...farDots, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showDwarfPlanets: settings.showDwarfPlanets, showMoon: settings.showMoon,
@@ -160,14 +159,14 @@ export default function App() {
   const selectSatellite = useCallback((id: number) => {
     const fromMobileCatalogue = window.matchMedia('(max-width: 879px)').matches &&
       document.activeElement?.closest('#satellite-catalogue')
-    pendingSharedId.current = undefined
-    setCatalogNotice('')
+    // Also when the satellite behind an open star card is picked again, which changes nothing else.
+    setSelectedStar(null)
     setFarTarget(null)
     setSelectedId(id)
     setRecentIds((ids) => [id, ...ids.filter((knownId) => knownId !== id)].slice(0, 8))
     setMobilePanel(null)
     if (fromMobileCatalogue) requestAnimationFrame(() => globeEl.current?.focus({ preventScroll: true }))
-  }, [setCatalogNotice, globeEl])
+  }, [setSelectedStar, globeEl])
 
   const { setSize: setSheetSize } = sheet
   const openFullSheet = useCallback(() => { if (window.matchMedia('(max-width: 879px)').matches) setSheetSize('full') }, [setSheetSize])
@@ -183,7 +182,6 @@ export default function App() {
   }, [mobilePanel])
 
   // A clicked star shows in Selected object until something else is picked or it is closed.
-  const { selectedStar, setSelectedStar } = globe
   const closeStar = useCallback(() => setSelectedStar(null), [setSelectedStar])
   useEffect(() => { setSelectedStar(null) }, [selectedId, farTarget, setSelectedStar])
   // Picking anything, on the map, in the catalogue, the quick switch or a list in a panel, opens its Selected object tab.
@@ -299,7 +297,7 @@ export default function App() {
     <section ref={sheet.workspaceRef} className={`workspace sheet-${sheet.size} ${sheet.dragging ? 'sheet-dragging' : ''}`}>
       <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
         className={`sidebar left-panel ${sheet.panel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
-        <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError} notice={catalogue.catalogNotice}
+        <SatelliteCatalogue satellites={satellites} loading={catalogLoading} error={catalogError}
           selectedId={selectedId} favoriteIds={favoriteIds}
           lagrange={lagrange.lagrangeList} lagrangeError={lagrange.lagrangeListError} farTarget={farTarget}
           deep={deep.deepList} deepError={deep.deepListError} selectedFarDetail={selectedFarDetail(far)?.detail}
@@ -377,7 +375,6 @@ export default function App() {
     <SettingsDialog ref={settingsDialog} settings={settings} status={globe} dataSource={dataSource} onDataSource={(source) => {
       preferredSource.current = source
       setDataSource(preferredSource.current)
-      setCatalogNotice('')
     }}/>
     <PassAlertToasts/>
     <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}

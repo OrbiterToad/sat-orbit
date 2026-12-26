@@ -26,6 +26,7 @@ const fireAt = (alert: PassAlert) => Date.parse(alert.rise) - alert.leadMinutes 
 let alerts: PassAlert[] = load()
 /** Reminders that have fired and are still shown in the app. */
 let fired: PassAlert[] = []
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
 const timers = new Map<string, number>()
 const listeners = new Set<() => void>()
 let snapshot = { alerts, fired }
@@ -67,8 +68,11 @@ function notify(alert: PassAlert) {
 function schedule(alert: PassAlert) {
   window.clearTimeout(timers.get(alert.id))
   const delay = fireAt(alert) - Date.now()
-  // setTimeout overflows past ~24.8 days; passes are predicted 24 hours ahead, so this is a guard only.
-  if (delay > 2 ** 31 - 1) return
+  // setTimeout overflows past ~24.8 days, so a pass further ahead (found by jumping in time) is waited for in steps.
+  if (delay > MAX_TIMEOUT_MS) {
+    timers.set(alert.id, window.setTimeout(() => schedule(alert), MAX_TIMEOUT_MS))
+    return
+  }
   timers.set(alert.id, window.setTimeout(() => notify(alert), Math.max(0, delay)))
 }
 

@@ -24,7 +24,6 @@
 .catalogue-views .filter{min-height:34px;padding:5px 3px}
 .filter:hover{color:var(--ink-e7edf7);border-color:var(--ink-526174)}
 .filter[aria-pressed=true]{color:var(--accent-daf47e);border-color:var(--accent-56653c);background:var(--accent-20291d)}
-.catalogue-notice{margin:0 0 8px}
 .search input::-webkit-search-cancel-button{appearance:none}
 .search-clear{display:grid;place-items:center;width:26px;height:26px;flex:none;border:0;border-radius:4px;background:transparent;color:var(--ink-aebaca);cursor:pointer}
 .active-filters{display:flex;flex-wrap:wrap;gap:6px;margin:-5px 0 12px}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { API } from '../api'
 import { withFriendlyNames } from './farNames'
 import { useMoonData } from './useMoonData'
+import { isFinal, useRetry } from './useRetry'
 import { dwarfSystem, MOON_SYSTEMS, PLANET_BODIES } from './planetBodies'
 import { siteById } from './surfaceSites'
 import { isDeepTarget, type FarTarget } from '../lagrange'
@@ -10,15 +11,19 @@ import {
   type DeepList, type LocalOrbit, type LocalTrajectoryResponse, type DeepTrajectoryResponse, type HelioSeries, type PlanetOrbitsResponse, type PlanetsResponse,
 } from '../deepSpace'
 
+/** Real time one window of an orbiter's fine samples must last at the current playback speed to be worth loading. */
+const MIN_WINDOW_PLAY_MS = 3000
+
 const toPlanetSeries = (data: PlanetsResponse): Record<string, { name: string; series: HelioSeries }> =>
   Object.fromEntries(Object.entries(data.planets).map(([key, planet]) => [key, { name: planet.name, series: toHelioSeries({ ...planet, times: planet.times ?? data.times ?? [] }) }]))
 
 /**
  * Deep-space data from JPL Horizons: the registry list, planets (120-day blocks, ±1 year served),
  * full planet orbits and the selected spacecraft's trajectory. Loads once a deep target is chosen
- * or the camera zooms out far enough to want the Sun-centred view.
+ * or the camera zooms out far enough to want the Sun-centred view. `playbackSpeed` is in simulated seconds
+ * per second, 0 while paused.
  */
-export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | null, simulationTime: Date, showDwarfPlanets: boolean) {
+export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | null, simulationTime: Date, showDwarfPlanets: boolean, playbackSpeed: number) {
   const [deepWanted, setDeepWanted] = useState(false)
   const [deepList, setDeepList] = useState<DeepList | null>(null)
   const [deepListError, setDeepListError] = useState('')
@@ -27,6 +32,7 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   const [deepPlanetsWindow, setDeepPlanetsWindow] = useState('')
   const [planetOrbits, setPlanetOrbits] = useState<PlanetOrbitsResponse['orbits']>({})
   const [deepDataError, setDeepDataError] = useState('')
+  const { attempt, retryLater } = useRetry()
 
   useEffect(() => {
     let alive = true
@@ -86,15 +92,17 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
           if (signal.aborted) return
           setDeepTrajectories((current) => new Map(current).set(id, { series: toHelioSeries(trajectory), fetchedAt: trajectory.fetched_at, window: windowKey }))
         }
-      } catch {
-        if (!signal.aborted) setDeepDataError('JPL Horizons data is temporarily unavailable.')
+      } catch (error) {
+        if (signal.aborted) return
+        setDeepDataError('JPL Horizons data is temporarily unavailable.')
+        retryLater(error)
       }
     }
     void load()
     return () => controller.abort()
     // The loaded data is read as a cache; only activation, the selection, the list or the block trigger loading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deepActive, deepSelectedId, deepSpacecraftIds, deepBlock])
+  }, [deepActive, deepSelectedId, deepSpacecraftIds, deepBlock, serverEpoch, attempt])
 
   // Ceres, Makemake and Eris come on their own (Pluto is with the planets), only while they can be seen: with the
   // setting on, or when one of them is the target.
@@ -114,26 +122,34 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
         if (!response.ok) throw new Error(String(response.status))
         const data = await response.json() as PlanetsResponse & PlanetOrbitsResponse
         if (!controller.signal.aborted) setDwarfs({ block: deepBlock, planets: toPlanetSeries(data), orbits: data.orbits })
-      } catch {
+      } catch (error) {
         // The planets still show without them.
-        if (!controller.signal.aborted) setDwarfsFailed(true)
+        if (controller.signal.aborted) return
+        setDwarfsFailed(true)
+        retryLater(error)
       }
     })()
     return () => controller.abort()
     // The target is a dependency so that picking one again retries after a failure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dwarfsWanted, targetDwarf, deepBlock, serverEpoch])
+  }, [dwarfsWanted, targetDwarf, deepBlock, serverEpoch, attempt])
 
   // Planet orbiters also get fine planet-centred samples, refetched as the time nears either end of the window.
   const [deepLocal, setDeepLocal] = useState<LocalOrbit | null>(null)
-  const [deepLocalFailed, setDeepLocalFailed] = useState<number | null>(null)
+  const [deepLocalFailed, setDeepLocalFailed] = useState<{ id: number; block: number; attempt: number; missing: boolean } | null>(null)
   const orbiterPlanet = deepList?.spacecraft.find((item) => item.id === deepSelectedId)?.classification.match(/^planet-orbiter:(\w+)$/)?.[1] ?? null
   const now = simulationTime.getTime()
   const localLoaded = deepLocal?.id === deepSelectedId ? deepLocal : null
   const margin = localLoaded ? (localLoaded.end - localLoaded.start) * 0.1 : 0
   const localFresh = Boolean(localLoaded && now >= localLoaded.start + margin && now <= localLoaded.end - margin)
+  // At high speeds a window is over before the next one could arrive, so loading waits until playback slows down.
+  const localTooFast = Math.abs(playbackSpeed) * MIN_WINDOW_PLAY_MS > (localLoaded ? localLoaded.end - localLoaded.start : 86_400_000)
+  // A failure holds for ten simulated days, after which the time may be covered again.
+  const localBlock = Math.floor(now / (10 * 86_400_000))
+  const localFailure = deepLocalFailed?.id === deepSelectedId && deepLocalFailed.block === localBlock ? deepLocalFailed : null
+  const localFailed = localFailure?.attempt === attempt || Boolean(localFailure?.missing)
   useEffect(() => {
-    if (deepSelectedId === null || !orbiterPlanet || localFresh) return
+    if (deepSelectedId === null || !orbiterPlanet || localFresh || localTooFast || localFailed) return
     const controller = new AbortController()
     const id = deepSelectedId
     void (async () => {
@@ -142,17 +158,22 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
         if (!response.ok) throw new Error(String(response.status))
         const data = await response.json() as LocalTrajectoryResponse
         if (!controller.signal.aborted) setDeepLocal(toLocalOrbit(data))
-      } catch {
-        // Without fine samples the daily heliocentric path is still shown.
-        if (!controller.signal.aborted) setDeepLocalFailed(id)
+      } catch (error) {
+        // Without fine samples the view stays on the planet.
+        if (controller.signal.aborted) return
+        setDeepLocalFailed({ id, block: localBlock, attempt, missing: isFinal(error) })
+        retryLater(error)
       }
     })()
     return () => controller.abort()
-    // The current time is read when a fetch is needed; localFresh says when that is.
+    // The current time is read when a fetch is needed; localFresh says when that is. A window that was already over
+    // when it arrived leaves localFresh false, so its arrival (deepLocal) triggers the next one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deepSelectedId, orbiterPlanet, localFresh, serverEpoch])
+  }, [deepSelectedId, orbiterPlanet, localFresh, localTooFast, localFailed, deepLocal, serverEpoch])
   /** True while a planet orbiter's fine samples are still loading for the first time. */
-  const deepLocalPending = Boolean(orbiterPlanet) && !localLoaded && deepLocalFailed !== deepSelectedId
+  const deepLocalPending = Boolean(orbiterPlanet) && !localLoaded && !localTooFast && !localFailed
+  /** Horizons doesn't know the planet orbiter's orbit at this time, only which planet it is at. */
+  const deepLocalMissing = Boolean(orbiterPlanet) && !localFresh && Boolean(localFailure?.missing)
 
   // Cruise spacecraft get fine planet-centred samples for close passes by planets, per 120-day block.
   const [flybys, setFlybys] = useState<{ id: number; block: number; list: LocalOrbit[] } | null>(null)
@@ -169,14 +190,16 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
         if (!response.ok) throw new Error(String(response.status))
         const data = await response.json() as FlybysResponse
         if (!controller.signal.aborted) setFlybys({ id, block, list: toFlybys(data) })
-      } catch {
+      } catch (error) {
         // Without flyby samples the daily path is still shown.
-        if (!controller.signal.aborted) setFlybys({ id, block, list: [] })
+        if (controller.signal.aborted) return
+        if (isFinal(error)) setFlybys({ id, block, list: [] })
+        else retryLater(error)
       }
     })()
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deepSelectedId, cruising, deepBlock, serverEpoch])
+  }, [deepSelectedId, cruising, deepBlock, serverEpoch, attempt])
   // During a pass the spacecraft is drawn around the planet, like a planet orbiter.
   const flyby = flybys?.id === deepSelectedId ? flybys.list.find((item) => now >= item.start && now <= item.end) ?? null : null
 
@@ -195,7 +218,7 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   return {
     setDeepWanted, deepActive, deepList, deepListError, deepTrajectories, deepPlanets: allPlanets, planetOrbits: allOrbits,
     deepDataError: deepDataError || (targetNeedsDwarfs && dwarfsFailed ? 'JPL Horizons data is temporarily unavailable.' : ''), deepBlock, deepSelectedId,
-    deepLocal: localLoaded ?? flyby, deepLocalPending, setMoonsWanted, moonsLocal,
+    deepLocal: localLoaded ?? flyby, deepLocalPending, deepLocalMissing, orbiterPlanet, setMoonsWanted, moonsLocal,
   }
 }
 
