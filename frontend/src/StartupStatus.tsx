@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Circle, LoaderCircle, RotateCcw, TriangleAlert, X } from 'lucide-react'
+import { Check, Circle, LoaderCircle, OctagonAlert, RotateCcw, TriangleAlert, X } from 'lucide-react'
 import type { ServerState } from './startup'
 import type { LoadingStep } from './SelectionLoading'
 
@@ -46,15 +46,20 @@ export function StartupStatus({ server, startedAt, name, dataSteps, onRetry, onD
   const failed = steps.some((step) => step.status === 'failed')
   const serverProgress = serverReady ? 1 : server === 'unreachable' ? 0 : Math.min(0.9, elapsed / expectedWakeSeconds)
   const progress = Math.round(((serverProgress + steps.slice(1).filter((step) => step.status === 'done').length) / steps.length) * 100)
-  const heading = server === 'unreachable' ? 'Server not responding'
-    : failed ? 'Some data didn’t load'
+  const heading = server === 'unreachable' ? 'No server response'
+    : failed ? 'Some data missing'
       : server === 'waking' ? 'Waking up the server…'
         : `Loading ${name}…`
 
   const current = steps.find((step) => step.status === 'loading') ?? steps.find((step) => step.status === 'waiting')
 
-  return <section className="startup-status" aria-labelledby="startup-status-heading">
+  // Part of the data failing is a warning; no server at all is an error.
+  const tone = server === 'unreachable' ? 'error' : failed ? 'warning' : 'normal'
+
+  return <section className={`startup-status startup-${tone}`} aria-labelledby="startup-status-heading">
     <header>
+      {tone === 'warning' && <TriangleAlert size={16} className="startup-tone-icon" aria-hidden="true"/>}
+      {tone === 'error' && <OctagonAlert size={16} className="startup-tone-icon" aria-hidden="true"/>}
       <div>
         <h2 id="startup-status-heading">{heading}</h2>
         {/* Phones show only this second row instead of the text, steps and button below. */}

@@ -93,14 +93,15 @@
   .startup-status h2,.selection-loading-head strong,.loading-subtitle{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .startup-status h2,.selection-loading-head strong{font-size:.8125rem;line-height:18px}
   .loading-subtitle{width:100%;padding:0;border:0;background:none;color:var(--ink-9eabb9);font:.6875rem/16px var(--font-body);text-align:left;font-variant-numeric:tabular-nums}
-  button.loading-subtitle{color:var(--accent-d8fa68);cursor:pointer}
+  button.loading-subtitle{color:var(--ink-dce5ee);cursor:pointer}
+  .startup-status:is(.startup-warning,.startup-error){border:0}
+  .startup-status:is(.startup-warning,.startup-error) header{border-color:color-mix(in srgb,var(--tone) 55%,transparent)}
+  .startup-tone-icon{margin:0 3px 0 0}
   /* The whole label is the tap target for trying again, apart from its close button. */
   button.loading-subtitle::after{content:'';position:absolute;inset:0}
   .startup-status .startup-dismiss{position:relative;z-index:1;width:36px;height:40px;margin:0}
   .startup-status :is(ol,.startup-retry),.selection-loading ol,.selection-loading-head :is(svg,.selection-loading-count){display:none}
   .startup-status p{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0 0 0 0)}
-  /* The bar already says the orbit is loading. */
-  .globe-wrap:has(.startup-status,.selection-loading) .orbit-status:not(.status-message-error){display:none}
 }
 /* Narrow phones: with "Jump to time" as an icon the controls still fit on one row. */
 @media(max-width:370px){

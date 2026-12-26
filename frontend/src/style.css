@@ -235,6 +235,20 @@
 .startup-step-done{color:var(--ink-a9b6c3)}
 .startup-step-done svg{color:var(--accent-b8ed57)}
 .startup-step-failed,.startup-step-failed svg{color:var(--tint-f2a091)}
+/* A failed load takes its status colour: orange when some data is missing, red when the server doesn't answer. */
+.startup-warning{--tone:var(--tint-ff9f45)}
+.startup-error{--tone:var(--tint-ff6b5e)}
+.startup-status:is(.startup-warning,.startup-error){border-color:color-mix(in srgb,var(--tone) 55%,transparent)}
+.startup-status:is(.startup-warning,.startup-error) header>div{flex:1}
+.startup-status:is(.startup-warning,.startup-error) h2{color:var(--tone)}
+.startup-status:is(.startup-warning,.startup-error) .startup-progress{background:color-mix(in srgb,var(--tone) 40%,transparent)}
+.startup-status:is(.startup-warning,.startup-error) .startup-progress span{background:var(--tone)}
+.startup-tone-icon{flex:none;margin-top:3px;color:var(--tone)}
+/* Porcelain's accent is red, which would make normal loading look like an error. */
+:root[data-theme=porcelain] :is(.startup-normal,.selection-loading) .startup-progress span{background:var(--second-f0b45a)}
+:root[data-theme=porcelain] :is(.startup-status,.selection-loading) :is(.startup-spinner,.startup-step-done svg){color:var(--second-f0b45a)}
+/* The loading card already says the orbit is loading. */
+.globe-wrap:has(.startup-status,.selection-loading) .orbit-status:not(.status-message-error){display:none}
 .startup-spinner{animation:startup-spin 1s linear infinite}
 @keyframes startup-spin{to{transform:rotate(360deg)}}
 .startup-retry{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin-top:12px;background:var(--ink-101822);color:var(--ink-dce4ec)}
