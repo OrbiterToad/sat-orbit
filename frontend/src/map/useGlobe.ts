@@ -5,6 +5,7 @@ import { API } from '../api'
 import { FarCamera, preloadEarthOrientation } from '../lagrange'
 import type { DeepSpaceScene, LagrangeScene } from '../far/farScenes'
 import { sharpenGlobe } from './sharpness'
+import { frameVisibleMap } from './globeFraming'
 import { installStarSkyBox } from './starSkyBox'
 import { StarLabels } from './starLabels'
 import type { DisplaySettings } from '../settings/useDisplaySettings'
@@ -136,7 +137,8 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
       setGlobeError(message)
     }
     const onContextLost = () => failGlobe('The globe lost its WebGL connection.')
-    const stopSharpening = sharpenGlobe(viewer, container)
+    const stopSharpening = sharpenGlobe(viewer)
+    const stopFraming = frameVisibleMap(viewer.scene)
     const canvas = viewer.scene.canvas
     canvas.addEventListener('webglcontextlost', onContextLost)
     const stopWatchingRender = viewer.scene.renderError.addEventListener(() => failGlobe('The globe stopped rendering.'))
@@ -223,6 +225,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
       cancelled = true
       window.clearTimeout(tileLoadingDelay)
       stopSharpening()
+      stopFraming()
       stopWatchingTiles()
       stopWatchingRender()
       canvas.removeEventListener('webglcontextlost', onContextLost)

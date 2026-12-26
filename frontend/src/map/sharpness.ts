@@ -15,19 +15,20 @@ const TILE_DETAIL = 1.5
  * pixel, which the browser then stretches: blocky lines, dots and globe edge on phones and on
  * desktops with display scaling. Returns a cleanup function.
  */
-export function sharpenGlobe(viewer: Viewer, container: HTMLElement): () => void {
+export function sharpenGlobe(viewer: Viewer): () => void {
+  const { canvas } = viewer.scene
   viewer.scene.globe.maximumScreenSpaceError = TILE_DETAIL
   const apply = () => {
     if (viewer.isDestroyed()) return
     const density = window.devicePixelRatio || 1
-    const area = Math.max(1, container.clientWidth * container.clientHeight)
+    const area = Math.max(1, canvas.clientWidth * canvas.clientHeight)
     const affordable = Math.max(1, Math.sqrt(MAX_CANVAS_PIXELS / area))
     viewer.useBrowserRecommendedResolution = false
     viewer.resolutionScale = Math.min(density, MAX_PIXEL_RATIO, affordable) / density
   }
   apply()
   const observer = new ResizeObserver(apply)
-  observer.observe(container)
+  observer.observe(canvas)
   // Browser zoom and moving the window to another screen change the density and fire a resize.
   window.addEventListener('resize', apply)
   return () => {

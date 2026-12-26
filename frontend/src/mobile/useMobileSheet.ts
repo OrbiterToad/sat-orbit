@@ -55,6 +55,9 @@ export function useMobileSheet() {
   const [panel, setPanel] = useState<SheetPanel>('catalogue')
   const [size, setSize] = useState<SheetSize>('peek')
   const [dragging, setDragging] = useState(false)
+  /** Counts finished drags. A quick flick can start and end before React renders, when `dragging` never appears to change. */
+  const [release, setRelease] = useState(0)
+  const currentDrag = useRef<object | null>(null)
   const workspaceRef = useRef<HTMLElement>(null)
 
   const mobilePanel = size === 'peek' ? null : panel
@@ -86,15 +89,20 @@ export function useMobileSheet() {
     let samples = [{ y: touchY, time: touchTime }]
     if (nextPanel) setPanel(nextPanel)
     setDragging(true)
+    // Only the latest drag moves the sheet, so a second finger can't leave a height behind after the first lets go.
+    const drag = {}
+    currentDrag.current = drag
     const move = (y: number, time: number) => {
+      if (currentDrag.current !== drag) return
       height = Math.max(SHEET_BAR_PX, Math.min(box.height, startHeight - (y - startY)))
       samples = [...samples.filter((sample) => time - sample.time < FLICK_WINDOW_MS), { y, time }]
       workspace.style.setProperty('--sheet-h', `${height}px`)
-      // The globe ends at the half-height sheet. Pulled lower, it has to fill the space the sheet uncovers.
-      if (size !== 'peek' && height < heightFor('half', box.height)) workspace.style.setProperty('--globe-bottom', 'var(--sheet-bar)')
     }
     const end = (time: number, cancelled: boolean) => {
+      if (currentDrag.current !== drag) return
+      currentDrag.current = null
       setDragging(false)
+      setRelease((count) => count + 1)
       if (cancelled) return
       const recent = samples.filter((sample) => time - sample.time < FLICK_WINDOW_MS)
       const first = recent[0], last = recent[recent.length - 1]
@@ -108,8 +116,24 @@ export function useMobileSheet() {
   useLayoutEffect(() => {
     if (dragging) return
     workspaceRef.current?.style.removeProperty('--sheet-h')
-    workspaceRef.current?.style.removeProperty('--globe-bottom')
-  }, [dragging])
+  }, [dragging, release])
+
+  // The globe is drawn at one height, from the top of the workspace to the bottom of the app, whatever the sheet
+  // and the timeline below it cover. Moving the sheet then only slides the globe and never resizes it.
+  useLayoutEffect(() => {
+    const workspace = workspaceRef.current
+    const shell = workspace?.parentElement
+    if (!workspace || !shell) return
+    const measure = () => {
+      const height = Math.round(shell.getBoundingClientRect().bottom - workspace.getBoundingClientRect().top)
+      workspace.style.setProperty('--globe-h', `${height}px`)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(shell)
+    observer.observe(workspace)
+    return () => observer.disconnect()
+  }, [])
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     if ((event.pointerType === 'mouse' && event.button !== 0) || !event.isPrimary) return
