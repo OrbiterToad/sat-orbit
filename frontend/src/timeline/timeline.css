@@ -42,20 +42,20 @@
 .scrubber-preview{position:absolute;z-index:3;bottom:calc(100% - var(--line-y) + 13px);transform:translateX(-50%);padding:4px 8px;border:1px solid var(--ink-3b4a57);border-radius:5px;background:var(--ink-1b2733);color:var(--ink-e7edf7);font:500 .75rem/1 'DM Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 .scrubber-preview small{margin-left:4px;color:var(--accent-d4ed8d);font-size:.6875rem}
 
-@media(min-width:880px){
+@media(min-width:880px) and (min-height:500.02px){
   .app-shell{--timeline-h:72px}
   /* The catalogue runs down to the bottom of the window, with the time bar beside it. */
   .left-panel{margin-bottom:calc(-1 * var(--timeline-h))}
   .app-shell:not(.globe-only) .timeline{margin-left:var(--catalogue-w)}
 }
-@media(min-width:880px) and (max-width:1279px){
+@media(min-width:880px) and (min-height:500.02px) and (max-width:1279px){
   .timeline{gap:16px;padding:0 14px}
   .time-jump{width:34px;padding:0;gap:0;justify-content:center;font-size:0}
   .scrubber-ticks i[data-minor-label=true] span{display:none}
 }
-@media(min-width:880px) and (max-width:1023px){.tick-label{display:none}}
+@media(min-width:880px) and (min-height:500.02px) and (max-width:1023px){.tick-label{display:none}}
 
-@media(max-width:879px){
+@media(max-width:879px),(max-height:500px){
   /* One compact row, with the scrubber under it only while the sheet is closed, and nothing at full height.
      Both fold away at the sheet's pace, since they change the height that the sheet and the globe sit in. */
   .timeline{height:auto;max-height:140px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:6px 8px max(6px,env(safe-area-inset-bottom));

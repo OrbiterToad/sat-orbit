@@ -30,3 +30,13 @@ self.addEventListener('fetch', (event) => {
     }
   })())
 })
+
+// Pass reminders are shown through this worker (src/observation/passAlerts.ts). Tapping one brings the site back.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil((async () => {
+    const pages = await self.clients.matchAll({ type: 'window' })
+    const page = pages.find((client) => client.url.startsWith(self.registration.scope))
+    return page ? page.focus() : self.clients.openWindow(self.registration.scope)
+  })())
+})

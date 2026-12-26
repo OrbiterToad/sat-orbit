@@ -3,4 +3,4 @@
 .scale-bar-label span+span::before{content:'·';margin-right:6px;color:var(--ink-68798b)}
 .scale-bar-label span:first-child{color:var(--accent-d8fa68)}
 .scale-bar-line{display:block;height:6px;border:2px solid var(--ink-e0e8f1);border-top:0;box-sizing:border-box}
-@media(max-width:879px){.scale-bar{font-size:.6875rem;padding:4px 6px;max-width:calc(100vw - 80px)}}
+@media(max-width:879px),(max-height:500px){.scale-bar{font-size:.6875rem;padding:4px 6px;max-width:calc(100vw - 80px)}}

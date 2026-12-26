@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowRight, Check, Compass, X } from 'lucide-react'
+import { phoneQuery } from './mobile/phoneLayout'
 import './walkthrough.css'
 
 const storageKey = 'sat-orbit.walkthrough'
-const phoneQuery = '(max-width: 879px)'
 export type WalkthroughOutcome = 'completed' | 'skipped'
 
 /** True once the visitor has finished or skipped the walkthrough on this browser. */

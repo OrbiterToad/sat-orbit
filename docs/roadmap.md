@@ -302,6 +302,17 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Reset session** — A button at the end of the settings deletes everything the site saved in the browser, after asking, and opens it like a first visit.
 - [x] **New standard settings** — Satellite basemap, no country labels and no dwarf planets. Visitors who changed any of these keep their choices.
 
+## Phone bug hunt (2026-12-26)
+
+- [x] **Phones on their side** get their own layout: one-row bars and the catalogue or details in a column beside the map.
+- [x] **Dragging the globe pauses Follow** until another object is picked, or Follow or Find selected is pressed.
+- [x] **Pass reminders show as notifications on Android**, through the service worker.
+- [x] **Searching or filtering the catalogue starts at the first result**, and on phones the search opens the panel fully so the keyboard doesn't cover it.
+- [x] **Pick location on map** clears the panel off the map on phones, can be cancelled, and then shows the filled-in form.
+- [x] **Lost connections**: a pick that can't load says so on the map, and views load by themselves once the connection is back.
+- [x] **Readable planet names in the widest views.**
+- [x] **Selected row fully visible when the catalogue opens; Back closes the phone panel; the globe restarts by itself after losing its graphics.**
+
 ## Colour themes (2026-12-18)
 
 - [x] **Theme picker** — The lime green is gone. Settings → Look → Colour theme offers Gold & blue (default, matches the site icon), Ice blue, Sunset, Nebula and Graphite. Colours live in `frontend/src/theme/themes.css`.
