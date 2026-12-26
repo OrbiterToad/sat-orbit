@@ -10,6 +10,8 @@ export type ImageResult = {
   date_created?: string | null
   credit?: string
   note?: string
+  /** A drawing, rendering or scale model instead of a photo of the real craft. */
+  illustration?: boolean
   platform?: string
   layer_id?: string
   imagery_date?: string
@@ -22,7 +24,7 @@ async function getFullImageUrl(image: ImageResult, signal: AbortSignal): Promise
     preview.searchParams.set('HEIGHT', '960')
     return preview.href
   }
-  if (preview.origin === 'https://upload.wikimedia.org') {
+  if (preview.origin === 'https://thumb.wikimedia.org' || preview.origin === 'https://upload.wikimedia.org') {
     return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(image.title)}`
   }
   const nasaId = image.source_url.match(/^https:\/\/images\.nasa\.gov\/details\/([^/?#]+)\/?$/)?.[1]
@@ -49,7 +51,7 @@ function ImageCredit({ image }: { image: ImageResult }) {
   const date = image.imagery_date || image.date_created?.slice(0, 10)
   const credit = image.credit === image.source ? undefined : image.credit
   return <>
-    <span>{[image.platform, date || 'Date not supplied', credit].filter(Boolean).join(' · ')}</span>
+    <span>{[image.illustration && 'Illustration or model', image.platform, date || 'Date not supplied', credit].filter(Boolean).join(' · ')}</span>
     <span><a href={image.source_url} target="_blank" rel="noreferrer">{image.source}</a>{image.layer_id && ` · ${image.layer_id}`}</span>
     {image.category !== 'mission_related' && image.note && <p>{image.note}</p>}
   </>
@@ -89,7 +91,8 @@ export function SatelliteImage({ image }: { image: ImageResult }) {
   const heading = useId()
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const title = image.title || 'Satellite imagery'
+  // Wikimedia titles are file names.
+  const title = image.title.replace(/\.(?:jpe?g|png|webp|gif|svg)$/i, '') || 'Satellite imagery'
   const alt = [title, image.platform, image.imagery_date].filter(Boolean).join(', ')
 
   return <>
