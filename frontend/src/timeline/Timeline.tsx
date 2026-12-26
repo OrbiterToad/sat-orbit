@@ -15,10 +15,7 @@ const ranges: Range[] = [
   { seconds: 1800, step: 30, stepMs: 60_000, stepName: 'minute', start: '−30 min', end: '+30 min', span: '30 minutes' },
   { seconds: 6 * 3600, step: 300, stepMs: 600_000, stepName: '10 minutes', start: '−6 h', end: '+6 h', span: '6 hours' },
   { seconds: 3 * DAY, step: 1800, stepMs: 3_600_000, stepName: 'hour', start: '−3 d', end: '+3 d', span: '3 days' },
-  { seconds: 30 * DAY, step: 3600, stepMs: DAY * 1000, stepName: 'day', start: '−30 d', end: '+30 d', span: '30 days' },
   { seconds: 182 * DAY, step: 3600, stepMs: DAY * 1000, stepName: 'day', start: '−6 mo', end: '+6 mo', span: '6 months' },
-  { seconds: 730 * DAY, step: 6 * 3600, stepMs: 7 * DAY * 1000, stepName: 'week', start: '−2 yr', end: '+2 yr', span: '2 years' },
-  { seconds: 1826 * DAY, step: DAY, stepMs: 30 * DAY * 1000, stepName: '30 days', start: '−5 yr', end: '+5 yr', span: '5 years' },
 ]
 const SOLAR_MIN_SECONDS = 182 * DAY
 
