@@ -69,7 +69,7 @@ Updated: 2026-12-26
 - [x] **Make the direction-of-travel triangle easier to see** — Increase its size enough to stay legible at normal zoom levels. Use a filled triangle without an outline, matching the upcoming track’s color and aligned with the line so it reads as part of the track.
 - [x] **Render the spacecraft above its tracks** — Keep the selected spacecraft marker and label in front wherever its orbit or ground track overlaps them. Preserve globe occlusion when the spacecraft is behind Earth.
 - [x] **Consolidate the map controls** — Group **2D / 3D**, **Follow**, and **Fit orbit** in one map toolbar. Keep playback, speed, and **Return to now** together in the timeline.
-- [x] **Add a distraction-free globe view** — Collapse both sidebars with one control while keeping the selected satellite, orbit, and timeline visible. Use the same control to restore the panels.
+- [x] **Add a distraction-free globe view** — Collapse both sidebars and the time controls with one control while keeping the selected satellite and orbit visible. Playback carries on as it was. Use the same control to restore everything.
 
 ### Selection, dashboard and settings
 
