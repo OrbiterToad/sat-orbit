@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { API } from '../api'
-import { useRetry } from './useRetry'
+import { isFinal, useRetry } from './useRetry'
 import { interpolateHelio, interpolateVelocity, toHelioSeries, type HelioSeries } from '../deepSpace'
 
 // The backend's 10-day blocks count from 2000-01-01; asking for a block's middle gets that block plus 2.5 days each side.
@@ -24,6 +24,8 @@ export type MoonSeries = { name: string; planet: string; series: HelioSeries }
  */
 export function useMoonData(wanted: boolean, simulationTime: Date, planets: Record<string, { name: string; series: HelioSeries }>, serverEpoch: number) {
   const [moons, setMoons] = useState<{ block: number; moons: Record<string, MoonSeries> } | null>(null)
+  // The block Horizons has no moons for, so nothing keeps waiting for them.
+  const [missingBlock, setMissingBlock] = useState<number | null>(null)
   const { attempt, retryLater } = useRetry()
   const block = Math.floor((simulationTime.getTime() - BLOCK_EPOCH) / BLOCK_MS)
 
@@ -43,7 +45,9 @@ export function useMoonData(wanted: boolean, simulationTime: Date, planets: Reco
         })
       } catch (error) {
         // Without fine samples the moons stay hidden (Titan keeps its daily path).
-        if (!controller.signal.aborted) retryLater(error)
+        if (controller.signal.aborted) return
+        if (isFinal(error)) setMissingBlock(block)
+        retryLater(error)
       }
     })()
     return () => controller.abort()
@@ -74,5 +78,5 @@ export function useMoonData(wanted: boolean, simulationTime: Date, planets: Reco
     return result
   }, [local, planets])
 
-  return { moonsLocal: local, moonsHelio: heliocentric }
+  return { moonsLocal: local, moonsHelio: heliocentric, moonsLoading: wanted && moons?.block !== block && missingBlock !== block }
 }

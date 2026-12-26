@@ -102,6 +102,7 @@
   .startup-status h2,.selection-loading-head strong,.loading-subtitle{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .startup-status h2,.selection-loading-head strong{font-size:.8125rem;line-height:18px}
   .loading-subtitle{width:100%;padding:0;border:0;background:none;color:var(--ink-9eabb9);font:.6875rem/16px var(--font-body);text-align:left;font-variant-numeric:tabular-nums}
+  .map-activity .loading-subtitle{margin:0;font:.6875rem/16px var(--font-body)}
   button.loading-subtitle{color:var(--ink-dce5ee);cursor:pointer}
   .startup-status:is(.startup-warning,.startup-error){border:0}
   .startup-status:is(.startup-warning,.startup-error) header{border-color:color-mix(in srgb,var(--tone) 55%,transparent)}

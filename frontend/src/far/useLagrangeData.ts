@@ -94,7 +94,7 @@ export function useLagrangeData(serverEpoch: number, farTarget: FarTarget | null
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLagrangeTarget(farTarget), farTarget?.kind === 'spacecraft' ? farTarget.id : null, lagrangeSpacecraftIds, lagrangeBlock, serverEpoch, attempt])
 
-  return { lagrangeList, lagrangeListError, lagrangeTrajectories, lagrangePoints, halos, lagrangeDataError, lagrangeBlock }
+  return { lagrangeList, lagrangeListError, lagrangeTrajectories, lagrangePoints, halos, lagrangeDataError, lagrangeBlock, pointsLoading: lagrangeWindowKey !== String(lagrangeBlock) }
 }
 
 export type LagrangeData = ReturnType<typeof useLagrangeData>

@@ -255,12 +255,15 @@
 /* Porcelain's accent is red, which would make normal loading look like an error. */
 :root[data-theme=porcelain] :is(.startup-normal,.selection-loading) .startup-progress span{background:var(--second-f0b45a)}
 :root[data-theme=porcelain] :is(.startup-status,.selection-loading) :is(.startup-spinner,.startup-step-done svg){color:var(--second-f0b45a)}
-/* The loading card already says the orbit is loading. */
-.globe-wrap:has(.startup-status,.selection-loading) .orbit-status:not(.status-message-error){display:none}
+/* The bar for other map loading gives way to the first-load card and the card for a new pick. */
+.globe-wrap:has(.startup-status,.selection-loading:not(.map-activity)) .map-activity{display:none}
+.map-activity .loading-subtitle{display:block;margin-top:1px;color:var(--ink-9eabb9);font:.75rem/1.4 var(--font-body);overflow-wrap:anywhere}
+.startup-progress-unknown span{width:35%;transition:none;animation:startup-slide 1.4s ease-in-out infinite}
+@keyframes startup-slide{from{transform:translateX(-100%)}to{transform:translateX(286%)}}
 .startup-spinner{animation:startup-spin 1s linear infinite}
 @keyframes startup-spin{to{transform:rotate(360deg)}}
 .startup-retry{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin-top:12px;background:var(--ink-101822);color:var(--ink-dce4ec)}
-@media(prefers-reduced-motion:reduce){.startup-spinner{animation:none}.startup-progress span{transition:none}}
+@media(prefers-reduced-motion:reduce){.startup-spinner,.startup-progress-unknown span{animation:none}.startup-progress span{transition:none}}
 .use-location-button:disabled{opacity:.7;cursor:progress}
 .use-location-message{margin:-6px 0 14px}
 .pass-sky{margin:8px 0 0;display:grid;grid-template-columns:104px 1fr;align-items:center;gap:10px}
