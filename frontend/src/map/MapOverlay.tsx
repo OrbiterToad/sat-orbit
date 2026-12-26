@@ -59,6 +59,8 @@ export type MapOverlayProps = {
   orbitReady: boolean
   onFitOrbit: () => void
   hasPosition: boolean
+  /** Stops picking an observer location on the map. */
+  onCancelPicking: () => void
   onFindSatellite: () => void
   onFindSpacecraft: () => void
   onGoHome: () => void
@@ -89,7 +91,7 @@ function zoom(viewer: Viewer | null | undefined, direction: 'in' | 'out') {
 /** Everything drawn over the globe once it is running: the spacecraft marker, map toolbar, legend and map status. */
 export function MapOverlay(props: MapOverlayProps) {
   const {
-    globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
+    globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, onCancelPicking, farTarget, onFarTarget, inertialView, farView, autoInertial,
     use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap, viewLoadFailed,
     orbitError, position, flyAlong,
@@ -128,7 +130,8 @@ export function MapOverlay(props: MapOverlayProps) {
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
     <FlyAlongCaption view={flyAlong}/>
-    {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> Click the map or press Enter to pick its center</div>}
+    {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> {window.matchMedia('(pointer: coarse)').matches ? 'Tap the map to set the location' : 'Click the map or press Enter to pick its center'}
+      <button type="button" onClick={onCancelPicking}>Cancel</button></div>}
     <div className="map-toolbar" role="group" aria-label="Map controls">
       <button type="button" className="map-controls map-view-toggle" aria-expanded={viewMenuOpen} aria-controls="map-view-menu"
         onClick={() => setViewMenuOpen((open) => !open)}>

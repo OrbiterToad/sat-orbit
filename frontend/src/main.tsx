@@ -6,6 +6,7 @@ import './theme/themes.css'
 import './style.css'
 import './theme/scrollbars.css'
 import './mobile/mobile.css'
+import './mobile/landscape.css'
 
 registerServiceWorker()
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>)

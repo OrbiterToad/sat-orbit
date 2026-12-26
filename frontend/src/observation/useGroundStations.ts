@@ -42,6 +42,8 @@ export function useGroundStations({ initialStationId }: {
   // Passes count from this height above the horizon: 10° clears most trees and buildings.
   const [stationMinElevation, setStationMinElevation] = useState(10)
   const [pickingStationLocation, setPickingStationLocation] = useState(false)
+  /** Counts the locations picked on the map, so the form can be brought into view each time. */
+  const [pickCount, setPickCount] = useState(0)
   // Stations are read synchronously from this browser, so there is nothing to wait for.
   const stationsLoading = false
   const stationsError = ''
@@ -69,6 +71,7 @@ export function useGroundStations({ initialStationId }: {
     setStationName((name) => name || 'Map observation point')
     focusPickedStation.current = keyboard
     setShowStationForm(true)
+    setPickCount((count) => count + 1)
     mapPickingRef.current = false
     setPickingStationLocation(false)
   }
@@ -111,7 +114,7 @@ export function useGroundStations({ initialStationId }: {
   return {
     groundStations, activeGroundStation, activeStation, groundStationId, setGroundStationId, stationsLoading, stationsError, stationActionError,
     showStationForm, setShowStationForm, stationName, setStationName, stationLatitude, setStationLatitude, stationLongitude, setStationLongitude, stationMinElevation, setStationMinElevation,
-    pickingStationLocation, mapPickingRef, setPicking, pickStation, mapPickButton, stationNameInput,
+    pickingStationLocation, mapPickingRef, setPicking, pickStation, mapPickButton, stationNameInput, pickCount,
     addStation, saveGroundStation, deleteGroundStation,
   }
 }

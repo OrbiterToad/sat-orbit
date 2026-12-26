@@ -60,6 +60,12 @@ function createCartoBasemap(style: 'light' | 'dark', key: string) {
 
 export const homeView = () => Cartesian3.fromDegrees(18, 22, 23_000_000)
 
+/** A globe that lost its graphics starts again by itself, but not over and over. */
+const MAX_RESTARTS = 3
+const RESTART_WINDOW_MS = 120_000
+const RESTART_DELAY_MS = 1000
+const FAR_SCENES_RETRY_MS = 10_000
+
 type GlobeOptions = {
   settings: DisplaySettings
   use2D: boolean
@@ -102,6 +108,9 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   const [globeAttempt, setGlobeAttempt] = useState(0)
   const [globeReady, setGlobeReady] = useState(false)
   const [globeError, setGlobeError] = useState('')
+  /** The globe failed in a way that a fresh start fixes, and is about to get one without being asked. */
+  const [globeRestarting, setGlobeRestarting] = useState(false)
+  const restartTimes = useRef<number[]>([])
   const [imageryError, setImageryError] = useState('')
   const [imageryReady, setImageryReady] = useState(false)
   const [basemapReady, setBasemapReady] = useState(false)
@@ -111,10 +120,8 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   const [farScenesWanted, setFarScenesWanted] = useState(false)
   const [farScenesReady, setFarScenesReady] = useState(false)
   const [farScenesFailed, setFarScenesFailed] = useState(false)
-  const loadFarScenes = useCallback(() => {
-    setFarScenesFailed(false)
-    setFarScenesWanted(true)
-  }, [])
+  const [farScenesAttempt, setFarScenesAttempt] = useState(0)
+  const loadFarScenes = useCallback(() => setFarScenesWanted(true), [])
 
   useEffect(() => {
     const container = globeEl.current
@@ -131,18 +138,27 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     } catch {
       container.replaceChildren()
       setGlobeReady(false)
+      setGlobeRestarting(false)
       setGlobeError('The globe could not start. WebGL may be unavailable in this browser.')
       handlers.current.onFailure()
       return
     }
 
-    const failGlobe = (message: string) => {
+    const failGlobe = (message: string, restarting = false) => {
       viewer.useDefaultRenderLoop = false
-      handlers.current.onFailure()
+      if (!restarting) handlers.current.onFailure()
+      setGlobeRestarting(restarting)
       setGlobeReady(false)
       setGlobeError(message)
     }
-    const onContextLost = () => failGlobe('The globe lost its WebGL connection.')
+    // Phones take the graphics away from pages in the background, so start again unless it keeps happening.
+    const onContextLost = () => {
+      const now = Date.now()
+      restartTimes.current = restartTimes.current.filter((time) => now - time < RESTART_WINDOW_MS)
+      if (restartTimes.current.length >= MAX_RESTARTS) return failGlobe('The globe lost its WebGL connection.')
+      restartTimes.current.push(now)
+      failGlobe('Restarting the globe…', true)
+    }
     const stopSharpening = sharpenGlobe(viewer)
     const stopFraming = frameVisibleMap(viewer.scene)
     const canvas = viewer.scene.canvas
@@ -266,15 +282,25 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
       lagrangeSceneRef.current = new LagrangeScene(viewer.scene)
       deepSceneRef.current = new DeepSpaceScene(viewer.scene)
       setFarScenesReady(true)
+      setFarScenesFailed(false)
       viewer.scene.requestRender()
     }).catch(() => {
-      // Offline or a stale deploy: ask again the next time a far view is opened.
-      if (cancelled) return
-      setFarScenesWanted(false)
-      setFarScenesFailed(true)
+      // Offline or a stale deploy: the effect below asks again.
+      if (!cancelled) setFarScenesFailed(true)
     })
     return () => { cancelled = true }
-  }, [farScenesWanted, globeReady, globeAttempt])
+  }, [farScenesWanted, farScenesAttempt, globeReady, globeAttempt])
+
+  useEffect(() => {
+    if (!farScenesFailed) return
+    const again = () => setFarScenesAttempt((attempt) => attempt + 1)
+    const timer = window.setInterval(again, FAR_SCENES_RETRY_MS)
+    window.addEventListener('online', again)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('online', again)
+    }
+  }, [farScenesFailed])
 
   useEffect(() => {
     const scene = viewerRef.current?.scene
@@ -347,8 +373,9 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   }, [reducedMotion, globeAttempt])
 
   /** Rebuilds the viewer and its imagery after a failure. */
-  const retryGlobe = () => {
-    restoreGlobeFocus.current = true
+  const retryGlobe = (restoreFocus = true) => {
+    restoreGlobeFocus.current = restoreFocus
+    setGlobeRestarting(false)
     setGlobeReady(false)
     setGlobeError('')
     setBasemapReady(false)
@@ -361,12 +388,26 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     setGlobeAttempt((attempt) => attempt + 1)
   }
 
+  useEffect(() => {
+    if (!globeRestarting) return
+    // A page in the background would only lose its graphics again, so wait until it is looked at.
+    const restart = () => { if (!document.hidden) retryGlobe(false) }
+    const timer = window.setTimeout(restart, RESTART_DELAY_MS)
+    document.addEventListener('visibilitychange', restart)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', restart)
+    }
+    // retryGlobe only calls state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [globeRestarting])
+
   const usingSatelliteImagery = showSatelliteImagery && imageryReady
   const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
   return {
     contextPress, markerPress, starLabelsRef, globeEl, retryGlobeButton, viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef, farScenesReady, farScenesFailed, loadFarScenes,
     farScenesLoading: farScenesWanted && !farScenesReady,
-    globeAttempt, globeReady, globeError, retryGlobe, selectedStar, setSelectedStar,
+    globeAttempt, globeReady, globeError, globeRestarting, retryGlobe, selectedStar, setSelectedStar,
     imageryError, imageryReady, tilesLoading, countryLabelsError, countryLabelsReady,
     mapError: imageryProblem || (showCountryLabels ? countryLabelsError : ''),
     mapLoading: !imageryProblem && (tilesLoading || (showSatelliteImagery ? !imageryReady : !basemapReady)),
