@@ -1,8 +1,7 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { model, type NasaModel } from './nasaModels'
+import { LazyModelViewer } from './LazyModelViewer'
 import './shape.css'
-
-const ModelViewer = lazy(() => import('./ModelViewer'))
 
 type Labelled = { label: string; model: NasaModel }
 
@@ -31,8 +30,6 @@ export function SiteModel({ siteName }: { siteName: string }) {
     {models.length > 1 && <div className="shape-tabs" role="tablist" aria-label="Craft at this site">
       {models.map((entry, i) => <button key={entry.label} type="button" role="tab" aria-selected={i === index} onClick={() => setIndex(i)}>{entry.label}</button>)}
     </div>}
-    <Suspense fallback={<div className="shape-model"><span className="shape-model-status" role="status">Loading 3D model…</span></div>}>
-      <ModelViewer key={current.model.url} url={current.model.url} label={current.label} page={current.model.page} ownColours={current.model.ownColours}/>
-    </Suspense>
+    <LazyModelViewer key={current.model.url} url={current.model.url} label={current.label} page={current.model.page} ownColours={current.model.ownColours}/>
   </section>
 }
