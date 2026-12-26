@@ -55,7 +55,7 @@ const MODELS: [string, number, number[], boolean?, string?][] = [
   ['Active Cavity Irradiance Monitor Satellite (AcrimSAT) (A)', 2.1, [26033]],
   ['Magnetospheric Multiscale (MMS) (A)', 0.3, [40482, 40483, 40484, 40485]],
   ['GeoTailSAT', 0.1, [22049]],
-  // L1 / L2 craft (their ESA codes can't describe a sunshield or a big mirror, so the model matters most here).
+  // L1 / L2 craft.
   ['James Webb Space Telescope (B)', 1.0, [50463], true], // gold mirror and purple sunshield say more than two colours
   ['Solar and Heliospheric Observatory', 0.1, [23726]],
   ['Wind', 0.2, [23333]],

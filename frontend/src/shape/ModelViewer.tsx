@@ -5,7 +5,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { isSolarCell, shouldRecolour } from './modelColours'
 
-/** Reads a theme colour (a CSS variable) so the model uses the same gold and blue as the drawings. */
+/** Reads a theme colour (a CSS variable) so the model matches the theme. */
 function themeColour(element: Element, name: string, fallback: string) {
   return new THREE.Color(getComputedStyle(element).getPropertyValue(name).trim() || fallback)
 }
@@ -13,7 +13,7 @@ function themeColour(element: Element, name: string, fallback: string) {
 /**
  * Shows a NASA glTF model, recoloured flat in the theme's body and panel colours (the original
  * textures are often missing from the files). Drag to turn it; it turns slowly on its own until touched.
- * Loaded on demand (see SpacecraftShape), so three.js stays out of the first page load.
+ * Loaded on demand (see LazyModelViewer), so three.js stays out of the first page load.
  */
 export default function ModelViewer({ url, label, page, ownColours = false, platform }: { url: string; label: string; page: string; ownColours?: boolean; platform?: string }) {
   const host = useRef<HTMLDivElement>(null)
