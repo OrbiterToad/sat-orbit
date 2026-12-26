@@ -356,6 +356,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   const imageryProblem = (showSatelliteImagery ? imageryError : '') || (usingSatelliteImagery ? '' : basemapError)
   return {
     contextPress, starLabelsRef, globeEl, retryGlobeButton, viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef, farScenesReady, loadFarScenes,
+    farScenesLoading: farScenesWanted && !farScenesReady,
     globeAttempt, globeReady, globeError, retryGlobe, selectedStar, setSelectedStar,
     imageryError, imageryReady, tilesLoading, countryLabelsError, countryLabelsReady,
     mapError: imageryProblem || (showCountryLabels ? countryLabelsError : ''),

@@ -70,7 +70,6 @@ export type MapOverlayProps = {
   onShowGroundTrack: (value: boolean) => void
   visibilityMessage: string
   onRetryMap: () => void
-  orbitMessage: string
   orbitError: string
   position: Position | null
 }
@@ -90,9 +89,9 @@ export function MapOverlay(props: MapOverlayProps) {
     globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, farTarget, onFarTarget, inertialView, farView, autoInertial,
     use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap,
-    orbitMessage, orbitError, position, flyAlong,
+    orbitError, position, flyAlong,
   } = props
-  const { mapError, mapLoading } = globe
+  const { mapError } = globe
   const craftShown = !farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep'
   // The fly-along view hides the craft's own path.
   const trackShown = craftShown && !flyAlong.look
@@ -183,12 +182,12 @@ export function MapOverlay(props: MapOverlayProps) {
       </div>
       <div className="map-status">
         <StatusMessage message={visibilityMessage}/>
-        {/* Earth's basemap isn't drawn in far views, so its loading and error notes wait for the way back. */}
+        {/* Earth's basemap isn't drawn in far views, so its error note waits for the way back. */}
         {!farView && <div className="map-imagery-status">
-          <StatusMessage message={mapError || (mapLoading ? 'Loading map imagery…' : undefined)} error={Boolean(mapError)}/>
+          <StatusMessage message={mapError} error={Boolean(mapError)}/>
           {mapError && <button type="button" className="filter" onClick={onRetryMap}>Retry map imagery</button>}
         </div>}
-        <StatusMessage className="orbit-status" message={orbitMessage} error={Boolean(orbitError)}/>
+        <StatusMessage message={orbitError} error={Boolean(orbitError)}/>
       </div>
       {/* Latitude and longitude only mean something on Earth; far views show a distance scale there instead. */}
       {farView ? <ScaleBar globe={globe}/> : <div className="coordinates">{position ? formatLatLon(position.latitude, position.longitude) : ''}</div>}

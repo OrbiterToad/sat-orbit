@@ -4,6 +4,8 @@ import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, setSatelliteLinkParams } from './SatelliteShare'
 import { BrokenLinkNotice, useBrokenLink } from './BrokenLinkNotice'
 import { StartupStatus, type StartupStep } from './StartupStatus'
+import { farLoading } from './far/farLoading'
+import { MapActivity, mapActivity } from './MapActivity'
 import { SelectionLoading, farLoadingSteps, satelliteLoadingSteps } from './SelectionLoading'
 import { startupLoadingSteps, startupViewName } from './startupSteps'
 import { loadLastSelection, saveLastSelection, useServerWakeUp } from './startup'
@@ -207,7 +209,6 @@ export default function App() {
 
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
   const selectedPosition = position?.satellite_id === selectedId ? position : null
-  const orbitMessage = orbitError || (orbitTrack?.key !== orbitKey && !positionError ? 'Calculating orbital path…' : '')
   // Name the satellite before the catalogue or its position arrives.
   const selectedName = selectedSatellite ? satelliteDisplayName(selectedSatellite) : featuredSatellites.get(selectedId)?.name ??
     (selectedPosition ? tidyName(selectedPosition.name) : undefined) ?? (lastSelection?.id === selectedId ? lastSelection.name : `NORAD ${selectedId}`)
@@ -236,6 +237,20 @@ export default function App() {
       positionReady: Boolean(selectedPosition), positionFailed: Boolean(positionError),
       orbitReady: orbitTrack?.key === orbitKey, orbitFailed: Boolean(orbitError), detailsLoading: discos.discosLoading,
     }) }
+
+  // Everything else the map waits for shows in the same place as those two cards.
+  const viewName = farTarget || !autoInertial ? startupViewName(farTarget, selectedName, lagrange, deep) : 'the solar system'
+  const farDetail = farTarget || autoInertial ? farLoading(farTarget, globe.farScenesLoading, lagrange, deep) : null
+  const activity = mapActivity({
+    globeStarting: !globeReady && !globeError,
+    startup: startupFinished || startupDismissed ? null
+      : { server: server.state, name: viewName, steps: startupDataSteps },
+    far: farDetail ? { name: viewName, detail: farDetail } : null,
+    orbitLoading: !farTarget && !autoInertial && orbitTrack?.key !== orbitKey && !orbitError && !positionError,
+    // Earth's basemap isn't drawn in far views.
+    imageryLoading: globeReady && !farTarget && !autoInertial && globe.mapLoading,
+    name: selectedName,
+  })
 
   useEffect(() => {
     const id = window.setTimeout(() => setStartupSlow(true), 2000)
@@ -315,7 +330,7 @@ export default function App() {
         })}/>
         <p className="sr-only" id="map-keyboard-help">Right-click, long press or press Shift+F10 for map options. Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
         {!globeReady && <div className="globe-status" id="globe-status" tabIndex={-1}>
-          <StatusMessage message={globeError || 'Starting the globe…'} error={Boolean(globeError)}/>
+          <StatusMessage message={globeError} error={Boolean(globeError)}/>
           {globeError && <button ref={globe.retryGlobeButton} type="button" className="filter" onClick={retryGlobe}>Retry globe</button>}
         </div>}
         {showStartup && <StartupStatus server={server.state} startedAt={server.startedAt} name={startupViewName(farTarget, selectedName, lagrange, deep)}
@@ -323,6 +338,7 @@ export default function App() {
           onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
         {!showStartup && selectionLoading && <SelectionLoading key={selectionLoading.key} name={selectionLoading.name}
           steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
+        <MapActivity activity={activity}/>
         {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerKind={selectedIconKind(far, selectedSatellite)}
           markerLabel={far.deepSpacecraft?.name ?? far.surfaceSite?.name ?? far.farSpacecraft?.name ?? selectedName}
           onMarkerClick={() => { closeStar(); setGlobeOnly(false); setRightTab('object'); setMobilePanel('details') }}
@@ -349,7 +365,7 @@ export default function App() {
           onGoHome={goHome} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && (farView || clock.speed <= MAX_DOT_SPEED)}
           showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe}
-          orbitMessage={orbitMessage} orbitError={orbitError} position={position}/>}
+          orbitError={orbitError} position={position}/>}
       </div>
       <DetailsPanel rightTab={rightTab} onTabChange={setRightTab} mobileOpen={sheet.panel === 'details'}
         header={selectedStar !== null && rightTab === 'object' ? <StarHeader index={selectedStar}/>

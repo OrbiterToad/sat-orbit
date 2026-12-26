@@ -210,7 +210,7 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   const targetSystem = farTarget?.kind === 'planet' ? systemOf(farTarget.planet)
     : farTarget?.kind === 'site' ? systemOf(siteById(farTarget.site)?.body)
     : systemOf(orbiterPlanet ?? flyby?.planet ?? undefined)
-  const { moonsLocal, moonsHelio } = useMoonData(
+  const { moonsLocal, moonsHelio, moonsLoading } = useMoonData(
     deepActive && (moonsWanted || (targetSystem != null && MOON_SYSTEMS.includes(targetSystem))), simulationTime, deepPlanets, serverEpoch)
   const allPlanets = useMemo(() => ({ ...deepPlanets, ...dwarfs?.planets, ...moonsHelio }), [deepPlanets, dwarfs, moonsHelio])
   const allOrbits = useMemo(() => ({ ...planetOrbits, ...dwarfs?.orbits }), [planetOrbits, dwarfs])
@@ -218,7 +218,8 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   return {
     setDeepWanted, deepActive, deepList, deepListError, deepTrajectories, deepPlanets: allPlanets, planetOrbits: allOrbits,
     deepDataError: deepDataError || (targetNeedsDwarfs && dwarfsFailed ? 'JPL Horizons data is temporarily unavailable.' : ''), deepBlock, deepSelectedId,
-    deepLocal: localLoaded ?? flyby, deepLocalPending, deepLocalMissing, orbiterPlanet, setMoonsWanted, moonsLocal,
+    deepLocal: localLoaded ?? flyby, deepLocalPending, deepLocalMissing, orbiterPlanet, setMoonsWanted, moonsLocal, moonsLoading,
+    planetsLoading: deepActive && deepPlanetsWindow !== String(deepBlock),
   }
 }
 
