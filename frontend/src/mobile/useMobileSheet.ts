@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 
-export type SheetPanel = 'catalogue' | 'details'
+/** The left sidebar's tabs. Phones open each as its own sheet panel. */
+export type LeftTab = 'catalogue' | 'settings'
+export type SheetPanel = LeftTab | 'details'
 export type SheetSize = 'peek' | 'half' | 'full'
 
 const sizes: SheetSize[] = ['peek', 'half', 'full']
@@ -52,13 +54,24 @@ function scrollersWithin(target: Element, panel: Element) {
  * `mobilePanel` is null while the sheet is at peek height, so callers can keep treating it as "the open panel".
  */
 export function useMobileSheet() {
-  const [panel, setPanel] = useState<SheetPanel>('catalogue')
+  const [panel, setPanelState] = useState<SheetPanel>('catalogue')
+  const [leftTab, setLeftTabState] = useState<LeftTab>('catalogue')
   const [size, setSize] = useState<SheetSize>('peek')
   const [dragging, setDragging] = useState(false)
   /** Counts finished drags. A quick flick can start and end before React renders, when `dragging` never appears to change. */
   const [release, setRelease] = useState(0)
   const currentDrag = useRef<object | null>(null)
   const workspaceRef = useRef<HTMLElement>(null)
+
+  const setPanel = useCallback((next: SheetPanel) => {
+    setPanelState(next)
+    if (next !== 'details') setLeftTabState(next)
+  }, [])
+  /** Switches the left sidebar's tab without opening the sheet. */
+  const setLeftTab = useCallback((next: LeftTab) => {
+    setLeftTabState(next)
+    setPanelState((current) => current === 'details' ? current : next)
+  }, [])
 
   const mobilePanel = size === 'peek' ? null : panel
 
@@ -71,7 +84,7 @@ export function useMobileSheet() {
     }
     setPanel(resolved)
     setSize((current) => current === 'peek' ? 'half' : current)
-  }, [panel, size])
+  }, [panel, size, setPanel])
 
   /**
    * Starts moving the sheet with a finger. The height goes straight into the CSS variable, so following
@@ -110,7 +123,7 @@ export function useMobileSheet() {
       setSize(settle(size, startHeight, height, speed, box.height))
     }
     return { move, end }
-  }, [size])
+  }, [size, setPanel])
 
   // Hand the height back to the stylesheet in the same frame as the new size, so the sheet glides from the finger to its stop.
   useLayoutEffect(() => {
@@ -141,7 +154,7 @@ export function useMobileSheet() {
     // A closed sheet opens on whichever half of the bar was grabbed.
     const target = event.target as Element
     const grabbed = size !== 'peek' ? null
-      : target.closest('.sheet-catalogue') ? 'catalogue' : target.closest('.sheet-summary') ? 'details' : null
+      : target.closest('.sheet-catalogue') ? 'catalogue' : target.closest('.sheet-settings') ? 'settings' : target.closest('.sheet-summary') ? 'details' : null
     let drag: ReturnType<typeof beginDrag> = null
     // Listen on the window rather than capturing the pointer, so a plain tap still reaches the bar's buttons.
     const move = (moveEvent: globalThis.PointerEvent) => {
@@ -225,7 +238,7 @@ export function useMobileSheet() {
   }, [])
 
   return {
-    panel, size, mobilePanel, setMobilePanel, setSize, dragging, workspaceRef,
+    panel, leftTab, setLeftTab, size, mobilePanel, setMobilePanel, setSize, dragging, workspaceRef,
     dragHandlers: { onPointerDown },
   }
 }

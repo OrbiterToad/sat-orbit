@@ -1,4 +1,4 @@
-/* Settings dialog: grouped rows with switches and option pickers. */
+/* Settings tab: grouped rows with switches and option pickers. */
 .settings-group{margin-top:18px}
 .settings-group h3{margin:0 0 4px;font:600 0.75rem var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-7d8c9b)}
 .settings-row{display:flex;flex-direction:column;gap:10px;padding:12px 0;border-top:1px solid var(--ink-202b37)}
