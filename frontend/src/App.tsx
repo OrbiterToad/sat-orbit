@@ -101,7 +101,8 @@ export default function App() {
   // Landing sites, planets and moons search photos by name; spacecraft by their own id.
   const imageSiteName = farTarget?.kind === 'site' ? siteById(farTarget.site)?.name ?? null
     : farTarget?.kind === 'planet' ? planetName(farTarget.planet) : null
-  const images = useSatelliteImages({ selectedId, dataSource, farImageId, siteName: imageSiteName, imageryDate: clock.imageryDate })
+  const imagesAvailable = !farTarget || farImageId != null || imageSiteName != null
+  const images = useSatelliteImages({ selectedId, dataSource, farImageId, siteName: imageSiteName, imageryDate: clock.imageryDate, active: rightTab === 'images' && imagesAvailable })
   const globe = useGlobe({
     settings, use2D, reducedMotion,
     onClick: (viewer, position) => {
@@ -382,7 +383,7 @@ export default function App() {
           <button type="button" className="filter back-to-earth" onClick={closeStar}>Back to {sheetSummary(selection, farTarget, far).title}</button>
         </> : <ObjectTab selection={selection} farTarget={farTarget} onFarTarget={setFarTarget} far={far} lagrange={lagrange} deep={deep}
           simulationTime={simulationTime} positionError={positionError} discos={discos} serverEpoch={serverEpoch}/>}
-        images={<ImagesTab images={images} available={!farTarget || farImageId != null || imageSiteName != null}
+        images={<ImagesTab images={images} available={imagesAvailable}
           photosTitle={farTarget?.kind === 'planet' ? 'Photos' : 'Spacecraft photos'} missionImagery={farTarget?.kind !== 'planet'}
           helpText={farTarget?.kind === 'planet' ? `Browse photos of ${imageSiteName} from NASA missions and telescopes.`
             : imageSiteName ? `Browse photos of ${imageSiteName} and its mission.`
