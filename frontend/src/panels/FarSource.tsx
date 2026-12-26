@@ -1,4 +1,4 @@
-import { MapPin, Orbit, Sparkles } from 'lucide-react'
+import { MapPin, Orbit } from 'lucide-react'
 import type { FarSelection } from '../far/useFarView'
 import type { FarTarget } from '../lagrange'
 import { formatLocalWithUtc, formatDate } from '../format'
@@ -43,9 +43,6 @@ export function FarSourceCard({ farTarget, far }: { farTarget: FarTarget; far: F
     <p className="tle-epoch">Landed <b>{formatDate(site.landed)}</b></p>
     <p className="tle-epoch">Location <b>{formatLatLon(site)}</b></p>
     <p>Shown at its published landing coordinates, turning with {bodyInSentence(site.body)}. JPL Horizons has no current positions for this craft.</p>
-    <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
-      Landing coordinates <i/> IAU rotation
-    </div>
   </section>
   const spacecraft = far.deepSpacecraft ?? far.farSpacecraft
   const trajectory = far.deepSpacecraft ? far.deepTrajectory : far.farSpacecraft ? far.farTrajectory : undefined
@@ -66,8 +63,5 @@ export function FarSourceCard({ farTarget, far }: { farTarget: FarTarget; far: F
         ? 'Positions come from NASA JPL’s Horizons ephemerides, sampled over the loaded window and interpolated between samples. Satellite TLEs and SGP4 don’t apply this far from Earth.'
         : 'Planet and spacecraft positions in this view come from NASA JPL’s Horizons ephemerides.'}
     </p>
-    <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
-      <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons</a> <i/> Ephemeris
-    </div>
   </section>
 }

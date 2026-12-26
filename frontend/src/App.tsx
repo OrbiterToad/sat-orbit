@@ -383,12 +383,7 @@ export default function App() {
           <button type="button" className="filter back-to-earth" onClick={closeStar}>Back to {sheetSummary(selection, farTarget, far).title}</button>
         </> : <ObjectTab selection={selection} farTarget={farTarget} onFarTarget={setFarTarget} far={far} lagrange={lagrange} deep={deep}
           simulationTime={simulationTime} positionError={positionError} discos={discos} serverEpoch={serverEpoch}/>}
-        images={<ImagesTab images={images} available={imagesAvailable}
-          photosTitle={farTarget?.kind === 'planet' ? 'Photos' : 'Spacecraft photos'} missionImagery={farTarget?.kind !== 'planet'}
-          helpText={farTarget?.kind === 'planet' ? `Browse photos of ${imageSiteName} from NASA missions and telescopes.`
-            : imageSiteName ? `Browse photos of ${imageSiteName} and its mission.`
-            : farTarget && farImageId == null ? 'Pick a spacecraft, planet or moon to see its images.'
-            : 'Browse spacecraft photos and imagery linked to this spacecraft or its mission.'}/>}
+        images={<ImagesTab images={images} available={imagesAvailable} missionImagery={farTarget?.kind !== 'planet'}/>}
         observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedName}
           farName={farTarget ? farPassesNote(farTarget, far) : null} globeReady={globeReady}
           onStartPicking={() => globeEl.current?.focus()} simulationTime={simulationTime}/>}

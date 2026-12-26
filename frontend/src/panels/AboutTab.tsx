@@ -1,4 +1,4 @@
-import { Layers3, Sparkles } from 'lucide-react'
+import { Layers3 } from 'lucide-react'
 import type { CatalogueFreshness } from '../api'
 import { StatusMessage } from '../SpacecraftInfo'
 import { LocalTime } from '../LocalTime'
@@ -11,6 +11,7 @@ import { FarAboutCards, farAboutIntro } from './FarAbout'
 import { countUse } from '../usage/usageCounts'
 import { UsageCard } from '../usage/UsageCard'
 import { DataHealthCard } from '../dataHealth/DataHealthCard'
+import { NumbersCard } from './NumbersCard'
 import { InstallCard } from '../install/InstallCard'
 
 const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
@@ -40,7 +41,7 @@ export function AboutTab({ selection, farTarget, far, catalogue, onShowWalkthrou
         catalogueFreshness ? catalogueStatusLabels[catalogueFreshness.status] : 'CelesTrak sync time unavailable'
   const lastCatalogueSync = dataSource !== 'sample' ? catalogueFreshness?.last_synced_at : null
   return <>
-    <h2 className="tab-heading">Predicted positions, clearly explained</h2><p className="tab-description">{farTarget
+    <h2 className="sr-only">About</h2><p className="tab-description">{farTarget
       ? farAboutIntro(far)
       : 'Satellite locations shown here are orbital predictions, not live GPS telemetry.'}</p>
     {farTarget ? <FarSourceCard farTarget={farTarget} far={far}/> : <section className="tle-card">
@@ -60,15 +61,13 @@ export function AboutTab({ selection, farTarget, far, catalogue, onShowWalkthrou
       {catalogError && dataSource === 'sample' && <p role="status">Sample catalogue unavailable.</p>}
       {catalogueFreshness?.partial && dataSource !== 'sample' && <p>Some configured CelesTrak groups are unavailable.</p>}
       {orbitalElements?.tle_stale && <p className="tle-warning">These orbital elements are stale. Predictions may be less accurate.</p>}
-      {orbitalElements && <div className="tle-provider"><span className="provider-mark"><Sparkles size={12}/></span>
-        {orbitalElements.is_demo ? 'SatNOGS sample' : 'CelesTrak'} <i/> SGP4
-      </div>}
     </section>}
     {farTarget ? <FarAboutCards far={far}/> : <>
     <section className="about-card"><h3>How calculations work</h3><p>The backend retrieves Two-Line Element (TLE) sets and propagates them to the selected time with SGP4. The resulting TEME position is transformed to an Earth-fixed frame for display on the globe.</p></section>
     <section className="about-card"><h3>Marker scale and prediction limits</h3><p>The marker is sized for visibility on your screen. Its size and glow don’t represent the spacecraft’s dimensions or the uncertainty of its position. The ground track shows where the predicted path passes over Earth.</p><p>A TLE describes an orbit at a reference time called its epoch. Predictions tend to become less reliable farther from that time, and a maneuver after the epoch can shift the actual path. The app shows the TLE’s age and flags old elements. See <a href="https://ssd.jpl.nasa.gov/horizons/manual.html" target="_blank" rel="noreferrer">NASA JPL’s prediction guidance</a>.</p></section>
     <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Mission summaries come from Wikipedia. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> and <a href="https://commons.wikimedia.org/" target="_blank" rel="noreferrer">Wikimedia Commons</a> provide spacecraft and mission photos. NASA GIBS provides Earth-observation products for supported platforms. Image results load only when requested; TLE positions remain SGP4 predictions.</p></section>
     </>}
+    <NumbersCard/>
     <section className="about-card"><h3>Map data</h3><p>The globe is drawn with <a href="https://cesium.com/platform/cesiumjs/" target="_blank" rel="noreferrer">CesiumJS</a>. Basemap © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, © <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>; offline fallback imagery from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>. Planet textures © <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a>, based on NASA mission data, used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> (resized and converted to WebP). Textures for the moons of Jupiter and Saturn come from <a href="https://github.com/nasa/NASA-3D-Resources" target="_blank" rel="noreferrer">NASA 3D Resources</a> (Voyager, Galileo and Cassini maps; areas never photographed are blank). Pluto and Charon use <a href="https://science.nasa.gov/mission/new-horizons/" target="_blank" rel="noreferrer">New Horizons</a> maps (NASA/JHUAPL/SwRI, USGS) and Ceres a <a href="https://science.nasa.gov/mission/dawn/" target="_blank" rel="noreferrer">Dawn</a> map (NASA/JPL/DLR, USGS), with areas never photographed filled in a plain tone. Eris and Makemake have never been mapped. Planet rotation follows the IAU WGCCRE 2015 report. Satellite imagery and country labels: Esri, Maxar, Earthstar Geographics, and the GIS User Community, via <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" target="_blank" rel="noreferrer">Esri World Imagery</a>.</p></section>
     <section className="about-card"><h3>New here?</h3><p>Take the quick tour of finding a satellite, moving around the globe and controlling time.</p>
       <button type="button" className="filter walkthrough-replay" onClick={() => { countUse('walkthrough'); onShowWalkthrough() }}>Show the walkthrough</button></section>

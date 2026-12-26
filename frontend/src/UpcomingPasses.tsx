@@ -63,7 +63,6 @@ export function UpcomingPasses({ predictions, at, alertContext }: { predictions:
     </div>
     {next ? <>
       <p className="pass-countdown">{nextStatus}</p>
-      <p className="pass-result">Times above the horizon, in simulation time · Your local time, UTC in grey</p>
       <ol className="upcoming-pass-list">
         {passes.map((pass) => <li key={pass.rise_time}>
           {markNext && pass === next && <p className="pass-next-tag">Next pass</p>}

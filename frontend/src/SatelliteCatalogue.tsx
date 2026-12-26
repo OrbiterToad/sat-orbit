@@ -23,7 +23,6 @@ const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
 const isPayload = (satellite: Satellite) => !satellite.object_kind || satellite.object_kind === 'payload'
 const catalogueViews = ['All', 'Featured', 'Recent', 'Favorites'] as const
-const viewTitles: Partial<Record<(typeof catalogueViews)[number], string>> = { Recent: 'Launched in the last 30 days' }
 const placeOf = (satellite: Satellite): Place => isFar(satellite) ? satellite.far.place : { region: 'earth', sub: satellite.category }
 
 type CatalogueProps = {
@@ -128,7 +127,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   function favoriteButton(id: number, name: string) {
     const favorite = favorites.has(id)
     return <button className="favorite-button" aria-label={`Favorite ${name}`} aria-pressed={favorite}
-      title={favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => onFavorite(id)}>
+      onClick={() => onFavorite(id)}>
       <Star size={16} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true"/>
     </button>
   }
@@ -142,7 +141,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   }
 
   return <>
-    <h2 className="panel-heading">Catalogue <span className="count">{(payloads.length + farRows.length).toString().padStart(2, '0')}</span></h2>
+    <h2 className="panel-heading">Catalogue</h2>
     <div className="catalogue-search-row">
     <form className="search" role="search" onSubmit={(event) => {
       event.preventDefault()
@@ -167,7 +166,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     </div>
     <div className="catalogue-filters" id="catalogue-filters" data-open={filtersOpen}>
     <div className="catalogue-views" role="group" aria-label="Catalogue view">
-      {availableViews.map((item) => <button key={item} className="filter" aria-pressed={view === item} title={viewTitles[item]}
+      {availableViews.map((item) => <button key={item} className="filter" aria-pressed={view === item}
         onClick={() => { setView(item); setPlace(anyPlace) }}>{item}</button>)}
     </div>
     <div className="catalogue-selects">
@@ -180,8 +179,9 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         onChange={(where, tag) => { setPlace(where); setOrbitTag(tag) }}/>
     </div>
     </div>
-    {/* Shown / in this view: "Featured 11 / 11", "Showing 9 / 1267". */}
-    <div className="section-label">{view === 'All' ? 'Showing' : view} <span>{visibleSatellites.length} / {scopedSatellites.length}</span></div>
+    {/* "1285 objects", "9 of 1285 objects", "140 launched in the last 30 days". */}
+    {!loading && <div className="section-label">{visibleSatellites.length < scopedSatellites.length && `${visibleSatellites.length} of `}{scopedSatellites.length} {
+      view === 'Recent' ? 'launched in the last 30 days' : scopedSatellites.length === 1 ? 'object' : 'objects'}</div>}
     <div className="satellite-list" ref={listRef}>
       <p className={`status-message empty-list ${error || farError ? 'status-message-error' : ''}`} role="status">{farStatus || message}</p>
       {/* An empty Favorites list has nothing to clear; its message says how to add one. */}
@@ -196,7 +196,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
           return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
             <button className="sat-card" aria-pressed={selected} onClick={() => onSelectFar(target)}>
               <CatalogueIcon kind={catalogueIconKind(satellite, satellite.far)}/>
-              <strong className="satellite-name" title={satellite.name}><SearchMatch text={satellite.name} query={query}/></strong>
+              <strong className="satellite-name"><SearchMatch text={satellite.name} query={query}/></strong>
               <small className="satellite-row-details">
                 <span className="row-where">{satellite.far.label}</span>
                 {!satellite.far.site && <span className="satellite-id"><SearchMatch text={`Horizons ${satellite.id}`} query={query}/></span>}
@@ -211,21 +211,21 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         // Boxed badges, only for facts beyond where it is: orbit types and data or object warnings.
         const badges = [
           satellite.recently_launched && <span key="new" className="row-badge row-badge-new"
-            title={`Launched in the last 30 days${satellite.cospar_id ? ` (launch ${satellite.cospar_id})` : ''}`}>New</span>,
-          ...(satellite.orbit_tags ?? []).map((tag) => <span key={tag} className="row-badge" title={orbitTagInfo[tag].label}>{tag}</span>),
+           >New</span>,
+          ...(satellite.orbit_tags ?? []).map((tag) => <span key={tag} className="row-badge">{tag}</span>),
           satellite.object_kind === 'rocket-body' && <span key="rocket" className="row-badge">Rocket body</span>,
           satellite.object_kind === 'debris' && <span key="debris" className="row-badge">Debris</span>,
-          satellite.is_demo && <span key="sample" className="row-badge" title="Sample orbit data, not live">Sample</span>,
-          satellite.tle_stale && <span key="stale" className="row-badge row-badge-warn" title="The orbit data is old, so the position may be off">Stale TLE</span>,
+          satellite.is_demo && <span key="sample" className="row-badge">Sample</span>,
+          satellite.tle_stale && <span key="stale" className="row-badge row-badge-warn">Stale TLE</span>,
         ].filter(Boolean)
         const selected = !farTarget && selectedId === satellite.id
         return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
           <button className="sat-card" aria-pressed={selected} onClick={() => onSelect(satellite.id)}>
             <CatalogueIcon kind={catalogueIconKind(satellite)}/>
-            <strong className="satellite-name" title={name}><SearchMatch text={name} query={query}/></strong>
+            <strong className="satellite-name"><SearchMatch text={name} query={query}/></strong>
             <small className="satellite-row-details">
               <span className="row-where">{orbitClassName(satellite.category)}</span>
-              <span className="satellite-id"><SearchMatch text={`NORAD ${satellite.norad_id}`} query={query}/></span>
+              <span className="satellite-id"><span className="sr-only">NORAD </span><SearchMatch text={`${satellite.norad_id}`} query={query}/></span>
             </small>
             {(fact || badges.length > 0) && <small className="satellite-row-fact">
               {fact && <span>{fact}</span>}

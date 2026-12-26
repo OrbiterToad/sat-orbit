@@ -54,7 +54,6 @@ export function FlyTo({ farTarget, onFarTarget, onGoHome, farView }: {
         <h2 id="fly-to-title">Fly to</h2>
         <button type="button" className="icon-button" aria-label="Close" onClick={() => dialog.current?.close()}><X size={17}/></button>
       </header>
-      <p className="fly-to-hint">Pick a place to fly the camera there. Its facts and the spacecraft there open in Selected object.</p>
       {groups.map((group) => <section key={group.title} className="fly-to-group" aria-label={group.title}>
         <h3>{group.title}</h3>
         <div className="fly-to-grid">

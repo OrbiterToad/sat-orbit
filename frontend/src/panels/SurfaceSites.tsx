@@ -1,5 +1,5 @@
-import { formatDate } from '../format'
-import { ChevronRight, Database } from 'lucide-react'
+import { formatDate, formatLatitude, formatLongitude } from '../format'
+import { ChevronRight } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import { siteMission } from '../far/siteMissions'
 import { SurfaceIcon, surfaceLabel } from '../far/SurfaceIcons'
@@ -30,7 +30,7 @@ export function SurfaceSites({ body, name, onSelect }: { body: string; name: str
         </button>
       </li>)}
     </ul>
-    <p className="metadata-credit">Published landing coordinates; JPL Horizons doesn’t track these, and crashes are left out. Also listed under On a surface in the catalogue.</p>
+    <p className="metadata-credit">Published landing coordinates; JPL Horizons doesn’t track these, and crashes are left out.</p>
   </section>
 }
 
@@ -39,8 +39,7 @@ export function SurfaceSiteDetails({ site, live, time }: { site: SurfaceSite; li
   const mission = siteMission(site.name)
   // Type, body, landing date, distance and one-way signal delay are in the header, so they are not repeated here.
   return <>
-    {mission && <section className="tle-card data-card">
-      <div className="tle-heading"><span><Database size={13}/> Mission and spacecraft</span><span className="data-source-tag">Mission records</span></div>
+    {mission && <section className="tle-card data-card" aria-label="Mission and spacecraft">
       <div className="metadata-grid">
         <div className="metadata-wide"><small>Mission</small><b>{mission.mission}</b></div>
         <div className="metadata-wide"><small>Operator</small><b>{mission.operator}</b></div>
@@ -49,17 +48,16 @@ export function SurfaceSiteDetails({ site, live, time }: { site: SurfaceSite; li
         <div><small>Launch</small><b>{formatDate(mission.launched)}</b></div>
       </div>
       <p className="lagrange-note"><b>Mission status:</b> {mission.status}</p>
-      <div className="metadata-credit">Kept by hand from agency mission records; ESA DISCOS and JPL Horizons don’t cover this {site.kind}.</div>
+      <div className="metadata-credit">From agency mission records.</div>
     </section>}
     <SiteModel key={site.name} siteName={site.name}/>
     {mission && <WikipediaSummary key={mission.wiki} title={mission.wiki}/>}
-    <section aria-labelledby="surface-site-heading">
-      <h3 id="surface-site-heading" className="section-label details-label">Landing site</h3>
+    <section aria-label="Landing site">
       <dl className="metric-grid">
-        <div className="metric"><dt>Location</dt><dd>{formatLatLon(site)}</dd><dd>North or south of the equator, east or west of the prime meridian.</dd></div>
+        <div className="metric"><dt>Latitude</dt><dd>{formatLatitude(site.lat)}</dd></div>
+        <div className="metric"><dt>Longitude</dt><dd>{formatLongitude(site.lon)}</dd></div>
       </dl>
       <p className="signal-note">{site.note}</p>
-      <p className="metadata-credit">Published landing coordinates, drawn on the body’s rotating globe.</p>
     </section>
     <SignalDelaySection name={site.name} seconds={live?.lightSeconds ?? null} time={time}/>
   </>
@@ -68,8 +66,7 @@ export function SurfaceSiteDetails({ site, live, time }: { site: SurfaceSite; li
 /** Mission summary from the intro of an English Wikipedia article. */
 function WikipediaSummary({ title }: { title: string }) {
   const { result, state } = useWikipediaSummary(title)
-  return <section className="about-card mission-card">
-    <h3>Mission summary</h3>
+  return <section className="about-card mission-card" aria-label="Mission summary">
     {result ? <>
       <p>{result.summary}</p>
       <div className="metadata-credit">

@@ -39,7 +39,6 @@ export function PassAlertActions({ pass, context, leadMinutes }: { pass: PassPre
     rise: pass.rise_time, peak: pass.peak_time, set: pass.set_time,
     maxElevation: pass.max_elevation_deg, peakAzimuth: pass.azimuth_at_peak_deg, leadMinutes,
   }
-  const pastHint = 'This pass is already over in real time. Reminders follow your clock, not simulation time.'
 
   const toggle = async () => {
     if (existing) {
@@ -57,14 +56,12 @@ export function PassAlertActions({ pass, context, leadMinutes }: { pass: PassPre
 
   return <div className="pass-alert-actions">
     <button type="button" className={existing ? 'active' : ''} aria-pressed={Boolean(existing)} disabled={over || (risen && !existing)}
-      title={over ? pastHint : risen && !existing ? 'This pass has already risen.' : existing ? 'Cancel this reminder' : `Get a reminder ${leadMinutes} min before rise`}
       onClick={() => void toggle()}>
-      {existing ? <BellRing size={13}/> : <Bell size={13}/>}{existing ? `Reminder ${existing.leadMinutes} min before` : 'Remind me'}
+      {existing ? <BellRing size={13}/> : <Bell size={13}/>}{existing ? `Reminder ${existing.leadMinutes} min before` : over ? 'Already over' : risen ? 'Already risen' : 'Remind me'}
     </button>
-    <button type="button" disabled={over} title={over ? pastHint : 'Download a calendar event (.ics) with a reminder'}
-      onClick={() => downloadPassCalendar(existing ?? alert)}>
+    {!over && <button type="button" onClick={() => downloadPassCalendar(existing ?? alert)}>
       <CalendarPlus size={13}/>Add to calendar
-    </button>
+    </button>}
     {note && <p className="pass-alert-note" role="status">{note}</p>}
   </div>
 }

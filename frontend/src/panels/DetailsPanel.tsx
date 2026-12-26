@@ -53,7 +53,7 @@ export function DetailsPanel({ rightTab, onTabChange, mobileOpen, header, object
     className={`sidebar right-panel ${rightTab === 'images' ? 'imagery-panel' : ''} ${mobileOpen ? 'mobile-panel-open' : ''}`}>
     <div className="details-header">
       <nav className="detail-tabs" id="information-tabs" tabIndex={-1} role="tablist" aria-label="Information panels">
-        {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} title={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => onTabChange(id)}><Icon size={17}/></button>)}
+        {detailTabs.map(({ id, label, Icon }, index) => <button key={id} id={`tab-${id}`} role="tab" aria-controls={`panel-${id}`} aria-selected={rightTab === id} aria-label={label} tabIndex={rightTab === id ? 0 : -1} className={rightTab === id ? 'active' : ''} onKeyDown={(event) => handleTabKeys(event, index)} onClick={() => onTabChange(id)}><Icon size={17}/></button>)}
       </nav>
       {(rightTab === 'object' || rightTab === 'images') && header}
     </div>

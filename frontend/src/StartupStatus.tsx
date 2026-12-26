@@ -68,7 +68,7 @@ export function StartupStatus({ server, startedAt, name, dataSteps, onRetry, onD
             {server === 'waking' ? `${elapsed} s · can take a minute` : `${steps.filter((step) => step.status === 'done').length + 1}/${steps.length} · ${current?.label}`}
           </small>}
       </div>
-      <button type="button" className="startup-dismiss" aria-label="Hide loading progress" title="Hide" onClick={onDismiss}><X size={15}/></button>
+      <button type="button" className="startup-dismiss" aria-label="Hide loading progress" onClick={onDismiss}><X size={15}/></button>
     </header>
     <p role="status" aria-live="polite">
       {server === 'unreachable' ? 'Check your connection and try again. The globe still works on its own.'

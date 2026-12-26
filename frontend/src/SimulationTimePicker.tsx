@@ -51,12 +51,12 @@ export function SimulationTimePicker({ currentTime, onJump }: PickerProps) {
   }
 
   return <>
-    <button type="button" className="time-jump" title="Jump to time" onClick={open} aria-haspopup="dialog">
+    <button type="button" className="time-jump" onClick={open} aria-haspopup="dialog">
       <CalendarClock size={16} aria-hidden="true"/> Jump to time
     </button>
     <dialog ref={dialog} className="settings-modal time-dialog" aria-labelledby="time-picker-title">
       <header>
-        <h2 id="time-picker-title">Jump to a simulation time</h2>
+        <h2 id="time-picker-title">Jump to time</h2>
         <form method="dialog"><button className="icon-button" aria-label="Close time picker"><X size={17} aria-hidden="true"/></button></form>
       </header>
       <form className="utc-time-form" noValidate onSubmit={(event) => {
@@ -69,15 +69,15 @@ export function SimulationTimePicker({ currentTime, onJump }: PickerProps) {
         onJump(parsed)
         dialog.current?.close()
       }}>
-        <label htmlFor={inputId}>Simulation date and time ({zone}, your local time)</label>
+        <label htmlFor={inputId}>Your local time ({zone})</label>
         <input id={inputId} ref={input} type="text" value={value} placeholder="YYYY-MM-DD HH:mm:ss"
           aria-describedby="time-picker-format time-picker-utc"
           aria-invalid={submitted && !parsed} onChange={(event) => setValue(event.target.value)}/>
-        <small id="time-picker-format">YYYY-MM-DD HH:mm:ss. Seconds are optional.</small>
+        <span id="time-picker-format" className="sr-only">YYYY-MM-DD HH:mm:ss. Seconds are optional.</span>
         <p id="time-picker-utc" className="time-picker-local">
           UTC {utcStamp ?? '—'}
         </p>
-        {submitted && !parsed && <p className="status-message status-message-error" role="alert">Enter a valid date and time.</p>}
+        {submitted && !parsed && <p className="status-message status-message-error" role="alert">Enter a valid date and time, such as 2026-07-20 21:30.</p>}
         <button type="submit" className="share-trigger">Go to time</button>
       </form>
     </dialog>

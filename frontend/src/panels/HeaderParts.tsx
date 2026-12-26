@@ -26,11 +26,11 @@ export function ObjectTitle({ name, where, id, badges, share }: {
   </div>
 }
 
-export type Measurement = { label: string; value: string | null; title?: string }
+export type Measurement = { label: string; value: string | null }
 
 /** The three headline numbers under the title. Each is shown here only, not again lower in the panel. */
 export function Measurements({ items }: { items: Measurement[] }) {
   return <dl className="object-measurements">
-    {items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd title={item.title}>{item.value ?? '—'}</dd></div>)}
+    {items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value ?? '—'}</dd></div>)}
   </dl>
 }

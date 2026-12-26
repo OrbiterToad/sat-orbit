@@ -221,7 +221,7 @@ export function Walkthrough({ open, onClose }: WalkthroughProps) {
         <span className="walkthrough-progress">
           {index === 0 ? <><Compass size={14} aria-hidden="true"/> Quick tour</> : `Step ${index} of ${steps.length - 1}`}
         </span>
-        <button type="button" className="walkthrough-close" aria-label="Skip walkthrough" title="Skip walkthrough"
+        <button type="button" className="walkthrough-close" aria-label="Skip walkthrough"
           onClick={() => close('skipped')}><X size={16}/></button>
       </header>
       <h2 id="walkthrough-title" ref={heading} tabIndex={-1}>{step.title}</h2>

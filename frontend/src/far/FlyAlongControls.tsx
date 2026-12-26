@@ -7,11 +7,11 @@ export function FlyAlongButtons({ view }: { view: FlyAlongView }) {
   if (!view.available) return null
   const { look, lookAt, leave, aheadName } = view
   return <div className="map-controls map-view-controls fly-along-controls" role="group" aria-label="Fly along">
-    <button type="button" className="fly-along-toggle" aria-pressed={look !== null} title="Ride along with the spacecraft"
+    <button type="button" className="fly-along-toggle" aria-pressed={look !== null}
       onClick={() => look ? leave() : lookAt('earth')}><Rocket size={15} aria-hidden="true"/>Fly along</button>
     {look && <>
-      <button type="button" aria-pressed={look === 'earth'} title="Look back at Earth" onClick={() => lookAt('earth')}>Earth</button>
-      <button type="button" aria-pressed={look === 'ahead'} title={aheadName === 'Ahead' ? 'Look along its path' : `Look to ${aheadName}`}
+      <button type="button" aria-pressed={look === 'earth'} onClick={() => lookAt('earth')}>Earth</button>
+      <button type="button" aria-pressed={look === 'ahead'}
         onClick={() => lookAt('ahead')}>{aheadName}</button>
     </>}
   </div>

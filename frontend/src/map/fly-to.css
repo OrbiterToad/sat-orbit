@@ -1,7 +1,6 @@
 /* "Fly to" window: places grouped as round swatches. */
 .fly-to-button{align-items:center;gap:7px;padding:0 12px;min-height:40px;color:var(--ink-dce4ef);font:600 .8125rem var(--font-body);cursor:pointer}
 .fly-to-modal{width:min(560px,100%)}
-.settings-modal p.fly-to-hint{margin:8px 0 0;font-size:.875rem;color:var(--ink-8f9cab)}
 .fly-to-group{margin-top:18px}
 .fly-to-group h3{margin:0 0 8px;font:600 .75rem var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-7d8c9b)}
 .fly-to-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
