@@ -17,6 +17,8 @@ type FarViewOptions = {
   farTargetRef: MutableRefObject<FarTarget | null>
   /** Increments to fly to the same far target again. */
   farFlight: number
+  /** The farthest the selected Earth satellite gets from Earth's centre, in km. */
+  orbitReachKm: number
   setFarTarget: (target: FarTarget | null) => void
   setUse2D: (value: boolean) => void
   reducedMotion: boolean
@@ -37,15 +39,26 @@ type FarViewOptions = {
 }
 
 /**
+ * Zooming out from Earth, the Sun-centred view takes over at this distance, just before Earth would vanish behind the
+ * selected satellite's marker. A satellite on a very long orbit pushes it out, so its whole orbit still fits the view.
+ */
+const INERTIAL_FROM_M = 3e8
+const ORBIT_VIEW_FACTOR = 5
+/** Zooming back in, it lets go a little closer than it took over, so the two don't flicker at the edge. */
+const INERTIAL_UNTIL = 0.67
+
+/**
  * Drives the Sun–Earth rotating and Sun-centred views: feeds data to both far scenes, runs one loop
  * for the scenes and the far camera, switches to the Sun-centred frame when zooming far out, and flies
  * between Earth and far targets.
  */
 export function useFarView(options: FarViewOptions) {
   const {
-    globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
+    globe, farTarget, farTargetRef, farFlight, orbitReachKm, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
     lagrange, deep, showHalos, showPlanetOrbits, showDwarfPlanets, showMoon, lagrangeOthers, deepOthers, flyAlongRef,
   } = options
+  const inertialFromRef = useRef(INERTIAL_FROM_M)
+  inertialFromRef.current = Math.max(INERTIAL_FROM_M, orbitReachKm * 1000 * ORBIT_VIEW_FACTOR)
   const showMoonRef = useRef(showMoon)
   showMoonRef.current = showMoon
   const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady, farScenesReady, farScenesFailed, loadFarScenes } = globe
@@ -66,7 +79,7 @@ export function useFarView(options: FarViewOptions) {
     // After a failure, wait for the next pick or a reload: asking on every frame would never stop.
     if (!viewer || farScenesReady || farScenesFailed) return
     return viewer.scene.preRender.addEventListener(() => {
-      if (Cartesian3.magnitude(viewer.camera.positionWC) > 1e9) loadFarScenes()
+      if (Cartesian3.magnitude(viewer.camera.positionWC) > INERTIAL_FROM_M / 2) loadFarScenes()
     })
   }, [globeAttempt, globeReady, farScenesReady, farScenesFailed, viewerRef, loadFarScenes])
 
@@ -113,7 +126,7 @@ export function useFarView(options: FarViewOptions) {
       const target = farTargetRef.current
       const time = currentAnimationTimestamp()
       const distance = Cartesian3.magnitude(viewer.camera.positionWC)
-      if (!target && !farCamera.engaged && viewer.scene.mode === SceneMode.SCENE3D && distance > 3e9) {
+      if (!target && !farCamera.engaged && viewer.scene.mode === SceneMode.SCENE3D && distance > inertialFromRef.current) {
         setDeepWanted(true)
         const frame = deepScene.frameAt(time)
         const earth = deepScene.earthAt(time)
@@ -124,7 +137,7 @@ export function useFarView(options: FarViewOptions) {
           setAutoInertial(true)
         }
       }
-      if (autoInertialRef.current && (target || !farCamera.engaged || (distance < 2e9 && !farCamera.flying))) {
+      if (autoInertialRef.current && (target || !farCamera.engaged || (distance < inertialFromRef.current * INERTIAL_UNTIL && !farCamera.flying))) {
         if (!target && farCamera.engaged) farCamera.release()
         autoInertialRef.current = false
         setAutoInertial(false)

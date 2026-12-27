@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Cartesian2 } from 'cesium'
 import type { FarRow } from '../catalogue/farRows'
 import { body, exploreBody, exploreCraft, dwarfPlanets, planets, type Destination } from './mapDestinations'
-import { ArrowLeft, ChevronRight, Images, MapPin, Moon, Navigation, Rocket, Check, Crosshair, Earth, Focus, Info, Layers, Link2, LocateFixed, Orbit, Route, Satellite, Sparkles, Star, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Images, MapPin, Moon, Navigation, Rocket, Check, Crosshair, Earth, Focus, Home, Info, Layers, Link2, Orbit, Route, Satellite, Sparkles, Star, type LucideIcon } from 'lucide-react'
 import { setSatelliteLinkParams } from '../SatelliteShare'
 import type { DataSource } from '../preferences'
 import type { DisplaySettings } from '../settings/useDisplaySettings'
@@ -125,7 +125,7 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
     else {
       if (hit.earth) title = 'Earth'
       if (props.hasPosition) actions.push(action('Find selected', Crosshair, props.onFindSatellite))
-      actions.push(action('Reset view', LocateFixed, () => {
+      actions.push(action('Reset view', Home, () => {
         props.onFollow(false)
         globe.viewerRef.current?.camera.setView({ destination: homeView() })
       }))

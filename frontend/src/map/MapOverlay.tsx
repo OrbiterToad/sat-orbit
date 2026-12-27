@@ -1,7 +1,7 @@
 import { formatLatLon } from '../format'
 import { useEffect, useState, type RefObject } from 'react'
 import { CatalogueGlyph, type CatalogueIconKind } from '../catalogue/CatalogueIcon'
-import { ChevronDown, Compass, Crosshair, Info, Layers, LocateFixed, MapPin, ZoomIn, ZoomOut } from 'lucide-react'
+import { ChevronDown, Compass, Crosshair, Home, Info, Layers, MapPin, ZoomIn, ZoomOut } from 'lucide-react'
 import { orbitColors } from '../orbitPath'
 import { isLagrangeTarget, type FarTarget } from '../lagrange'
 import { FlyTo } from './FlyToDialog'
@@ -124,8 +124,19 @@ export function MapOverlay(props: MapOverlayProps) {
     const close = (event: PointerEvent) => {
       if (!(event.target as Element | null)?.closest('.map-toolbar')) setViewMenuOpen(false)
     }
+    const onKey = (event: KeyboardEvent) => {
+      // Fly to is a window of its own, which Escape closes first.
+      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      setViewMenuOpen(false)
+      document.querySelector<HTMLElement>('.map-view-toggle')?.focus()
+    }
     document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [viewMenuOpen])
   return <>
     {!pickingStationLocation && <MapContextMenu {...props}/>}
@@ -167,7 +178,7 @@ export function MapOverlay(props: MapOverlayProps) {
       <div className="map-controls map-zoom-controls">
         <button type="button" aria-label="Zoom in" onClick={() => zoom(viewer(), 'in')}><ZoomIn size={17}/></button>
         <button type="button" aria-label="Zoom out" onClick={() => zoom(viewer(), 'out')}><ZoomOut size={17}/></button>
-        <button type="button" aria-label="Reset view" onClick={resetView}><LocateFixed size={16}/></button>
+        <button type="button" aria-label="Reset view" onClick={resetView}><Home size={16}/></button>
         <button type="button" className="find-satellite" disabled={farTarget ? false : autoInertial || !hasPosition} onClick={() => {
           if (!farTarget) return onFindSatellite()
           onFindSpacecraft()

@@ -1,4 +1,7 @@
 const TERMS: [string, string][] = [
+  ['SSO', 'Sun-synchronous orbit: it passes over each place at about the same local solar time.'],
+  ['PO', 'Polar orbit: it passes near both poles, so it covers almost all of Earth.'],
+  ['Stale TLE', 'The orbit data is more than three days old, so the position shown can be off.'],
   ['Inclination', 'Tilt of the orbit relative to the equator of the body it circles.'],
   ['Eccentricity', 'How elongated the orbit is. A circle has a value of 0.'],
   ['Apogee and perigee', 'Estimated altitude at the farthest and closest points of an Earth orbit.'],
