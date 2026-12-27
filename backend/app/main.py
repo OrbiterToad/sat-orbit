@@ -15,7 +15,7 @@ from app.services.orbital_engine import passes_for_station
 from app.services.discos_service import get_discos_metadata
 from app.services.gibs_service import get_gibs_imagery
 from app.services.satellite_images_service import get_satellite_images, site_aliases
-from app.services.mission_summary_service import get_mission_summary
+from app.services.mission_summary_service import FAR_ARTICLES, get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
 from app.services import compute, data_sources, deep_space_service, far_distances, horizons_service, lagrange_service, moon_service, spacecraft_build, surface_craft, usage_counts
 from app.services.cr3bp_service import get_halo
@@ -349,7 +349,7 @@ async def lagrange_spacecraft_detail(spacecraft_id: int, at: datetime | None = N
         except httpx.HTTPError:
             metadata_message = "ESA DISCOSweb metadata is temporarily unavailable."
     else:
-        metadata_message = "Horizons lists no COSPAR ID for this spacecraft, so ESA metadata cannot be matched."
+        metadata_message = "This spacecraft has no known COSPAR ID, so ESA metadata cannot be matched."
     return {**entry, "metrics": metrics, "discos": metadata, "discos_message": metadata_message, "source": "JPL Horizons ephemeris"}
 
 
@@ -410,7 +410,7 @@ async def deep_space_spacecraft_detail(spacecraft_id: int, at: datetime | None =
         except httpx.HTTPError:
             metadata_message = "ESA DISCOSweb metadata is temporarily unavailable."
     else:
-        metadata_message = "Horizons lists no COSPAR ID for this spacecraft, so ESA metadata cannot be matched."
+        metadata_message = "This spacecraft has no known COSPAR ID, so ESA metadata cannot be matched."
     return {**entry, "metrics": metrics, "discos": metadata, "discos_message": metadata_message, "source": "JPL Horizons ephemeris"}
 
 
@@ -476,7 +476,7 @@ async def far_spacecraft_mission_summary(spacecraft_id: int):
     registry, _ = await lagrange_service.get_registry()
     entry = _far_entry(registry, spacecraft_id)
     try:
-        return await get_mission_summary(None, entry.get("cospar_id"))
+        return await get_mission_summary(None, entry.get("cospar_id"), FAR_ARTICLES.get(spacecraft_id))
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
         raise HTTPException(502, "Spacecraft mission summary is temporarily unavailable.") from exc
 

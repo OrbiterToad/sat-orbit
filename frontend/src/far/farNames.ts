@@ -18,6 +18,7 @@ const FRIENDLY_NAMES: Record<number, string> = {
   [-189]: 'InSight',
   [-211]: 'Nancy Grace Roman Space Telescope',
   [-489]: 'Planck',
+  [-231]: 'SOLAR-1',
   [-486]: 'Herschel',
   [-490]: 'Lucy Centaur upper stage',
   [-610]: 'Juno Centaur upper stage',

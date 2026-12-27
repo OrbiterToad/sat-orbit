@@ -25,6 +25,15 @@ type Detail = {
   discos_message: string | null
 }
 
+/**
+ * Published landing elevations against Mars's zero level (the MOLA areoid), by Horizons ID. Horizons only gives the
+ * distance from the centre, and Mars bulges too much for that to say how high a site is. All are below zero.
+ */
+const LANDING_ELEVATION_KM: Record<number, number> = {
+  [-76]: -4.5, // Curiosity
+  [-189]: -2.6, // InSight
+  [-254]: -1.9, // Spirit
+}
 
 export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, message }: {
   spacecraft: DeepSpacecraft; live: DeepLive; time: Date; windowAt: string; fetchedAt: string | null; message: string
@@ -67,7 +76,8 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
       <dl className="metric-grid">
         <div className="metric"><dt>Latitude</dt><dd>{formatLatitude(site.latitude_deg)}</dd></div>
         <div className="metric"><dt>Longitude</dt><dd>{formatLongitude(site.longitude_deg)}</dd></div>
-        <div className="metric"><dt>Height</dt><dd>{formatNumber(site.altitude_km, 1)} km</dd></div>
+        {spacecraft.id in LANDING_ELEVATION_KM && <div className="metric"><dt>Landing elevation</dt>
+          <dd>{`−${Math.abs(LANDING_ELEVATION_KM[spacecraft.id]).toFixed(1)} km`}</dd></div>}
       </dl>
     </section>}
     {orbit && <section aria-labelledby="planet-orbit-heading">

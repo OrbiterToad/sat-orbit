@@ -38,7 +38,7 @@ const SOLAR_L1 = [
   { id: -8, name: 'Wind', note: 'Solar wind and magnetic fields' },
   { id: -78, name: 'DSCOVR', note: 'Space-weather warnings for NOAA' },
   { id: -43, name: 'IMAP', note: 'Maps the edge of the heliosphere' },
-  { id: -231, name: 'SWFO-L1', note: 'NOAA’s new space-weather monitor' },
+  { id: -231, name: 'SOLAR-1', note: 'NOAA’s space-weather monitor' },
 ]
 const DEEP_NOTES: Record<number, string> = {
   [-96]: 'Flies through the corona, closer to the Sun than any craft before',

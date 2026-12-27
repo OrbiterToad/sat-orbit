@@ -28,7 +28,7 @@ const STATUS: Record<number, Status> = {
   [-49]: active, // Lucy
   [-53]: ended('NASA ended the mission in December 2026, as its fuel ran low.'), // Mars Odyssey
   [-55]: ended('Switched off in 2009.'), // Ulysses
-  [-61]: { state: 'unclear', note: 'Its extended mission ended in September 2025 and NASA has not confirmed whether it is still operating.' }, // Juno
+  [-61]: active, // Juno
   [-62]: active, // Hope
   [-64]: active, // OSIRIS-APEX
   [-74]: active, // MRO
@@ -73,7 +73,7 @@ const STATUS: Record<number, Status> = {
   [-92]: active, // ACE
   [-170]: active, // JWST
   [-211]: active, // Roman
-  [-231]: active, // SWFO-L1
+  [-231]: active, // SOLAR-1 (SWFO-L1 until it reached L1)
   [-680]: active, // Euclid
 }
 

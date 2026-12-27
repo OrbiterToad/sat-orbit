@@ -46,6 +46,10 @@ POINT_IDS = {"L1": "31", "L2": "32"}  # Horizons SEMB-L1 and SEMB-L2
 CLASSES = ("L1", "L2", "earth-moon", "planet-orbiter:<planet>", "deep-space", "no-current-data")
 REGISTRY_VERSION = 2
 
+# Horizons lists no COSPAR ID for IMAP and a wrong one for these two: 2014-076K was never catalogued, and 2022-156F
+# is a piece of Artemis I debris. IDs checked in GCAT; it has none for BioSentinel, so no ESA record is looked up.
+COSPAR_CORRECTIONS = {-43: "2025-215A", -37: "2014-076A", -70007: None}
+
 _registry: dict | None = None
 _discovery_task: asyncio.Task | None = None
 _discovery_progress: dict = {"checked": 0, "total": 0}
@@ -196,6 +200,12 @@ async def _run_discovery() -> None:
         logger.warning("Lagrange discovery failed: %r", exc)
 
 
+def _correct_cospar_ids(registry: dict) -> None:
+    for entry in registry["spacecraft"]:
+        if entry["id"] in COSPAR_CORRECTIONS:
+            entry["cospar_id"] = COSPAR_CORRECTIONS[entry["id"]]
+
+
 async def get_registry() -> tuple[dict | None, dict]:
     """Return the registry (possibly None while the first discovery runs) and a status dict."""
     global _registry, _discovery_task, _next_registry_check, _next_discovery
@@ -218,6 +228,8 @@ async def get_registry() -> tuple[dict | None, dict]:
             _next_discovery = time.monotonic() + DISCOVERY_RETRY_SECONDS
             _discovery_task = asyncio.create_task(_run_discovery())
         discovering = _discovery_task is not None and not _discovery_task.done()
+    if _registry:
+        _correct_cospar_ids(_registry)
     status = {
         "status": "discovering" if discovering and _registry is None else "refreshing" if discovering else "ready",
         "discovered_at": _registry["discovered_at"] if _registry else None,

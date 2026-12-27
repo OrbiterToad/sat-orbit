@@ -335,6 +335,14 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Low · Far-spacecraft data is rebuilt twice a week**, the backend starts the job itself when it is overdue, and it no longer rebuilds the list on its own when the job is late.
 - [x] **Low · Satellites that left the catalogue** are dropped a week after their last orbit data.
 
+## Data accuracy hunt (2026-12-27)
+
+- [x] **Distances and speeds of craft at the Moon and Mars** come from the planet's path plus the craft's fine orbit, instead of daily samples that put them up to 35,000 km off.
+- [x] **Mission texts only about the satellite itself**: a title that redirects to an operator or a general topic is no longer used, and nine far spacecraft gained a text.
+- [x] **Right IDs for IMAP, Hayabusa2 and BioSentinel**, so ESA facts match or stay empty.
+- [x] **Geosynchronous, not geostationary**, for satellites in tilted 24-hour orbits such as SDO.
+- [x] **Corrected values**: Alnilam's position, the Pathfinder site, landing elevations on Mars, Juno's status, SOLAR-1's name, and the moon counts of Jupiter and Saturn.
+
 ## Colour themes (2026-12-18)
 
 - [x] **Theme picker** — The lime green is gone. Settings → Look → Colour theme offers Gold & blue (default, matches the site icon), Ice blue, Sunset, Nebula and Graphite. Colours live in `frontend/src/theme/themes.css`.
