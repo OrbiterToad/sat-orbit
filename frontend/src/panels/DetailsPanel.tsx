@@ -1,3 +1,4 @@
+import './detail-tabs.css'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { Images, Info, MapPin, Satellite, Settings2 } from 'lucide-react'
 import type { Position } from '../api'
