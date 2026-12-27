@@ -1,0 +1,41 @@
+/* How the controls, cards and map key share the space over the map. Imported after style.css, whose sizes it refines. */
+.live-chip{white-space:nowrap}
+.map-legend{max-width:100%}
+.map-view-row{display:flex;gap:6px}
+/* The map key names lines drawn on the dark map, so it stays dark where the panels are light. */
+:root[data-theme=porcelain] .map-footer .map-legend{border-color:#ffffff38;background:#14120ff0;color:#f4f3f1}
+:root[data-theme=porcelain] .map-legend .ground-track-toggle{color:#aaa69e}
+:root[data-theme=porcelain] .map-legend .ground-track-toggle.active{color:#fff}
+:root[data-theme=porcelain] .map-legend .legend-arrow{background:#54d7fa}
+
+@media(min-width:880px) and (min-height:501px){
+  /* The three rows of controls are equally high: 40 px with their borders. */
+  .map-view-controls button{min-height:38px}
+  .map-zoom-controls button{height:38px}
+
+  /* The loading cards keep clear of the controls: beside them on a wide map, a row lower next to the
+     wider far-view buttons, and below them all on a narrow map. */
+  .globe-wrap .startup-status{width:min(360px,calc(100% - 262px))}
+  .globe-wrap .selection-loading{width:min(280px,calc(100% - 262px))}
+}
+@media(min-width:880px) and (max-width:1499px) and (min-height:501px){
+  .globe-wrap:has(.map-toolbar[data-far=true]) :is(.startup-status,.selection-loading){top:70px}
+}
+@media(min-width:880px) and (max-width:1280px) and (min-height:501px){
+  .globe-wrap .startup-status{top:166px;width:min(360px,calc(100% - 40px))}
+  .globe-wrap .selection-loading{top:166px;width:min(280px,calc(100% - 40px))}
+  .globe-wrap:has(.map-toolbar[data-far=true]) :is(.startup-status,.selection-loading){top:211px}
+}
+@media(min-width:880px) and (max-width:1120px) and (min-height:501px){
+  .app-shell{--catalogue-w:298px}
+  .left-panel{padding-inline:14px}
+  /* The map key gets its own line above Places and the coordinates. */
+  .map-footer{grid-template-columns:auto minmax(0,1fr);grid-template-areas:'stop stop' 'status status' 'legend legend' 'buttons coordinates'}
+}
+@media(min-width:880px) and (max-width:1000px) and (min-height:501px){
+  /* The far-view buttons fold into two rows of two instead of running off the map. */
+  .map-toolbar[data-far=true] .map-view-row > .map-view-controls{display:grid;grid-template-columns:auto auto}
+  .map-toolbar[data-far=true] .map-view-row button:nth-child(3){border-left:0}
+  .map-toolbar[data-far=true] .map-view-row button:nth-child(n+3){border-top:1px solid var(--ink-26323e)}
+  .globe-wrap:has(.map-toolbar[data-far=true]) :is(.startup-status,.selection-loading){top:250px}
+}

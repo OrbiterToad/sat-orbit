@@ -6,6 +6,7 @@ import { FarCamera, preloadEarthOrientation } from '../lagrange'
 import type { DeepSpaceScene, LagrangeScene } from '../far/farScenes'
 import { sharpenGlobe } from './sharpness'
 import { frameVisibleMap } from './globeFraming'
+import { guardZoom } from './zoomGuard'
 import { installStarSkyBox } from './starSkyBox'
 import { StarLabels } from './starLabels'
 import type { DisplaySettings } from '../settings/useDisplaySettings'
@@ -168,6 +169,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     }
     const stopSharpening = sharpenGlobe(viewer)
     const stopFraming = frameVisibleMap(viewer.scene)
+    const stopGuarding = guardZoom(viewer.scene)
     const canvas = viewer.scene.canvas
     canvas.addEventListener('webglcontextlost', onContextLost)
     const stopWatchingRender = viewer.scene.renderError.addEventListener(() => failGlobe('The globe stopped rendering.'))
@@ -266,6 +268,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
       window.clearTimeout(tileLoadingDelay)
       stopSharpening()
       stopFraming()
+      stopGuarding()
       stopWatchingTiles()
       stopWatchingRender()
       canvas.removeEventListener('webglcontextlost', onContextLost)

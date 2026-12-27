@@ -197,6 +197,13 @@ Things that are alike should look and work alike. Found by comparing Earth satel
 - [x] **Pass message for objects on other planets** — The Observation tab calls Perseverance "the Perseverance and Ingenuity view" and a "far spacecraft". Say passes aren't predicted for objects on other planets.
 - [x] **Time badge after picking a site** — Once, picking Perseverance switched the badge to "Viewing simulated time" while the clock was at now. Seen once; reproduce first. Cause: the clock counted one second per timer tick, and browsers skip ticks while the page is busy, so any stall over 3 s left it behind for good. It now adds the time that really passed.
 
+### Second consistency hunt (2026-12-27)
+
+- [x] **Same actions everywhere** — The right-click menu offers Favourite and "Find selected" for far craft too, and Share and Jump to time close on a click outside. Every window dims the page equally lightly.
+- [x] **Same facts for alike objects** — One landing list per planet with date, coordinates and a note for every craft; Curiosity and the other tracked rovers show their landing date; the phone's bottom bar shows distance and signal delay for every far craft and site; L1 and L2 list spacecraft in rows; Quick switch uses the catalogue's words.
+- [x] **Same numbers** — Shared helpers in `format.ts`: `formatPeriod` (minutes, hours or days), `formatSpeed` (two decimals), true minus signs, "Sep"; image captions use the site's date style and passes give directions as "NNW (340°)".
+- [x] **Same words** — British spelling, "ground station" only, map messages name the object, "Go to Earth", and settings have one name each.
+
 ## Bug hunt (2026-12-17)
 
 Three find-only checks of the live site and backend: backend and data, performance, features and interface. Full notes with evidence are in the project's `bug-hunt/` files. Items found by more than one check appear once. Highest severity first within each group.
@@ -287,7 +294,7 @@ A find-only check of speed, downloads and memory.
 - [x] **Medium · Phones downloaded 3D models nobody opened** — A model loads once its box is on screen.
 - [x] **Medium · 10× playback asked for the position every second** — Now every 3 seconds, like faster playback.
 - [x] **Medium · Background tabs kept asking the backend** — They stop, and catch up as soon as the page is back.
-- [x] **Low · The last satellite was still tracked in far views** — It refreshes on the way back to Earth instead.
+- [x] **Low · The last satellite was still tracked in far views** — Only its path stays current, so the flight back to Earth finds it.
 - [x] **Low · Catalogue dots slowed opening far views** — They appear in groups, so the view is rebuilt less often.
 - [x] **Low · A second world map loaded under the satellite map** — It now covers only the poles, where it is seen.
 
@@ -317,6 +324,25 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Reset session** — A button at the end of the settings deletes everything the site saved in the browser, after asking, and opens it like a first visit.
 - [x] **New standard settings** — Satellite basemap, no country labels and no dwarf planets. Visitors who changed any of these keep their choices.
 
+## Animation bug hunt (2026-12-27)
+
+A find-only check of everything that moves, measured frame by frame.
+
+- [x] **High · Follow falls behind in fast playback** — The camera now moves with the satellite every frame, up to 1 hour per second, instead of flying after it.
+- [x] **High · 2D zoom undone by Follow** — Follow only slides the map along; the zoom stays as chosen.
+- [x] **High · Fly-along turn threw the camera a billion km away** — Switching what the craft looks towards is now a smooth turn on the spot.
+- [x] **Medium · Return to Earth missed the satellite** — The flight now ends straight above it, also while time is paused.
+- [x] **Medium · Second loading card after each pick** — The small card no longer flashes once a pick has loaded.
+- [x] **Medium · Follow undid tilting** — Tilt and heading stay as chosen while following.
+- [x] **Medium · Marker shook at the Moon and Mars** — Everything in a frame is now drawn for the same moment.
+- [x] **Medium · Orbiters jumped to the planet's centre** — During playback the next stretch of orbit is fetched ahead of time.
+- [x] **Medium · Reset view and Fit orbit switched Follow off for good** — They now pause it until the next pick, like dragging.
+- [x] **Low · Dots at L1 and L2 stood still** — They now move with time.
+- [x] **Low · Long flights got choppy near the end** — Flights run at full frame rate until they land.
+- [x] **Low · Zooming in below the satellite threw the view back out** — The view stays at the chosen height.
+- [x] **Low · A new pick froze a flight midway, and simulated halo markers hopped** — The flight finishes while the pick loads, and markers glide.
+- [x] **Low · Scrolling on the exact centre pixel could stop the globe** — The view is moved a hair to the side when that happens.
+
 ## Phone bug hunt (2026-12-26)
 
 - [x] **Phones on their side** get their own layout: one-row bars and the catalogue or details in a column beside the map.
@@ -327,6 +353,37 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Lost connections**: a pick that can't load says so on the map, and views and details panels load by themselves once the connection is back.
 - [x] **Readable planet names in the widest views.**
 - [x] **Selected row fully visible when the catalogue opens; Back closes the phone panel; the globe restarts by itself after losing its graphics.**
+
+## Look and feel hunt (2026-12-27)
+
+- [x] **Ground station form** — "Lowest pass height" matches the fields around it instead of being a white browser box.
+- [x] **Narrow desktop windows** — Between 880 and 1120 px, catalogue buttons fit their words, orbit names are written out and the map key sits above Places and the coordinates.
+- [x] **Cards over the map buttons** — The loading and "Some data missing" cards keep clear of the map controls at every desktop width.
+- [x] **"Where to first?" pictures** — New Apollo 11 and Curiosity pictures without scraps of map labels.
+- [x] **Live and simulated time** — Simulated time is a filled badge, live time an outlined one; live time in Porcelain is blue instead of red.
+- [x] **Hover and press** — Every button takes a tint of its own text colour, clearly stronger while pressed.
+- [x] **Map key** — As wide as its text, and dark in Porcelain too so its lines show. "2D/3D" and "Follow" are separate groups.
+- [x] **Small layout fixes** — L1 and L2 rows keep "signal 5.4 s" on one line, planet notes match the text around them, a last odd value closes its box, and the themes form an even grid.
+
+## Bug hunt (2026-12-27): backend and data feeds
+
+- [x] **High · Backend errors under load** — With several visitors at once the calculations starved everything else, including the health check. They now run one at a time beside the server, and answers that are the same for everyone (catalogue, dots, planets) are shared.
+- [x] **High · Flybys missing for recent launches** — ESCAPADE, MMX and three rocket stages show their close passes again. Their daily samples are at launch time, not midnight, and never matched the planets'.
+- [x] **Medium · Roman's path near its launch date** gave a server error, for the same reason.
+- [x] **Medium · New satellites had no maker or platform** — Numbers from 100000 are in a second GCAT file, which the weekly job now reads too.
+- [x] **Medium · Wikimedia photo lookups** wait their turn and try again when Wikimedia is busy.
+- [x] **Medium · One unreadable reply from ESA or NASA** no longer fails the whole details answer.
+- [x] **Low · Positions after a craft's data ends** are empty instead of repeating the last one.
+- [x] **Low · Far-spacecraft data is rebuilt twice a week**, the backend starts the job itself when it is overdue, and it no longer rebuilds the list on its own when the job is late.
+- [x] **Low · Satellites that left the catalogue** are dropped a week after their last orbit data.
+
+## Data accuracy hunt (2026-12-27)
+
+- [x] **Distances and speeds of craft at the Moon and Mars** come from the planet's path plus the craft's fine orbit, instead of daily samples that put them up to 35,000 km off.
+- [x] **Mission texts only about the satellite itself**: a title that redirects to an operator or a general topic is no longer used, and nine far spacecraft gained a text.
+- [x] **Right IDs for IMAP, Hayabusa2 and BioSentinel**, so ESA facts match or stay empty.
+- [x] **Geosynchronous, not geostationary**, for satellites in tilted 24-hour orbits such as SDO.
+- [x] **Corrected values**: Alnilam's position, the Pathfinder site, landing elevations on Mars, Juno's status, SOLAR-1's name, and the moon counts of Jupiter and Saturn.
 
 ## Colour themes (2026-12-18)
 

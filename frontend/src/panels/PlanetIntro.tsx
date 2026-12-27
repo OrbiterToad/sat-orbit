@@ -24,7 +24,7 @@ export function PlanetIntro({ planet, title, summary }: { planet: string; title:
     <p>{summary}</p>
     {result && <p className="planet-wiki">{result.summary}</p>}
     {result && <div className="metadata-credit">
-      Text from <a href={result.url} target="_blank" rel="noreferrer">Wikipedia</a> (
+      Excerpt from <a href={result.url} target="_blank" rel="noreferrer">Wikipedia</a> (
       <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>)
       {image && <> · <a href={image.filePage} target="_blank" rel="noreferrer">photo credit and licence</a></>}
     </div>}

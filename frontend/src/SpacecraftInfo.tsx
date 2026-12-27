@@ -1,6 +1,7 @@
 import { formatNumber, formatDate } from './format'
 import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
+import { useRetry } from './far/useRetry'
 import { SpacecraftModel } from './shape/SpacecraftModel'
 
 /** Side-panel pieces shared by Earth satellites and spacecraft beyond Earth orbit. */
@@ -92,20 +93,25 @@ export function DiscosCard({ entry, message, error = false, note, catalogueName 
 export function MissionSummary({ url }: { url: string }) {
   const [result, setResult] = useState<MissionSummaryResponse | null>(null)
   const [unavailable, setUnavailable] = useState(false)
+  const { attempt, retryLater } = useRetry()
 
   useEffect(() => {
     const controller = new AbortController()
     fetch(url, { signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error('Mission summary lookup failed')
+        if (!response.ok) throw new Error(String(response.status))
         const data = await response.json() as MissionSummaryResponse
-        if (!controller.signal.aborted) setResult(data)
+        if (controller.signal.aborted) return
+        setResult(data)
+        setUnavailable(false)
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setUnavailable(true)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        setUnavailable(true)
+        retryLater(error)
       })
     return () => controller.abort()
-  }, [url])
+  }, [url, attempt, retryLater])
 
   return <section className="about-card mission-card" aria-label="Mission summary">
     {result?.summary && result.source_url ? <>

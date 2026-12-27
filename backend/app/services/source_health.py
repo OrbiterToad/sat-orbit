@@ -48,6 +48,9 @@ def failed(source: str, reason: str) -> None:
 
 def describe(exc: BaseException) -> str:
     """A short, visitor-safe reason for a failed request (no URLs or keys)."""
+    reason = getattr(exc, "visitor_reason", None)
+    if reason:
+        return reason
     response = getattr(exc, "response", None)
     status = getattr(response, "status_code", None)
     if status:
