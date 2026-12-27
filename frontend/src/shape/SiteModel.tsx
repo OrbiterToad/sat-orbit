@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { model, type NasaModel } from './nasaModels'
 import { LazyModelViewer } from './LazyModelViewer'
+import { chooseWithArrows } from '../a11y/arrowChoice'
 import './shape.css'
 
 type Labelled = { label: string; model: NasaModel }
@@ -27,9 +28,11 @@ export function SiteModel({ siteName }: { siteName: string }) {
   if (!models) return null
   const current = models[Math.min(index, models.length - 1)]
   return <section className="tle-card data-card shape-figure" aria-label={`3D model of ${current.label}`}>
-    {models.length > 1 && <div className="shape-tabs" role="tablist" aria-label="Craft at this site">
-      {models.map((entry, i) => <button key={entry.label} type="button" role="tab" aria-selected={i === index} onClick={() => setIndex(i)}>{entry.label}</button>)}
+    {models.length > 1 && <div className="shape-tabs" role="tablist" aria-label="Craft at this site" onKeyDown={chooseWithArrows}>
+      {models.map((entry, i) => <button key={entry.label} type="button" role="tab" aria-selected={i === index} aria-controls="site-model" tabIndex={i === index ? 0 : -1} onClick={() => setIndex(i)}>{entry.label}</button>)}
     </div>}
+    <div {...models.length > 1 && { id: 'site-model', role: 'tabpanel', 'aria-label': current.label }}>
     <LazyModelViewer key={current.model.url} url={current.model.url} label={current.label} page={current.model.page} ownColours={current.model.ownColours}/>
+    </div>
   </section>
 }

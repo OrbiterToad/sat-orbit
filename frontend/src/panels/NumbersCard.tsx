@@ -18,7 +18,7 @@ const TERMS: [string, string][] = [
 /** A closed About-tab card explaining the numbers in Selected object, so the panels don't have to. */
 export function NumbersCard() {
   return <details className="about-card numbers-card">
-    <summary><h3>What the numbers mean</h3></summary>
+    <summary><h2>What the numbers mean</h2></summary>
     <dl>{TERMS.map(([term, text]) => <div key={term}><dt>{term}</dt><dd>{text}</dd></div>)}</dl>
   </details>
 }

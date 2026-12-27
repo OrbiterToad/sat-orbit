@@ -7,7 +7,7 @@ import { setSatelliteLinkParams } from '../SatelliteShare'
 import type { DataSource } from '../preferences'
 import type { DisplaySettings } from '../settings/useDisplaySettings'
 import type { FarTarget } from '../lagrange'
-import { planetName } from '../far/planetBodies'
+import { bodyInSentence, planetName } from '../far/planetBodies'
 import { pickFarTarget } from '../far/useFarView'
 import { REFERENCE_STARS } from './starCatalogue'
 import { homeView } from './useGlobe'
@@ -52,6 +52,8 @@ function pick(props: MapOverlayProps, point: Cartesian2, marker: boolean): Targe
   return { kind: 'map' }
 }
 
+const sameTarget = (one: FarTarget, other: FarTarget | null) => JSON.stringify(one) === JSON.stringify(other)
+
 type Item = { label: string; icon: LucideIcon; note?: string } & (
   | { run: () => void; checked?: boolean; children?: never }
   | { children: Item[]; checked?: never; run?: never }
@@ -82,12 +84,16 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
     const id = hit.kind === 'satellite' ? hit.id : selectedId
     title = hit.kind === 'far' ? hit.name : context.satelliteName(id)
     const select = () => far ? props.onFarTarget(far) : context.selectSatellite(id)
-    if (far) actions.push(action('Focus here', Crosshair, () => fly(far)))
+    if (far) actions.push(action(sameTarget(far, farTarget) ? 'Find selected' : 'Focus here', Crosshair, () => fly(far)))
     else if (id === selectedId && props.hasPosition) actions.push(action('Find selected', Crosshair, props.onFindSatellite))
     actions.push(action('Show details', Info, () => { select(); props.onMarkerClick() }),
       action('Images', Images, () => { select(); context.openImages(id, far) }))
+    // Everything with a star in the catalogue; planets and moons aren't listed there.
+    const favoriteId = far ? context.farRows.find(row => sameTarget(row.far.target, far))?.id : id
+    if (favoriteId !== undefined) {
+      actions.push({ label: 'Favourite', icon: Star, checked: context.favoriteIds.includes(favoriteId), run: () => context.toggleFavorite(favoriteId) })
+    }
     if (!far) {
-      actions.push({ label: 'Favorite', icon: Star, checked: context.favoriteIds.includes(id), run: () => context.toggleFavorite(id) })
       if (!props.reducedMotion) explore.push(action(id === selectedId && props.follow ? 'Stop following' : 'Follow', Focus, () => {
         select()
         props.onFollow(id !== selectedId || !props.follow)
@@ -95,7 +101,7 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
       if (id === selectedId && props.orbitReady) explore.push(action('Fit orbit', Orbit, props.onFitOrbit))
     } else if (far.kind === 'planet') {
       const { parent, moons, orbiters, sites, related } = exploreBody(far.planet, context.farRows)
-      if (parent) explore.push(action('Go to ' + planetName(parent), Earth, () => fly(body(parent).target)))
+      if (parent) explore.push(action('Go to ' + bodyInSentence(parent), Earth, () => fly(body(parent).target)))
       if (far.planet === 'sun') {
         browse('Planets', Earth, planets.filter(item => item.name !== title))
         browse('Dwarf planets', Earth, dwarfPlanets)
@@ -106,7 +112,7 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
       browse('Related missions', Rocket, related)
     } else {
       const hosts = exploreCraft(far, context.farRows)
-      if (hosts.length === 1) explore.push(action('Go to ' + hosts[0].name, Earth, () => fly(hosts[0].target)))
+      if (hosts.length === 1) explore.push(action('Go to ' + (hosts[0].target?.kind === 'planet' ? bodyInSentence(hosts[0].target.planet) : hosts[0].name), Earth, () => fly(hosts[0].target)))
       else browse('Related bodies', Earth, hosts)
     }
     actions.push({ label: 'Copy share link', icon: Link2, run: async () => {
@@ -121,7 +127,7 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
     } })
   } else {
     if (farTarget) actions.push(action('Find selected', Crosshair, props.onFindSpacecraft))
-    if (farView) actions.push(action('Return to Earth', Earth, props.onGoHome))
+    if (farView) actions.push(action('Go to Earth', Earth, props.onGoHome))
     else {
       if (hit.earth) title = 'Earth'
       if (props.hasPosition) actions.push(action('Find selected', Crosshair, props.onFindSatellite))
@@ -130,7 +136,7 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
         globe.viewerRef.current?.camera.setView({ destination: homeView() })
       }))
       actions.push(action(props.use2D ? 'Switch to 3D' : 'Switch to 2D', Layers, () => props.onUse2D(!props.use2D)))
-      explore.push(action('Go to Moon', Moon, () => fly(body('moon').target)))
+      explore.push(action('Go to the Moon', Moon, () => fly(body('moon').target)))
     }
     browse('Sun and planets', Earth, planets)
     browse('Dwarf planets', Earth, dwarfPlanets)
@@ -153,9 +159,9 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
   else {
     toggle('Ground track', Route, props.showGroundTrack, props.onShowGroundTrack)
     toggle('Country labels', Earth, settings.showCountryLabels, settings.setShowCountryLabels)
-    toggle('Satellite imagery', Images, settings.showSatelliteImagery, settings.setShowSatelliteImagery)
+    toggle('Satellite basemap', Images, settings.showSatelliteImagery, settings.setShowSatelliteImagery)
   }
-  toggle('Catalogue dots', Satellite, settings.showCatalogueDots, settings.setShowCatalogueDots)
+  toggle('Catalogue as dots', Satellite, settings.showCatalogueDots, settings.setShowCatalogueDots)
   if (!props.use2D) {
     toggle('Stars', Sparkles, settings.showStars, settings.setShowStars)
     toggle('Star names', Star, settings.showStars && settings.showStarNames, value => {

@@ -38,7 +38,7 @@ const SOLAR_L1 = [
   { id: -8, name: 'Wind', note: 'Solar wind and magnetic fields' },
   { id: -78, name: 'DSCOVR', note: 'Space-weather warnings for NOAA' },
   { id: -43, name: 'IMAP', note: 'Maps the edge of the heliosphere' },
-  { id: -231, name: 'SWFO-L1', note: 'NOAA’s new space-weather monitor' },
+  { id: -231, name: 'SOLAR-1', note: 'NOAA’s space-weather monitor' },
 ]
 const DEEP_NOTES: Record<number, string> = {
   [-96]: 'Flies through the corona, closer to the Sun than any craft before',
@@ -94,7 +94,7 @@ export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarg
       {result && <p className="planet-wiki">{result.summary}</p>}
       <div className="metadata-credit">
         Live image: <a href="https://sdo.gsfc.nasa.gov/data/" target="_blank" rel="noreferrer">NASA/SDO and the AIA and HMI science teams</a>, updated about every 15 minutes
-        {result && <> · Text from <a href={result.url} target="_blank" rel="noreferrer">Wikipedia</a> (
+        {result && <> · Excerpt from <a href={result.url} target="_blank" rel="noreferrer">Wikipedia</a> (
           <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>)</>}
       </div>
     </section>
@@ -112,7 +112,7 @@ export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarg
       <p className="metadata-credit"><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html" target="_blank" rel="noreferrer">NASA Sun Fact Sheet<ExternalLink size={12} aria-hidden="true"/></a></p>
     </section>
     <section aria-labelledby="sun-spacecraft-heading">
-      <h3 id="sun-spacecraft-heading" className="section-label details-label">Spacecraft studying the Sun</h3>
+      <h2 id="sun-spacecraft-heading" className="section-label details-label">Spacecraft studying the Sun</h2>
       <ul className="planet-spacecraft">
         {probes.map((item) => <li key={item.id}><button type="button" onClick={() => onSelectSpacecraft(item.id)}>
           <span><strong>{item.name}</strong><small>{DEEP_NOTES[item.id]}</small></span>

@@ -1,6 +1,5 @@
 /* "Where to first?" window: a centred window on wide screens, a sheet from the bottom on phones that leaves the globe in sight. */
 .settings-modal.places-dialog{width:min(680px,calc(100% - 32px));padding:20px}
-.settings-modal.places-dialog::backdrop{background:#0006;backdrop-filter:none}
 .settings-modal.places-dialog h2{margin:0;outline:none}
 .places-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
 /* The pictures are dark in every theme, so their text is always light. */
@@ -11,6 +10,7 @@
 
 /* Bottom of the map: the Places button and, after picking a place, the card about it. */
 .map-footer-buttons{grid-area:buttons;display:flex;align-items:end;gap:6px}
+.map-footer-buttons>*{flex-shrink:0}
 .places-button{pointer-events:auto;display:flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;color:var(--ink-dce4ef);font:600 .8125rem var(--font-body);cursor:pointer}
 .place-stop{grid-area:stop;justify-self:center;width:min(440px,100%);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 8px;padding:12px 14px 14px;border:1px solid var(--ink-2b3744);border-radius:10px;background:var(--ink-0b121cf2);pointer-events:auto}
 .place-stop p{margin:0;color:var(--ink-e0e8f1);font:.9375rem/1.45 var(--font-body)}
@@ -27,6 +27,14 @@
 @media(max-width:879px),(max-height:500px){
   .settings-modal.places-dialog{width:100%;max-width:none;margin:auto 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:16px 16px 0 0}
   .places-grid{grid-template-columns:repeat(2,1fr);margin-top:12px}
+}
+/* Above a half-open sheet the card is one slim row, so the marker in the middle of the map stays in sight. Places is right below it. */
+@media(max-width:879px) and (min-height:501px){
+  .workspace.sheet-half .place-stop{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;padding:6px 6px 6px 12px}
+  .workspace.sheet-half .place-stop p{font-size:.8125rem;line-height:1.35}
+  .workspace.sheet-half .place-stop div{grid-column:2;grid-row:1}
+  .workspace.sheet-half .place-stop div button:first-child{display:none}
+  .workspace.sheet-half .place-stop .place-stop-close{margin:0}
 }
 /* A phone on its side: all six pictures fit, and the card stays one slim row. */
 @media(max-height:500px){

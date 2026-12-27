@@ -77,13 +77,13 @@ export function useFlyAlong({ globe, farTarget, deepList, lagrangeList, orbitMis
     setLook(next)
     ref.current?.lookAt(next)
   }, [])
-  const leave = () => {
+  const leave = useCallback(() => {
     // Stop steering at once, so the flight back isn't overridden before the effect above cleans up.
     ref.current?.destroy()
     ref.current = null
     setLook(null)
     onLeave()
-  }
+  }, [onLeave])
 
   return { ref, available, look: active ? look : null, loadFailed, lookAt, leave, caption, modelShown, aheadName: ahead ? planetName(ahead) : 'Ahead' }
 }
