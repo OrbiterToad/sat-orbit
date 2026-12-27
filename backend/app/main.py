@@ -6,7 +6,6 @@ from typing import Literal
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from app.services.tle_service import get_catalog_with_freshness, get_tle, group_membership
@@ -18,13 +17,17 @@ from app.services.gibs_service import get_gibs_imagery
 from app.services.satellite_images_service import get_satellite_images, site_aliases
 from app.services.mission_summary_service import FAR_ARTICLES, get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
-from app.services import data_sources, deep_space_service, far_distances, horizons_service, lagrange_service, moon_service, spacecraft_build, surface_craft, usage_counts
+from app.services import compute, data_sources, deep_space_service, far_distances, horizons_service, lagrange_service, moon_service, spacecraft_build, surface_craft, usage_counts
 from app.services.cr3bp_service import get_halo
 from app.services.discos_service import get_discos_metadata_by_cospar
 from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
 from app.cache_headers import CacheHeadersMiddleware
 
 app = FastAPI(title="sat-orbit API", version="0.1.0", description="Satellite positions predicted from public orbital elements.")
+# How long answers that are the same for every visitor are reused (see compute.py).
+LIST_SECONDS = 60
+POSITIONS_SECONDS = 300
+FAR_SECONDS = 600
 frontend_origins = [
     origin.strip()
     for origin in getenv("FRONTEND_ORIGINS", "").split(",")
@@ -98,17 +101,21 @@ async def satellites(
     try:
         catalogue = await get_catalog_with_freshness(source)
         groups = group_membership()
-        entries = [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "orbit_tags": tle.orbit_tags, "mission_collections": mission_collections(tle.norad_id, groups), "recently_launched": recently_launched(tle.norad_id, groups), "cospar_id": tle.cospar_id, "object_kind": tle.object_kind, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo, **orbit_summary(tle)} for tle in catalogue.entries]
+
+        def listing() -> list[dict]:
+            return [{"id": tle.norad_id, "name": tle.name.strip(), "norad_id": tle.norad_id, "category": tle.category, "orbit_tags": tle.orbit_tags, "mission_collections": mission_collections(tle.norad_id, groups), "recently_launched": recently_launched(tle.norad_id, groups), "cospar_id": tle.cospar_id, "object_kind": tle.object_kind, "tle_epoch": tle.epoch.isoformat(), "tle_age_hours": tle.age_hours, "tle_stale": tle.is_stale, "is_demo": tle.is_demo, **orbit_summary(tle)} for tle in catalogue.entries]
+
+        synced = (catalogue.status, catalogue.last_synced_at)
         if not include_freshness:
-            return entries
-        return {
-            "satellites": entries,
+            return await compute.shared_calculation(("satellites", source, synced), LIST_SECONDS, listing)
+        return await compute.shared_calculation(("satellites+freshness", source, synced), LIST_SECONDS, lambda: {
+            "satellites": listing(),
             "freshness": {
                 "status": catalogue.status,
-                "last_synced_at": catalogue.last_synced_at,
+                "last_synced_at": catalogue.last_synced_at.isoformat() if catalogue.last_synced_at else None,
                 "partial": catalogue.partial,
             },
-        }
+        })
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(503, "Satellite catalogue is temporarily unavailable.") from exc
 
@@ -132,7 +139,8 @@ async def satellites_positions(
     times = [start + timedelta(seconds=step_seconds * index) for index in range(samples)]
     try:
         catalogue = await get_catalog_with_freshness(source)
-        return await run_in_threadpool(catalogue_positions, catalogue.entries, times)
+        key = ("positions", source, catalogue.last_synced_at, start, step_seconds, samples)
+        return await compute.shared_calculation(key, POSITIONS_SECONDS, catalogue_positions, catalogue.entries, times)
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(503, "Satellite positions are temporarily unavailable.") from exc
 
@@ -199,7 +207,7 @@ async def satellite_images(
 @app.get("/api/satellites/{satellite_id}/position")
 async def satellite_position(satellite_id: int, at: datetime | None = None, source: Literal["auto", "sample", "celestrak"] = "auto"):
     try:
-        return position_at(await get_tle(satellite_id, source), at or datetime.now(timezone.utc))
+        return await compute.run(position_at, await get_tle(satellite_id, source), at or datetime.now(timezone.utc))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
@@ -216,7 +224,7 @@ async def satellite_orbit(satellite_id: int, at: datetime | None = None, minutes
     try:
         tle = await get_tle(satellite_id, source)
         # Already plain JSON values: a ready response skips FastAPI's slow walk over every number of a long path.
-        return JSONResponse(await run_in_threadpool(orbit_at, tle, at or datetime.now(timezone.utc), minutes, step_seconds))
+        return JSONResponse(await compute.run(orbit_at, tle, at or datetime.now(timezone.utc), minutes, step_seconds))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except LookupError as exc:
@@ -238,7 +246,7 @@ async def satellite_passes(satellite_id: int,
         start = start.replace(tzinfo=timezone.utc)
     start = start.astimezone(timezone.utc)
     try:
-        passes = passes_for_station(await get_tle(satellite_id, source), station, start, hours, step_seconds)
+        passes = await compute.run(passes_for_station, await get_tle(satellite_id, source), station, start, hours, step_seconds)
         return {"satellite_id": satellite_id, "observer": station, "start_time": start.isoformat().replace("+00:00", "Z"), "hours": hours, "minimum_elevation_deg": station["min_elevation_deg"], "passes": passes}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -254,7 +262,7 @@ async def satellite_spacecraft_image(satellite_id: int, source: Literal["auto", 
         return await get_spacecraft_image(satellite_id, tle.name)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
-    except (httpx.HTTPError, RuntimeError) as exc:
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise HTTPException(502, "NASA Image Library is temporarily unavailable.") from exc
 
 
@@ -314,7 +322,8 @@ async def lagrange_spacecraft(class_: Literal["L1", "L2"] | None = Query(None, a
 @app.get("/api/lagrange/points")
 async def lagrange_points(at: datetime | None = None):
     try:
-        return await lagrange_service.points_trajectory(_utc(at))
+        moment = _utc(at)
+        return await compute.shared_answer(("points", moment.date()), FAR_SECONDS, lambda: lagrange_service.points_trajectory(moment))
     except NoEphemeris as exc:
         raise HTTPException(404, "Horizons has no positions for this time.") from exc
     except HorizonsUnavailable as exc:
@@ -498,7 +507,8 @@ async def landing_site_images(response: Response, name: str = Query(min_length=2
 @app.get("/api/deep-space/planets")
 async def deep_space_planets(at: datetime | None = None):
     try:
-        return await deep_space_service.planets_trajectory(_utc(at))
+        moment = _utc(at)
+        return await compute.shared_answer(("planets", moment.date()), FAR_SECONDS, lambda: deep_space_service.planets_trajectory(moment))
     except NoEphemeris as exc:
         raise HTTPException(404, "Horizons has no positions for this time.") from exc
     except HorizonsUnavailable as exc:
@@ -509,7 +519,8 @@ async def deep_space_planets(at: datetime | None = None):
 async def deep_space_dwarf_planets(at: datetime | None = None):
     """Ceres, Makemake and Eris (Pluto comes with the planets): daily positions around `at` and one full orbit each."""
     try:
-        return await deep_space_service.dwarf_planets(_utc(at))
+        moment = _utc(at)
+        return await compute.shared_answer(("dwarf-planets", moment.date()), FAR_SECONDS, lambda: deep_space_service.dwarf_planets(moment))
     except NoEphemeris as exc:
         raise HTTPException(404, "Horizons has no positions for this time.") from exc
     except HorizonsUnavailable as exc:
