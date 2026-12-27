@@ -54,6 +54,8 @@ export type MapOverlayProps = {
   autoInertial: boolean
   flyAlong: FlyAlongView
   places: PlacesView
+  /** The map shows the picked place, rather than still loading it. */
+  placeReached: boolean
   use2D: boolean
   onUse2D: (value: boolean) => void
   reducedMotion: boolean
@@ -97,7 +99,7 @@ export function MapOverlay(props: MapOverlayProps) {
     globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, onCancelPicking, farTarget, onFarTarget, inertialView, farView, autoInertial,
     use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap, viewLoadFailed,
-    orbitError, position, flyAlong, places,
+    orbitError, position, flyAlong, places, placeReached,
   } = props
   const { mapError } = globe
   useMarkerPassThrough(globe, onMarkerClick)
@@ -173,7 +175,7 @@ export function MapOverlay(props: MapOverlayProps) {
       </div>
     </div>
     <div className="map-footer" data-legend-open={legendOpen}>
-      <PlaceStop places={places}/>
+      {placeReached && <PlaceStop places={places}/>}
       <div className="map-footer-buttons">
       <button type="button" className="map-controls places-button" aria-haspopup="dialog" onClick={places.show}><Compass size={16} aria-hidden="true"/>Places</button>
       <button type="button" className="map-controls legend-toggle" aria-expanded={legendOpen} aria-controls="map-legend"

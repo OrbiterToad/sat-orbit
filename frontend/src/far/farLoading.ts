@@ -4,7 +4,23 @@ import type { LagrangeData } from './useLagrangeData'
 import { bodyInSentence, PLANET_BODIES } from './planetBodies'
 import { siteById } from './surfaceSites'
 
-/** What a far view is still waiting for, or null. A failed request isn't loading: its error shows in the panel. */
+/**
+ * True when what a far view shows couldn't be loaded, so the map has nothing for it and stays where it was.
+ * Requests are retried by themselves (useRetry), and count as loading again while they run.
+ */
+export function farFailed(farTarget: FarTarget | null, lagrange: LagrangeData, deep: DeepSpaceData): boolean {
+  if (!farTarget) return false
+  if (isLagrangeTarget(farTarget)) {
+    return lagrange.lagrangeList ? Boolean(lagrange.lagrangeDataError) && lagrange.pointsLoading : Boolean(lagrange.lagrangeListError)
+  }
+  if (farTarget.kind === 'deep') return !deep.deepList && Boolean(deep.deepListError)
+  if (!deep.deepDataError) return false
+  if (farTarget.kind === 'preset') return deep.planetsLoading
+  const body = farTarget.kind === 'planet' ? farTarget.planet : siteById(farTarget.site)?.body
+  return Boolean(body) && !deep.deepPlanets[body!]
+}
+
+/** What a far view is still waiting for, or null. A failed request isn't loading: see farFailed. */
 export function farLoading(farTarget: FarTarget | null, scenesLoading: boolean, lagrange: LagrangeData, deep: DeepSpaceData): string | null {
   if (scenesLoading) return '3D scene'
   if (isLagrangeTarget(farTarget)) {

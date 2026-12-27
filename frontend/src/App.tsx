@@ -4,7 +4,7 @@ import { SatelliteCatalogue } from './SatelliteCatalogue'
 import { readSatelliteLink, setSatelliteLinkParams } from './SatelliteShare'
 import { BrokenLinkNotice, useBrokenLink } from './BrokenLinkNotice'
 import { StartupStatus, type StartupStep } from './StartupStatus'
-import { farLoading } from './far/farLoading'
+import { farFailed, farLoading } from './far/farLoading'
 import { MapActivity, mapActivity } from './MapActivity'
 import { SelectionLoading, farLoadingSteps, satelliteLoadingSteps } from './SelectionLoading'
 import { startupLoadingSteps, startupViewName } from './startupSteps'
@@ -283,12 +283,15 @@ export default function App() {
   // Everything else the map waits for shows in the same place as those two cards.
   const viewName = farTarget || !autoInertial ? startupViewName(farTarget, selectedName, lagrange, deep) : 'the solar system'
   const farDetail = (farTarget || autoInertial) && !globe.farScenesFailed ? farLoading(farTarget, globe.farScenesLoading, lagrange, deep) : null
+  // Planets, moons, landing sites and Lagrange points have no card of their own, so their failures are told here.
+  const viewFailed = !globe.farScenesFailed && farFailed(farTarget, lagrange, deep)
   const pickFailed = selectionLoading && !(autoInertial && !farTarget) && selectionLoading.steps[0].status === 'failed'
   const activity = mapActivity({
     globeStarting: !globeReady && !globeError,
     startup: startupFinished || startupDismissed ? null
       : { server: server.state, name: viewName, steps: startupDataSteps },
-    failed: pickFailed ? { name: selectionLoading.name, detail: farTarget ? 'Its trajectory is unavailable' : 'Trying again…' } : null,
+    failed: pickFailed ? { name: selectionLoading.name, detail: farTarget ? 'Its trajectory is unavailable' : 'Trying again…' }
+      : viewFailed ? { name: viewName, detail: 'Trying again…' } : null,
     far: farDetail ? { name: viewName, detail: farDetail } : null,
     orbitLoading: !farTarget && !autoInertial && orbitTrack?.key !== orbitKey && !orbitError && !positionError,
     // Earth's basemap isn't drawn in far views.
@@ -416,7 +419,7 @@ export default function App() {
           use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={following} onFollow={(value) => { setFollowPaused(false); setFollow(value) }}
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
           hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={flyAlong.leave} flyAlong={flyAlong}
-          onGoHome={goHome} places={places} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && (farView || clock.speed <= MAX_DOT_SPEED)}
+          onGoHome={goHome} places={places} placeReached={!farDetail && !viewFailed && !pickFailed} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && (farView || clock.speed <= MAX_DOT_SPEED)}
           showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe} viewLoadFailed={viewLoadFailed}
           orbitError={orbitError} position={position}/>}
