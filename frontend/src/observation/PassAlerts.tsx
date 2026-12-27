@@ -1,9 +1,10 @@
-import { formatLocalWithUtc } from '../format'
+import { formatLocal, formatLocalWithUtc } from '../format'
+import './pass-reminders.css'
 import { useState } from 'react'
 import { Bell, BellRing, CalendarPlus, X } from 'lucide-react'
 import type { PassPrediction } from '../UpcomingPasses'
 import {
-  addPassAlert, alertId, dismissFiredAlert, downloadPassCalendar, leadChoices, loadLeadMinutes, removePassAlert,
+  addPassAlert, alertId, findPassAlert, dismissFiredAlert, downloadPassCalendar, leadChoices, loadLeadMinutes, removePassAlert,
   requestNotifications, saveLeadMinutes, usePassAlerts, type PassAlert,
 } from './passAlerts'
 
@@ -30,7 +31,7 @@ export function PassAlertActions({ pass, context, leadMinutes }: { pass: PassPre
   const { alerts } = usePassAlerts()
   const [note, setNote] = useState('')
   const id = alertId(context.satelliteName, context.stationName, pass.rise_time)
-  const existing = alerts.find((alert) => alert.id === id)
+  const existing = findPassAlert(alerts, { satelliteName: context.satelliteName, stationName: context.stationName, rise: pass.rise_time })
   const now = Date.now()
   const over = Date.parse(pass.set_time ?? pass.peak_time) <= now
   const risen = Date.parse(pass.rise_time) <= now
@@ -42,7 +43,7 @@ export function PassAlertActions({ pass, context, leadMinutes }: { pass: PassPre
 
   const toggle = async () => {
     if (existing) {
-      removePassAlert(id)
+      removePassAlert(existing.id)
       setNote('')
       return
     }
@@ -66,6 +67,23 @@ export function PassAlertActions({ pass, context, leadMinutes }: { pass: PassPre
   </div>
 }
 
+
+/** Every reminder that is still to come, for any satellite and ground station. */
+export function PassReminders() {
+  const { alerts } = usePassAlerts()
+  if (alerts.length === 0) return null
+  const next = [...alerts].sort((first, second) => Date.parse(first.rise) - Date.parse(second.rise))
+  return <section className="pass-reminders" aria-labelledby="pass-reminders-title">
+    <h3 id="pass-reminders-title">Reminders</h3>
+    <ul>
+      {next.map((alert) => <li key={alert.id}>
+        <p><strong>{alert.satelliteName}</strong>
+          <span>{formatLocal(alert.rise)} · {alert.stationName} · {alert.leadMinutes} min before</span></p>
+        <button type="button" aria-label={`Cancel reminder for ${alert.satelliteName}, ${formatLocal(alert.rise)}`} onClick={() => removePassAlert(alert.id)}><X size={15}/></button>
+      </li>)}
+    </ul>
+  </section>
+}
 
 /** In-app reminders that have fired. Shown even where the browser can't show system notifications. */
 export function PassAlertToasts() {

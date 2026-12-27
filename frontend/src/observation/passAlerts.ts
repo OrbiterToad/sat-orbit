@@ -20,6 +20,20 @@ const storageKey = 'sat-orbit.pass-alerts'
 const leadKey = 'sat-orbit.pass-alert-lead'
 export const leadChoices = [2, 5, 10, 15, 30] as const
 
+/**
+ * How far two predictions of one pass can differ. Each answer from the server moves the rise by a second or two, and
+ * newer orbital elements by more, while the next pass of the same satellite is over an hour away.
+ */
+const SAME_PASS_MS = 10 * 60_000
+
+const samePass = (first: PassAlert, second: Pick<PassAlert, 'satelliteName' | 'stationName' | 'rise'>) =>
+  first.satelliteName === second.satelliteName && first.stationName === second.stationName &&
+  Math.abs(Date.parse(first.rise) - Date.parse(second.rise)) < SAME_PASS_MS
+
+/** The reminder set for this pass, if any. */
+export const findPassAlert = (list: PassAlert[], pass: Pick<PassAlert, 'satelliteName' | 'stationName' | 'rise'>) =>
+  list.find((alert) => samePass(alert, pass))
+
 export const alertId = (satelliteName: string, stationName: string, rise: string) => `${satelliteName}|${stationName}|${rise}`
 const fireAt = (alert: PassAlert) => Date.parse(alert.rise) - alert.leadMinutes * 60_000
 
@@ -37,6 +51,8 @@ function load(): PassAlert[] {
     if (!Array.isArray(saved)) return []
     // Drop reminders for passes that have already set.
     return (saved as PassAlert[]).filter((alert) => typeof alert?.id === 'string' && Date.parse(alert.set ?? alert.rise) > Date.now())
+      // Earlier versions could save one pass twice.
+      .filter((alert, index, kept) => kept.findIndex((other) => samePass(other, alert)) === index)
   } catch {
     return []
   }
@@ -89,7 +105,11 @@ function schedule(alert: PassAlert) {
 alerts.forEach(schedule)
 
 export function addPassAlert(alert: PassAlert) {
-  alerts = [...alerts.filter((item) => item.id !== alert.id), alert]
+  for (const item of alerts.filter((item) => samePass(item, alert))) {
+    window.clearTimeout(timers.get(item.id))
+    timers.delete(item.id)
+  }
+  alerts = [...alerts.filter((item) => !samePass(item, alert)), alert]
   schedule(alert)
   emit()
   countUse('pass_alert')
@@ -108,8 +128,11 @@ export function dismissFiredAlert(id: string) {
 }
 
 export function loadLeadMinutes() {
-  const saved = Number(localStorage.getItem(leadKey))
-  return (leadChoices as readonly number[]).includes(saved) ? saved : 5
+  try {
+    const saved = Number(localStorage.getItem(leadKey))
+    if ((leadChoices as readonly number[]).includes(saved)) return saved
+  } catch { /* Storage is blocked. */ }
+  return 5
 }
 
 export function saveLeadMinutes(minutes: number) {
