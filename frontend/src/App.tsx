@@ -352,6 +352,15 @@ export default function App() {
     })
   }, [selectedId, dataSource, selectedSatellite, selectedPosition])
 
+  // Escape leaves globe view, unless a window, menu or the location picker takes it first.
+  useEffect(() => {
+    if (!globeOnly) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !stations.mapPickingRef.current && !document.querySelector('dialog[open]')) setGlobeOnly(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [globeOnly, stations.mapPickingRef])
   useKeepFocus()
   const shown = selectedStar !== null ? { title: REFERENCE_STARS[selectedStar]?.name ?? 'Star', detail: 'Star' } : sheetSummary(selection, farTarget, far)
   const pickReady = selectedStar !== null || (farTarget ? !farDetail && !viewFailed && !pickFailed &&
