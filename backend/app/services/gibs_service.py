@@ -78,10 +78,12 @@ async def get_gibs_imagery(norad_id: int, requested_at: datetime | None = None) 
                 response = await client.get(domain_url)
                 response.raise_for_status()
             root = ET.fromstring(response.content)
-        except (httpx.HTTPError, ET.ParseError):
+        except (httpx.HTTPError, ET.ParseError) as exc:
             if cached:
                 _cache[cache_key] = cached
                 return cached[1]
+            if isinstance(exc, ET.ParseError):  # not a ValueError, so callers would miss it
+                raise ValueError("NASA GIBS sent an unreadable reply.") from exc
             raise
         dates: list[date] = []
         for element in root.iter():

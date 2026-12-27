@@ -60,6 +60,8 @@ import { farPassesNote } from './panels/FarSource'
 import { AboutTab } from './panels/AboutTab'
 import { useMobileSheet } from './mobile/useMobileSheet'
 import { MobileSheetBar, sheetSummary } from './mobile/MobileSheetBar'
+import { PickAnnouncer } from './a11y/PickAnnouncer'
+import { useKeepFocus } from './a11y/useKeepFocus'
 import { selectedIconKind } from './catalogue/CatalogueIcon'
 
 export default function App() {
@@ -330,6 +332,11 @@ export default function App() {
     })
   }, [selectedId, dataSource, selectedSatellite, selectedPosition])
 
+  useKeepFocus()
+  const shown = selectedStar !== null ? { title: REFERENCE_STARS[selectedStar]?.name ?? 'Star', detail: 'Star' } : sheetSummary(selection, farTarget, far)
+  const pickReady = selectedStar !== null || (farTarget ? !farDetail && !viewFailed && !pickFailed &&
+    (!selectionLoading || selectionLoading.steps[0].status === 'done') : Boolean(selectedPosition))
+
   const inertialView = isDeepTarget(farTarget) || autoInertial
   const farView = Boolean(farTarget) || autoInertial
 
@@ -467,9 +474,10 @@ export default function App() {
           setDataSource(source)
         }}/>}
         about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue}/>}/>
-      <MobileSheetBar sheet={sheet} summary={selectedStar !== null ? { title: REFERENCE_STARS[selectedStar]?.name ?? 'Star', detail: 'Star' } : sheetSummary(selection, farTarget, far)}/>
+      <MobileSheetBar sheet={sheet} summary={shown}/>
     </section>
     {clock.enabled && <Timeline clock={clock} solarSystem={farTarget?.kind === 'preset' || (autoInertial && !farTarget)}/>}
+    <PickAnnouncer pick={pickKey} name={shown.title} ready={pickReady}/>
     <PassAlertToasts/>
     <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}
       showing={farTarget ? far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? 'the selected view' : selectedName}/>

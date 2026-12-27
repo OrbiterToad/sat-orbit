@@ -68,7 +68,7 @@ export function useGroundStations({ initialStationId }: {
     const location = Cartographic.fromCartesian(point)
     setStationLatitude((location.latitude * 180 / Math.PI).toFixed(5))
     setStationLongitude((location.longitude * 180 / Math.PI).toFixed(5))
-    setStationName((name) => name || 'Map observation point')
+    setStationName((name) => name || 'Map location')
     focusPickedStation.current = keyboard
     setShowStationForm(true)
     setPickCount((count) => count + 1)
@@ -95,7 +95,7 @@ export function useGroundStations({ initialStationId }: {
     setStationActionError('')
     const latitude = Number(stationLatitude), longitude = Number(stationLongitude), name = stationName.trim()
     if (!name || !Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
-      setStationActionError('Enter a name, a latitude from -90 to 90 and a longitude from -180 to 180.')
+      setStationActionError('Enter a name, a latitude from −90 to 90 and a longitude from −180 to 180.')
       return
     }
     addStation({ name, latitude, longitude, minElevation: stationMinElevation })

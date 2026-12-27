@@ -1,3 +1,5 @@
+import { formatWith } from '../format'
+
 export type TickScale = 'minutes' | 'hours' | 'days' | 'months'
 export type Tick = {
   time: number
@@ -26,10 +28,10 @@ function describe(scale: TickScale, date: Date): Omit<Tick, 'time'> {
   if (scale === 'hours') return date.getHours() % 2 ? {} : { label: clock.format(date), minor: date.getHours() % 4 !== 0 }
   if (scale === 'days') {
     const dayNumber = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000
-    return date.getHours() ? {} : { label: day.format(date), minor: dayNumber % 2 !== 0 }
+    return date.getHours() ? {} : { label: formatWith(day, date), minor: dayNumber % 2 !== 0 }
   }
   if (date.getDate() !== 1) return {}
-  return { label: date.getMonth() ? month.format(date) : String(date.getFullYear()), minor: date.getMonth() % 2 !== 0 }
+  return { label: date.getMonth() ? formatWith(month, date) : String(date.getFullYear()), minor: date.getMonth() % 2 !== 0 }
 }
 
 /** Ticks on round local times between two moments. */

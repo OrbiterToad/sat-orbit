@@ -1,4 +1,5 @@
 import { formatLocal, formatLocalWithUtc } from '../format'
+import { formatDirection } from '../PassSkyChart'
 import './pass-reminders.css'
 import { useState } from 'react'
 import { Bell, BellRing, CalendarPlus, X } from 'lucide-react'
@@ -74,7 +75,7 @@ export function PassReminders() {
   if (alerts.length === 0) return null
   const next = [...alerts].sort((first, second) => Date.parse(first.rise) - Date.parse(second.rise))
   return <section className="pass-reminders" aria-labelledby="pass-reminders-title">
-    <h3 id="pass-reminders-title">Reminders</h3>
+    <h2 id="pass-reminders-title">Reminders</h2>
     <ul>
       {next.map((alert) => <li key={alert.id}>
         <p><strong>{alert.satelliteName}</strong>
@@ -93,7 +94,7 @@ export function PassAlertToasts() {
     {fired.map((alert) => <div key={alert.id} className="pass-alert-toast">
       <BellRing size={16}/>
       <p><strong>{alert.satelliteName} rises at {formatLocalWithUtc(alert.rise, 'time')}</strong>
-        <small>Over {alert.stationName} · peak {alert.maxElevation.toFixed(0)}° at azimuth {alert.peakAzimuth.toFixed(0)}°</small></p>
+        <small>Over {alert.stationName} · peak {alert.maxElevation.toFixed(0)}° in the {formatDirection(alert.peakAzimuth)}</small></p>
       <button type="button" aria-label="Dismiss reminder" onClick={() => dismissFiredAlert(alert.id)}><X size={15}/></button>
     </div>)}
   </div>

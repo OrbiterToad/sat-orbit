@@ -5,7 +5,7 @@ import {
   type Label, type PointPrimitive, type Polyline, type Scene,
 } from 'cesium'
 import { createFarPath, type FarPath } from '../farPath'
-import { MOON_SYSTEMS, PLANET_BODIES, PlanetBodies, bodyFixedToEcliptic, planetName, planetViewRange } from './planetBodies'
+import { MOON_SYSTEMS, PLANET_BODIES, PlanetBodies, bodyFixedToEcliptic, bodyInSentence, planetViewRange } from './planetBodies'
 import { orbitLine } from './orbitLine'
 import { siteBodyFixed, siteById } from './surfaceSites'
 import type { CameraFrame } from '../lagrange'
@@ -535,7 +535,7 @@ export class DeepSpaceScene {
     const disc = b * b - (Cartesian3.magnitudeSquared(offset) - radius * radius)
     if (disc < 0) return null
     const near = -b - Math.sqrt(disc)
-    return near > 0 && near < length ? planetName(orbit.planet) : null
+    return near > 0 && near < length ? bodyInSentence(orbit.planet) : null
   }
 
   /** A landing site's offset from its body's centre (ecliptic km) at `time`, as the body turns. */

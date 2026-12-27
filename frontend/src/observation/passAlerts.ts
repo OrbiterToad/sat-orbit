@@ -1,3 +1,4 @@
+import { formatDirection } from '../PassSkyChart'
 import { formatLocalWithUtc } from '../format'
 import { useSyncExternalStore } from 'react'
 import { countUse } from '../usage/usageCounts'
@@ -74,7 +75,7 @@ function notify(alert: PassAlert) {
   if (Date.parse(alert.set ?? alert.peak) < Date.now()) return
   const minutes = Math.max(0, Math.round((Date.parse(alert.rise) - Date.now()) / 60_000))
   void showNotification(`${alert.satelliteName} rises ${minutes ? `in ${minutes} min` : 'now'}`, {
-    body: `Over ${alert.stationName} · peak ${alert.maxElevation.toFixed(0)}° at azimuth ${alert.peakAzimuth.toFixed(0)}°`,
+    body: `Over ${alert.stationName} · peak ${alert.maxElevation.toFixed(0)}° in the ${formatDirection(alert.peakAzimuth)}`,
     tag: alert.id,
     icon: `${import.meta.env.BASE_URL}icon-192.png`,
   })
@@ -161,7 +162,7 @@ const icsText = (value: string) => value.replace(/[\\;,]/g, (character) => `\\${
 /** Downloads a calendar event for the pass, with a reminder before it rises. */
 export function downloadPassCalendar(alert: PassAlert) {
   const end = alert.set ?? new Date(Date.parse(alert.peak) + Math.max(60_000, Date.parse(alert.peak) - Date.parse(alert.rise))).toISOString()
-  const description = `Peak ${alert.maxElevation.toFixed(1)}° at ${formatLocalWithUtc(alert.peak, 'time-seconds')}, azimuth ${alert.peakAzimuth.toFixed(1)}°.\n${location.origin}${location.pathname}`
+  const description = `Peak ${alert.maxElevation.toFixed(1)}° at ${formatLocalWithUtc(alert.peak, 'time-seconds')} in the ${formatDirection(alert.peakAzimuth)}.\n${location.origin}${location.pathname}`
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//sat-orbit//Pass alerts//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'BEGIN:VEVENT',
