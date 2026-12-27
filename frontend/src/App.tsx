@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadPreferences, savePreferences } from './preferences'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
-import { readSatelliteLink, setSatelliteLinkParams } from './SatelliteShare'
+import { readSatelliteLink } from './SatelliteShare'
+import { useSelectionHistory } from './useSelectionHistory'
 import { BrokenLinkNotice, useBrokenLink } from './BrokenLinkNotice'
 import { StartupStatus, type StartupStep } from './StartupStatus'
 import { farFailed, farLoading } from './far/farLoading'
@@ -17,7 +18,7 @@ import { SPACE_STATION_ID, type Place } from './places/places'
 import { usePlaces } from './places/usePlaces'
 import { StatusMessage } from './SpacecraftInfo'
 import { TopBar } from './TopBar'
-import { buildFarRows } from './catalogue/farRows'
+import { buildBodyRows, buildFarRows, type FarRow } from './catalogue/farRows'
 import { useSimulationClock } from './timeline/useSimulationClock'
 import { Timeline } from './timeline/Timeline'
 import { useCesiumClock } from './timeline/useCesiumClock'
@@ -64,6 +65,12 @@ import { MobileSheetBar, sheetSummary } from './mobile/MobileSheetBar'
 import { PickAnnouncer } from './a11y/PickAnnouncer'
 import { useKeepFocus } from './a11y/useKeepFocus'
 import { selectedIconKind } from './catalogue/CatalogueIcon'
+
+const bodyRows = buildBodyRows()
+
+/** The catalogue or quick-switch row for something beyond Earth orbit; views such as L1 have none. */
+const farRowOf = (target: FarTarget, rows: FarRow[]) =>
+  [...rows, ...bodyRows].find((row) => JSON.stringify(row.far.target) === JSON.stringify(target))
 
 export default function App() {
   const [initialPreferences] = useState(loadPreferences)
@@ -188,7 +195,6 @@ export default function App() {
     setFarTarget(null)
     setFollowPaused(false)
     setSelectedId(id)
-    setRecentIds((ids) => [id, ...ids.filter((knownId) => knownId !== id)].slice(0, 8))
     setMobilePanel(null)
     if (fromMobileCatalogue) requestAnimationFrame(() => globeEl.current?.focus({ preventScroll: true }))
   }, [setSelectedStar, globeEl])
@@ -265,12 +271,21 @@ export default function App() {
   const { timeLinkParam } = clock
   useUsageCounts({ selectedId, farTarget, tab: rightTab, timeLinkParam, speed: clock.speed, use2D,
     showStarNames: settings.showStarNames, showCatalogueDots: settings.showCatalogueDots })
+  useSelectionHistory({ selectedId, farTarget, dataSource, sheetSteps: sheet.historySteps, onSheetEntryUsed: sheet.onHistoryEntryUsed,
+    exists: (pick) => {
+      if (!pick.farTarget) return satellites.length === 0 || satellites.some((satellite) => satellite.id === pick.selectedId)
+      if (lagrange.lagrangeList?.status !== 'ready' || deep.deepList?.status !== 'ready') return true
+      return !('id' in pick.farTarget) || Boolean(farRowOf(pick.farTarget, switcherFarRows))
+    },
+    onRestore: (pick) => {
+      setFarTarget(pick.farTarget)
+      setSelectedId(pick.selectedId)
+    } })
+  // Whatever is shown joins Recently viewed, however it was reached.
+  const shownId = farTarget ? farRowOf(farTarget, switcherFarRows)?.id : selectedId
   useEffect(() => {
-    const url = new URL(window.location.href)
-    setSatelliteLinkParams(url, selectedId, dataSource, farTarget)
-    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
-    // Stepping back to close the phone sheet brings back the address from before it opened.
-  }, [selectedId, dataSource, farTarget, sheet.wentBack])
+    if (shownId !== undefined) setRecentIds((ids) => [shownId, ...ids.filter((id) => id !== shownId)].slice(0, 8))
+  }, [shownId])
 
   const selectedSatellite = satellites.find((satellite) => satellite.id === selectedId)
   const selectedPosition = position?.satellite_id === selectedId ? position : null
