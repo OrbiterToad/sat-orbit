@@ -190,7 +190,9 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     // Lying underneath, these layers fill the poles instead, tinted to match the satellite sea in the north and ice in the south.
     const naturalEarth = loadNaturalEarth()
     const poles = [
-      ImageryLayer.fromProviderAsync(naturalEarth, { show: false, gamma: 0.5, brightness: 1.45, hue: 0.2, saturation: 0.8 }),
+      ImageryLayer.fromProviderAsync(naturalEarth, {
+        show: false, gamma: 0.5, brightness: 1.45, hue: 0.2, saturation: 0.8, rectangle: Rectangle.fromDegrees(-180, 80, 180, 90),
+      }),
       ImageryLayer.fromProviderAsync(naturalEarth, {
         show: false, brightness: 1.15, saturation: 0.3, rectangle: Rectangle.fromDegrees(-180, -90, 180, -80),
       }),

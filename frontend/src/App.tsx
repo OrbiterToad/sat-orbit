@@ -39,6 +39,7 @@ import { useCatalogue } from './data/useCatalogue'
 import { useDiscosMetadata } from './data/useDiscosMetadata'
 import { useSatelliteImages } from './data/useSatelliteImages'
 import { useSatelliteTracking } from './data/useSatelliteTracking'
+import { usePageVisible } from './data/usePageVisible'
 import { useGroundStations } from './observation/useGroundStations'
 import { usePassPredictions } from './observation/usePassPredictions'
 import { useLagrangeData } from './far/useLagrangeData'
@@ -136,8 +137,10 @@ export default function App() {
   useStationMarkers(globe, stations.groundStations, stations.groundStationId, farTarget)
   const dots = useCatalogueDots(globe, { ids: dotIds.filter((id) => id > 0), satellites, show: settings.showCatalogueDots, selectedId, dataSource, serverEpoch,
     speed: clock.speed, currentAnimationTimestamp, farTargetRef })
+  const pageVisible = usePageVisible()
   const tracking = useSatelliteTracking({
     selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, speed: clock.speed, currentAnimationTimestamp,
+    idle: Boolean(farTarget) || !pageVisible,
   })
   const { position, positionError, orbitTrack, orbitError, orbitKey } = tracking
   useOrbitPath(globe, orbitTrack, orbitKey, showGroundTrack, currentAnimationTimestamp, farTargetRef)

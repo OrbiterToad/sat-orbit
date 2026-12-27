@@ -139,6 +139,8 @@ export default function ModelViewer({ url, label, page, ownColours = false, plat
         for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose()
       })
       renderer.dispose()
+      // Browsers allow only so many live WebGL contexts (about 16, or 8 on Android) and then drop the oldest: the globe's.
+      renderer.forceContextLoss()
       renderer.domElement.remove()
     }
   }, [url, ownColours])
