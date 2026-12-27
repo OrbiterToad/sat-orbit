@@ -196,6 +196,61 @@ def _look_angles(tle, station: dict, times) -> tuple[np.ndarray, np.ndarray]:
     elevations = np.degrees(np.arctan2(up, np.hypot(east, north)))
     return azimuths, elevations
 
+EARTH_RADIUS_KM = 6371.0
+SUN_RADIUS_DEG = 0.2666
+# With the Sun this far below the horizon (civil twilight) the sky is dark enough for bright satellites.
+DARK_SKY_SUN_ELEVATION_DEG = -6
+SIGHT_STEP_SECONDS = 10
+MAX_SIGHT_SAMPLES = 400
+
+def _sun_directions(times) -> np.ndarray:
+    """Earth-fixed unit vectors to the Sun, good to about 0.01 degrees (Astronomical Almanac low-precision formula)."""
+    days = np.array([(time - datetime(2000, 1, 1, 12, tzinfo=timezone.utc)).total_seconds() / 86400 for time in times])
+    anomaly = np.radians(357.528 + 0.9856003 * days)
+    longitude = np.radians(280.460 + 0.9856474 * days + 1.915 * np.sin(anomaly) + 0.020 * np.sin(2 * anomaly))
+    tilt = np.radians(23.439 - 0.0000004 * days)
+    right_ascension = np.arctan2(np.cos(tilt) * np.sin(longitude), np.cos(longitude))
+    declination = np.arcsin(np.sin(tilt) * np.sin(longitude))
+    hour = right_ascension - np.radians(280.46061837 + 360.98564736629 * days)
+    return np.stack([np.cos(declination) * np.cos(hour), np.cos(declination) * np.sin(hour), np.sin(declination)], axis=1)
+
+def _sightings(tle, station: dict, spans: list[tuple[datetime, datetime]]) -> list[dict]:
+    """Whether each pass can be seen: the satellite must be in sunlight while the observer's sky is dark.
+
+    Says nothing about brightness: most satellites are too faint for the eye even then.
+    """
+    if not spans:
+        return []
+    grids = []
+    for first, last in spans:
+        length = (last - first).total_seconds()
+        count = min(MAX_SIGHT_SAMPLES, int(length // SIGHT_STEP_SECONDS) + 2)
+        grids.append([first + timedelta(seconds=length * index / (count - 1)) for index in range(count)])
+    times = [time for grid in grids for time in grid]
+    itrs, _ = _earth_fixed_positions(tle, times)
+    satellite = np.atleast_2d(itrs.cartesian.xyz.to_value(u.km).T)
+    sun = _sun_directions(times)
+    along = np.sum(satellite * sun, axis=1)
+    off_axis = np.linalg.norm(satellite - along[:, np.newaxis] * sun, axis=1)
+    # Earth's full shadow narrows with distance behind it.
+    lit = (along > 0) | (off_axis > EARTH_RADIUS_KM + along * np.tan(np.radians(SUN_RADIUS_DEG)))
+    lat, lon = radians(station["latitude"]), radians(station["longitude"])
+    zenith = np.array([cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat)])
+    dark = sun @ zenith < sin(radians(DARK_SKY_SUN_ELEVATION_DEG))
+    results, index = [], 0
+    for grid in grids:
+        window = slice(index, index + len(grid))
+        index += len(grid)
+        seen = np.flatnonzero(lit[window] & dark[window])
+        if len(seen):
+            results.append({"sight": "visible", "visible_from": _utc_text(grid[seen[0]]), "visible_until": _utc_text(grid[seen[-1]])})
+        else:
+            results.append({"sight": "shadow" if dark[window].any() else "daylight", "visible_from": None, "visible_until": None})
+    return results
+
+def _utc_text(time: datetime) -> str:
+    return time.isoformat().replace("+00:00", "Z")
+
 PEAK_REFINE_STEP_SECONDS = 1
 
 def _refine_peaks(tle, station: dict, peaks: list, step_seconds: int, start: datetime, end: datetime) -> list:
@@ -306,4 +361,5 @@ def passes_for_station(tle, station: dict, start: datetime, hours: int = 24, ste
     if in_pass and rise and peak:
         finish(path, True)
     peaks = _refine_peaks(tle, station, [entry[1] for entry in found], step_seconds, start, times[-1])
-    return [as_pass(rise, peak, *rest) for (rise, _, *rest), peak in zip(found, peaks)]
+    sightings = _sightings(tle, station, [(rise, path[-1][0]) for rise, _, path, *_ in found])
+    return [{**as_pass(rise, peak, *rest), **sight} for (rise, _, *rest), peak, sight in zip(found, peaks, sightings)]

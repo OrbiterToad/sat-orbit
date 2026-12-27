@@ -10,8 +10,12 @@ import { PLACES, placesSeen, rememberPlacesSeen, SPACE_STATION_ID, type Place } 
 function passesLine(place: Place, stationName: string | undefined, { passWindow, passLoading }: PassPredictions, now: number) {
   if (!stationName || (!passWindow && !passLoading)) return place.line
   if (!passWindow) return 'Working out the next time it flies over you…'
-  const next = passWindow.passes.filter((pass) => Date.parse(pass.rise_time) > now).sort((a, b) => Date.parse(a.rise_time) - Date.parse(b.rise_time))[0]
+  const coming = passWindow.passes.filter((pass) => Date.parse(pass.rise_time) > now).sort((a, b) => Date.parse(a.rise_time) - Date.parse(b.rise_time))
+  const next = coming[0]
+  const visible = coming.find((pass) => pass.sight === 'visible')
   const where = stationName === 'My location' ? 'you' : stationName
+  if (visible?.visible_from) return `You can next see the Space Station${stationName === 'My location' ? '' : ` from ${where}`} on ${formatLocal(visible.visible_from)}, if the sky is clear.`
+  if (next?.sight) return `The Space Station next flies over ${where} on ${formatLocal(next.rise_time)}, but it can’t be seen in the next 24 hours: each pass is in daylight or in Earth’s shadow.`
   return next ? `The Space Station next flies over ${where} on ${formatLocal(next.rise_time)}.` : `The Space Station doesn’t fly over ${where} in the next 24 hours.`
 }
 
