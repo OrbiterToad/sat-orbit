@@ -1,3 +1,4 @@
+import { useRetry } from './far/useRetry'
 import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
 import { DiscosCard, MissionSummary, StatusMessage, type MetadataResponse } from './SpacecraftInfo'
@@ -28,6 +29,7 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
   const [detailError, setDetailError] = useState('')
   const day = time.toISOString().slice(0, 10)
 
+  const { attempt, retryLater } = useRetry()
   useEffect(() => {
     const controller = new AbortController()
     setDetailError('')
@@ -37,9 +39,14 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
         return await response.json() as Detail
       })
       .then((data) => { if (!controller.signal.aborted) setDetail(data) })
-      .catch((error) => { if (!controller.signal.aborted) setDetailError(error instanceof Error ? error.message : 'Spacecraft details are unavailable.') })
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        // A lost connection throws a TypeError with the browser's own wording.
+        setDetailError(error instanceof Error && !(error instanceof TypeError) ? error.message : 'Spacecraft details are unavailable.')
+        if (error instanceof TypeError) retryLater(error)
+      })
     return () => controller.abort()
-  }, [spacecraft.id, day, windowAt])
+  }, [spacecraft.id, day, windowAt, attempt, retryLater])
 
   const metadata = detail?.discos?.metadata
   const extent = detail?.metrics.orbit_extent_km

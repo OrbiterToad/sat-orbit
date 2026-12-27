@@ -310,7 +310,7 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Pass reminders show as notifications on Android**, through the service worker.
 - [x] **Searching or filtering the catalogue starts at the first result**, and on phones the search opens the panel fully so the keyboard doesn't cover it.
 - [x] **Pick location on map** clears the panel off the map on phones, can be cancelled, and then shows the filled-in form.
-- [x] **Lost connections**: a pick that can't load says so on the map, and views load by themselves once the connection is back.
+- [x] **Lost connections**: a pick that can't load says so on the map, and views and details panels load by themselves once the connection is back.
 - [x] **Readable planet names in the widest views.**
 - [x] **Selected row fully visible when the catalogue opens; Back closes the phone panel; the globe restarts by itself after losing its graphics.**
 
