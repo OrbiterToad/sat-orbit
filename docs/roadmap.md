@@ -316,6 +316,18 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Readable planet names in the widest views.**
 - [x] **Selected row fully visible when the catalogue opens; Back closes the phone panel; the globe restarts by itself after losing its graphics.**
 
+## Bug hunt (2026-12-27): backend and data feeds
+
+- [x] **High · Backend errors under load** — With several visitors at once the calculations starved everything else, including the health check. They now run one at a time beside the server, and answers that are the same for everyone (catalogue, dots, planets) are shared.
+- [x] **High · Flybys missing for recent launches** — ESCAPADE, MMX and three rocket stages show their close passes again. Their daily samples are at launch time, not midnight, and never matched the planets'.
+- [x] **Medium · Roman's path near its launch date** gave a server error, for the same reason.
+- [x] **Medium · New satellites had no maker or platform** — Numbers from 100000 are in a second GCAT file, which the weekly job now reads too.
+- [x] **Medium · Wikimedia photo lookups** wait their turn and try again when Wikimedia is busy.
+- [x] **Medium · One unreadable reply from ESA or NASA** no longer fails the whole details answer.
+- [x] **Low · Positions after a craft's data ends** are empty instead of repeating the last one.
+- [x] **Low · Far-spacecraft data is rebuilt twice a week**, the backend starts the job itself when it is overdue, and it no longer rebuilds the list on its own when the job is late.
+- [x] **Low · Satellites that left the catalogue** are dropped a week after their last orbit data.
+
 ## Colour themes (2026-12-18)
 
 - [x] **Theme picker** — The lime green is gone. Settings → Look → Colour theme offers Gold & blue (default, matches the site icon), Ice blue, Sunset, Nebula and Graphite. Colours live in `frontend/src/theme/themes.css`.
