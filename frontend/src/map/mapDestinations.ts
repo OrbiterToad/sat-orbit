@@ -6,10 +6,12 @@ import type { FarTarget } from '../lagrange'
 // Mission associations supplement the catalogue's orbit classifications. These never
 // imply a current orbit. Only show missions present in the loaded Horizons list.
 // https://science.nasa.gov/mission/europa-clipper/mission-faq/
+// https://www.mmx.jaxa.jp/en/
 // https://www.esa.int/missions/about-us/directorates/science/juice
 const missions: { id: number; bodies: string[]; note: string }[] = [
   { id: -159, bodies: ['europa', 'jupiter'], note: 'Planned Europa flybys' },
   { id: -28, bodies: ['jupiter', 'ganymede', 'europa', 'callisto'], note: 'Planned Jupiter system tour' },
+  { id: -239, bodies: ['phobos', 'mars', 'deimos'], note: 'Planned Phobos sample return' },
   { id: -31, bodies: ['jupiter', 'saturn'], note: 'Past flyby' },
   { id: -32, bodies: ['jupiter', 'saturn', 'uranus', 'neptune'], note: 'Past flyby' },
   { id: -98, bodies: ['pluto', 'jupiter'], note: 'Past flyby' },

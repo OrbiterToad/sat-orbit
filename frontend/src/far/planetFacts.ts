@@ -3,6 +3,7 @@ import { formatNumber } from '../format'
  * Physical facts for planets in the Selected object tab, from NASA's Planetary Fact Sheet
  * (https://nssdc.gsfc.nasa.gov/planetary/factsheet/). Ceres, Makemake and Eris use JPL's planetary physical parameters
  * (https://ssd.jpl.nasa.gov/planets/phys_par.html); Eris's size is from its 2010 stellar occultation. Moon counts are confirmed moons as of March 2026.
+ * Phobos and Deimos use JPL's satellite physical parameters (https://ssd.jpl.nasa.gov/sats/phys_par/).
  */
 export type PlanetFacts = {
   summary: string
@@ -25,6 +26,8 @@ export const PLANET_FACTS: Record<string, PlanetFacts> = {
   venus: { summary: 'Wrapped in thick sulphuric-acid clouds over a carbon-dioxide atmosphere, it is the hottest planet. It spins slowly backwards.', mass: 4.87, diameterKm: 12104, gravity: 8.9, rotationHours: -5832.5, yearDays: 224.7, tiltDeg: 177.4, moons: 0, meanTempC: 464 },
   moon: { summary: 'Earth’s only natural satellite. It always shows Earth the same face, and twelve astronauts walked on it between 1969 and 1972.', mass: 0.0735, diameterKm: 3475, gravity: 1.6, rotationHours: 655.7, yearDays: 27.3, tiltDeg: 6.7, moons: 0, meanTempC: -20 },
   mars: { summary: 'A cold desert world with polar ice caps, the largest volcano in the Solar System and a fleet of orbiters and rovers.', mass: 0.642, diameterKm: 6792, gravity: 3.7, rotationHours: 24.6, yearDays: 687.0, tiltDeg: 25.2, moons: 2, meanTempC: -65 },
+  phobos: { summary: 'The larger and closer moon of Mars, a dark, cratered lump that circles the planet three times a day. Its orbit is slowly shrinking. Japan’s MMX is on its way to bring back samples.', mass: 1.062e-8, diameterKm: 22.2, gravity: 0.006, rotationHours: 7.7, yearDays: 0.32, tiltDeg: 0, moons: 0, meanTempC: -40 },
+  deimos: { summary: 'The smaller and farther moon of Mars. A deep layer of dust fills its craters, so it looks smoother than Phobos.', mass: 1.44e-9, diameterKm: 12.4, gravity: 0.003, rotationHours: 30.3, yearDays: 1.26, tiltDeg: 0, moons: 0, meanTempC: -40 },
   jupiter: { summary: 'The largest planet, a gas giant whose Great Red Spot is a storm wider than Earth. Its strong radiation belts challenge visiting spacecraft.', mass: 1898, diameterKm: 142984, gravity: 23.1, rotationHours: 9.9, yearDays: 4331, tiltDeg: 3.1, moons: 101, meanTempC: -110 },
   io: { summary: 'The most volcanic world known: Jupiter’s tides knead its interior, feeding hundreds of active volcanoes and lava lakes.', mass: 0.0893, diameterKm: 3643, gravity: 1.8, rotationHours: 42.5, yearDays: 1.77, tiltDeg: 0, moons: 0, meanTempC: -143 },
   europa: { summary: 'An icy moon with a salty ocean under its cracked shell, one of the best places to look for life. Europa Clipper arrives in 2030.', mass: 0.048, diameterKm: 3122, gravity: 1.31, rotationHours: 85.2, yearDays: 3.55, tiltDeg: 0.1, moons: 0, meanTempC: -171 },

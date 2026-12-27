@@ -4,6 +4,7 @@ import { useWikipediaSummary } from '../far/wikipedia'
 /** English Wikipedia article for each body shown in Selected object. */
 const WIKI_TITLES: Record<string, string> = {
   mercury: 'Mercury (planet)', venus: 'Venus', moon: 'Moon', mars: 'Mars', jupiter: 'Jupiter',
+  phobos: 'Phobos (moon)', deimos: 'Deimos (moon)',
   titan: 'Titan (moon)', saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune', pluto: 'Pluto',
   io: 'Io (moon)', europa: 'Europa (moon)', ganymede: 'Ganymede (moon)', callisto: 'Callisto (moon)', mimas: 'Mimas (moon)',
   enceladus: 'Enceladus', tethys: 'Tethys (moon)', dione: 'Dione (moon)', rhea: 'Rhea (moon)', iapetus: 'Iapetus (moon)',

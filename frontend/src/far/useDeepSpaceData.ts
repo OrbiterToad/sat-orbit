@@ -227,15 +227,15 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   // During a pass the spacecraft is drawn around the planet, like a planet orbiter.
   const flyby = flybys?.id === deepSelectedId ? flybys.list.find((item) => now >= item.start && now <= item.end) ?? null : null
 
-  // The moons of Jupiter, Saturn and Pluto load once the camera nears one of those planets (setMoonsWanted, from the view loop),
+  // The moons of Mars, Jupiter, Saturn and Pluto load, one planet at a time, once the camera nears one of those planets (setMoonsWanted, from the view loop),
   // or when the target is one of them, their moon, or a spacecraft or site there.
-  const [moonsWanted, setMoonsWanted] = useState(false)
+  const [moonsWanted, setMoonsWanted] = useState<string | null>(null)
   const systemOf = (key: string | undefined) => key && (PLANET_BODIES[key]?.parent ?? key)
   const targetSystem = farTarget?.kind === 'planet' ? systemOf(farTarget.planet)
     : farTarget?.kind === 'site' ? systemOf(siteById(farTarget.site)?.body)
     : systemOf(orbiterPlanet ?? flyby?.planet ?? undefined)
   const { moonsLocal, moonsHelio, moonsLoading } = useMoonData(
-    deepActive && (moonsWanted || (targetSystem != null && MOON_SYSTEMS.includes(targetSystem))), simulationTime, deepPlanets, serverEpoch)
+    deepActive ? (targetSystem && MOON_SYSTEMS.includes(targetSystem) ? targetSystem : moonsWanted) : null, simulationTime, deepPlanets, serverEpoch)
   const allPlanets = useMemo(() => ({ ...deepPlanets, ...dwarfs?.planets, ...moonsHelio }), [deepPlanets, dwarfs, moonsHelio])
   const allOrbits = useMemo(() => ({ ...planetOrbits, ...dwarfs?.orbits }), [planetOrbits, dwarfs])
 
