@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { CalendarClock, X } from 'lucide-react'
+import { useCloseOutside } from './closeOutside'
 
 const localClock = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric', month: '2-digit', day: '2-digit',
@@ -35,6 +36,7 @@ type PickerProps = {
 export function SimulationTimePicker({ currentTime, onJump }: PickerProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const closeOutside = useCloseOutside()
   const inputId = useId()
   const [value, setValue] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -54,7 +56,7 @@ export function SimulationTimePicker({ currentTime, onJump }: PickerProps) {
     <button type="button" className="time-jump" onClick={open} aria-haspopup="dialog">
       <CalendarClock size={16} aria-hidden="true"/> Jump to time
     </button>
-    <dialog ref={dialog} className="settings-modal time-dialog" aria-labelledby="time-picker-title">
+    <dialog ref={dialog} className="settings-modal time-dialog" aria-labelledby="time-picker-title" {...closeOutside}>
       <header>
         <h2 id="time-picker-title">Jump to time</h2>
         <form method="dialog"><button className="icon-button" aria-label="Close time picker"><X size={17} aria-hidden="true"/></button></form>

@@ -16,7 +16,7 @@ export const regions: { id: Region; label: string }[] = [
 ]
 
 const earthClassTitles: Record<string, string> = {
-  LEO: 'Low Earth orbit', MEO: 'Medium Earth orbit', GEO: 'Geostationary orbit', HEO: 'Highly elliptical orbit',
+  LEO: 'Low Earth orbit', MEO: 'Medium Earth orbit', GEO: 'Geosynchronous orbit', HEO: 'Highly elliptical orbit',
 }
 const lagrangeTitles: Record<string, string> = { L1: 'Sun–Earth L1', L2: 'Sun–Earth L2' }
 // Planets and moons in order out from the Sun, so the list reads like the solar system.

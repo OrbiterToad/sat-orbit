@@ -139,7 +139,8 @@ export function useCatalogueDots(globe: Globe, options: DotOptions) {
         // Time jumped (scrubbing, a new speed) or the window ran out: fetch around now and keep the old dots until it lands.
         if (loadingNext) { loading?.abort(); loading = null; loadingNext = false }
         next = null
-        load(time - step * 1000 * 0.5, step, false, (window) => { current = window })
+        // On the step grid, so visitors looking at the same minute share one answer from the backend.
+        load(Math.floor(time / (step * 1000) - 0.5) * step * 1000, step, false, (window) => { current = window })
       } else if (current && !next && time > current.start + span(current) * 0.6) {
         const end = current.start + span(current)
         load(end, step, true, (window) => { next = window })

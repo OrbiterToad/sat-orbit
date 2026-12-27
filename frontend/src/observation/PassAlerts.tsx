@@ -1,4 +1,5 @@
 import { formatLocalWithUtc } from '../format'
+import { formatDirection } from '../PassSkyChart'
 import { useState } from 'react'
 import { Bell, BellRing, CalendarPlus, X } from 'lucide-react'
 import type { PassPrediction } from '../UpcomingPasses'
@@ -75,7 +76,7 @@ export function PassAlertToasts() {
     {fired.map((alert) => <div key={alert.id} className="pass-alert-toast">
       <BellRing size={16}/>
       <p><strong>{alert.satelliteName} rises at {formatLocalWithUtc(alert.rise, 'time')}</strong>
-        <small>Over {alert.stationName} · peak {alert.maxElevation.toFixed(0)}° at azimuth {alert.peakAzimuth.toFixed(0)}°</small></p>
+        <small>Over {alert.stationName} · peak {alert.maxElevation.toFixed(0)}° in the {formatDirection(alert.peakAzimuth)}</small></p>
       <button type="button" aria-label="Dismiss reminder" onClick={() => dismissFiredAlert(alert.id)}><X size={15}/></button>
     </div>)}
   </div>

@@ -29,8 +29,6 @@
 @media(min-width:880px) and (max-width:1120px) and (min-height:501px){
   .app-shell{--catalogue-w:298px}
   .left-panel{padding-inline:14px}
-  /* Buttons as wide as their words need. */
-  .catalogue-views{grid-auto-columns:auto}
   /* The map key gets its own line above Places and the coordinates. */
   .map-footer{grid-template-columns:auto minmax(0,1fr);grid-template-areas:'stop stop' 'status status' 'legend legend' 'buttons coordinates'}
 }

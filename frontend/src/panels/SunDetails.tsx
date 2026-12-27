@@ -38,7 +38,7 @@ const SOLAR_L1 = [
   { id: -8, name: 'Wind', note: 'Solar wind and magnetic fields' },
   { id: -78, name: 'DSCOVR', note: 'Space-weather warnings for NOAA' },
   { id: -43, name: 'IMAP', note: 'Maps the edge of the heliosphere' },
-  { id: -231, name: 'SWFO-L1', note: 'NOAA’s new space-weather monitor' },
+  { id: -231, name: 'SOLAR-1', note: 'NOAA’s space-weather monitor' },
 ]
 const DEEP_NOTES: Record<number, string> = {
   [-96]: 'Flies through the corona, closer to the Sun than any craft before',
@@ -94,7 +94,7 @@ export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarg
       {result && <p className="planet-wiki">{result.summary}</p>}
       <div className="metadata-credit">
         Live image: <a href="https://sdo.gsfc.nasa.gov/data/" target="_blank" rel="noreferrer">NASA/SDO and the AIA and HMI science teams</a>, updated about every 15 minutes
-        {result && <> · Text from <a href={result.url} target="_blank" rel="noreferrer">Wikipedia</a> (
+        {result && <> · Excerpt from <a href={result.url} target="_blank" rel="noreferrer">Wikipedia</a> (
           <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>)</>}
       </div>
     </section>

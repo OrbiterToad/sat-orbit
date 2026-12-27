@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { formatWith } from '../format'
 import { timeTicks, type TickScale } from './timeTicks'
 
 export type ScrubberRange = {
@@ -56,7 +57,7 @@ export function Scrubber({ range, center, centeredOnNow, now, time, offset, glid
   const thumb = percent(value)
   const nowOffset = (now - center) / 1000
   const present = percent(nowOffset)
-  const describe = (moment: number) => ({ time: previewFormats[range.scale].format(moment), offset: offsetFromNow(moment - now) })
+  const describe = (moment: number) => ({ time: formatWith(previewFormats[range.scale], moment), offset: offsetFromNow(moment - now) })
   const previewOffset = dragging ? value : hoverOffset
   const preview = previewOffset === null ? null : describe(dragging ? time : center + previewOffset * 1000)
   const spoken = describe(time)
