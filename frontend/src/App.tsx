@@ -463,7 +463,7 @@ export default function App() {
         </> : <ObjectTab selection={selection} farTarget={farTarget} onFarTarget={flyTo} far={far} lagrange={lagrange} deep={deep}
           simulationTime={simulationTime} positionError={positionError} discos={discos} serverEpoch={serverEpoch}/>}
         images={<ImagesTab images={images} available={imagesAvailable} missionImagery={farTarget?.kind !== 'planet'}/>}
-        observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedName}
+        observation={<ObservationTab satelliteId={selectedId} stations={stations} passes={passes} satelliteName={selectedName}
           farName={farTarget ? farPassesNote(farTarget, far) : null} globeReady={globeReady}
           onStartPicking={() => {
             // Locations are on Earth, so fly there first, and keep this tab open meanwhile.
