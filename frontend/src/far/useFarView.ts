@@ -6,6 +6,7 @@ import { dwarfSystem, planetName, planetViewRange, PLANET_BODIES } from './plane
 import { siteById } from './surfaceSites'
 import { deepLive, lagrangeLive } from './farLive'
 import { pickAround } from '../map/sharpness'
+import { FRAMING } from '../map/followCamera'
 import type { Globe } from '../map/useGlobe'
 import type { LagrangeData } from './useLagrangeData'
 import type { DeepSpaceData } from './useDeepSpaceData'
@@ -30,6 +31,8 @@ type FarViewOptions = {
   /** The catalogue's other far spacecraft, drawn as faint dots (empty when the setting is off). */
   lagrangeOthers?: Map<number, RotatingSeries>
   deepOthers?: Map<number, HelioSeries>
+  /** Where the selected satellite is now (world m), so the flight back to Earth ends above it. */
+  satellitePositionAt: (result: Cartesian3) => Cartesian3 | null
   /** The Moon display setting: Cesium's own Moon is hidden in the Sun-centred view, which draws its own. */
   showMoon: boolean
   /** Set while the camera rides along with the selected craft; it then steers the far camera instead. */
@@ -44,8 +47,14 @@ type FarViewOptions = {
 export function useFarView(options: FarViewOptions) {
   const {
     globe, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
-    lagrange, deep, showHalos, showPlanetOrbits, showDwarfPlanets, showMoon, lagrangeOthers, deepOthers, flyAlongRef,
+    lagrange, deep, showHalos, showPlanetOrbits, showDwarfPlanets, showMoon, lagrangeOthers, deepOthers, flyAlongRef, satellitePositionAt,
   } = options
+  const satellitePositionRef = useRef(satellitePositionAt)
+  satellitePositionRef.current = satellitePositionAt
+  const aboveSatellite = () => {
+    const position = satellitePositionRef.current(new Cartesian3())
+    return position && { position, distance: FRAMING * Cartesian3.magnitude(position) }
+  }
   const showMoonRef = useRef(showMoon)
   showMoonRef.current = showMoon
   const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady, farScenesReady, farScenesFailed, loadFarScenes } = globe
@@ -110,10 +119,12 @@ export function useFarView(options: FarViewOptions) {
     if (!viewer || !lagrangeScene || !deepScene || !farCamera) return
     const rotation = new Matrix3()
     return viewer.scene.preRender.addEventListener(() => {
-      const target = farTargetRef.current
+      const picked = farTargetRef.current
+      // While a new pick is still loading, stay with the view before it, so a flight under way finishes instead of freezing.
+      const target = picked && picked !== previousFarTarget.current && farCamera.engaged ? previousFarTarget.current : picked
       const time = currentAnimationTimestamp()
       const distance = Cartesian3.magnitude(viewer.camera.positionWC)
-      if (!target && !farCamera.engaged && viewer.scene.mode === SceneMode.SCENE3D && distance > 3e9) {
+      if (!picked && !farCamera.engaged && viewer.scene.mode === SceneMode.SCENE3D && distance > 3e9) {
         setDeepWanted(true)
         const frame = deepScene.frameAt(time)
         const earth = deepScene.earthAt(time)
@@ -124,8 +135,8 @@ export function useFarView(options: FarViewOptions) {
           setAutoInertial(true)
         }
       }
-      if (autoInertialRef.current && (target || !farCamera.engaged || (distance < 2e9 && !farCamera.flying))) {
-        if (!target && farCamera.engaged) farCamera.release()
+      if (autoInertialRef.current && (picked || !farCamera.engaged || (distance < 2e9 && !farCamera.flying))) {
+        if (!picked && farCamera.engaged) farCamera.release()
         autoInertialRef.current = false
         setAutoInertial(false)
       }
@@ -214,10 +225,10 @@ export function useFarView(options: FarViewOptions) {
         farCamera.flyTo(position, range, { rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration, false, view)
       } else if (previousFarTarget.current && farCamera.engaged) {
         if (frameKindRef.current === 'rotating') {
-          farCamera.flyHome({ rotation: rotatingToFixed(now, new Matrix3()), origin: Cartesian3.ZERO }, duration)
+          farCamera.flyHome({ rotation: rotatingToFixed(now, new Matrix3()), origin: Cartesian3.ZERO }, duration, aboveSatellite())
         } else {
           const frame = deepScene.frameAt(now)
-          if (frame) farCamera.flyHome({ rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration)
+          if (frame) farCamera.flyHome({ rotation: frame.rotation.clone(), origin: frame.origin.clone() }, duration, aboveSatellite())
           else farCamera.release()
         }
       }
@@ -240,7 +251,7 @@ export function useFarView(options: FarViewOptions) {
     const frame = deepScene?.frameAt(currentAnimationTimestamp())
     autoInertialRef.current = false
     setAutoInertial(false)
-    if (frame) farCameraRef.current?.flyHome({ rotation: frame.rotation.clone(), origin: frame.origin.clone() }, reducedMotion ? 0 : 3600)
+    if (frame) farCameraRef.current?.flyHome({ rotation: frame.rotation.clone(), origin: frame.origin.clone() }, reducedMotion ? 0 : 3600, aboveSatellite())
     else farCameraRef.current?.release()
   }
 

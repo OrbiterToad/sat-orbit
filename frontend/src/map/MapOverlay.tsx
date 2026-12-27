@@ -61,6 +61,8 @@ export type MapOverlayProps = {
   reducedMotion: boolean
   follow: boolean
   onFollow: (value: boolean) => void
+  /** Lets go of the satellite until the next pick, without changing the saved Follow setting. */
+  onPauseFollow: () => void
   orbitReady: boolean
   onFitOrbit: () => void
   hasPosition: boolean
@@ -97,7 +99,7 @@ function zoom(viewer: Viewer | null | undefined, direction: 'in' | 'out') {
 export function MapOverlay(props: MapOverlayProps) {
   const {
     globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, onCancelPicking, farTarget, onFarTarget, inertialView, farView, autoInertial,
-    use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
+    use2D, onUse2D, reducedMotion, follow, onFollow, onPauseFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap, viewLoadFailed,
     orbitError, position, flyAlong, places, placeReached,
   } = props
@@ -113,7 +115,7 @@ export function MapOverlay(props: MapOverlayProps) {
     // Also ends a fly-along.
     if (farTarget) return onFindSpacecraft()
     if (farView) return onGoHome()
-    onFollow(false)
+    onPauseFollow()
     viewer()?.camera.setView({ destination: homeView() })
   }
   // Phones fold the view buttons and Fly to into one menu; wide screens show them in a row.

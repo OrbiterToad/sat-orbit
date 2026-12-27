@@ -64,6 +64,14 @@ export function useSimulationClock({ initialEnabled, initialTime: linkedTime, in
     const elapsed = playingRef.current ? performance.now() - anchor.wall : 0
     return anchor.time + elapsed * speedRef.current
   }, [])
+  const frameTimeRef = useRef<number | null>(null)
+  /** Fixes the time for the map frame about to be drawn. */
+  const startFrame = useCallback(() => (frameTimeRef.current = currentAnimationTimestamp()), [currentAnimationTimestamp])
+  /**
+   * The time of the map's current frame. Everything drawn in one frame must use the same moment: at 1 h/s, Earth and Mars
+   * move thousands of kilometres around the Sun in the few milliseconds between two readings of the clock.
+   */
+  const frameTimestamp = useCallback(() => frameTimeRef.current ?? currentAnimationTimestamp(), [currentAnimationTimestamp])
   const currentAnimationTime = () => new Date(currentAnimationTimestamp())
 
   const returnToNow = () => {
@@ -87,7 +95,7 @@ export function useSimulationClock({ initialEnabled, initialTime: linkedTime, in
     enabled, setEnabled, returnToNow,
     simulationTime, setSimulationTime, scrubberAnchor, setScrubberAnchor, wallClock,
     reducedMotion, isPlaying, setIsPlaying, speed, setSpeed,
-    currentAnimationTimestamp, currentAnimationTime,
+    startFrame, frameTimestamp, currentAnimationTime,
     timeBucket: Math.floor(simulationTime.getTime() / 10_000),
     imageryDate: simulationTime.toISOString().slice(0, 10),
     viewingSimulatedTime,

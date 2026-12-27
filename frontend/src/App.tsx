@@ -71,12 +71,13 @@ export default function App() {
   // Requests that fail while the server wakes up run again once it answers, so they read as still loading.
   const serverWaiting = server.state === 'checking' || server.state === 'waking'
   const [startupDismissed, setStartupDismissed] = useState(false)
+  const [pickCardShown, setPickCardShown] = useState(false)
   const [startupSlow, setStartupSlow] = useState(false)
   const preferredSource = useRef(initialPreferences.dataSource)
   const clock = useSimulationClock({
     initialEnabled: initialPreferences.timeSimulation, initialTime: sharedSatellite?.time, initialSpeed: initialPreferences.simulationSpeed,
   })
-  const { simulationTime, reducedMotion, currentAnimationTimestamp, currentAnimationTime } = clock
+  const { simulationTime, reducedMotion, frameTimestamp, currentAnimationTime } = clock
   const [selectedId, setSelectedId] = useState(sharedSatellite?.id ?? initialPreferences.selectedId)
   const [dataSource, setDataSource] = useState(sharedSatellite?.source ?? initialPreferences.dataSource)
   const [favoriteIds, setFavoriteIds] = useState(initialPreferences.favoriteIds)
@@ -132,26 +133,27 @@ export default function App() {
     },
   })
   const { globeEl, globeReady, globeError, selectedStar, setSelectedStar } = globe
-  useRenderPacing(globe, { isPlaying: clock.isPlaying, speed: clock.speed, reducedMotion })
+  const followFlying = useRef(false)
+  useRenderPacing(globe, { isPlaying: clock.isPlaying, speed: clock.speed, reducedMotion }, followFlying)
   useStationMarkers(globe, stations.groundStations, stations.groundStationId, farTarget)
   const dots = useCatalogueDots(globe, { ids: dotIds.filter((id) => id > 0), satellites, show: settings.showCatalogueDots, selectedId, dataSource, serverEpoch,
-    speed: clock.speed, currentAnimationTimestamp, farTargetRef })
+    speed: clock.speed, currentAnimationTimestamp: frameTimestamp, farTargetRef })
   const tracking = useSatelliteTracking({
-    selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, speed: clock.speed, currentAnimationTimestamp,
+    selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, speed: clock.speed, currentAnimationTimestamp: frameTimestamp,
   })
   const { position, positionError, orbitTrack, orbitError, orbitKey } = tracking
-  useOrbitPath(globe, orbitTrack, orbitKey, showGroundTrack, currentAnimationTimestamp, farTargetRef)
-  useFollowCamera(globe, { follow: following, position, selectedId, speed: clock.speed, reducedMotion, farTarget })
+  useOrbitPath(globe, orbitTrack, orbitKey, showGroundTrack, frameTimestamp, farTargetRef)
+  const flyToFollowed = useFollowCamera(globe, { follow: following, selectedId, reducedMotion, farTargetRef, satellitePositionAt: tracking.satellitePositionAt, flyingRef: followFlying })
   useGlobeDrag(globe, pauseFollow)
   useEffect(() => { setFollowPaused(false) }, [selectedId, farTarget])
-  const marker = useSpacecraftMarker(globe, tracking.satellitePositionAt, currentAnimationTimestamp, farTargetRef)
+  const marker = useSpacecraftMarker(globe, tracking.satellitePositionAt, frameTimestamp, farTargetRef)
   const lagrange = useLagrangeData(serverEpoch, farTarget, simulationTime)
   const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime, settings.showDwarfPlanets, clock.isPlaying ? clock.speed : 0)
-  useCesiumClock(globe, currentAnimationTimestamp)
+  useCesiumClock(globe, clock.startFrame)
   const farDots = useFarDots({ show: settings.showCatalogueDots, ids: dotIds, farTarget, lagrange, deep })
   const flyAlong = useFlyAlong({ globe, farTarget, deepList: deep.deepList, lagrangeList: lagrange.lagrangeList, orbitMissing: deep.deepLocalMissing, reducedMotion, onLeave: () => setFarFlight((value) => value + 1) })
   const { autoInertial, goHome } = useFarView({
-    globe, flyAlongRef: flyAlong.ref, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
+    globe, flyAlongRef: flyAlong.ref, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp: frameTimestamp, satellitePositionAt: tracking.satellitePositionAt,
     lagrange, deep, ...farDots, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showDwarfPlanets: settings.showDwarfPlanets, showMoon: settings.showMoon,
   })
   const viewLoadFailed = useLoadFailure(globe.farScenesFailed || flyAlong.loadFailed, Boolean(farTarget), clock.timeLinkParam)
@@ -321,6 +323,7 @@ export default function App() {
     if (!viewer || !selectedPosition) return
     // Following again flies to the satellite by itself.
     if (follow && followPaused && !reducedMotion) return setFollowPaused(false)
+    if (following && !reducedMotion) return flyToFollowed()
     flyToSatellite(viewer, tracking.satellitePositionAt, reducedMotion)
   }
 
@@ -332,7 +335,7 @@ export default function App() {
   const fitOrbit = () => {
     const viewer = globe.viewerRef.current
     if (!viewer || orbitTrack?.key !== orbitKey) return
-    setFollow(false)
+    pauseFollow()
     fitOrbitView(viewer, orbitTrack)
   }
 
@@ -390,8 +393,8 @@ export default function App() {
           dataSteps={startupDataSteps}
           onRetry={server.retry} onDismiss={() => setStartupDismissed(true)}/>}
         {!showStartup && selectionLoading && <SelectionLoading key={selectionLoading.key} name={selectionLoading.name}
-          steps={selectionLoading.steps} reducedMotion={reducedMotion}/>}
-        <MapActivity activity={activity}/>
+          steps={selectionLoading.steps} reducedMotion={reducedMotion} onVisible={setPickCardShown}/>}
+        <MapActivity activity={activity} covered={showStartup || pickCardShown}/>
         {globeReady && <MapOverlay globe={globe} markerRef={marker.satelliteMarker} markerKind={selectedIconKind(far, selectedSatellite)}
           markerLabel={far.deepSpacecraft?.name ?? far.surfaceSite?.name ?? far.farSpacecraft?.name ?? selectedName}
           onMarkerClick={() => { closeStar(); setGlobeOnly(false); setRightTab('object'); setMobilePanel('details') }}
@@ -416,7 +419,7 @@ export default function App() {
           }}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}
           inertialView={inertialView} farView={farView} autoInertial={autoInertial}
-          use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={following} onFollow={(value) => { setFollowPaused(false); setFollow(value) }}
+          use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={following} onPauseFollow={pauseFollow} onFollow={(value) => { setFollowPaused(false); setFollow(value) }}
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
           hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={flyAlong.leave} flyAlong={flyAlong}
           onGoHome={goHome} places={places} placeReached={!farDetail && !viewFailed && !pickFailed} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && (farView || clock.speed <= MAX_DOT_SPEED)}

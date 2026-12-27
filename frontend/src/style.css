@@ -233,8 +233,6 @@
 /* Porcelain's accent is red, which would make normal loading look like an error. */
 :root[data-theme=porcelain] :is(.startup-normal,.selection-loading) .startup-progress span{background:var(--second-f0b45a)}
 :root[data-theme=porcelain] :is(.startup-status,.selection-loading) :is(.startup-spinner,.startup-step-done svg){color:var(--second-f0b45a)}
-/* The bar for other map loading gives way to the first-load card and the card for a new pick. */
-.globe-wrap:has(.startup-status,.selection-loading:not(.map-activity)) .map-activity{display:none}
 .map-activity .loading-subtitle{display:block;margin-top:1px;color:var(--ink-9eabb9);font:.75rem/1.4 var(--font-body);overflow-wrap:anywhere}
 .startup-progress-unknown span{width:35%;transition:none;animation:startup-slide 1.4s ease-in-out infinite}
 @keyframes startup-slide{from{transform:translateX(-100%)}to{transform:translateX(286%)}}

@@ -20,10 +20,11 @@ function StepIcon({ status }: { status: StartupStep }) {
  * A small card over the globe with a progress bar, shown after picking a satellite or spacecraft
  * until its position, path and details have arrived. The parent keys the card by selection.
  */
-export function SelectionLoading({ name, steps, reducedMotion }: {
+export function SelectionLoading({ name, steps, reducedMotion, onVisible }: {
   name: string
   steps: LoadingStep[]
   reducedMotion: boolean
+  onVisible: (visible: boolean) => void
 }) {
   const finished = steps.every((step) => step.status === 'done' || step.status === 'failed')
   const [show, setShow] = useState(false)
@@ -41,6 +42,11 @@ export function SelectionLoading({ name, steps, reducedMotion }: {
   }, [settled])
 
   const visible = !settled && show
+  useEffect(() => {
+    if (!visible) return
+    onVisible(true)
+    return () => onVisible(false)
+  }, [visible, onVisible])
   useEffect(() => {
     if (!visible || reducedMotion) return
     const id = window.setInterval(() => setNow(performance.now()), 200)
