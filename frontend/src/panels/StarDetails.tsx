@@ -1,13 +1,13 @@
 import { formatNumber, formatNumberUpTo } from '../format'
 import { useEffect } from 'react'
 import { ExternalLink } from 'lucide-react'
+import { compassDirection } from '../PassSkyChart'
 import { Measurements, ObjectTitle } from './HeaderParts'
 import type { GroundStation } from '../api'
 import { REFERENCE_STARS, formatLightYears, starAngles, type ReferenceStar } from '../map/starCatalogue'
 import { STAR_FACTS, displayDesignation, spectralColour, visibilityNote } from '../map/starFacts'
 
 const DEG = Math.PI / 180
-const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
 /** Altitude and azimuth (degrees) of a star for an observer, from its J2000 position (good to well under a degree). */
 function horizonPosition(star: ReferenceStar, latitude: number, longitude: number, time: Date) {
@@ -30,7 +30,7 @@ function skyLine(star: ReferenceStar, station: GroundStation, time: Date) {
   const neverRises = north ? decDegrees < -colatitude : decDegrees > colatitude
   if (neverRises) return `Never rises at ${station.name}.`
   const where = altitude > 0
-    ? `${Math.round(altitude)}° above the ${COMPASS[Math.round(azimuth / 45) % 8]} horizon`
+    ? `${Math.round(altitude)}° above the ${compassDirection(azimuth)} horizon`
     : `Below the horizon (${String(Math.round(altitude)).replace("-", "−")}°)`
   return `${where} at ${station.name}${circumpolar ? ', and never sets there' : ''}.`
 }

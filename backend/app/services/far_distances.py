@@ -10,9 +10,12 @@ from datetime import datetime
 import numpy as np
 
 from app.services import horizons_service
+from app.services.deep_space_service import PLANET_BY_KEY
 from app.services.horizons_service import GEOCENTRIC, HELIOCENTRIC
 
 EARTH_ID = "399"
+# A craft this close to its planet moves too much in a day for the daily samples to place it.
+NEAR_PLANET_KM = 200_000
 POINT_IDS = {"L1": "31", "L2": "32"}  # Horizons SEMB-L1 and SEMB-L2, as in lagrange_service
 
 
@@ -41,11 +44,23 @@ async def lagrange_now(entries: list[dict], at: datetime) -> list[dict]:
 
 
 async def deep_now(entries: list[dict], at: datetime) -> list[dict]:
-    """Deep-space craft: distance from Earth from the same daily heliocentric samples the details panel uses."""
+    """Deep-space craft: distance from Earth from the same daily heliocentric samples the details panel uses.
+
+    Those samples can't follow a craft circling a planet within hours (they put lunar orbiters up to 20,000 km off),
+    so a craft near its planet, and one on its surface, gets the planet's distance, right to within its orbit's size.
+    """
     earth = await horizons_service.precomputed_position(EARTH_ID, at, HELIOCENTRIC, "ECLIPTIC", "1 d", hermite=True)
+    planets: dict[str, list[float] | None] = {}
     result = []
     for entry in entries:
         position = await horizons_service.precomputed_position(entry["id"], at, HELIOCENTRIC, "ECLIPTIC", "1 d", hermite=True)
+        planet = PLANET_BY_KEY.get(str(entry.get("classification", "")).partition("planet-orbiter:")[2])
+        if position is not None and planet:
+            if planet["id"] not in planets:
+                planets[planet["id"]] = await horizons_service.precomputed_position(planet["id"], at, HELIOCENTRIC, "ECLIPTIC", "1 d", hermite=True)
+            centre = planets[planet["id"]]
+            if centre is not None and np.linalg.norm(np.array(position) - np.array(centre)) < NEAR_PLANET_KM:
+                position = centre
         if position is None or earth is None:
             result.append(entry)
             continue

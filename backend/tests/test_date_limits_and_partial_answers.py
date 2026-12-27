@@ -40,12 +40,14 @@ class PartialAnswerTests(unittest.IsolatedAsyncioTestCase):
         series = {"times": days, "positions_km": np.full((2, 3), 1e8).tolist(), "velocities_km_s": np.ones((2, 3)).tolist()}
         trajectory = {**series, "fetched_at": days[0], "cache_stale": False}
         earth = {"samples": [{"t": day, "r": [0.0, 0.0, 1e8], "v": [0.0, 1.0, 0.0]} for day in days]}
+        mars = {"samples": [{"t": day, "r": [1e8, 1e8, 1e8], "v": [1.0, 1.0, 1.0]} for day in days]}
         with patch.object(deep_space_service, "spacecraft_trajectory", AsyncMock(return_value=trajectory)), \
-                patch.object(deep_space_service, "heliocentric", AsyncMock(return_value=earth)), \
+                patch.object(deep_space_service, "heliocentric", AsyncMock(side_effect=lambda body, *_: earth if body == "399" else mars)), \
                 patch.object(horizons_service, "get_vectors", AsyncMock(side_effect=horizons_service.NoEphemeris("none"))):
             metrics = await deep_space_service.spacecraft_metrics(-53, "planet-orbiter:mars", at)
         self.assertIsNone(metrics["planet_orbit"])
         self.assertGreater(metrics["distance_from_earth_km"], 0)
+        self.assertIsNone(metrics["heliocentric_speed_km_s"])
 
 
 class ImageCachingTests(unittest.TestCase):

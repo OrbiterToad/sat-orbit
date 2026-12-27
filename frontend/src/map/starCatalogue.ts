@@ -18,7 +18,7 @@ export type ReferenceStar = {
 /** Stars closer than this are drawn as "nearby stars" (different ring colour). */
 export const NEARBY_LIMIT_LY = 12.5
 
-// Negative declinations keep the sign on the degrees, written -0 just south of the equator (Alnilam).
+// Negative declinations keep the sign on the degrees, written -0 less than one degree south of the equator.
 export const REFERENCE_STARS: ReferenceStar[] = [
   // Brightest stars
   { name: 'Sirius', ra: [6, 45, 8.9], dec: [-16, 42, 58], magnitude: -1.46, distanceLy: 8.6 },
@@ -47,7 +47,7 @@ export const REFERENCE_STARS: ReferenceStar[] = [
   { name: 'Shaula', ra: [17, 33, 36.5], dec: [-37, 6, 14], magnitude: 1.62, distanceLy: 570 },
   { name: 'Bellatrix', ra: [5, 25, 7.9], dec: [6, 20, 59], magnitude: 1.64, distanceLy: 250 },
   // Pattern stars that help find your way: the middle of Orion's belt, the Plough and the pole star
-  { name: 'Alnilam (Orion’s Belt)', ra: [5, 36, 12.8], dec: [-0, 1, 12], magnitude: 1.69, distanceLy: 2000 },
+  { name: 'Alnilam (Orion’s Belt)', ra: [5, 36, 12.8], dec: [-1, 12, 7], magnitude: 1.69, distanceLy: 2000 },
   { name: 'Dubhe', ra: [11, 3, 43.7], dec: [61, 45, 3], magnitude: 1.79, distanceLy: 123 },
   { name: 'Alkaid', ra: [13, 47, 32.4], dec: [49, 18, 48], magnitude: 1.86, distanceLy: 104 },
   { name: 'Polaris', ra: [2, 31, 49.1], dec: [89, 15, 51], magnitude: 1.98, distanceLy: 430 },

@@ -1,8 +1,6 @@
-import { formatNumber } from '../format'
-import { ChevronRight } from 'lucide-react'
-import { interpolateHelio, interpolateVelocity, type DeepSpacecraft } from '../deepSpace'
+import { formatNumber, formatSpeed } from '../format'
+import { interpolateHelio, interpolateVelocity } from '../deepSpace'
 import { formatSignalDelay } from '../SignalDelay'
-import { SurfaceIcon, surfaceLabel } from '../far/SurfaceIcons'
 import { deepLive } from '../far/farLive'
 import type { FarTarget } from '../lagrange'
 import { dwarfSystem, PLANET_BODIES, planetName } from '../far/planetBodies'
@@ -11,6 +9,7 @@ import type { DeepSpaceData } from '../far/useDeepSpaceData'
 import { SurfaceSites } from './SurfaceSites'
 import { PlanetIntro } from './PlanetIntro'
 import { SunDetails } from './SunDetails'
+import { SpacecraftRows } from './SpacecraftRows'
 
 /** Facts, live distances and spacecraft for the Sun, a planet or a moon; shown in the Selected object tab. */
 export function BodyDetails({ planet, ...props }: {
@@ -53,13 +52,6 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
     .sort((a, b) => a.name.localeCompare(b.name))
   const spacecraft = atPlanet.filter((item) => !item.surface)
   const surface = atPlanet.filter((item) => item.surface)
-  const list = (items: DeepSpacecraft[]) => <ul className="planet-spacecraft">
-    {items.map((item) => <li key={item.id}><button type="button" onClick={() => onSelectSpacecraft(item.id)}>
-      {item.surface && <span className="planet-spacecraft-icon"><SurfaceIcon kind={item.surface} size={16}/></span>}
-      <span><strong>{item.name}</strong>{item.surface && <small>{surfaceLabel(item.surface)}</small>}</span>
-      <ChevronRight size={15} aria-hidden="true"/>
-    </button></li>)}
-  </ul>
 
   return <>
     <PlanetIntro planet={planet} title={title} summary={facts.summary}/>
@@ -74,7 +66,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
           : <div className="metric"><dt>Year</dt><dd>{formatYear(facts.yearDays)}</dd></div>}
         <div className="metric"><dt>Axial tilt</dt><dd>{facts.tiltDeg === null ? 'Unknown' : `${facts.tiltDeg}°`}</dd></div>
         {!isMoon && <div className="metric"><dt>Known moons</dt><dd>{facts.moons}</dd></div>}
-        <div className="metric"><dt>Mean temperature</dt><dd>{facts.meanTempC} °C</dd></div>
+        <div className="metric"><dt>Mean temperature</dt><dd>{formatNumber(facts.meanTempC)} °C</dd></div>
       </dl>
       <p className="metadata-credit">{jplFacts
         ? <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noreferrer">JPL planetary physical parameters</a>
@@ -87,10 +79,10 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
         : <dl className="metric-grid">
           {/* Distance from Earth, signal delay and distance from the Sun (or its planet) are in the header above. */}
           {localAt && parent && localSpeed
-            ? <div className="metric"><dt>Speed around {planetName(parent)}</dt><dd>{Math.hypot(localSpeed[0], localSpeed[1], localSpeed[2]).toFixed(planet === 'charon' ? 2 : 1)} km/s</dd></div>
+            ? <div className="metric"><dt>Speed around {planetName(parent)}</dt><dd>{formatSpeed(Math.hypot(localSpeed[0], localSpeed[1], localSpeed[2]))}</dd></div>
             : planet === 'moon'
-              ? <div className="metric"><dt>Speed around Earth</dt><dd>{live.relativeSpeed != null ? `${live.relativeSpeed.toFixed(2)} km/s` : '—'}</dd></div>
-              : <div className="metric"><dt>Orbital speed</dt><dd>{live.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(1)} km/s` : '—'}</dd></div>}
+              ? <div className="metric"><dt>Speed around Earth</dt><dd>{live.relativeSpeed != null ? formatSpeed(live.relativeSpeed) : '—'}</dd></div>
+              : <div className="metric"><dt>Orbital speed</dt><dd>{live.heliocentricSpeed != null ? formatSpeed(live.heliocentricSpeed) : '—'}</dd></div>}
           <div className="metric"><dt>Round-trip signal</dt><dd>{formatSignalDelay(2 * live.lightSeconds)}</dd></div>
         </dl>}
     </section>
@@ -99,13 +91,8 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
       {deep.deepListError ? <p className="error-message">{deep.deepListError}</p>
         : !deep.deepList ? <p className="data-empty">Loading spacecraft…</p>
         : spacecraft.length === 0 ? <p className="data-empty">No tracked spacecraft are orbiting {name} right now.</p>
-        : list(spacecraft)}
+        : <SpacecraftRows items={spacecraft} onSelect={onSelectSpacecraft}/>}
     </section>
-    <SurfaceSites body={planet} name={name} onSelect={onFarTarget}/>
-    {surface.length > 0 && <section aria-labelledby="planet-surface-heading">
-      <h2 id="planet-surface-heading" className="section-label details-label">Rovers and landers on {name} <span>{surface.length}</span></h2>
-      {list(surface)}
-      <p className="metadata-credit">Most are no longer active.</p>
-    </section>}
+    <SurfaceSites body={planet} name={name} tracked={surface} onSelect={onFarTarget}/>
   </>
 }
