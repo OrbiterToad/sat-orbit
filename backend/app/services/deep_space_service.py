@@ -6,7 +6,7 @@ distances, light time, speeds and, for planet orbiters, orbital elements around 
 
 import os
 from datetime import datetime, timedelta, timezone
-from math import acos, degrees, pi, sqrt
+from math import acos, cos, degrees, pi, radians, sin, sqrt
 
 import numpy as np
 
@@ -14,6 +14,7 @@ from app.services import horizons_service, surface_craft
 
 AU_KM = 149_597_870.7
 LIGHT_KM_S = 299_792.458
+OBLIQUITY = radians(23.43928)  # of the ecliptic at J2000
 WINDOW_DAYS = int(os.getenv("DEEP_SPACE_WINDOW_DAYS", "365"))
 PLANET_CACHE_TTL_SECONDS = int(os.getenv("PLANET_CACHE_TTL_SECONDS", str(30 * 86400)))
 MARS_SOL_SECONDS = 88_775.244
@@ -170,8 +171,8 @@ async def spacecraft_trajectory(spacecraft_id: int, at: datetime) -> dict:
     }
 
 
-def orbital_elements(r: np.ndarray, v: np.ndarray, gm: float) -> dict:
-    """Classical elements from a planet-centred state (km, km/s); inclination is to the planet's equator."""
+def orbital_elements(r: np.ndarray, v: np.ndarray, gm: float, pole: np.ndarray = np.array([0.0, 0.0, 1.0])) -> dict:
+    """Classical elements from a planet-centred state (km, km/s); inclination is to the equator of `pole`, a unit vector."""
     radius = float(np.linalg.norm(r))
     speed = float(np.linalg.norm(v))
     h = np.cross(r, v)
@@ -181,7 +182,7 @@ def orbital_elements(r: np.ndarray, v: np.ndarray, gm: float) -> dict:
     energy = speed**2 / 2 - gm / radius
     semi_major_axis = -gm / (2 * energy) if energy < 0 else None
     period = 2 * pi * sqrt(semi_major_axis**3 / gm) if semi_major_axis else None
-    inclination = degrees(acos(max(-1.0, min(1.0, h[2] / h_norm)))) if h_norm else None
+    inclination = degrees(acos(max(-1.0, min(1.0, float(h @ pole) / h_norm)))) if h_norm else None
     return {
         "semi_major_axis_km": round(semi_major_axis, 1) if semi_major_axis else None,
         "eccentricity": round(eccentricity, 5),
@@ -202,12 +203,30 @@ def is_areostationary(elements: dict) -> bool:
     )
 
 
-def _interpolate(times: list[str], values: np.ndarray, at: datetime) -> np.ndarray:
-    stamps = np.array([datetime.fromisoformat(time.replace("Z", "+00:00")).timestamp() for time in times])
-    return np.array([np.interp(at.timestamp(), stamps, values[:, axis]) for axis in range(values.shape[1])])
+def _interpolate_path(series: dict, at: datetime) -> tuple[np.ndarray, np.ndarray]:
+    """Position (cubic Hermite, as the frontend draws it) and velocity at `at` from a series of samples."""
+    stamps = np.array([datetime.fromisoformat(time.replace("Z", "+00:00")).timestamp() for time in series["times"]])
+    positions, velocities = np.array(series["positions_km"], dtype=float), np.array(series["velocities_km_s"], dtype=float)
+    if len(stamps) == 1:
+        return positions[0], velocities[0]
+    low = int(np.clip(np.searchsorted(stamps, at.timestamp()) - 1, 0, len(stamps) - 2))
+    span = stamps[low + 1] - stamps[low]
+    t = float(np.clip((at.timestamp() - stamps[low]) / span, 0, 1))
+    position = ((2 * t**3 - 3 * t**2 + 1) * positions[low] + (t**3 - 2 * t**2 + t) * span * velocities[low]
+                + (3 * t**2 - 2 * t**3) * positions[low + 1] + (t**3 - t**2) * span * velocities[low + 1])
+    return position, velocities[low] + (velocities[low + 1] - velocities[low]) * t
 
 
-def distance_metrics(spacecraft_r: np.ndarray, spacecraft_v: np.ndarray, earth_r: np.ndarray, earth_v: np.ndarray) -> dict:
+def _icrf_to_ecliptic(vector: np.ndarray) -> np.ndarray:
+    c, s = cos(OBLIQUITY), sin(OBLIQUITY)
+    return np.array([vector[0], c * vector[1] + s * vector[2], c * vector[2] - s * vector[1]])
+
+
+def _pole_ecliptic(planet_key: str, at: datetime) -> np.ndarray:
+    return _icrf_to_ecliptic(surface_craft.body_to_icrf(planet_key, at)[:, 2])
+
+
+def distance_metrics(spacecraft_r: np.ndarray, spacecraft_v: np.ndarray | None, earth_r: np.ndarray, earth_v: np.ndarray) -> dict:
     from_sun = float(np.linalg.norm(spacecraft_r))
     from_earth = float(np.linalg.norm(spacecraft_r - earth_r))
     return {
@@ -216,8 +235,8 @@ def distance_metrics(spacecraft_r: np.ndarray, spacecraft_v: np.ndarray, earth_r
         "distance_from_earth_km": round(from_earth, 0),
         "distance_from_earth_au": round(from_earth / AU_KM, 4),
         "light_time_seconds": round(from_earth / LIGHT_KM_S, 1),
-        "heliocentric_speed_km_s": round(float(np.linalg.norm(spacecraft_v)), 4),
-        "speed_relative_to_earth_km_s": round(float(np.linalg.norm(spacecraft_v - earth_v)), 4),
+        "heliocentric_speed_km_s": None if spacecraft_v is None else round(float(np.linalg.norm(spacecraft_v)), 4),
+        "speed_relative_to_earth_km_s": None if spacecraft_v is None else round(float(np.linalg.norm(spacecraft_v - earth_v)), 4),
     }
 
 
@@ -243,40 +262,59 @@ async def spacecraft_metrics(spacecraft_id: int, classification: str, at: dateti
     trajectory = await spacecraft_trajectory(spacecraft_id, window_at or at)
     start, stop = window_for(window_at or at)
     earth = _series(await heliocentric("399", start, stop, "1 d", PLANET_CACHE_TTL_SECONDS))
-    r = _interpolate(trajectory["times"], np.array(trajectory["positions_km"]), at)
-    v = _interpolate(trajectory["times"], np.array(trajectory["velocities_km_s"]), at)
-    earth_r = _interpolate(earth["times"], np.array(earth["positions_km"]), at)
-    earth_v = _interpolate(earth["times"], np.array(earth["velocities_km_s"]), at)
-    result = {
+    r, v = _interpolate_path(trajectory, at)
+    earth_r, earth_v = _interpolate_path(earth, at)
+    planet = PLANET_BY_KEY.get(classification.split(":", 1)[1]) if classification.startswith("planet-orbiter:") else None
+    planet_orbit = site = None
+    if planet and planet["key"] in surface_craft.ROTATION:
+        # Daily samples can't describe an orbit of a few hours, so a craft at a planet is placed from the planet's own
+        # path plus its fine position there. Without one, only its planet's distance is known, not its speed.
+        planet_r, planet_v = _interpolate_path(_series(await heliocentric(planet["id"], start, stop, "1 d", PLANET_CACHE_TTL_SECONDS)), at)
+        if surface:
+            site = await surface_state(spacecraft_id, planet["key"], at)
+            axes = surface_craft.body_to_icrf(planet["key"], at)
+            offset = axes @ np.array(site["body_fixed_km"])
+            spin = np.cross(axes[:, 2] * radians(surface_craft.ROTATION[planet["key"]]["rate"]) / 86_400, offset)
+            r, v = planet_r + _icrf_to_ecliptic(offset), planet_v + _icrf_to_ecliptic(spin)
+        else:
+            hour = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+            try:
+                vectors = await horizons_service.get_vectors(
+                    spacecraft_id, hour, hour + timedelta(minutes=1), "1 m", center=f"500@{planet['body']}", ref_plane="ECLIPTIC",
+                )
+                state = vectors["samples"][0]
+                local_r, local_v = np.array(state["r"]), np.array(state["v"])
+                elements = orbital_elements(local_r, local_v, planet["gm"], _pole_ecliptic(planet["key"], at))
+                tags = ["AO"] if planet["key"] == "mars" and is_areostationary(elements) else []
+                planet_orbit = {"planet": planet["name"], "at": state["t"], **elements, "tags": tags}
+                local_r, local_v = _coast(local_r, local_v, planet["gm"], (at - hour).total_seconds())
+                r, v = planet_r + local_r, planet_v + local_v
+            except horizons_service.NoEphemeris:
+                # The weekly file can reach past the orbit Horizons has now (Mars Odyssey in December 2026). The
+                # planet's distances and the ESA record still stand, so only the craft's own numbers are left out.
+                r, v = planet_r, None
+    return {
         "at": _iso(at),
         **distance_metrics(r, v, earth_r, earth_v),
         "fetched_at": trajectory["fetched_at"],
         "cache_stale": trajectory["cache_stale"],
-        "planet_orbit": None,
-        "surface": None,
+        "planet_orbit": planet_orbit,
+        "surface": {"kind": surface, **site} if site else None,
     }
-    if surface and classification.startswith("planet-orbiter:"):
-        planet_key = classification.split(":", 1)[1]
-        if planet_key in surface_craft.ROTATION:
-            result["surface"] = {"kind": surface, **await surface_state(spacecraft_id, planet_key, at)}
-        return result
-    if classification.startswith("planet-orbiter:"):
-        planet = PLANET_BY_KEY.get(classification.split(":", 1)[1])
-        if planet:
-            hour = at.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
-            try:
-                vectors = await horizons_service.get_vectors(
-                    spacecraft_id, hour, hour + timedelta(minutes=1), "1 m", center=f"500@{planet['body']}", ref_plane="'BODY EQUATOR'",
-                )
-            except horizons_service.NoEphemeris:
-                # The weekly file can reach past the orbit Horizons has now (Mars Odyssey in December 2026). The
-                # distances above and the ESA record still stand, so only the orbit's numbers are left out.
-                return result
-            state = vectors["samples"][0]
-            elements = orbital_elements(np.array(state["r"]), np.array(state["v"]), planet["gm"])
-            tags = ["AO"] if planet["key"] == "mars" and is_areostationary(elements) else []
-            result["planet_orbit"] = {"planet": planet["name"], "at": state["t"], **elements, "tags": tags}
-    return result
+
+
+def _coast(r: np.ndarray, v: np.ndarray, gm: float, seconds: float) -> tuple[np.ndarray, np.ndarray]:
+    """A planet-centred state `seconds` later on a two-body orbit (Runge–Kutta), for spans of up to an hour."""
+    steps = max(1, round(abs(seconds) / 10))
+    dt = seconds / steps
+    pull = lambda p: -gm * p / np.linalg.norm(p) ** 3  # noqa: E731
+    for _ in range(steps):
+        k1r, k1v = v, pull(r)
+        k2r, k2v = v + dt / 2 * k1v, pull(r + dt / 2 * k1r)
+        k3r, k3v = v + dt / 2 * k2v, pull(r + dt / 2 * k2r)
+        k4r, k4v = v + dt * k3v, pull(r + dt * k3r)
+        r, v = r + dt / 6 * (k1r + 2 * k2r + 2 * k3r + k4r), v + dt / 6 * (k1v + 2 * k2v + 2 * k3v + k4v)
+    return r, v
 
 
 LOCAL_BLOCK_STEPS = int(os.getenv("LOCAL_TRAJECTORY_BLOCK_STEPS", "1000"))

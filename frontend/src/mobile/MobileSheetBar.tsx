@@ -11,7 +11,8 @@ import { bodyKind, bodyInSentence } from '../far/planetBodies'
 /** One line about the selected object for the sheet's peek bar. */
 export function sheetSummary(selection: SelectedSatellite, farTarget: FarTarget | null, far: FarSelection) {
   if (far.deepSpacecraft) {
-    const km = far.deepSpacecraft.distance_from_earth_km
+    // The list's value is only for "now", and stands in until the live one is ready.
+    const km = far.deepLiveValues?.fromEarth ?? far.deepSpacecraft.distance_from_earth_km
     return { title: far.deepSpacecraft.name, detail: km != null ? deepRowDetail(km) : 'Deep space' }
   }
   if (far.farSpacecraft) return { title: far.farSpacecraft.name, detail: `Sun–Earth ${far.farSpacecraft.classification}` }
