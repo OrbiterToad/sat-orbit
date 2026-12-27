@@ -3,6 +3,7 @@ import { formatLatLon } from '../format'
 import { Activity, LocateFixed, MapPin, Radio, Trash2 } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import { UpcomingPasses } from '../UpcomingPasses'
+import { PassReminders } from '../observation/PassAlerts'
 import { UseMyLocationButton } from './UseMyLocationButton'
 import { FarPassesNotice } from './FarSource'
 import type { GroundStations } from '../observation/useGroundStations'
@@ -73,6 +74,7 @@ export function ObservationTab({ stations, passes, satelliteName, farName, globe
         </>}
       </div>
     </div>
+    <PassReminders/>
     {!showStationForm && <StatusMessage message={stationActionError} error={Boolean(stationActionError)}/>}
   </>
 }
