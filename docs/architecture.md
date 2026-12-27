@@ -25,7 +25,7 @@ JPL periodic orbit catalog -> one period integrated (DOP853) -> simulated halo, 
 ESA DISCOSweb (by COSPAR ID) -> spacecraft metadata
 ```
 
-The spacecraft list is discovered, not hardcoded. `python -m app.services.lagrange_discovery` lists every negative-ID Horizons spacecraft, asks Horizons for its state now (one request at a time), and classifies it by its distance from the SEMB-L1/L2 points and from Earth. The weekly `Build Lagrange registry` workflow publishes the registry to the `orbital-data` branch; the backend reads `LAGRANGE_REGISTRY_URL` when set, and otherwise runs discovery itself in the background when its registry is missing or older than a week. `LAGRANGE_EXCLUDE_IDS` hides junk entries.
+The spacecraft list is discovered, not hardcoded. `python -m app.services.lagrange_discovery` lists every negative-ID Horizons spacecraft, asks Horizons for its state now (one request at a time), and classifies it by its distance from the SEMB-L1/L2 points and from Earth. The `lagrange-registry.yml` workflow (Mondays and Thursdays) publishes the registry to the `orbital-data` branch; the backend reads `LAGRANGE_REGISTRY_URL` when set. It runs discovery itself, in the background, only without that URL (registry missing or older than a week), or as a last resort when the published registry is three weeks old. `LAGRANGE_EXCLUDE_IDS` hides junk entries.
 
 Trajectories are interpolated from Horizons, not propagated by sat-orbit: the three-body model omits the Moon, Earth's eccentric orbit and solar pressure, and drifts within days near L1/L2. Horizons responses, the periodic orbit catalog and DISCOSweb lookups are cached on the data volume; the stale copy is served when a source is unreachable. Windows that run past a spacecraft's ephemeris coverage are clamped to it.
 
@@ -33,7 +33,7 @@ In the browser, all L1/L2 geometry is built once in rotating-frame metres. Every
 
 ### Precomputed trajectories
 
-Horizons answers one query at a time in 1–3 seconds, so the weekly workflow also runs `python -m app.services.precompute_trajectories`. It fetches every L1/L2 spacecraft (hourly, about −100 to +130 days), every deep-space spacecraft and planet (daily, about ±500 days), the Sun, L1, L2 and the full planet orbits, and publishes them as `far_trajectories.json` on the `orbital-data` branch. The backend downloads that file from `FAR_TRAJECTORIES_URL` (and keeps a copy in its data directory) and slices requested windows from it before calling Horizons; only times outside the precomputed window, and planet-centred orbit states, go to Horizons live. The detail panels reuse the window the map already loaded, so opening a spacecraft costs no extra Horizons query.
+Horizons answers one query at a time in 1–3 seconds, so that workflow also runs `python -m app.services.precompute_trajectories`. It fetches every L1/L2 spacecraft (hourly, about −100 to +130 days), every deep-space spacecraft and planet (daily, about ±500 days), the Sun, L1, L2 and the full planet orbits, and publishes them as `far_trajectories.json` on the `orbital-data` branch. The backend downloads that file from `FAR_TRAJECTORIES_URL` (and keeps a copy in its data directory) and slices requested windows from it before calling Horizons. After three days it looks for a newer file every hour, and after four and a half it starts the workflow itself through GitHub (with a token that may); only times outside the precomputed window, and planet-centred orbit states, go to Horizons live. The detail panels reuse the window the map already loaded, so opening a spacecraft costs no extra Horizons query.
 
 ### Deep-space spacecraft
 
@@ -44,3 +44,5 @@ The browser keeps all deep-space geometry in heliocentric metres and places it w
 ## Initial API contract
 
 Positions include geodetic latitude/longitude/altitude, speed, Earth-fixed Cartesian coordinates, a slightly raised surface projection for the ground track, TLE epoch and TLE age. Orbital inclination, period, apogee and perigee are derived from TLE mean motion and eccentricity. Orbit samples use the same position schema, so both paths can be rendered without another coordinate conversion in the browser.
+
+Orbit calculations run one at a time in a worker thread (`backend/app/services/compute.py`), so the server keeps answering while it calculates on Render's small free instance. Answers that are the same for every visitor (catalogue, catalogue positions, planets, Lagrange points) are kept as ready JSON for one to ten minutes.
