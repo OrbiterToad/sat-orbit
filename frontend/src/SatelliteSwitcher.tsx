@@ -34,7 +34,7 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
   const [activeIndex, setActiveIndex] = useState(0)
   const matches = query.trim() ? rankSatellites([...satellites, ...farRows, ...bodyRows], query).slice(0, 20)
     : [...new Set([...recentIds, currentId])].flatMap((id) =>
-      satellites.filter((satellite) => satellite.id === id),
+      [...satellites, ...farRows, ...bodyRows].filter((satellite) => satellite.id === id),
     ).slice(0, 8)
   const active = matches[Math.min(activeIndex, matches.length - 1)]
 

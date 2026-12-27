@@ -65,7 +65,7 @@ export function useMobileSheet() {
   const workspaceRef = useRef<HTMLElement>(null)
 
   const mobilePanel = size === 'peek' ? null : panel
-  const wentBack = useSheetHistory(size !== 'peek', useCallback((open: boolean) => setSize(open ? 'half' : 'peek'), []))
+  const [historySteps, onHistoryEntryUsed] = useSheetHistory(size !== 'peek', useCallback((open: boolean) => setSize(open ? 'half' : 'peek'), []))
 
   /** Same contract as the old two-button panel switch: null drops to peek, a panel opens it at half height (or keeps full). */
   const setMobilePanel = useCallback((next: SheetPanel | null | ((current: SheetPanel | null) => SheetPanel | null)) => {
@@ -231,7 +231,7 @@ export function useMobileSheet() {
   }, [])
 
   return {
-    panel, size, mobilePanel, setMobilePanel, setSize, dragging, workspaceRef, wentBack,
+    panel, size, mobilePanel, setMobilePanel, setSize, dragging, workspaceRef, historySteps, onHistoryEntryUsed,
     dragHandlers: { onPointerDown },
   }
 }
