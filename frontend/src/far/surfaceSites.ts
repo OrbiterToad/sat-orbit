@@ -49,14 +49,14 @@ const MOON_SITES: Omit<SurfaceSite, 'body'>[] = [
 ]
 
 // Mars sites JPL Horizons doesn't track (Spirit, Opportunity, Curiosity and InSight come from Horizons, see
-// backend surface_craft.py). Sources: NSSDCA (Viking, Pathfinder; nssdc.gsfc.nasa.gov/planetary/viking.html and
-// mesur.html), HiRISE (Zhurong, ESP_069665_2055; Beagle 2, found 2015; Mars 3, candidate site) and NASA's
+// backend surface_craft.py). Sources: NSSDCA (Viking; nssdc.gsfc.nasa.gov/planetary/viking.html), the Mars Orbital Data
+// Explorer (Pathfinder, as found in images from orbit), HiRISE (Zhurong, ESP_069665_2055; Beagle 2, found 2015; Mars 3, candidate site) and NASA's
 // Perseverance touchdown point; Phoenix as located after landing. Planetocentric, east-positive.
 const MARS_SITES: Omit<SurfaceSite, 'body'>[] = [
   { name: 'Mars 3', kind: 'lander', landed: '1971-12-02', lat: -45.0445, lon: -157.9807, note: 'First soft landing on Mars (USSR); it fell silent after 110 seconds. Site from a candidate found in HiRISE images.' },
   { name: 'Viking 1', kind: 'lander', landed: '1976-07-20', lat: 22.27, lon: -47.95, note: 'First fully successful Mars landing, in Chryse Planitia; worked until 1982.' },
   { name: 'Viking 2', kind: 'lander', landed: '1976-09-03', lat: 47.64, lon: 134.29, note: 'Utopia Planitia; it saw frost on the ground in winter.' },
-  { name: 'Pathfinder and Sojourner', kind: 'rover', landed: '1997-07-04', lat: 19.33, lon: -33.55, note: 'Airbag landing in Ares Vallis with Sojourner, the first Mars rover.' },
+  { name: 'Pathfinder and Sojourner', kind: 'rover', landed: '1997-07-04', lat: 19.095, lon: -33.253, note: 'Airbag landing in Ares Vallis with Sojourner, the first Mars rover.' },
   { name: 'Beagle 2', kind: 'lander', landed: '2003-12-25', lat: 11.5288, lon: 90.4314, note: 'Landed on Isidis Planitia but its solar panels never fully opened; found in HiRISE images in 2015.' },
   { name: 'Phoenix', kind: 'lander', landed: '2008-05-25', lat: 68.22, lon: -125.7, note: 'Dug up water ice near the north pole.' },
   { name: 'Perseverance and Ingenuity', kind: 'rover', landed: '2021-02-18', lat: 18.4446, lon: 77.4509, note: 'Landing site in Jezero crater, where it collects samples; Ingenuity made the first powered flights on another planet.' },

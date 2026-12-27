@@ -39,6 +39,7 @@ ROTATION = {
     "uranus": {"radius_km": 25362.0, "pole": (257.311, -15.175), "w0": 203.81, "rate": -501.1600928},
     "neptune": {"radius_km": 24622.0, "pole": (299.36, 43.46), "w0": 249.978, "rate": 541.1397757},
     "pluto": {"radius_km": 1188.3, "pole": (132.993, -6.163), "w0": 302.695, "rate": 56.3625225},
+    "titan": {"radius_km": 2574.73, "pole": (39.4827, 83.4279), "w0": 186.5855, "rate": 22.5769768},
     # The Moon's pole and prime meridian wobble by several degrees, so it uses the full IAU 2015 model
     # (moon_orientation below, the same terms as the frontend's moonOrientation in far/planetBodies.ts).
     "moon": {"radius_km": 1737.4, "pole": (269.9949, 66.5392), "w0": 38.3213, "rate": 13.17635815},

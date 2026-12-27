@@ -14,10 +14,14 @@ export const deepRowDetail = (fromEarthKm: number) => `${farDistance(fromEarthKm
 export const lagrangeRowDetail = (fromEarthKm: number) => `${formatDistance(fromEarthKm)} · signal ${formatSignalDelay(signalSeconds(fromEarthKm))}`
 
 const orbitClassNames: Record<string, string> = {
-  LEO: 'Low Earth orbit', MEO: 'Medium Earth orbit', GEO: 'Geostationary orbit', HEO: 'Highly elliptical orbit',
+  LEO: 'Low Earth orbit', MEO: 'Medium Earth orbit', GEO: 'Geosynchronous orbit', HEO: 'Highly elliptical orbit',
 }
+/** Old geostationary satellites drift to about 15° of tilt; the ones launched tilted, tracing a figure of eight, start near 28°. */
+const GEOSTATIONARY_MAX_TILT = 20
+
 /** Where an Earth satellite is, in words, for the catalogue row's second line. */
-export const orbitClassName = (category: string) => orbitClassNames[category] ?? category
+export const orbitClassName = (category: string, inclinationDeg?: number) =>
+  category === 'GEO' && inclinationDeg != null && inclinationDeg < GEOSTATIONARY_MAX_TILT ? 'Geostationary orbit' : orbitClassNames[category] ?? category
 
 /** An Earth satellite row's third line: altitude (or its range on an elliptical orbit) and period, e.g. "414 km · 92.9 min". */
 export function earthRowDetail(satellite: { period_minutes?: number; perigee_km?: number; apogee_km?: number }) {

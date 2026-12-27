@@ -47,7 +47,7 @@ export function ObjectHeader({ selection, farTarget, far, deep, simulationTime }
       </div>{farTarget.kind === 'point' && farShare(lagrangeViewTitle)}</div>)}
     {!farTarget && <>
       <ObjectTitle name={selectedName}
-        where={orbitClassName(orbitalElements?.category ?? 'Satellite')} id={`NORAD ${selectedId}`}
+        where={orbitClassName(orbitalElements?.category ?? 'Satellite', orbitalParameters?.inclination_deg ?? selectedSatellite?.inclination_deg)} id={`NORAD ${selectedId}`}
         badges={[
           orbitalElements?.is_demo && <span key="sample" className="row-badge">Sample</span>,
           orbitalElements?.tle_stale && <span key="stale" className="row-badge row-badge-warn">Stale TLE</span>,

@@ -247,7 +247,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
             <CatalogueIcon kind={catalogueIconKind(satellite)}/>
             <strong className="satellite-name"><SearchMatch text={name} query={query}/></strong>
             <small className="satellite-row-details">
-              <span className="row-where">{orbitClassName(satellite.category)}</span>
+              <span className="row-where">{orbitClassName(satellite.category, satellite.inclination_deg)}</span>
               <span className="satellite-id"><span className="sr-only">NORAD </span><SearchMatch text={`${satellite.norad_id}`} query={query}/></span>
             </small>
             {(fact || badges.length > 0) && <small className="satellite-row-fact">
