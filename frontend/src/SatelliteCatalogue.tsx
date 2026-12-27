@@ -16,9 +16,13 @@ import './catalogue/orbit-filter.css'
 import { SURFACE_SITES, siteId } from './far/surfaceSites'
 import { planetName } from './far/planetBodies'
 import { deepRowDetail, earthRowDetail, lagrangeRowDetail, orbitClassName } from './far/farRowDetail'
+import { BodySwatch } from './map/BodySwatch'
 import { OrbitFilter } from './catalogue/OrbitFilter'
-import { buildFarRows, isFar, type FarRow } from './catalogue/farRows'
+import { buildBodyRows, buildFarRows, isFar, type FarRow } from './catalogue/farRows'
 import { anyPlace, farPlace, matchesPlace, type Place, type RegionFilter } from './catalogue/orbitFilter'
+/** The Sun, planets and moons only turn up in a search, so the list itself stays spacecraft. */
+const bodyRows = buildBodyRows()
+const isBody = (satellite: Satellite) => isFar(satellite) && satellite.far.target.kind === 'planet'
 const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
 const isPayload = (satellite: Satellite) => !satellite.object_kind || satellite.object_kind === 'payload'
@@ -124,14 +128,16 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     ? [...featuredSatellites.keys()].flatMap((id) => allRows.filter((satellite) => satellite.id === id))
     : view === 'Recent' ? recentRows
     : view === 'Favorites' ? allRows.filter((satellite) => favorites.has(satellite.id)) : allRows
+  const searchingAll = query.trim() !== '' && view === 'All' && activePlace.region === 'ALL' && activeMission === 'ALL'
+  const searched = searchingAll ? [...scopedSatellites, ...bodyRows] : scopedSatellites
   const visibleSatellites = rankSatellites(
-    scopedSatellites.filter((satellite) =>
+    searched.filter((satellite) =>
       matchesPlace(placeOf(satellite), activePlace) &&
       (activeTag === 'ALL' || Boolean(satellite.orbit_tags?.includes(activeTag))) &&
       (activeMission === 'ALL' || Boolean(satellite.mission_collections?.includes(activeMission)))),
     query,
   )
-  const visibleIds = loading ? '' : visibleSatellites.map((satellite) => satellite.id).join(',')
+  const visibleIds = loading ? '' : visibleSatellites.filter((satellite) => !isBody(satellite)).map((satellite) => satellite.id).join(',')
   useEffect(() => {
     onVisibleIds?.(visibleIds ? visibleIds.split(',').map(Number) : [])
   }, [visibleIds, onVisibleIds])
@@ -145,7 +151,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     (satellites.length === 0 ? 'No satellites are available from this source.' :
       view === 'Favorites' && favorites.size === 0 ? 'Star a satellite or spacecraft to add it to your favorites.' :
         scopedSatellites.length === 0 ? `No ${view === 'Favorites' ? 'favorites' : view === 'Recent' ? 'satellites launched in the last 30 days' : 'featured entries'} are available from this source.` :
-          visibleSatellites.length === 0 ? 'Nothing matches these filters.' : '')
+          visibleSatellites.length === 0 ? hasFilters ? 'Nothing matches these filters.' : 'Nothing matches this search.' : '')
 
   function favoriteButton(id: number, name: string) {
     const favorite = favorites.has(id)
@@ -203,7 +209,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     </div>
     </div>
     {/* "1285 objects", "9 of 1285 objects", "140 launched in the last 30 days". */}
-    {!loading && <div className="section-label">{visibleSatellites.length < scopedSatellites.length && `${visibleSatellites.length} of `}{scopedSatellites.length} {
+    {!loading && <div className="section-label">{visibleSatellites.length < searched.length && `${visibleSatellites.length} of `}{searched.length} {
       view === 'Recent' ? 'launched in the last 30 days' : scopedSatellites.length === 1 ? 'object' : 'objects'}</div>}
     <div className="satellite-list" ref={listRef}>
       <p className={`status-message empty-list ${error || farError ? 'status-message-error' : ''}`} role="status">{farStatus || message}</p>
@@ -215,18 +221,19 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         if (isFar(satellite)) {
           const target = satellite.far.target
           const selected = farTarget?.kind === 'site' && target.kind === 'site' ? farTarget.site === target.site
+            : farTarget?.kind === 'planet' && target.kind === 'planet' ? farTarget.planet === target.planet
             : farTarget?.kind === target.kind && 'id' in farTarget && 'id' in target && farTarget.id === target.id
           return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
             <button className="sat-card" aria-pressed={selected} onClick={() => onSelectFar(target)}>
-              <CatalogueIcon kind={catalogueIconKind(satellite, satellite.far)}/>
+              {target.kind === 'planet' ? <span className="catalogue-icon"><BodySwatch body={target.planet}/></span> : <CatalogueIcon kind={catalogueIconKind(satellite, satellite.far)}/>}
               <strong className="satellite-name"><SearchMatch text={satellite.name} query={query}/></strong>
               <small className="satellite-row-details">
                 <span className="row-where">{satellite.far.label}</span>
-                {!satellite.far.site && <span className="satellite-id"><SearchMatch text={`Horizons ${satellite.id}`} query={query}/></span>}
+                {!satellite.far.site && target.kind !== 'planet' && <span className="satellite-id"><SearchMatch text={`Horizons ${satellite.id}`} query={query}/></span>}
               </small>
               {satellite.far.detail && <small className="satellite-row-fact">{satellite.far.detail}</small>}
             </button>
-            {favoriteButton(satellite.id, satellite.name)}
+            {target.kind !== 'planet' && favoriteButton(satellite.id, satellite.name)}
           </div>
         }
         const name = satelliteDisplayName(satellite)
