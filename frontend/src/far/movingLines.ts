@@ -1,7 +1,7 @@
 import { BoundingSphere, Matrix4, PolylineCollection, SceneMode, type Polyline } from 'cesium'
 
 // What Cesium keeps to itself. Checked before use, so if a later version changes it, the lines are drawn Cesium's way.
-type CollectionInternals = { update(frameState: { mode: SceneMode }): void; _mode?: SceneMode; _modelMatrix?: Matrix4 }
+type CollectionInternals = { update(frameState?: { mode: SceneMode }): void; _mode?: SceneMode; _modelMatrix?: Matrix4 }
 type LineInternals = { _modelMatrix?: Matrix4; _boundingVolume?: BoundingSphere; _boundingVolumeWC?: BoundingSphere }
 
 const cesiumUpdate = (PolylineCollection.prototype as unknown as CollectionInternals).update
@@ -14,9 +14,9 @@ const cesiumUpdate = (PolylineCollection.prototype as unknown as CollectionInter
  * matrix by itself, moves the bounding spheres Cesium uses to skip what is out of view, and leaves the points alone.
  */
 export class MovingLines extends PolylineCollection {
-  update(frameState: { mode: SceneMode }) {
+  update(frameState?: { mode: SceneMode }) {
     const own = this as unknown as CollectionInternals
-    if (this.show && frameState.mode === SceneMode.SCENE3D && own._mode === SceneMode.SCENE3D && own._modelMatrix) this.takeMatrix(own._modelMatrix)
+    if (this.show && frameState?.mode === SceneMode.SCENE3D && own._mode === SceneMode.SCENE3D && own._modelMatrix) this.takeMatrix(own._modelMatrix)
     cesiumUpdate.call(own, frameState)
   }
 
