@@ -77,14 +77,40 @@ type DeepSceneData = {
   showPlanetOrbits: boolean
 }
 
+/** Farthest a name is drawn from the camera (metres). */
+const NAME_REACH = 2e10
+
+/** Smallest angular radius (radians, about 4 pixels) at which a globe hides the dots and names behind it. */
+const MIN_HIDING_ANGLE = 0.005
+const EARTH_RADII = [6378.137, 6356.752]
+
+/** A globe as seen from the camera (m), with space stretched along its `pole` so that its flattened shape is a sphere. */
+type Globe = { key: string; center: Cartesian3; radius: number; pole: Cartesian3 | null; stretch: number }
+
+const scratchStretch = new Cartesian3()
+const scratchSight = new Cartesian3()
+
+/** Stretches an offset from the camera along the globe's pole, which turns the flattened globe into a sphere. */
+function unflatten({ pole, stretch }: Globe, offset: Cartesian3, result: Cartesian3) {
+  if (!pole) return Cartesian3.clone(offset, result)
+  return Cartesian3.add(offset, Cartesian3.multiplyByScalar(pole, Cartesian3.dot(offset, pole) * stretch, scratchStretch), result)
+}
+
+/** Whether the globe covers the point at `offset` from the camera. */
+function hides(globe: Globe, offset: Cartesian3) {
+  const sight = unflatten(globe, offset, scratchSight)
+  const distance = Cartesian3.magnitude(sight)
+  const reach = Cartesian3.magnitude(globe.center)
+  if (distance <= reach) return false
+  const along = Cartesian3.dot(globe.center, sight) / distance
+  return along > 0 && reach * reach - along * along < globe.radius * globe.radius
+}
+
 /**
  * Sun, planets, planetary orbits and deep-space spacecraft in heliocentric ecliptic coordinates.
  * Geometry stays in heliocentric metres; one model matrix per frame places it in Cesium's world.
  * Cesium renders relative to the eye in model space, which keeps 10¹³ m coordinates stable.
  */
-/** Farthest a name is drawn from the camera (metres). */
-const NAME_REACH = 2e10
-
 export class DeepSpaceScene {
   private readonly lines = new PolylineCollection()
   /** The selected planet orbiter's path, in planet-centred metres, carried along with its planet. */
@@ -313,27 +339,46 @@ export class DeepSpaceScene {
     this.placeNames(time)
   }
 
-  /** Names go with their dots, but only so far out: beyond about 1 AU Cesium garbles the text, so a farther name is drawn
-   * nearer along the same line of sight, where it looks the same. During a ride, dots and names draw over everything, so the ones behind the planet right below the craft are left out. */
+  /**
+   * Dots and names draw over everything, so the ones behind a globe are left out by hand.
+   * Names go with their dots, but only so far out: beyond about 1 AU Cesium garbles the text, so a farther name is
+   * drawn nearer along the same line of sight, where it looks the same.
+   */
   private placeNames(time: number) {
     const from = this.riding && this.data.selectedId !== null ? this.positionOf(this.data.selectedId, time) : null
-    const rider = from && kmToCartesian(from, scratchCraft)
-    const camera = rider ?? Matrix4.multiplyByPoint(Matrix4.inverseTransformation(this.modelMatrix, scratchInverse), this.scene.camera.positionWC, scratchCraft)
-    const orbit = this.localOrbit
-    const planet = rider && orbit && this.planetAt(orbit.planet, time)
-    const center = planet && Cartesian3.subtract(kmToCartesian(planet, scratchCenter), camera, scratchCenter)
-    const reach = center ? Cartesian3.magnitude(center) : 0
-    const radius = (orbit && PLANET_BODIES[orbit.planet]?.radii[1] || 0) * 1000
-    for (const { point, label } of [...this.planetMarkers, ...this.dots]) {
+    const camera = from ? kmToCartesian(from, scratchCraft)
+      : Matrix4.multiplyByPoint(Matrix4.inverseTransformation(this.modelMatrix, scratchInverse), this.scene.camera.positionWC, scratchCraft)
+    const globes = this.globesSeenFrom(camera, time)
+    const place = (point: PointPrimitive, label: Label, key?: string) => {
       const offset = Cartesian3.subtract(point.position, camera, scratchOffset)
-      const distance = Cartesian3.magnitude(offset)
-      if (center && distance > reach) {
-        const along = Cartesian3.dot(center, offset) / distance
-        if (along > 0 && reach * reach - along * along < radius * radius) point.show = label.show = false
+      if (point.show || label.show) {
+        if (globes.some((globe) => globe.key !== key && hides(globe, offset))) point.show = label.show = false
       }
+      const distance = Cartesian3.magnitude(offset)
       label.position = distance > NAME_REACH
         ? Cartesian3.add(camera, Cartesian3.multiplyByScalar(offset, NAME_REACH / distance, offset), offset) : point.position
     }
+    for (const { key, point, label } of this.planetMarkers) place(point, label, key)
+    for (const { point, label } of this.dots) place(point, label)
+  }
+
+  /** The Sun, planets and moons that look large enough from `camera` (heliocentric m) to hide something behind them. */
+  private globesSeenFrom(camera: Cartesian3, time: number) {
+    const globes: Globe[] = []
+    for (const { key } of this.planetMarkers) {
+      const km = this.planetAt(key, time)
+      // Earth is the Cesium globe, not one of the planet bodies.
+      const radii = key === 'earth' ? EARTH_RADII : PLANET_BODIES[key]?.radii
+      if (!km || !radii) continue
+      const center = kmToCartesian(km)
+      Cartesian3.subtract(center, camera, center)
+      if (radii[0] * 1000 < MIN_HIDING_ANGLE * Cartesian3.magnitude(center)) continue
+      const pole = bodyFixedToEcliptic(key, time, [0, 0, 1])
+      const globe = { key, center, radius: radii[0] * 1000, pole: pole && Cartesian3.fromArray(pole), stretch: radii[0] / radii[1] - 1 }
+      unflatten(globe, center, center)
+      globes.push(globe)
+    }
+    return globes
   }
 
   /** True once Jupiter, Saturn or Pluto is more than a few pixels across, so their moons are worth loading. */

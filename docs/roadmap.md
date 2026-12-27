@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-26
+Updated: 2026-12-27
 
 ## Completed foundation
 
@@ -101,6 +101,7 @@ Updated: 2026-12-26
 - [x] Show separate loading states for NASA spacecraft photos and Earth-observation previews, from lookup through image download. Give each image a clear unavailable or retry state.
 - [x] Make loading, empty and error states consistent for ESA metadata, observer locations, pass predictions and map imagery. Announce meaningful status changes for screen readers.
 - [x] **Improve the first load** — Show the globe and selected satellite’s name as soon as they are available, then load the orbit and metadata as each request completes. Show a short loading card while the backend wakes up, with progress feedback and a retry if loading fails.
+- [x] **New version button** — A page left open while a release goes out shows a **New version** button in the top bar; pressing it reloads into the new release.
 
 ### Observation and passes
 
@@ -311,7 +312,7 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Pass reminders show as notifications on Android**, through the service worker.
 - [x] **Searching or filtering the catalogue starts at the first result**, and on phones the search opens the panel fully so the keyboard doesn't cover it.
 - [x] **Pick location on map** clears the panel off the map on phones, can be cancelled, and then shows the filled-in form.
-- [x] **Lost connections**: a pick that can't load says so on the map, and views load by themselves once the connection is back.
+- [x] **Lost connections**: a pick that can't load says so on the map, and views and details panels load by themselves once the connection is back.
 - [x] **Readable planet names in the widest views.**
 - [x] **Selected row fully visible when the catalogue opens; Back closes the phone panel; the globe restarts by itself after losing its graphics.**
 

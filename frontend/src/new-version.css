@@ -1,0 +1,10 @@
+/* Out of the row until it has something to say, so it adds no gap; still there for screen readers. */
+.new-version:empty{position:absolute}
+.new-version button{display:flex;align-items:center;gap:7px;height:34px;padding:0 11px;border:1px solid var(--accent-6d8645);border-radius:7px;background:var(--accent-26351f);color:var(--accent-e3f6a2);font:600 .8125rem var(--font-body);white-space:nowrap;cursor:pointer}
+/* Makes room beside the clock, which is wide when it shows both local time and UTC. */
+.topbar:has(.new-version button) :is(.brand,.top-actions){width:auto;flex:none}
+@media(max-width:1200px){
+  .topbar:has(.new-version button) .switcher-trigger{width:34px;height:34px;justify-content:center}
+  .topbar:has(.new-version button) .switcher-trigger span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .topbar:has(.new-version button) .switcher-trigger kbd{display:none}
+}

@@ -1,5 +1,6 @@
 import { Maximize2, Minimize2 } from 'lucide-react'
 import { BrandIcon } from './BrandIcon'
+import { NewVersionButton } from './NewVersionButton'
 import { SatelliteSwitcher } from './SatelliteSwitcher'
 import type { Satellite as CatalogueSatellite } from './satelliteSearch'
 import type { SimulationClock } from './timeline/useSimulationClock'
@@ -36,6 +37,7 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
       </div>
     </div>
     <div className="top-actions">
+      <NewVersionButton timeLinkParam={clock.timeLinkParam}/>
       <SatelliteSwitcher satellites={satellites} farRows={farRows} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
         onSelect={onSelect} onSelectFar={onSelectFar}/>
       <button type="button" className="icon-button globe-view-button" aria-label="Globe view" disabled={!globeReady}
