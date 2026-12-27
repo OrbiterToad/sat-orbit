@@ -1,6 +1,6 @@
 {
  "since": "2026-12-17",
- "saved_at": "2026-12-27T10:10:45.985740+00:00",
+ "saved_at": "2026-12-27T10:21:59.402716+00:00",
  "days": {
   "2026-12-17": {
    "images_tab": 23,
@@ -130,18 +130,18 @@
    "places": 3
   },
   "2026-12-27": {
-   "visit": 88,
+   "visit": 90,
    "share_link": 2,
    "map_2d": 1,
-   "observation_tab": 8,
-   "ground_station": 1,
+   "observation_tab": 9,
+   "ground_station": 3,
    "lagrange": 1,
-   "deep_space": 2,
-   "time_travel": 6,
-   "satellite": 3,
-   "planet": 1,
+   "deep_space": 3,
+   "time_travel": 10,
+   "satellite": 6,
+   "planet": 3,
    "images_tab": 3,
-   "about_tab": 2
+   "about_tab": 3
   }
  }
 }
