@@ -1,0 +1,11 @@
+/* The reminders that are set, under the passes in the ground stations tab. */
+.pass-reminders{margin-top:16px;padding:12px 14px;border:1px solid var(--ink-2a3542);border-radius:6px}
+.pass-reminders h2{margin:0 0 4px;color:var(--ink-e7edf7);font:600 .875rem var(--font-body)}
+.pass-reminders ul{margin:0;padding:0;list-style:none}
+.pass-reminders li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0}
+.pass-reminders li+li{border-top:1px solid var(--ink-2a3542)}
+.pass-reminders p{display:grid;gap:2px;min-width:0;margin:0;color:var(--ink-e7edf7);font-size:.8125rem;overflow-wrap:anywhere}
+.pass-reminders span{color:var(--ink-aab8c6);font-size:.75rem}
+.pass-reminders button{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;color:var(--ink-aab8c6);background:none;border:1px solid transparent;border-radius:6px;cursor:pointer}
+.pass-reminders button:hover{border-color:var(--ink-4b5d70)}
+@media(pointer:coarse){.pass-reminders button{width:44px;height:44px}}

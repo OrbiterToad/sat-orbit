@@ -60,6 +60,8 @@ import { farPassesNote } from './panels/FarSource'
 import { AboutTab } from './panels/AboutTab'
 import { useMobileSheet } from './mobile/useMobileSheet'
 import { MobileSheetBar, sheetSummary } from './mobile/MobileSheetBar'
+import { PickAnnouncer } from './a11y/PickAnnouncer'
+import { useKeepFocus } from './a11y/useKeepFocus'
 import { selectedIconKind } from './catalogue/CatalogueIcon'
 
 export default function App() {
@@ -141,7 +143,7 @@ export default function App() {
   const tracking = useSatelliteTracking({
     selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket: clock.timeBucket, speed: clock.speed, currentAnimationTimestamp: frameTimestamp,
   })
-  const { position, positionError, orbitTrack, orbitError, orbitKey } = tracking
+  const { position, positionError, noPosition, orbitTrack, orbitError, orbitKey } = tracking
   useOrbitPath(globe, orbitTrack, orbitKey, showGroundTrack, frameTimestamp, farTargetRef)
   const flyToFollowed = useFollowCamera(globe, { follow: following, selectedId, reducedMotion, farTargetRef, satellitePositionAt: tracking.satellitePositionAt, flyingRef: followFlying })
   useGlobeDrag(globe, pauseFollow)
@@ -151,7 +153,8 @@ export default function App() {
   const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime, settings.showDwarfPlanets, clock.isPlaying ? clock.speed : 0)
   useCesiumClock(globe, clock.startFrame)
   const farDots = useFarDots({ show: settings.showCatalogueDots, ids: dotIds, farTarget, lagrange, deep })
-  const flyAlong = useFlyAlong({ globe, farTarget, deepList: deep.deepList, lagrangeList: lagrange.lagrangeList, orbitMissing: deep.deepLocalMissing, reducedMotion, onLeave: () => setFarFlight((value) => value + 1) })
+  const flyAgain = useCallback(() => setFarFlight((value) => value + 1), [])
+  const flyAlong = useFlyAlong({ globe, farTarget, deepList: deep.deepList, lagrangeList: lagrange.lagrangeList, orbitMissing: deep.deepLocalMissing, reducedMotion, onLeave: flyAgain })
   const { autoInertial, goHome } = useFarView({
     globe, flyAlongRef: flyAlong.ref, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp: frameTimestamp, satellitePositionAt: tracking.satellitePositionAt,
     lagrange, deep, ...farDots, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showDwarfPlanets: settings.showDwarfPlanets, showMoon: settings.showMoon,
@@ -189,7 +192,13 @@ export default function App() {
 
   const { setSize: setSheetSize } = sheet
   const openFullSheet = useCallback(() => { if (isPhoneLayout()) setSheetSize('full') }, [setSheetSize])
-  const selectFar = useCallback((target: FarTarget) => { setFarTarget(target); setRightTab('object'); setMobilePanel(null) }, [setMobilePanel])
+  /** Picking the view that is already open flies back to it, after zooming or turning away. */
+  const { leave: flyBack } = flyAlong
+  const flyTo = useCallback((target: FarTarget | null) => {
+    if (target && JSON.stringify(target) === JSON.stringify(farTargetRef.current)) flyBack()
+    setFarTarget(target)
+  }, [flyBack])
+  const selectFar = useCallback((target: FarTarget) => { flyTo(target); setRightTab('object'); setMobilePanel(null) }, [flyTo, setMobilePanel])
   const switcherFarRows = useMemo(() => buildFarRows(lagrange.lagrangeList, deep.deepList), [lagrange.lagrangeList, deep.deepList])
 
   const toggleFavorite = useCallback((id: number) => {
@@ -216,7 +225,12 @@ export default function App() {
   }, [pickKey, selectedStar, setMobilePanel])
 
   const visitPlace = (place: Place) => {
-    if (place.target) selectFar(place.target)
+    if (place.ride && place.target) {
+      // The ride takes the camera itself, also when the craft is already on screen.
+      setFarTarget(place.target)
+      setRightTab('object')
+      setMobilePanel(null)
+    } else if (place.target) selectFar(place.target)
     else {
       if (autoInertial) goHome()
       selectSatellite(SPACE_STATION_ID)
@@ -241,6 +255,10 @@ export default function App() {
     setMobilePanel('details')
   }, [stations.pickCount, setMobilePanel])
 
+  // Going to a far view while picking gives up the pick, because there is no Earth to tap there.
+  const { setPicking } = stations
+  useEffect(() => { if (farTarget) setPicking(false) }, [farTarget, setPicking])
+
   const { timeLinkParam } = clock
   useUsageCounts({ selectedId, farTarget, tab: rightTab, timeLinkParam, speed: clock.speed, use2D,
     showStarNames: settings.showStarNames, showCatalogueDots: settings.showCatalogueDots })
@@ -259,8 +277,8 @@ export default function App() {
   const selection: SelectedSatellite = { selectedId, dataSource, selectedName, selectedSatellite, selectedPosition }
   const startupSteps: Record<'catalogue' | 'position' | 'orbit', StartupStep> = {
     catalogue: catalogLoading ? 'loading' : catalogError && satellites.length === 0 ? 'failed' : 'done',
-    position: selectedPosition ? 'done' : positionError ? 'failed' : 'loading',
-    orbit: orbitTrack?.key === orbitKey ? 'done' : orbitError ? 'failed' : selectedPosition ? 'loading' : 'waiting',
+    position: selectedPosition || noPosition ? 'done' : positionError ? 'failed' : 'loading',
+    orbit: orbitTrack?.key === orbitKey || noPosition ? 'done' : orbitError ? 'failed' : selectedPosition ? 'loading' : 'waiting',
   }
   // The first-load card covers far views too, with their own steps, so it shows when a page reopens on L1 or deep space.
   const startupDataSteps = startupLoadingSteps({ farTarget, name: selectedName, ...startupSteps, lagrange, deep })
@@ -292,7 +310,8 @@ export default function App() {
     globeStarting: !globeReady && !globeError,
     startup: startupFinished || startupDismissed ? null
       : { server: server.state, name: viewName, steps: startupDataSteps },
-    failed: pickFailed ? { name: selectionLoading.name, detail: farTarget ? 'Its trajectory is unavailable' : 'Trying again…' }
+    failed: pickFailed && !farTarget && noPosition ? { name: selectedName, title: `No position for ${selectedName}`, detail: 'At this date and time' }
+      : pickFailed ? { name: selectionLoading.name, detail: farTarget ? 'Its trajectory is unavailable' : 'Trying again…' }
       : viewFailed ? { name: viewName, detail: 'Trying again…' } : null,
     far: farDetail ? { name: viewName, detail: farDetail } : null,
     orbitLoading: !farTarget && !autoInertial && orbitTrack?.key !== orbitKey && !orbitError && !positionError,
@@ -314,6 +333,11 @@ export default function App() {
       periodMinutes: selectedPosition.orbital_parameters.orbital_period_minutes, category: selectedPosition.category,
     })
   }, [selectedId, dataSource, selectedSatellite, selectedPosition])
+
+  useKeepFocus()
+  const shown = selectedStar !== null ? { title: REFERENCE_STARS[selectedStar]?.name ?? 'Star', detail: 'Star' } : sheetSummary(selection, farTarget, far)
+  const pickReady = selectedStar !== null || (farTarget ? !farDetail && !viewFailed && !pickFailed &&
+    (!selectionLoading || selectionLoading.steps[0].status === 'done') : Boolean(selectedPosition))
 
   const inertialView = isDeepTarget(farTarget) || autoInertial
   const farView = Boolean(farTarget) || autoInertial
@@ -417,7 +441,7 @@ export default function App() {
             stations.setPicking(false)
             setMobilePanel('details')
           }}
-          pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={setFarTarget}
+          pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={flyTo}
           inertialView={inertialView} farView={farView} autoInertial={autoInertial}
           use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={following} onPauseFollow={pauseFollow} onFollow={(value) => { setFollowPaused(false); setFollow(value) }}
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
@@ -433,12 +457,16 @@ export default function App() {
         object={selectedStar !== null ? <>
           <StarDetails key={selectedStar} index={selectedStar} station={stations.activeStation} time={simulationTime} onClose={closeStar}/>
           <button type="button" className="filter back-to-earth" onClick={closeStar}>Back to {sheetSummary(selection, farTarget, far).title}</button>
-        </> : <ObjectTab selection={selection} farTarget={farTarget} onFarTarget={setFarTarget} far={far} lagrange={lagrange} deep={deep}
+        </> : <ObjectTab selection={selection} farTarget={farTarget} onFarTarget={flyTo} far={far} lagrange={lagrange} deep={deep}
           simulationTime={simulationTime} positionError={positionError} discos={discos} serverEpoch={serverEpoch}/>}
         images={<ImagesTab images={images} available={imagesAvailable} missionImagery={farTarget?.kind !== 'planet'}/>}
         observation={<ObservationTab stations={stations} passes={passes} satelliteName={selectedName}
           farName={farTarget ? farPassesNote(farTarget, far) : null} globeReady={globeReady}
           onStartPicking={() => {
+            // Locations are on Earth, so fly there first, and keep this tab open meanwhile.
+            closeStar()
+            lastPick.current = selectionKey(selectedId, null, null)
+            if (farView) goHome()
             // On phones the sheet would cover the map.
             setMobilePanel(null)
             globeEl.current?.focus()
@@ -449,9 +477,10 @@ export default function App() {
           setDataSource(source)
         }}/>}
         about={<AboutTab selection={selection} farTarget={farTarget} far={far} catalogue={catalogue}/>}/>
-      <MobileSheetBar sheet={sheet} summary={selectedStar !== null ? { title: REFERENCE_STARS[selectedStar]?.name ?? 'Star', detail: 'Star' } : sheetSummary(selection, farTarget, far)}/>
+      <MobileSheetBar sheet={sheet} summary={shown}/>
     </section>
     {clock.enabled && <Timeline clock={clock} solarSystem={farTarget?.kind === 'preset' || (autoInertial && !farTarget)}/>}
+    <PickAnnouncer pick={pickKey} name={shown.title} ready={pickReady}/>
     <PassAlertToasts/>
     <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}
       showing={farTarget ? far.deepSpacecraft?.name ?? far.farSpacecraft?.name ?? 'the selected view' : selectedName}/>

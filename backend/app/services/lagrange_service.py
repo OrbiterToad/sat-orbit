@@ -9,6 +9,7 @@ import asyncio
 import json
 import logging
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -17,6 +18,7 @@ import numpy as np
 
 from app.services import horizons_service
 from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
+from app.services.interpolation import hermite
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +26,13 @@ DATA_DIR = Path(os.getenv("DATA_DIR", "/data"))
 REGISTRY_PATH = Path(os.getenv("LAGRANGE_REGISTRY_PATH", str(DATA_DIR / "lagrange_registry.json")))
 REGISTRY_URL = os.getenv("LAGRANGE_REGISTRY_URL", "")
 REGISTRY_MAX_AGE_SECONDS = int(os.getenv("LAGRANGE_REGISTRY_MAX_AGE_SECONDS", str(7 * 86400)))
+# The published registry is rebuilt twice a week. Once ours is this old, look for a newer one, at most hourly.
+REGISTRY_REFRESH_AFTER_SECONDS = 3 * 86400
+REGISTRY_CHECK_SECONDS = 3600
+# Building the registry here takes ~260 Horizons requests, which hold up every far view for minutes. With a published
+# registry that is the last resort, for when it has not been rebuilt for this many times its maximum age.
+SELF_DISCOVERY_AGE_FACTOR = 3
+DISCOVERY_RETRY_SECONDS = 1800
 # A spacecraft within this distance of L1 or L2 is classified as orbiting that point.
 LAGRANGE_RADIUS_KM = float(os.getenv("LAGRANGE_POINT_RADIUS_KM", "1000000"))
 # Outside the L1/L2 neighbourhoods, anything closer to Earth than this is "earth-moon".
@@ -37,10 +46,16 @@ POINT_IDS = {"L1": "31", "L2": "32"}  # Horizons SEMB-L1 and SEMB-L2
 CLASSES = ("L1", "L2", "earth-moon", "planet-orbiter:<planet>", "deep-space", "no-current-data")
 REGISTRY_VERSION = 2
 
+# Horizons lists no COSPAR ID for IMAP and a wrong one for these two: 2014-076K was never catalogued, and 2022-156F
+# is a piece of Artemis I debris. IDs checked in GCAT; it has none for BioSentinel, so no ESA record is looked up.
+COSPAR_CORRECTIONS = {-43: "2025-215A", -37: "2014-076A", -70007: None}
+
 _registry: dict | None = None
 _discovery_task: asyncio.Task | None = None
 _discovery_progress: dict = {"checked": 0, "total": 0}
 _registry_lock = asyncio.Lock()
+_next_registry_check = 0.0
+_next_discovery = 0.0
 
 
 def rotating_axes(sun_r: np.ndarray, sun_v: np.ndarray) -> np.ndarray:
@@ -185,14 +200,21 @@ async def _run_discovery() -> None:
         logger.warning("Lagrange discovery failed: %r", exc)
 
 
+def _correct_cospar_ids(registry: dict) -> None:
+    for entry in registry["spacecraft"]:
+        if entry["id"] in COSPAR_CORRECTIONS:
+            entry["cospar_id"] = COSPAR_CORRECTIONS[entry["id"]]
+
+
 async def get_registry() -> tuple[dict | None, dict]:
     """Return the registry (possibly None while the first discovery runs) and a status dict."""
-    global _registry, _discovery_task
+    global _registry, _discovery_task, _next_registry_check, _next_discovery
     async with _registry_lock:
         if _registry is None:
             _registry = _load_registry_file()
-        stale = _registry is None or _registry_age_seconds(_registry) > REGISTRY_MAX_AGE_SECONDS
-        if stale:
+        old = _registry is None or _registry_age_seconds(_registry) > REGISTRY_REFRESH_AFTER_SECONDS
+        if old and REGISTRY_URL and (_registry is None or time.monotonic() >= _next_registry_check):
+            _next_registry_check = time.monotonic() + REGISTRY_CHECK_SECONDS
             published = await _fetch_published_registry()
             if published and (_registry is None or published["discovered_at"] > _registry["discovered_at"]):
                 _registry = published
@@ -200,10 +222,14 @@ async def get_registry() -> tuple[dict | None, dict]:
                     save_registry(published)
                 except OSError:
                     pass
-                stale = _registry_age_seconds(_registry) > REGISTRY_MAX_AGE_SECONDS
-        if stale and (_discovery_task is None or _discovery_task.done()):
+        limit = REGISTRY_MAX_AGE_SECONDS * (SELF_DISCOVERY_AGE_FACTOR if REGISTRY_URL else 1)
+        stale = _registry is None or _registry_age_seconds(_registry) > limit
+        if stale and time.monotonic() >= _next_discovery and (_discovery_task is None or _discovery_task.done()):
+            _next_discovery = time.monotonic() + DISCOVERY_RETRY_SECONDS
             _discovery_task = asyncio.create_task(_run_discovery())
         discovering = _discovery_task is not None and not _discovery_task.done()
+    if _registry:
+        _correct_cospar_ids(_registry)
     status = {
         "status": "discovering" if discovering and _registry is None else "refreshing" if discovering else "ready",
         "discovered_at": _registry["discovered_at"] if _registry else None,
@@ -286,11 +312,15 @@ async def spacecraft_trajectory(spacecraft_id: int, at: datetime) -> dict:
     sun = await horizons_service.get_vectors(SUN_ID, start, stop, "1 h")
     sun_times, sun_r, sun_v = _arrays(sun)
     times, positions, velocities = _arrays(vectors)
-    known = set(sun_times)
-    keep = [index for index, time in enumerate(times) if time in known]
+    # A craft whose ephemeris starts at launch isn't sampled on the hour like the Sun, so the Sun is placed at its times.
+    stamps, sun_stamps = _stamps(times), _stamps(sun_times)
+    keep = [index for index, stamp in enumerate(stamps) if sun_stamps[0] <= stamp <= sun_stamps[-1]]
+    if not keep:
+        raise NoEphemeris("No Horizons samples in this window.")
     times = [times[index] for index in keep]
     positions, velocities = positions[keep], velocities[keep]
-    rotating = to_rotating(positions, _aligned(times, sun_times, sun_r), _aligned(times, sun_times, sun_v))
+    sun_r, sun_v = hermite(sun_stamps, sun_r, sun_v, [stamps[index] for index in keep])
+    rotating = to_rotating(positions, sun_r, sun_v)
     return {
         "id": spacecraft_id,
         "start": _iso(start),
@@ -306,8 +336,12 @@ async def spacecraft_trajectory(spacecraft_id: int, at: datetime) -> dict:
     }
 
 
+def _stamps(times: list[str]) -> list[float]:
+    return [datetime.fromisoformat(time.replace("Z", "+00:00")).timestamp() for time in times]
+
+
 def _interpolate(times: list[str], values: np.ndarray, at: datetime) -> np.ndarray:
-    stamps = np.array([datetime.fromisoformat(time.replace("Z", "+00:00")).timestamp() for time in times])
+    stamps = np.array(_stamps(times))
     target = at.timestamp()
     return np.array([np.interp(target, stamps, values[:, axis]) for axis in range(values.shape[1])])
 
@@ -322,8 +356,6 @@ async def spacecraft_metrics(spacecraft_id: int, at: datetime, window_at: dateti
     trajectory = await spacecraft_trajectory(spacecraft_id, window_at or at)
     points = await points_trajectory(window_at or at)
     rotating = np.array(trajectory["rotating_km"])
-    if not len(rotating):
-        raise NoEphemeris("No Horizons samples in this window.")
     position = _interpolate(trajectory["times"], rotating, at)
     speed = float(_interpolate(trajectory["times"], np.array(trajectory["speed_km_s"])[:, None], at)[0])
     l1 = _interpolate(points["points"]["L1"]["times"], np.array(points["points"]["L1"]["rotating_km"]), at)
@@ -331,13 +363,16 @@ async def spacecraft_metrics(spacecraft_id: int, at: datetime, window_at: dateti
     nearest = l1 if np.linalg.norm(position - l1) <= np.linalg.norm(position - l2) else l2
     offsets = rotating - nearest
     extent = np.ptp(offsets, axis=0)
+    # Before its first or after its last sample the craft's place is unknown; the size of its path still stands.
+    first, last = _stamps([trajectory["times"][0], trajectory["times"][-1]])
+    known = first <= at.timestamp() <= last
     return {
         "at": _iso(at),
-        "rotating_km": np.round(position, 1).tolist(),
-        "distance_from_earth_km": round(float(np.linalg.norm(position)), 1),
-        "distance_from_l1_km": round(float(np.linalg.norm(position - l1)), 1),
-        "distance_from_l2_km": round(float(np.linalg.norm(position - l2)), 1),
-        "speed_km_s": round(speed, 4),
+        "rotating_km": np.round(position, 1).tolist() if known else None,
+        "distance_from_earth_km": round(float(np.linalg.norm(position)), 1) if known else None,
+        "distance_from_l1_km": round(float(np.linalg.norm(position - l1)), 1) if known else None,
+        "distance_from_l2_km": round(float(np.linalg.norm(position - l2)), 1) if known else None,
+        "speed_km_s": round(speed, 4) if known else None,
         # Size of the path around its nearest point over the ±window, along each rotating axis.
         "orbit_extent_km": {axis: round(float(value), 0) for axis, value in zip("xyz", extent)},
         "window": {"start": trajectory["start"], "end": trajectory["end"]},

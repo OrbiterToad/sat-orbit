@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { Cartesian2, Cartesian3, Matrix3, SceneMode, type Viewer } from 'cesium'
 import { isDeepTarget, isLagrangeTarget, rotatingToFixed, type FarTarget, type RotatingSeries } from '../lagrange'
 import { presetRanges, type HelioSeries } from '../deepSpace'
-import { dwarfSystem, planetName, planetViewRange, PLANET_BODIES } from './planetBodies'
+import { bodyFixedToEcliptic, dwarfSystem, planetName, planetViewRange, PLANET_BODIES } from './planetBodies'
 import { siteById } from './surfaceSites'
 import { deepLive, lagrangeLive } from './farLive'
 import { pickAround } from '../map/sharpness'
@@ -274,7 +274,8 @@ export function pickFarTarget(viewer: Viewer, position: Cartesian2, includeSurfa
 export function describeFarSelection(farTarget: FarTarget | null, lagrange: LagrangeData, deep: DeepSpaceData, simulationTime: Date) {
   const deepSpacecraft = farTarget?.kind === 'deep' ? deep.deepList?.spacecraft.find((item) => item.id === farTarget.id) ?? null : null
   const deepTrajectory = deepSpacecraft ? deep.deepTrajectories.get(deepSpacecraft.id) : undefined
-  const deepLiveValues = deepSpacecraft ? deepLive(deepTrajectory?.series, deep.deepPlanets.earth?.series, simulationTime.getTime()) : null
+  const deepLiveValues = deepSpacecraft ? deepLive(deepTrajectory?.series, deep.deepPlanets.earth?.series, simulationTime.getTime(),
+    { planet: deep.orbiterPlanet, planets: deep.deepPlanets, local: deep.deepLocal, toEcliptic: bodyFixedToEcliptic }) : null
   const deepMessage = deep.deepDataError || (deep.deepLocalMissing && deep.orbiterPlanet && deepLiveValues
     ? `JPL Horizons has no orbit for this spacecraft at this time, so it is shown at ${deep.orbiterPlanet === 'moon' ? 'the Moon' : planetName(deep.orbiterPlanet)} without one.` : '') || (deepSpacecraft && deepTrajectory && !deepLiveValues ? 'This time is outside the loaded Horizons window.' : '')
   const farSpacecraft = farTarget?.kind === 'spacecraft' ? lagrange.lagrangeList?.spacecraft.find((item) => item.id === farTarget.id) ?? null : null

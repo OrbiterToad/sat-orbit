@@ -28,7 +28,7 @@ class FarSpacecraftInfoTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as directory, patch.object(summaries, "CACHE_DIR", Path(directory)), \
                 patch.object(summaries, "_fetch_summary", fetch):
             result = await summaries.get_mission_summary(None, "1977-084A")
-        fetch.assert_awaited_once_with(None, "1977-084A")
+        fetch.assert_awaited_once_with(None, "1977-084A", None)
         self.assertEqual("Voyager 1 is a space probe.", result["summary"])
 
     async def test_mission_summary_without_ids_is_empty(self):

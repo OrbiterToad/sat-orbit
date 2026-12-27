@@ -80,7 +80,7 @@ export function SelectionLoading({ name, steps, reducedMotion, onVisible }: {
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
       <span style={{ width: `${progress}%` }}/>
     </div>
-    <p className="sr-only" role="status" aria-live="polite">{current ? `${current.label}…` : ''}</p>
+    <p className="sr-only" role="status" aria-live="polite">Loading {name}…</p>
     <ol>
       {steps.map((step) => <li key={step.label} className={`startup-step startup-step-${step.status}`}>
         <StepIcon status={step.status}/>

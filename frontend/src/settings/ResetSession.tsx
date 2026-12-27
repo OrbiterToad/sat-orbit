@@ -36,7 +36,7 @@ export function ResetSession() {
       if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) event.currentTarget.close()
     }}>
       <h2 id={title}>Reset session?</h2>
-      <p id={text}>This deletes your settings, favorites, recent satellites, ground stations and pass reminders from this browser, then opens the site like a first visit. It can’t be undone.</p>
+      <p id={text}>This deletes your settings, favourites, recent satellites, ground stations and pass reminders from this browser, then opens the site like a first visit. It can’t be undone.</p>
       <div className="reset-actions">
         <button type="button" className="filter" autoFocus onClick={() => dialog.current?.close()}>Cancel</button>
         <button type="button" className="filter reset-confirm" onClick={resetSession}>Delete and reset</button>

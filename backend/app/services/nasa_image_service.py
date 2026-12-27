@@ -92,6 +92,8 @@ async def get_spacecraft_image(norad_id: int, satellite_name: str) -> dict:
                 )
                 response.raise_for_status()
                 payload = response.json()
+                if not isinstance(payload, dict):
+                    raise ValueError("NASA's image library sent an unreadable reply.")
             source_health.ok("nasa_images")
         except (httpx.HTTPError, ValueError) as exc:
             source_health.failed("nasa_images", source_health.describe(exc))
