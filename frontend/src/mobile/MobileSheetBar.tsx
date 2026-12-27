@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp, List } from 'lucide-react'
 import type { FarTarget } from '../lagrange'
-import { deepRowDetail } from '../far/farRowDetail'
-import { formatNumber } from '../format'
+import { deepRowDetail, lagrangeRowDetail } from '../far/farRowDetail'
+import { formatNumber, formatSpeed } from '../format'
 import type { FarSelection } from '../far/useFarView'
 import type { SelectedSatellite } from '../panels/DetailsPanel'
 import type { MobileSheet } from './useMobileSheet'
@@ -15,15 +15,18 @@ export function sheetSummary(selection: SelectedSatellite, farTarget: FarTarget 
     const km = far.deepLiveValues?.fromEarth ?? far.deepSpacecraft.distance_from_earth_km
     return { title: far.deepSpacecraft.name, detail: km != null ? deepRowDetail(km) : 'Deep space' }
   }
-  if (far.farSpacecraft) return { title: far.farSpacecraft.name, detail: `Sun–Earth ${far.farSpacecraft.classification}` }
-  if (far.surfaceSite) return { title: far.surfaceSite.name, detail: `${far.surfaceSite.crewed ? 'Crewed landing' : surfaceLabel(far.surfaceSite.kind)} on ${bodyInSentence(far.surfaceSite.body)}` }
+  if (far.farSpacecraft) {
+    const km = far.farLive?.distanceFromEarth ?? far.farSpacecraft.distance_from_earth_km
+    return { title: far.farSpacecraft.name, detail: km != null ? lagrangeRowDetail(km) : `Sun–Earth ${far.farSpacecraft.classification}` }
+  }
+  if (far.surfaceSite) return { title: far.surfaceSite.name, detail: far.siteLive ? deepRowDetail(far.siteLive.fromEarth) : `${far.surfaceSite.crewed ? 'Crewed landing' : surfaceLabel(far.surfaceSite.kind)} on ${bodyInSentence(far.surfaceSite.body)}` }
   if (farTarget?.kind === 'planet') return { title: far.deepViewTitle, detail: bodyKind(farTarget.planet) }
   if (farTarget?.kind === 'preset') return { title: far.deepViewTitle, detail: 'Sun-centred view' }
   if (farTarget) return { title: far.lagrangeViewTitle, detail: farTarget.kind === 'point' && farTarget.point !== 'both' ? 'Lagrange point' : 'Lagrange points' }
   const position = selection.selectedPosition
   return {
     title: selection.selectedName,
-    detail: position ? `${formatNumber(position.altitude_km, 1)} km · ${formatNumber(position.velocity_km_s, 2)} km/s` : `NORAD ${selection.selectedId}`,
+    detail: position ? `${formatNumber(position.altitude_km, 1)} km · ${formatSpeed(position.velocity_km_s)}` : `NORAD ${selection.selectedId}`,
   }
 }
 

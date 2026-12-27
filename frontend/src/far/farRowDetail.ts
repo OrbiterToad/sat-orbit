@@ -1,6 +1,6 @@
 import { formatDistance } from '../lagrange'
 import { AU_KM, formatAu } from '../deepSpace'
-import { formatNumber } from '../format'
+import { formatNumber, formatPeriod } from '../format'
 import { formatSignalDelay, signalSeconds } from '../SignalDelay'
 import type { FarSelection } from './useFarView'
 
@@ -30,8 +30,7 @@ export function earthRowDetail(satellite: { period_minutes?: number; perigee_km?
   const altitude = apogee - perigee > 1000
     ? `${formatNumber(perigee)}–${formatNumber(apogee)} km`
     : `${formatNumber((perigee + apogee) / 2)} km`
-  const time = period < 120 ? `${formatNumber(period, 1)} min` : `${formatNumber(period / 60, 1)} h`
-  return `${altitude} · ${time}`
+  return `${altitude} · ${formatPeriod(period)}`
 }
 
 /**

@@ -1,6 +1,5 @@
 /* "Where to first?" window: a centred window on wide screens, a sheet from the bottom on phones that leaves the globe in sight. */
 .settings-modal.places-dialog{width:min(680px,calc(100% - 32px));padding:20px}
-.settings-modal.places-dialog::backdrop{background:#0006;backdrop-filter:none}
 .settings-modal.places-dialog h2{margin:0;outline:none}
 .places-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
 /* The pictures are dark in every theme, so their text is always light. */

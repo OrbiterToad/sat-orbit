@@ -76,6 +76,7 @@ export type MapOverlayProps = {
   showObserver: boolean
   showGroundTrack: boolean
   onShowGroundTrack: (value: boolean) => void
+  /** Why the marker is out of sight, to follow its name: "is off-screen." */
   visibilityMessage: string
   onRetryMap: () => void
   /** The far view or fly-along that was asked for couldn't be downloaded. */
@@ -135,7 +136,7 @@ export function MapOverlay(props: MapOverlayProps) {
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
     <FlyAlongCaption view={flyAlong}/>
-    {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> {window.matchMedia('(pointer: coarse)').matches ? 'Tap the map to set the location' : 'Click the map or press Enter to pick its center'}
+    {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> {window.matchMedia('(pointer: coarse)').matches ? 'Tap the map to set the location' : 'Click the map or press Enter to pick its centre'}
       <button type="button" onClick={onCancelPicking}>Cancel</button></div>}
     <div className="map-toolbar" role="group" aria-label="Map controls">
       <button type="button" className="map-controls map-view-toggle" aria-expanded={viewMenuOpen} aria-controls="map-view-menu"
@@ -197,7 +198,7 @@ export function MapOverlay(props: MapOverlayProps) {
         </button>}
       </div>
       <div className="map-status">
-        <StatusMessage message={visibilityMessage}/>
+        <StatusMessage message={visibilityMessage && `${markerLabel} ${visibilityMessage}`}/>
         {viewLoadFailed && <div className="map-imagery-status">
           <StatusMessage message="This view couldn't load." error/>
           <button type="button" className="filter" onClick={() => window.location.reload()}>Reload page</button>

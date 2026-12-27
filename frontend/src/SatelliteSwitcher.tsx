@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Search, X } from 'lucide-react'
 import { rankSatellites, satelliteDisplayName, type Satellite } from './satelliteSearch'
+import { orbitClassName } from './far/farRowDetail'
 import { SearchMatch } from './SearchMatch'
 import { buildBodyRows, isFar, type FarRow } from './catalogue/farRows'
 import { CatalogueIcon, catalogueIconKind } from './catalogue/CatalogueIcon'
@@ -133,7 +134,7 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
           role="option" aria-selected={satellite.id === active?.id} onClick={() => choose(satellite)}>
           <span className="switcher-icon"><ResultIcon item={satellite}/></span>
           <strong><SearchMatch text={satelliteDisplayName(satellite)} query={query}/></strong>
-          <small>{isFar(satellite) ? satellite.far.label : <><SearchMatch text={`NORAD ${satellite.norad_id}`} query={query}/> · {satellite.category}</>}</small>
+          <small>{isFar(satellite) ? satellite.far.label : <>{orbitClassName(satellite.category)} · <SearchMatch text={String(satellite.norad_id)} query={query}/></>}</small>
         </li>)}
       </ul>
     </dialog>

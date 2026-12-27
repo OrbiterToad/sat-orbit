@@ -1,36 +1,44 @@
-import { formatDate, formatLatitude, formatLongitude } from '../format'
+import { formatDate, formatLatLon as formatCoordinates, formatLatitude, formatLongitude } from '../format'
 import { ChevronRight } from 'lucide-react'
 import { StatusMessage } from '../SpacecraftInfo'
 import { siteMission } from '../far/siteMissions'
 import { SurfaceIcon, surfaceLabel } from '../far/SurfaceIcons'
-import { sitesOn, formatLatLon, siteId, type SurfaceSite } from '../far/surfaceSites'
-import { planetName } from '../far/planetBodies'
+import { sitesOn, siteId, type SurfaceSite } from '../far/surfaceSites'
+import type { DeepSpacecraft } from '../deepSpace'
+import { TRACKED_LANDINGS } from '../far/trackedLandings'
 import { useWikipediaSummary } from '../far/wikipedia'
 import type { FarTarget } from '../lagrange'
 import type { DeepLive } from '../far/farLive'
 import { SignalDelaySection } from '../SignalDelay'
 import { SiteModel } from '../shape/SiteModel'
 
-/** Landers and rovers at fixed landing sites on a body, oldest first. Pick one to fly to it. */
-export function SurfaceSites({ body, name, onSelect }: { body: string; name: string; onSelect: (target: FarTarget) => void }) {
-  const sites = sitesOn(body)
+/** Every lander and rover on a body, oldest first: fixed landing sites and the craft JPL Horizons tracks. Pick one to fly to it. */
+export function SurfaceSites({ body, name, tracked, onSelect }: {
+  body: string; name: string; tracked: DeepSpacecraft[]; onSelect: (target: FarTarget) => void
+}) {
+  const sites: (Partial<SurfaceSite> & Pick<SurfaceSite, 'name' | 'kind'> & { target: FarTarget })[] = [
+    ...sitesOn(body).map((site) => ({ ...site, target: { kind: 'site', site: siteId(site) } as FarTarget })),
+    // One without landing facts here yet goes last, with its name and kind.
+    ...tracked.map((craft) => ({ ...TRACKED_LANDINGS[craft.id], name: craft.name, kind: craft.surface ?? 'lander', target: { kind: 'deep', id: craft.id } as FarTarget })),
+  ].sort((a, b) => (a.landed ?? '9999').localeCompare(b.landed ?? '9999'))
   if (!sites.length) return null
   return <section aria-labelledby="surface-sites-heading">
     <h3 id="surface-sites-heading" className="section-label details-label">Landing sites on {name} <span>{sites.length}</span></h3>
     <ul className="planet-spacecraft lunar-sites">
       {sites.map((site) => <li key={site.name}>
-        <button type="button" onClick={() => onSelect({ kind: 'site', site: siteId(site) })}>
+        <button type="button" onClick={() => onSelect(site.target)}>
           <span className={`planet-spacecraft-icon${site.crewed ? ' crewed' : ''}`}><SurfaceIcon kind={site.kind} size={16}/></span>
           <span>
             <strong>{site.name}</strong>
-            <small>{site.crewed ? 'Crewed landing' : surfaceLabel(site.kind)} · {formatDate(site.landed)} · {formatLatLon(site)}</small>
-            <em>{site.note}</em>
+            <small>{[site.crewed ? 'Crewed landing' : surfaceLabel(site.kind), site.landed && formatDate(site.landed),
+              site.lat !== undefined && site.lon !== undefined && formatCoordinates(site.lat, site.lon)].filter(Boolean).join(' · ')}</small>
+            {site.note && <em>{site.note}</em>}
           </span>
           <ChevronRight size={15} aria-hidden="true"/>
         </button>
       </li>)}
     </ul>
-    <p className="metadata-credit">Published landing coordinates; JPL Horizons doesn’t track these, and crashes are left out.</p>
+    <p className="metadata-credit">Published landing coordinates; crashes are left out.</p>
   </section>
 }
 
@@ -47,7 +55,7 @@ export function SurfaceSiteDetails({ site, live, time }: { site: SurfaceSite; li
         {mission.crew && <div className="metadata-wide"><small>Crew on the surface</small><b>{mission.crew}</b></div>}
         <div><small>Launch</small><b>{formatDate(mission.launched)}</b></div>
       </div>
-      <p className="lagrange-note"><b>Mission status:</b> {mission.status}</p>
+      <p className="lagrange-note">Status: {mission.status}</p>
       <div className="metadata-credit">From agency mission records.</div>
     </section>}
     <SiteModel key={site.name} siteName={site.name}/>
