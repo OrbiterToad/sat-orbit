@@ -197,6 +197,13 @@ Things that are alike should look and work alike. Found by comparing Earth satel
 - [x] **Pass message for objects on other planets** — The Observation tab calls Perseverance "the Perseverance and Ingenuity view" and a "far spacecraft". Say passes aren't predicted for objects on other planets.
 - [x] **Time badge after picking a site** — Once, picking Perseverance switched the badge to "Viewing simulated time" while the clock was at now. Seen once; reproduce first. Cause: the clock counted one second per timer tick, and browsers skip ticks while the page is busy, so any stall over 3 s left it behind for good. It now adds the time that really passed.
 
+### Second consistency hunt (2026-12-27)
+
+- [x] **Same actions everywhere** — The right-click menu offers Favourite and "Find selected" for far craft too, and Share and Jump to time close on a click outside. Every window dims the page equally lightly.
+- [x] **Same facts for alike objects** — One landing list per planet with date, coordinates and a note for every craft; Curiosity and the other tracked rovers show their landing date; the phone's bottom bar shows distance and signal delay for every far craft and site; L1 and L2 list spacecraft in rows; Quick switch uses the catalogue's words.
+- [x] **Same numbers** — Shared helpers in `format.ts`: `formatPeriod` (minutes, hours or days), `formatSpeed` (two decimals), true minus signs, "Sep"; image captions use the site's date style and passes give directions as "NNW (340°)".
+- [x] **Same words** — British spelling, "ground station" only, map messages name the object, "Go to Earth", and settings have one name each.
+
 ## Bug hunt (2026-12-17)
 
 Three find-only checks of the live site and backend: backend and data, performance, features and interface. Full notes with evidence are in the project's `bug-hunt/` files. Items found by more than one check appear once. Highest severity first within each group.

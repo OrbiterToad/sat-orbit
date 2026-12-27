@@ -1,6 +1,7 @@
 import { useRetry } from './far/useRetry'
 import { LocalTime } from './LocalTime'
-import { formatLatitude, formatLongitude } from './format'
+import { formatLatitude, formatLongitude, formatNumber, formatPeriod, formatSpeed } from './format'
+import { bodyInSentence } from './far/planetBodies'
 import { useEffect, useState } from 'react'
 import { DiscosCard, MissionSummary, StatusMessage, type MetadataResponse } from './SpacecraftInfo'
 import { missionStatusText } from './far/missionStatus'
@@ -66,14 +67,14 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
       <dl className="metric-grid">
         <div className="metric"><dt>Latitude</dt><dd>{formatLatitude(site.latitude_deg)}</dd></div>
         <div className="metric"><dt>Longitude</dt><dd>{formatLongitude(site.longitude_deg)}</dd></div>
-        <div className="metric"><dt>Height</dt><dd>{`${site.altitude_km.toFixed(1)} km`}</dd></div>
+        <div className="metric"><dt>Height</dt><dd>{formatNumber(site.altitude_km, 1)} km</dd></div>
       </dl>
     </section>}
     {orbit && <section aria-labelledby="planet-orbit-heading">
-      <h2 id="planet-orbit-heading" className="section-label details-label">Orbit around {orbit.planet}</h2>
+      <h2 id="planet-orbit-heading" className="section-label details-label">Orbit around {bodyInSentence(orbit.planet.toLowerCase())}</h2>
       {orbit.tags.includes('AO') && <p className="orbit-type-line"><span className="orbit-tag">AO</span> <b>Areostationary.</b> One orbit per Mars day over Mars’ equator, so it hangs over one spot.</p>}
       <dl className="metric-grid">
-        <div className="metric"><dt>Period</dt><dd>{orbit.period_seconds ? `${(orbit.period_seconds / 3600).toFixed(2)} h` : 'Unbound'}</dd></div>
+        <div className="metric"><dt>Period</dt><dd>{orbit.period_seconds ? formatPeriod(orbit.period_seconds / 60) : 'Unbound'}</dd></div>
         <div className="metric"><dt>Eccentricity</dt><dd>{orbit.eccentricity.toFixed(4)}</dd></div>
         <div className="metric"><dt>Semi-major axis</dt><dd>{orbit.semi_major_axis_km ? formatDistance(orbit.semi_major_axis_km) : '—'}</dd></div>
         <div className="metric"><dt>Inclination</dt><dd>{orbit.inclination_deg != null ? `${orbit.inclination_deg.toFixed(2)}°` : '—'}</dd></div>
@@ -81,8 +82,8 @@ export function DeepSpaceDetails({ spacecraft, live, time, windowAt, fetchedAt, 
     </section>}
     <section aria-label="Speed">
       <dl className="metric-grid">
-        <div className="metric"><dt>Speed around the Sun</dt><dd>{live?.heliocentricSpeed != null ? `${live.heliocentricSpeed.toFixed(2)} km/s` : '—'}</dd></div>
-        <div className="metric"><dt>Speed from Earth</dt><dd>{live?.relativeSpeed != null ? `${live.relativeSpeed.toFixed(2)} km/s` : '—'}</dd></div>
+        <div className="metric"><dt>Speed around the Sun</dt><dd>{live?.heliocentricSpeed != null ? formatSpeed(live.heliocentricSpeed) : '—'}</dd></div>
+        <div className="metric"><dt>Speed from Earth</dt><dd>{live?.relativeSpeed != null ? formatSpeed(live.relativeSpeed) : '—'}</dd></div>
       </dl>
       <p className="metadata-credit"><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ephemeris</a>
         {fetchedAt && <> · fetched <LocalTime value={fetchedAt}/></>}</p>

@@ -1,4 +1,5 @@
 import { useRetry } from './far/useRetry'
+import { formatSpeed } from './format'
 import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
 import { DiscosCard, MissionSummary, StatusMessage, type MetadataResponse } from './SpacecraftInfo'
@@ -14,8 +15,6 @@ type Detail = {
   discos: MetadataResponse | null
   discos_message: string | null
 }
-
-const ageHours = (value: string, now: number) => Math.max(0, (now - Date.parse(value)) / 3_600_000)
 
 export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, trajectoryError }: {
   spacecraft: LagrangeSpacecraft
@@ -50,7 +49,6 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
 
   const metadata = detail?.discos?.metadata
   const extent = detail?.metrics.orbit_extent_km
-  const now = Date.now()
   return <>
     {/* From Earth, signal delay and the distance from its point are the header's three numbers, so they are not repeated here. */}
     {(trajectoryError || !live) && <StatusMessage message={trajectoryError || 'Loading Horizons ephemeris…'} error={Boolean(trajectoryError)}/>}
@@ -61,12 +59,12 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
     <MissionSummary url={`${API}/far/spacecraft/${spacecraft.id}/mission-summary`}/>
     <section aria-label="Speed and orbit">
       <dl className="metric-grid">
-        <div className="metric"><dt>Speed from Earth</dt><dd>{live?.speed != null ? `${live.speed.toFixed(3)} km/s` : '—'}</dd></div>
+        <div className="metric"><dt>Speed from Earth</dt><dd>{live?.speed != null ? formatSpeed(live.speed) : '—'}</dd></div>
         <div className="metric"><dt>Orbit width × height</dt><dd>{extent ? `${formatDistance(extent.y)} × ${formatDistance(extent.z)}` : '—'}</dd></div>
         <div className="metric"><dt>Orbit depth</dt><dd>{extent ? formatDistance(extent.x) : '—'}</dd></div>
       </dl>
       <p className="metadata-credit"><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ephemeris</a>
-        {fetchedAt && <> · fetched <LocalTime value={fetchedAt}/> · {ageHours(fetchedAt, now) < 1 ? 'under an hour old' : `${ageHours(fetchedAt, now).toFixed(0)} h old`}</>}</p>
+        {fetchedAt && <> · fetched <LocalTime value={fetchedAt}/></>}</p>
     </section>
     <SignalDelaySection name={spacecraft.name} seconds={live ? signalSeconds(live.distanceFromEarth) : null} time={time}/>
   </>

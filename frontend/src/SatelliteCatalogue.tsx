@@ -1,4 +1,4 @@
-import { formatDate } from './format'
+import { formatNumber } from './format'
 import { memo, useEffect, useRef, useState } from 'react'
 import { SlidersHorizontal, Search, Star, X } from 'lucide-react'
 import {
@@ -22,7 +22,7 @@ import { anyPlace, farPlace, matchesPlace, type Place, type RegionFilter } from 
 const orbitTags: OrbitTag[] = ['SSO', 'PO']
 const missionIds = Object.keys(missionCollections) as MissionCollection[]
 const isPayload = (satellite: Satellite) => !satellite.object_kind || satellite.object_kind === 'payload'
-const catalogueViews = ['All', 'Featured', 'Recent', 'Favorites'] as const
+const catalogueViews = ['All', 'Featured', 'Recent', 'Favourites'] as const
 const placeOf = (satellite: Satellite): Place => isFar(satellite) ? satellite.far.place : { region: 'earth', sub: satellite.category }
 
 type CatalogueProps = {
@@ -123,7 +123,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
   const scopedSatellites = view === 'Featured'
     ? [...featuredSatellites.keys()].flatMap((id) => allRows.filter((satellite) => satellite.id === id))
     : view === 'Recent' ? recentRows
-    : view === 'Favorites' ? allRows.filter((satellite) => favorites.has(satellite.id)) : allRows
+    : view === 'Favourites' ? allRows.filter((satellite) => favorites.has(satellite.id)) : allRows
   const visibleSatellites = rankSatellites(
     scopedSatellites.filter((satellite) =>
       matchesPlace(placeOf(satellite), activePlace) &&
@@ -143,13 +143,13 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     ? `Discovering spacecraft in JPL Horizons…${farList.progress?.total ? ` ${farList.progress.checked} of ${farList.progress.total} checked.` : ''}` : '')
   const message = loading ? 'Loading satellites…' : error ||
     (satellites.length === 0 ? 'No satellites are available from this source.' :
-      view === 'Favorites' && favorites.size === 0 ? 'Star a satellite or spacecraft to add it to your favorites.' :
-        scopedSatellites.length === 0 ? `No ${view === 'Favorites' ? 'favorites' : view === 'Recent' ? 'satellites launched in the last 30 days' : 'featured entries'} are available from this source.` :
+      view === 'Favourites' && favorites.size === 0 ? 'Star a satellite or spacecraft to add it to your favourites.' :
+        scopedSatellites.length === 0 ? `No ${view === 'Favourites' ? 'favourites' : view === 'Recent' ? 'satellites launched in the last 30 days' : 'featured entries'} are available from this source.` :
           visibleSatellites.length === 0 ? 'Nothing matches these filters.' : '')
 
   function favoriteButton(id: number, name: string) {
     const favorite = favorites.has(id)
-    return <button className="favorite-button" aria-label={`Favorite ${name}`} aria-pressed={favorite}
+    return <button className="favorite-button" aria-label={`Favourite ${name}`} aria-pressed={favorite}
       onClick={() => onFavorite(id)}>
       <Star size={16} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true"/>
     </button>
@@ -202,14 +202,14 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         onChange={(where, tag) => { setPlace(where); setOrbitTag(tag) }}/>
     </div>
     </div>
-    {/* "1285 objects", "9 of 1285 objects", "140 launched in the last 30 days". */}
-    {!loading && <div className="section-label">{visibleSatellites.length < scopedSatellites.length && `${visibleSatellites.length} of `}{scopedSatellites.length} {
+    {/* "1,285 objects", "9 of 1,285 objects", "140 launched in the last 30 days". */}
+    {!loading && <div className="section-label">{visibleSatellites.length < scopedSatellites.length && `${formatNumber(visibleSatellites.length)} of `}{formatNumber(scopedSatellites.length)} {
       view === 'Recent' ? 'launched in the last 30 days' : scopedSatellites.length === 1 ? 'object' : 'objects'}</div>}
     <div className="satellite-list" ref={listRef}>
       <p className={`status-message empty-list ${error || farError ? 'status-message-error' : ''}`} role="status">{farStatus || message}</p>
-      {/* An empty Favorites list has nothing to clear; its message says how to add one. */}
+      {/* An empty Favourites list has nothing to clear; its message says how to add one. */}
       {!loading && !error && hasFilters && satellites.length > 0 && visibleSatellites.length === 0 &&
-        !(view === 'Favorites' && activeFilterCount === 1 && !query.trim()) &&
+        !(view === 'Favourites' && activeFilterCount === 1 && !query.trim()) &&
         <button className="filter clear-filters" onClick={clearFilters}>{query.trim() ? 'Search the whole catalogue' : 'Clear filters'}</button>}
       {!loading && visibleSatellites.map((satellite) => {
         if (isFar(satellite)) {

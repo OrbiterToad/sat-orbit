@@ -94,7 +94,7 @@ export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarg
       {result && <p className="planet-wiki">{result.summary}</p>}
       <div className="metadata-credit">
         Live image: <a href="https://sdo.gsfc.nasa.gov/data/" target="_blank" rel="noreferrer">NASA/SDO and the AIA and HMI science teams</a>, updated about every 15 minutes
-        {result && <> · Text from <a href={result.url} target="_blank" rel="noreferrer">Wikipedia</a> (
+        {result && <> · Excerpt from <a href={result.url} target="_blank" rel="noreferrer">Wikipedia</a> (
           <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>)</>}
       </div>
     </section>

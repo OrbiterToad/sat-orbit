@@ -7,6 +7,7 @@ import type { DeepLive, LagrangeLive } from '../far/farLive'
 import type { SurfaceSite } from '../far/surfaceSites'
 import { surfaceLabel } from '../far/SurfaceIcons'
 import { bodyInSentence } from '../far/planetBodies'
+import { TRACKED_LANDINGS } from '../far/trackedLandings'
 import { Measurements, ObjectTitle } from './HeaderParts'
 import { farDistance } from '../far/farRowDetail'
 
@@ -14,12 +15,14 @@ import { farDistance } from '../far/farRowDetail'
 // Line 2 matches the catalogue row ("Deep space · Horizons -239"); the strip holds three headline numbers.
 
 export function DeepSpaceHeader({ spacecraft, live, share }: { spacecraft: DeepSpacecraft; live: DeepLive; share?: ReactNode }) {
+  const landed = TRACKED_LANDINGS[spacecraft.id]?.landed
   return <>
     <ObjectTitle name={spacecraft.name} where={deepGroupLabel(spacecraft.classification, spacecraft.surface)}
       id={`Horizons ${spacecraft.id}`} share={share}/>
     <Measurements items={[
       { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null },
-      { label: 'From Sun', value: live ? farDistance(live.fromSun) : null },
+      // On a surface the landing date says more than the Sun's distance, as for the fixed landing sites.
+      landed ? { label: 'Landed', value: formatDate(landed) } : { label: 'From Sun', value: live ? farDistance(live.fromSun) : null },
       { label: 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
     ]}/>
   </>
