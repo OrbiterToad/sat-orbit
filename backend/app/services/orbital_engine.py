@@ -58,6 +58,7 @@ def orbit_summary(tle) -> dict:
     except (ValueError, ZeroDivisionError):
         return {}
     return {
+        "inclination_deg": round(params["inclination_deg"], 1),
         "period_minutes": params["orbital_period_minutes"],
         "perigee_km": round(params["perigee_altitude_km"]),
         "apogee_km": round(params["apogee_altitude_km"]),

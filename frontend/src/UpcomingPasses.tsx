@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PassSkyChart, type SkyPoint } from './PassSkyChart'
+import { formatDirection, PassSkyChart, type SkyPoint } from './PassSkyChart'
 import { formatLocal } from './format'
 import { LocalTime } from './LocalTime'
 import { LeadTimeSelect, PassAlertActions, useLeadMinutes, type PassAlertContext } from './observation/PassAlerts'
@@ -37,7 +37,7 @@ function countdown(milliseconds: number) {
   const seconds = Math.max(0, Math.ceil(milliseconds / 1000))
   const hours = Math.floor(seconds / 3600)
   const minutes = Math.floor(seconds / 60) % 60
-  return [hours && `${hours}h`, (hours || minutes) && `${minutes}m`, `${seconds % 60}s`].filter(Boolean).join(' ')
+  return [hours && `${hours} h`, (hours || minutes) && `${minutes} min`, `${seconds % 60} s`].filter(Boolean).join(' ')
 }
 
 function PassTime({ value }: { value: string }) {
@@ -92,7 +92,7 @@ export function UpcomingPasses({ satelliteId, predictions, at, alertContext }: {
           <dl>
             <dt>Rise</dt><dd>{pass.already_visible_at_start ? 'Before window' : <PassTime value={pass.rise_time}/>}</dd>
             <dt>Peak</dt><dd>{pass.max_elevation_deg.toFixed(1)}° up{' · '}<PassTime value={pass.peak_time}/></dd>
-            <dt>Peak azimuth</dt><dd>{pass.azimuth_at_peak_deg.toFixed(1)}°</dd>
+            <dt>Peak direction</dt><dd>{formatDirection(pass.azimuth_at_peak_deg)}</dd>
             <dt>Set</dt><dd>{pass.set_time ? <PassTime value={pass.set_time}/> : 'Beyond window'}</dd>
           </dl>
           {alertContext && <PassAlertActions pass={pass} context={alertContext} leadMinutes={leadMinutes}/>}

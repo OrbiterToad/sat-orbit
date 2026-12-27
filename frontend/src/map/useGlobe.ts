@@ -6,6 +6,7 @@ import { FarCamera, preloadEarthOrientation } from '../lagrange'
 import type { DeepSpaceScene, LagrangeScene } from '../far/farScenes'
 import { sharpenGlobe } from './sharpness'
 import { frameVisibleMap } from './globeFraming'
+import { guardZoom } from './zoomGuard'
 import { installStarSkyBox } from './starSkyBox'
 import { StarLabels } from './starLabels'
 import type { DisplaySettings } from '../settings/useDisplaySettings'
@@ -168,6 +169,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     }
     const stopSharpening = sharpenGlobe(viewer)
     const stopFraming = frameVisibleMap(viewer.scene)
+    const stopGuarding = guardZoom(viewer.scene)
     const canvas = viewer.scene.canvas
     canvas.addEventListener('webglcontextlost', onContextLost)
     const stopWatchingRender = viewer.scene.renderError.addEventListener(() => failGlobe('The globe stopped rendering.'))
@@ -190,7 +192,9 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     // Lying underneath, these layers fill the poles instead, tinted to match the satellite sea in the north and ice in the south.
     const naturalEarth = loadNaturalEarth()
     const poles = [
-      ImageryLayer.fromProviderAsync(naturalEarth, { show: false, gamma: 0.5, brightness: 1.45, hue: 0.2, saturation: 0.8 }),
+      ImageryLayer.fromProviderAsync(naturalEarth, {
+        show: false, gamma: 0.5, brightness: 1.45, hue: 0.2, saturation: 0.8, rectangle: Rectangle.fromDegrees(-180, 80, 180, 90),
+      }),
       ImageryLayer.fromProviderAsync(naturalEarth, {
         show: false, brightness: 1.15, saturation: 0.3, rectangle: Rectangle.fromDegrees(-180, -90, 180, -80),
       }),
@@ -264,6 +268,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
       window.clearTimeout(tileLoadingDelay)
       stopSharpening()
       stopFraming()
+      stopGuarding()
       stopWatchingTiles()
       stopWatchingRender()
       canvas.removeEventListener('webglcontextlost', onContextLost)

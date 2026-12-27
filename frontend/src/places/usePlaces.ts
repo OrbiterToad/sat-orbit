@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FarTarget } from '../lagrange'
 import type { FlyAlongView } from '../far/useFlyAlong'
 import type { PassPredictions } from '../observation/usePassPredictions'
@@ -50,9 +50,15 @@ export function usePlaces({ openedFromLink, selectedId, farTarget, flyAlong, pas
   }
 
   // Riding starts once the craft is the selected one, because a new selection ends any ride.
-  const { lookAt } = flyAlong
+  const { lookAt, look } = flyAlong
   const ride = there && Boolean(place?.ride)
   useEffect(() => { if (ride) lookAt('earth') }, [ride, lookAt])
+  // Leaving the ride ends the stop too: its card says where the visitor is riding.
+  const riding = useRef(false)
+  useEffect(() => {
+    if (ride && riding.current && !look) setStopIndex(null)
+    riding.current = ride && Boolean(look)
+  }, [ride, look])
 
   return {
     open, close, visit,

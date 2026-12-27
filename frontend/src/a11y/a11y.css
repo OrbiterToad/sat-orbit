@@ -1,0 +1,59 @@
+/* Touch screens: controls get finger-sized targets (44 px where there is room). */
+@media(pointer:coarse){
+  .detail-tabs button,.map-controls button,.map-controls .find-satellite,.icon-button,.favorite-button{min-width:44px;min-height:44px}
+  .switcher-trigger,.share-trigger,.filter,.map-view-toggle,.fly-to-button,.places-button,.map-pick-button,.station-select,.reset-session,.time-jump,.now-button,.speed-select,.catalogue-selects select{min-height:44px}
+  .switcher-trigger{min-width:44px}
+  .satellite-row{grid-template-columns:minmax(0,1fr) 44px}
+  .pass-heading button{display:grid;place-items:center;min-width:44px;min-height:44px;margin:-10px -8px -10px 0}
+  .station-add{min-height:44px;padding-right:12px}
+  .station-delete{width:44px;height:44px}
+  .station-form :is(input,select,button),.pass-toolbar select,.pass-alert-actions button,.settings-choice button,.shape-tabs button{min-height:44px}
+  .catalogue-views .filter{min-height:44px}
+  .settings-row-main{min-height:44px}
+  .time-step{width:40px;height:44px}
+  .playback-toggle{width:44px;height:44px}
+  .about-card > summary{padding:12px 0;margin:-12px 0}
+  .ground-track-toggle{min-height:36px}
+}
+@media(max-width:879px) and (pointer:coarse),(max-height:500px) and (pointer:coarse){
+  .workspace{--sheet-bar:66px}
+  .mobile-panels .sheet-tab,.mobile-panels .sheet-size,.filters-toggle{min-height:44px}
+  .mobile-panels .sheet-size{width:44px}
+  .legend-toggle{width:44px;height:44px}
+  .catalogue-search-row .search{height:44px}
+  .startup-status .startup-dismiss{width:44px;height:44px}
+}
+@media(max-height:500px) and (orientation:landscape) and (pointer:coarse){
+  .workspace{--sheet-bar:53px}
+}
+
+/* Very strong zoom (400% on a laptop leaves about 320 × 225 px): the sheet covers the map instead of sharing the width. */
+@media(max-width:479px) and (max-height:500px) and (orientation:landscape){
+  .topbar{gap:8px;padding:5px 8px}
+  .brand > div:last-child,.live-chip{display:none}
+  .workspace{--sheet-w:100%}
+  .workspace .sheet-bar,.workspace .sidebar{border-left:0}
+  .app-shell:not(.globe-only) .workspace:is(.sheet-half,.sheet-full) .globe-wrap{right:0}
+  .app-shell:not(.globe-only) .workspace.sheet-peek .map-footer{right:10px;bottom:calc(var(--sheet-bar) + 6px)}
+  /* The pinned header would leave no room to scroll in, so the whole panel scrolls. */
+  .workspace .right-panel{overflow-y:auto}
+  .workspace .right-panel > [role=tabpanel]:not([hidden]){flex:none;overflow:visible}
+}
+
+/* Windows high contrast replaces every colour, so chosen options need the system's own highlight. */
+@media(forced-colors:active){
+  button:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],[aria-current=true]),
+  .detail-tabs button.active,.switcher-results li[aria-selected=true],.map-context button[aria-checked=true]{forced-color-adjust:none;background:Highlight!important;color:HighlightText!important;border-color:Highlight!important}
+  .switcher-results li[aria-selected=true] *,button:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],[aria-current=true]) *{color:inherit!important;background-color:transparent}
+  /* The star has its own filled shape, and a row's highlight covers both. */
+  .satellite-row.selected{outline:3px solid Highlight;outline-offset:-3px}
+  .settings-switch{forced-color-adjust:none;background:Canvas;border-color:ButtonText}
+  .settings-switch::after{background:ButtonText}
+  .settings-switch:checked{background:Highlight;border-color:Highlight}
+  .settings-switch:checked::after{background:HighlightText}
+  :where(button,a,input,select,[tabindex]):focus-visible{outline-color:CanvasText}
+  /* Meaning carried by colour: the map key, the time line and progress bars. */
+  .map-legend i,.live-dot,.live-chip i,.scrubber-line,.scrubber-line *,.startup-progress,.startup-progress span,.body-swatch{forced-color-adjust:none}
+  .scrubber-line,.startup-progress{background:GrayText}
+  .scrubber-fill,.scrubber-thumb,.startup-progress span{background:Highlight}
+}

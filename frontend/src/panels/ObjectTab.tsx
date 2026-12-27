@@ -1,3 +1,4 @@
+import { SpacecraftRows } from './SpacecraftRows'
 import { formatNumber, formatLatitude, formatLongitude } from '../format'
 import { API } from '../api'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from '../lagrange'
@@ -57,15 +58,16 @@ export function ObjectTab(props: {
         fetchedAt={farTrajectory?.fetchedAt ?? null} trajectoryError={farTrajectoryMessage}/> : <>
         <section className="about-card">
           <p>L1 and L2 lie on the Sun–Earth line about 1.5 million km from Earth: L1 towards the Sun, L2 away from it. Spacecraft there circle the point on large halo orbits and need regular station-keeping.</p>
-          <p>The dashed loops are idealized halos from a three-body simulation. Their size is representative and their phase is arbitrary; they are not any spacecraft’s actual path.</p>
+          <p>The dashed loops are idealised halos from a three-body simulation. Their size is representative and their phase is arbitrary; they are not any spacecraft’s actual path.</p>
         </section>
         <StatusMessage message={lagrange.lagrangeDataError}/>
-        {(['L1', 'L2'] as const).filter((point) => farTarget.kind === 'point' && (farTarget.point === 'both' || farTarget.point === point)).map((point) =>
-          <section key={point} aria-label={`${point} spacecraft`}>
-            <h2 className="section-label details-label">Spacecraft at {point}</h2>
-            <div className="lagrange-buttons">{lagrange.lagrangeList?.spacecraft.filter((item) => item.classification === point).map((item) =>
-              <button key={item.id} className="filter" onClick={() => onFarTarget({ kind: 'spacecraft', id: item.id })}>{item.name}</button>)}</div>
-          </section>)}
+        {lagrange.lagrangeList && (['L1', 'L2'] as const).filter((point) => farTarget.kind === 'point' && (farTarget.point === 'both' || farTarget.point === point)).map((point) => {
+          const spacecraft = lagrange.lagrangeList!.spacecraft.filter((item) => item.classification === point).sort((a, b) => a.name.localeCompare(b.name))
+          return <section key={point} aria-label={`${point} spacecraft`}>
+            <h2 className="section-label details-label">Spacecraft at {point} <span>{spacecraft.length}</span></h2>
+            <SpacecraftRows items={spacecraft} onSelect={(id) => onFarTarget({ kind: 'spacecraft', id })}/>
+          </section>
+        })}
       </>}
       {backToEarth}
     </>
@@ -108,7 +110,7 @@ function SatelliteObjectPanel({ selection, positionError, discos, serverEpoch }:
         <div className="metric"><dt>Eccentricity</dt><dd>{orbitalParameters?.eccentricity?.toFixed(4) ?? '—'}</dd></div>
         <div className="metric"><dt>Apogee</dt><dd>{orbitalParameters ? `${formatNumber(orbitalParameters.apogee_altitude_km)} km` : '—'}</dd></div>
         <div className="metric"><dt>Perigee</dt><dd>{orbitalParameters ? `${formatNumber(orbitalParameters.perigee_altitude_km)} km` : '—'}</dd></div>
-        <div className="metric"><dt>Node drift</dt><dd>{orbitalParameters?.nodal_precession_deg_per_day != null ? `${orbitalParameters.nodal_precession_deg_per_day >= 0 ? '+' : ''}${orbitalParameters.nodal_precession_deg_per_day.toFixed(3)}°/day` : '—'}</dd></div>
+        <div className="metric"><dt>Node drift</dt><dd>{orbitalParameters?.nodal_precession_deg_per_day != null ? `${orbitalParameters.nodal_precession_deg_per_day >= 0 ? '+' : ''}${formatNumber(orbitalParameters.nodal_precession_deg_per_day, 3)}°/day` : '—'}</dd></div>
         {orbitalParameters?.ltan_hours != null && <div className="metric"><dt>Node local time (north / south)</dt><dd>{formatSolarTime(orbitalParameters.ltan_hours)} / {formatSolarTime((orbitalParameters.ltan_hours + 12) % 24)}</dd></div>}
       </dl>
     </section>

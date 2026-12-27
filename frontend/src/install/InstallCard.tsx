@@ -5,7 +5,7 @@ import { promptInstall, useInstallWay } from './installApp'
 export function InstallCard() {
   const way = useInstallWay()
   if (!way) return null
-  return <section className="about-card"><h3><Smartphone size={14}/> Install as an app</h3>
+  return <section className="about-card"><h2><Smartphone size={14}/> Install as an app</h2>
     {way === 'installed' ? <p role="status">Installed. Open sat-orbit from its icon.</p> : <>
       <p>Open sat-orbit from its own icon, without the browser’s bars. It still needs an internet connection.</p>
       {way === 'prompt' && <button type="button" className="filter install-button" onClick={() => void promptInstall()}>Install sat-orbit</button>}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Cartesian2, Cartographic, type Viewer } from 'cesium'
 import type { GroundStation } from '../api'
 import { countUse } from '../usage/usageCounts'
@@ -72,7 +72,7 @@ export function useGroundStations({ initialStationId }: {
     const location = Cartographic.fromCartesian(point)
     setStationLatitude((location.latitude * 180 / Math.PI).toFixed(5))
     setStationLongitude((location.longitude * 180 / Math.PI).toFixed(5))
-    setStationName((name) => name || 'Map observation point')
+    setStationName((name) => name || 'Map location')
     focusPickedStation.current = keyboard
     setShowStationForm(true)
     setPickCount((count) => count + 1)
@@ -80,10 +80,10 @@ export function useGroundStations({ initialStationId }: {
     setPickingStationLocation(false)
   }
 
-  const setPicking = (picking: boolean) => {
+  const setPicking = useCallback((picking: boolean) => {
     mapPickingRef.current = picking
     setPickingStationLocation(picking)
-  }
+  }, [])
 
   /** Saves a new observer location in this browser and makes it the active one. */
   const addStation = ({ name, latitude, longitude, minElevation = 10 }: { name: string; latitude: number; longitude: number; minElevation?: number }) => {
@@ -117,7 +117,7 @@ export function useGroundStations({ initialStationId }: {
     setStationActionError('')
     const latitude = Number(stationLatitude), longitude = Number(stationLongitude), name = stationName.trim()
     if (!name || !Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
-      setStationActionError('Enter a name, a latitude from -90 to 90 and a longitude from -180 to 180.')
+      setStationActionError('Enter a name, a latitude from −90 to 90 and a longitude from −180 to 180.')
       return
     }
     if (editingStationId !== null) {
