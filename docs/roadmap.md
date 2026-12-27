@@ -235,6 +235,7 @@ Three find-only checks of the live site and backend: backend and data, performan
 - [x] **Low · Deep-space planets response is large** — `/api/deep-space/planets` is 736 kB, repeating the same 731 timestamps for each of 11 bodies. Fixed (2026-12-17): one shared time list and 1 km rounding, now ~470 kB (−36%).
 - [x] **Low · Catalogue dots cost ~25% frame rate** — Relative measurement in software GL. Checked (2026-12-17): the dots add ~4.5 ms of script per second and no frame-rate drop with the new frame pacing; the earlier drop came from software rendering. No change needed.
 - [x] **Low · Whole app re-renders every second** — `useSimulationClock` updates state at App level. Checked (2026-12-17): all page script, including these re-renders, takes ~32 ms per second. Not worth restructuring the shared `App.tsx`.
+- [x] **High · Far views redrew every line from scratch each frame** (found 2026-12-27) — About 1.5 MB per frame went to the graphics card at Voyager. The lines now stay there and only their position is updated.
 
 ### Features and interface
 

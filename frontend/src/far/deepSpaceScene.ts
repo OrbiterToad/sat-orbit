@@ -1,10 +1,11 @@
 import { sceneSelectedColor } from '../theme/theme'
 import {
   Cartesian2, Cartesian3, Color, LabelCollection, LabelStyle, Material, Matrix3, Matrix4,
-  NearFarScalar, PointPrimitiveCollection, PolylineCollection,
+  NearFarScalar, PointPrimitiveCollection,
   type Label, type PointPrimitive, type Polyline, type Scene,
 } from 'cesium'
 import { createFarPath, type FarPath } from '../farPath'
+import { MovingLines } from './movingLines'
 import { MOON_SYSTEMS, PLANET_BODIES, PlanetBodies, bodyFixedToEcliptic, planetName, planetViewRange } from './planetBodies'
 import { orbitLine } from './orbitLine'
 import { siteBodyFixed, siteById } from './surfaceSites'
@@ -112,9 +113,9 @@ function hides(globe: Globe, offset: Cartesian3) {
  * Cesium renders relative to the eye in model space, which keeps 10¹³ m coordinates stable.
  */
 export class DeepSpaceScene {
-  private readonly lines = new PolylineCollection()
+  private readonly lines = new MovingLines()
   /** The selected planet orbiter's path, in planet-centred metres, carried along with its planet. */
-  private readonly localLines = new PolylineCollection()
+  private readonly localLines = new MovingLines()
   private readonly localMatrix = new Matrix4()
   private localOrbit: LocalOrbit | null = null
   private localPath: { path: FarPath; center: number } | null = null
@@ -128,18 +129,18 @@ export class DeepSpaceScene {
   private planetMarkers: { key: string; point: PointPrimitive; label: Label; color: Color }[] = []
   private readonly bodies: PlanetBodies
   /** The Moon's path around Earth over about one orbit, in Earth-centred metres, carried along with Earth. */
-  private readonly moonLines = new PolylineCollection()
+  private readonly moonLines = new MovingLines()
   private readonly moonMatrix = new Matrix4()
   private moonOrbit: { line: Polyline; builtAt: number } | null = null
   /** Orbit rings of the moons of Jupiter, Saturn and Pluto, one collection per planet, carried along with it. */
-  private readonly moonRings = new Map<string, { lines: PolylineCollection; matrix: Matrix4; rings: Map<string, Polyline>; builtAt: number | null }>()
+  private readonly moonRings = new Map<string, { lines: MovingLines; matrix: Matrix4; rings: Map<string, Polyline>; builtAt: number | null }>()
   private nearMoons = false
   private selectedPath: { path: FarPath; series: HelioSeries } | null = null
   private dots: { id: number; series: HelioSeries; point: PointPrimitive; label: Label }[] = []
   private hovered: number | null = null
 
   constructor(private readonly scene: Scene) {
-    for (const planet of MOON_SYSTEMS) this.moonRings.set(planet, { lines: new PolylineCollection(), matrix: new Matrix4(), rings: new Map(), builtAt: null })
+    for (const planet of MOON_SYSTEMS) this.moonRings.set(planet, { lines: new MovingLines(), matrix: new Matrix4(), rings: new Map(), builtAt: null })
     for (const collection of [this.lines, this.localLines, this.moonLines, ...this.ringCollections(), this.markers, this.labels]) {
       collection.show = false
       scene.primitives.add(collection)

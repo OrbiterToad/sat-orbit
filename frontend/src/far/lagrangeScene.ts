@@ -1,10 +1,11 @@
 import { sceneSelectedColor } from '../theme/theme'
 import {
   Cartesian2, Cartesian3, Color, LabelCollection, LabelStyle, Material, Matrix3, Matrix4,
-  PointPrimitiveCollection, PolylineCollection,
+  PointPrimitiveCollection,
   type Label, type PointPrimitive, type Scene,
 } from 'cesium'
 import { createFarPath, type FarPath } from '../farPath'
+import { MovingLines } from './movingLines'
 import {
   interpolateSeries, rotatingToFixed,
   type FarTarget, type HaloOrbit, type LagrangeClass, type LagrangeSpacecraft, type RotatingSeries,
@@ -42,7 +43,7 @@ type SceneData = {
  * (rotating → Earth-fixed) and the moving markers change.
  */
 export class LagrangeScene {
-  private readonly lines = new PolylineCollection()
+  private readonly lines = new MovingLines()
   private readonly markers = new PointPrimitiveCollection()
   private readonly labels = new LabelCollection()
   private readonly rotation = new Matrix3()
