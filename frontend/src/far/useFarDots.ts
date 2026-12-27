@@ -5,24 +5,36 @@ import { toHelioSeries, type DeepTrajectoryResponse, type HelioSeries } from '..
 import type { LagrangeData } from './useLagrangeData'
 import type { DeepSpaceData } from './useDeepSpaceData'
 
+/** Loaded craft are shown in groups this far apart, because each change rebuilds the whole far scene. */
+const SHOW_EVERY_MS = 1500
 /** Requests at a time, so opening a far view doesn't fire dozens of trajectory requests at once. */
 const PARALLEL = 3
 
-async function loadAll<T>(ids: number[], signal: AbortSignal, url: (id: number) => string, store: (id: number, data: T) => void) {
+async function loadAll<T>(ids: number[], signal: AbortSignal, url: (id: number) => string, show: (loaded: [number, T][]) => void) {
   const queue = [...ids]
+  let loaded: [number, T][] = []
+  let shownAt = performance.now()
+  const showLoaded = () => {
+    if (signal.aborted || !loaded.length) return
+    show(loaded)
+    loaded = []
+    shownAt = performance.now()
+  }
   const worker = async () => {
     for (let id = queue.shift(); id !== undefined && !signal.aborted; id = queue.shift()) {
       try {
         const response = await fetch(url(id), { signal })
         if (!response.ok) continue
         const data = await response.json() as T
-        if (!signal.aborted) store(id, data)
+        loaded.push([id, data])
+        if (performance.now() - shownAt >= SHOW_EVERY_MS) showLoaded()
       } catch {
         // A craft without data just gets no dot.
       }
     }
   }
   await Promise.all(Array.from({ length: PARALLEL }, worker))
+  showLoaded()
 }
 
 /**
@@ -58,9 +70,10 @@ export function useFarDots(options: {
     // Same window as the selected spacecraft's trajectory (see useLagrangeData).
     const at = new Date((lagrange.lagrangeBlock + 0.5) * 30 * 86_400_000).toISOString()
     void loadAll<LagrangeTrajectory>(missing, controller.signal, (id) => `${API}/lagrange/spacecraft/${id}/trajectory?at=${at}`,
-      (id, data) => setLagrangeDots((current) => current.window === lagrangeWindow
-        ? { window: lagrangeWindow, series: new Map(current.series).set(id, toSeries(data.times, data.rotating_km)) }
-        : { window: lagrangeWindow, series: new Map([[id, toSeries(data.times, data.rotating_km)]]) }))
+      (loaded) => setLagrangeDots((current) => ({ window: lagrangeWindow, series: new Map([
+        ...(current.window === lagrangeWindow ? current.series : []),
+        ...loaded.map(([id, data]) => [id, toSeries(data.times, data.rotating_km)] as const),
+      ]) })))
     return () => controller.abort()
     // The loaded series are a cache; only new ids or a new window trigger loading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,9 +95,10 @@ export function useFarDots(options: {
     if (!fresh) setDeepDots({ window: deepWindow, series: new Map() })
     const at = new Date((Number(deepWindow) + 0.5) * 120 * 86_400_000).toISOString()
     void loadAll<DeepTrajectoryResponse>(missing, controller.signal, (id) => `${API}/deep-space/spacecraft/${id}/trajectory?at=${at}`,
-      (id, data) => setDeepDots((current) => current.window === deepWindow
-        ? { window: deepWindow, series: new Map(current.series).set(id, toHelioSeries(data)) }
-        : { window: deepWindow, series: new Map([[id, toHelioSeries(data)]]) }))
+      (loaded) => setDeepDots((current) => ({ window: deepWindow, series: new Map([
+        ...(current.window === deepWindow ? current.series : []),
+        ...loaded.map(([id, data]) => [id, toHelioSeries(data)] as const),
+      ]) })))
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deepKey, deepWindow])

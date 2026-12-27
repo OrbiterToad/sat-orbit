@@ -286,6 +286,18 @@ A second find-only check of the live site, plus two reports from a phone. Full n
 - [x] **Low · Extreme dates** gave server errors in the far-space routes.
 - [x] **Low · Incomplete photo lists** were kept by browsers for a day after a source failed.
 
+## Performance bug hunt (2026-12-27)
+
+A find-only check of speed, downloads and memory.
+
+- [x] **High · Globe lost after many 3D models** — Every model opened kept hold of the graphics card, until the browser dropped the globe. Closing a model now frees it.
+- [x] **Medium · Phones downloaded 3D models nobody opened** — A model loads once its box is on screen.
+- [x] **Medium · 10× playback asked for the position every second** — Now every 3 seconds, like faster playback.
+- [x] **Medium · Background tabs kept asking the backend** — They stop, and catch up as soon as the page is back.
+- [x] **Low · The last satellite was still tracked in far views** — Only its path stays current, so the flight back to Earth finds it.
+- [x] **Low · Catalogue dots slowed opening far views** — They appear in groups, so the view is rebuilt less often.
+- [x] **Low · A second world map loaded under the satellite map** — It now covers only the poles, where it is seen.
+
 ## Satellite photos (2026-12-26)
 
 - [x] **Wikimedia photos missing everywhere** — Wikimedia moved its previews to a new address and every photo from it was dropped.

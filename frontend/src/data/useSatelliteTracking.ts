@@ -15,6 +15,10 @@ type TrackingOptions = {
   /** Playback speed: faster playback loads the path further ahead and the panel's numbers less often. */
   speed: number
   currentAnimationTimestamp: () => number
+  /** The page is in the background: once loaded, nothing is kept up to date until it is back. */
+  hidden: boolean
+  /** A far view is open: the panel's numbers aren't shown, but the path stays current, because the flight back to Earth aims at the satellite. */
+  farView: boolean
 }
 
 /** Above this speed (simulated seconds per second) the path is loaded well ahead of the clock. */
@@ -25,6 +29,8 @@ const bufferWallSeconds = 20
 const bufferMaxSamples = 360
 /** Coarsest buffered step, as a fraction of the orbit period, that still draws a smooth orbit. */
 const minSamplesPerOrbit = 20
+/** From this speed on, the panel's numbers refresh every few seconds instead of on every tick of the clock. */
+const fastPositionSpeed = 10
 const fastPositionGapMs = 3000
 const RETRY_MS = 15_000
 
@@ -60,9 +66,11 @@ function bufferedTrajectoryRequest(at: Date, periodMinutes: number, orbitClass: 
  * and interpolates its position between samples for smooth animation.
  */
 export function useSatelliteTracking(options: TrackingOptions) {
-  const { selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket, speed, currentAnimationTimestamp } = options
+  const { selectedId, dataSource, lastSelection, serverEpoch, serverWaiting, simulationTime, timeBucket, speed, currentAnimationTimestamp, hidden, farView } = options
   const speedRef = useRef(speed)
   speedRef.current = speed
+  const unseenRef = useRef({ hidden, farView })
+  unseenRef.current = { hidden, farView }
   const refreshTrackingRef = useRef<(at: Date) => void>(() => {})
   const orbitTrackRef = useRef<OrbitTrack | null>(null)
   const positionRef = useRef<Position | null>(null)
@@ -151,9 +159,10 @@ export function useSatelliteTracking(options: TrackingOptions) {
     const refresh = (at: Date) => {
       if (signal.aborted) return
       latestAt = at
-      const fast = speedRef.current > fastPlaybackSpeed
-      if (!positionPending && positionRequestedAt?.getTime() !== at.getTime()) {
-        // At fast playback the panel's numbers refresh every few seconds instead of every tick.
+      if (unseenRef.current.hidden && orbitWindow) return
+      const fast = speedRef.current >= fastPositionSpeed
+      const showsNumbers = !unseenRef.current.farView || !orbitWindow
+      if (showsNumbers && !positionPending && positionRequestedAt?.getTime() !== at.getTime()) {
         const wait = fast ? lastPositionWall + fastPositionGapMs - performance.now() : 0
         window.clearTimeout(positionTimer)
         if (wait <= 0) void updatePosition(at)
@@ -272,9 +281,9 @@ export function useSatelliteTracking(options: TrackingOptions) {
 
   useEffect(() => {
     refreshTrackingRef.current(simulationTime)
-    // Only a new satellite, source, ten-second bucket or server wake-up (or another try after a failure) triggers a refresh.
+    // Only a new satellite, source, ten-second bucket or server wake-up, another try after a failure, or coming back into view triggers a refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, dataSource, timeBucket, serverEpoch, attempt])
+  }, [selectedId, dataSource, timeBucket, serverEpoch, attempt, hidden, farView])
 
   return { position, positionError, noPosition, orbitTrack, orbitError, orbitKey, satellitePositionAt }
 }
