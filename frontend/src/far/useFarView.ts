@@ -181,7 +181,7 @@ export function useFarView(options: FarViewOptions) {
           : target?.kind === 'planet' ? deepScene.planetAt(target.planet, time)
           : target?.kind === 'preset' ? [0, 0, 0] : deepScene.earthAt(time))
         deepScene.update(time, distance)
-        if (deepScene.nearMoonSystem) setMoonsWanted(true)
+        if (deepScene.nearMoonSystem) setMoonsWanted(deepScene.nearMoonSystem)
       }
     })
     // Scene refs are rebuilt with the globe, which globeAttempt and globeReady track.

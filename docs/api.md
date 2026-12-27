@@ -64,7 +64,7 @@ Near a planet these numbers come from the planet's own path plus the spacecraft'
 
 `GET /deep-space/spacecraft/{id}/trajectory?at=...` returns daily `times`, `positions_km` and `velocities_km_s` over ±1 year around `at` (`DEEP_SPACE_WINDOW_DAYS`).
 
-`GET /deep-space/planets?at=...` returns daily samples for Mercury–Neptune and Pluto (outer planets as system barycentres) and Earth over the same window. `GET /deep-space/planets/orbits` returns one full orbit per planet, about 360 samples each, cached for 30 days. `GET /deep-space/dwarf-planets?at=...` returns the same daily samples plus an `orbits` object for Ceres, Makemake and Eris. `GET /deep-space/moons?at=...` returns planet-centred samples for the large moons of Jupiter and Saturn, and for Charon.
+`GET /deep-space/planets?at=...` returns daily samples for Mercury–Neptune and Pluto (outer planets as system barycentres) and Earth over the same window. `GET /deep-space/planets/orbits` returns one full orbit per planet, about 360 samples each, cached for 30 days. `GET /deep-space/dwarf-planets?at=...` returns the same daily samples plus an `orbits` object for Ceres, Makemake and Eris. `GET /deep-space/moons?at=...` returns planet-centred samples for Phobos and Deimos, the large moons of Jupiter and Saturn, and Charon; add `planet=mars` (or `jupiter`, `saturn`, `pluto`) for one planet's moons.
 
 Both detail routes take an optional `window_at`: the `at` the client used for the trajectory request, so the metrics reuse that already-loaded window instead of querying Horizons again. Trajectory windows inside the published `far_trajectories.json` (`FAR_TRAJECTORIES_URL`) are served from it without calling Horizons.
 

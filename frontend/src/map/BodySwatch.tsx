@@ -8,6 +8,8 @@ const SWATCH: Record<string, string> = {
   earth: 'radial-gradient(circle at 35% 35%, #9fd3ff, #2f78c4 60%, #1d4f86)',
   moon: 'radial-gradient(circle at 35% 35%, #e4e4e4, #a3a3a3 70%, #6e6e6e)',
   mars: 'radial-gradient(circle at 35% 35%, #f0a273, #c4572b 65%, #8a3519)',
+  phobos: 'radial-gradient(circle at 35% 35%, #c4b6a8, #8d7f73 70%, #574d45)',
+  deimos: 'radial-gradient(circle at 35% 35%, #ddcfbc, #ab9a84 70%, #6f6253)',
   jupiter: 'repeating-linear-gradient(180deg, #e8d3b0 0 3px, #c99a6b 3px 5px, #f1e3c8 5px 7px)',
   saturn: 'repeating-linear-gradient(180deg, #f3e2b6 0 3px, #d8bd85 3px 6px)',
   uranus: 'radial-gradient(circle at 35% 35%, #d6f6f8, #8fd4dc 65%, #5ea7b0)',

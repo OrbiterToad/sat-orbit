@@ -3,6 +3,7 @@ import {
   Material, MaterialAppearance, Math as CesiumMath, Matrix3, Matrix4, PerspectiveFrustum, Primitive, PrimitiveType,
   type Scene,
 } from 'cesium'
+import { ellipsoidRadius, phobosRadius, shapeGeometry } from './moonShapes'
 
 /**
  * True-size, textured, Sun-lit 3D planets for the Sun-centred view.
@@ -11,12 +12,14 @@ import {
  * with the IAU rotation model (pole direction and prime meridian), so axial tilt and spin follow the
  * simulation clock. Planets are drawn only once they would be more than about a pixel across, and their
  * textures load the first time they are drawn. Earth is the Cesium globe itself and is not drawn here.
- * The large moons of Jupiter and Saturn, and Charon, are drawn the same way, at their planet's position plus their own offset.
+ * The moons of Mars, the large moons of Jupiter and Saturn, and Charon, are drawn the same way, at their planet's position plus their own offset.
  *
  * Textures: Solar System Scope (https://www.solarsystemscope.com/textures/), CC BY 4.0, built from NASA data.
  * Pluto (colour) and Charon: New Horizons maps, NASA/JHUAPL/SwRI and USGS. Ceres: Dawn map, NASA/JPL/DLR via USGS.
  * Their southern areas in polar night during the visit were never photographed and are filled with a plain average
  * tone. Eris and Makemake have never been mapped, so they are plain globes.
+ * Phobos: Viking map, NASA/JPL/USGS, by Phil Stooke, with its brightness evened out. Deimos: Viking map from NASA 3D
+ * Resources; the parts never photographed are filled with a plain average tone.
  * Rotation: IAU WGCCRE 2015 report (Archinal et al. 2018), constant and linear terms only; Mars uses the IAU 2009
  * model instead, and the Moon the 2015 report's full model with its periodic terms (they move its face by up
  * to ~3.5°). Days count in TDB, as in Horizons.
@@ -40,7 +43,9 @@ type PlanetBody = {
   emissive?: boolean
   /** A dwarf planet: listed apart from the planets, and hidden with the "Dwarf planets" setting. */
   dwarf?: boolean
-  /** For a moon of Jupiter, Saturn or Pluto: the planet it orbits, which lists it under its moons. */
+  /** A globe that isn't round: the radius (km) at each latitude and longitude (radians). */
+  shape?: () => (latitude: number, longitude: number) => number
+  /** For a moon of Mars, Jupiter, Saturn or Pluto: the planet it orbits, which lists it under its moons. */
   parent?: string
   /** Pole (ra, dec) and prime meridian (degrees) at `days` since J2000, for bodies whose rotation has periodic terms. */
   orientation?: (days: number) => { ra: number; dec: number; w: number }
@@ -83,6 +88,34 @@ function mimasOrientation(days: number) {
   }
 }
 
+/** The IAU 2015 models of the moons of Mars, with their periodic terms (up to ~3°). Both always show Mars the same face. */
+function phobosOrientation(days: number) {
+  const T = days / 36_525
+  const M = [190.72646643 + 15_917.10818695 * T, 21.4689247 + 31_834.27934054 * T, 332.86082793 + 19_139.89694742 * T, 394.93256437 + 38_280.79631835 * T]
+  // Phobos's orbit is slowly shrinking, so its turn speeds up with time.
+  const M5 = 189.6327156 + 41_215_158.1842005 * T + 12.711923222 * T * T
+  return {
+    ra: 317.67071657 - 0.10844326 * T - 1.78428399 * sin(M[0]) + 0.02212824 * sin(M[1]) - 0.01028251 * sin(M[2]) - 0.00475595 * sin(M[3]),
+    dec: 52.88627266 - 0.06134706 * T - 1.07516537 * cos(M[0]) + 0.00668626 * cos(M[1]) - 0.0064874 * cos(M[2]) + 0.00281576 * cos(M[3]),
+    w: 35.1877444 + 1128.84475928 * days + 9.536137e-9 * days * days + 1.42421769 * sin(M[0]) - 0.02273783 * sin(M[1])
+      + 0.00410711 * sin(M[2]) + 0.00631964 * sin(M[3]) - 1.143 * sin(M5),
+  }
+}
+
+function deimosOrientation(days: number) {
+  const T = days / 36_525
+  const M = [121.46893664 + 660.22803474 * T, 231.05028581 + 660.9912354 * T, 251.37314025 + 1320.50145245 * T,
+    217.98635955 + 38_279.9612555 * T, 196.19729402 + 19_139.83628608 * T]
+  return {
+    ra: 316.65705808 - 0.10518014 * T + 3.09217726 * sin(M[0]) + 0.22980637 * sin(M[1]) + 0.06418655 * sin(M[2])
+      + 0.02533537 * sin(M[3]) + 0.00778695 * sin(M[4]),
+    dec: 53.50992033 - 0.05979094 * T + 1.83936004 * cos(M[0]) + 0.1432532 * cos(M[1]) + 0.01911409 * cos(M[2])
+      - 0.0148259 * cos(M[3]) + 0.0019243 * cos(M[4]),
+    w: 79.39932954 + 285.16188899 * days - 2.73954829 * sin(M[0]) - 0.39968606 * sin(M[1]) - 0.06563259 * sin(M[2])
+      - 0.0291294 * sin(M[3]) + 0.0169916 * sin(M[4]),
+  }
+}
+
 const sharp = (name: string) => new URL(`../assets/planets/${name}.webp`, import.meta.url).href
 const light = (name: string) => new URL(`../assets/planets/1k/${name}.webp`, import.meta.url).href
 
@@ -94,6 +127,9 @@ export const PLANET_BODIES: Record<string, PlanetBody> = {
   moon: { radii: [1737.4, 1737.4], pole: [269.9949, 66.5392], w0: 38.3213, rate: 13.17635815, texture: 'moon', orientation: moonOrientation },
   // IAU 2009 for Mars: the 2015 model needs its large slow periodic terms (0.4° to 1.6°) to be right.
   mars: { radii: [3396.19, 3376.2], pole: [317.68143, 52.8865], poleRate: [-0.1061, -0.0609], w0: 176.63, rate: 350.89198226, texture: 'mars' },
+  // Phobos and Deimos are lumps rather than balls: the longest and the polar half-axis, and a shape for the globe itself.
+  phobos: { radii: [13, 9.1], pole: [317.671, 52.886], w0: 35.188, rate: 1128.84475928, texture: 'phobos', parent: 'mars', orientation: phobosOrientation, shape: phobosRadius },
+  deimos: { radii: [7.8, 5.1], pole: [316.657, 53.51], w0: 79.399, rate: 285.16188899, texture: 'deimos', parent: 'mars', orientation: deimosOrientation, shape: () => ellipsoidRadius([7.8, 6, 5.1]) },
   jupiter: { radii: [71492, 66854], pole: [268.056595, 64.495303], w0: 284.95, rate: 870.536, texture: 'jupiter' },
   // The Galilean moons. Mean radii; IAU 2015 constant and linear terms (their periodic terms are under 0.1°).
   // Checked against Horizons: each keeps longitude 0 within ~3° of facing its planet (Iapetus ~7°).
@@ -148,7 +184,7 @@ export function dwarfSystem(key: string | null | undefined) {
   return main && PLANET_BODIES[main]?.dwarf ? main : null
 }
 
-/** Planets with moons drawn here: Jupiter, Saturn and Pluto. */
+/** Planets with moons drawn here: Mars, Jupiter, Saturn and Pluto. */
 export const MOON_SYSTEMS = MAIN_BODIES.filter((key) => moonsOf(key).length)
 
 /** Camera range (m) that frames a planet, with its rings, when flying to it. */
@@ -309,7 +345,7 @@ export class PlanetBodies {
       const globe = new Primitive({
         geometryInstances: new GeometryInstance({
           id: { surfacePlanet: key },
-          geometry: new EllipsoidGeometry({
+          geometry: data.shape ? shapeGeometry(data.shape()) : new EllipsoidGeometry({
             radii: new Cartesian3(equatorial * 1000, equatorial * 1000, polar * 1000),
             vertexFormat: MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat,
             stackPartitions: 48,

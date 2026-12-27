@@ -30,7 +30,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
   onSelectSpacecraft: (id: number) => void
 }) {
   const facts = PLANET_FACTS[planet]
-  // The Moon orbits Earth; the moons of Jupiter, Saturn and Pluto orbit their planet.
+  // The Moon orbits Earth; every other moon here orbits the planet it is listed under.
   const parent = planet === 'moon' ? 'earth' : PLANET_BODIES[planet]?.parent ?? null
   const isMoon = parent !== null
   const title = planetName(planet)
@@ -39,7 +39,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
   const series = deep.deepPlanets[planet]?.series
   const time = simulationTime.getTime()
   const live = deepLive(series, deep.deepPlanets.earth?.series, time)
-  // For a moon of Jupiter, Saturn or Pluto: its distance from and speed around its planet, from the fine planet-centred samples.
+  // For any moon but ours: its distance from and speed around its planet, from the fine planet-centred samples.
   const local = parent && parent !== 'earth' ? deep.moonsLocal?.[planet]?.series : undefined
   const localAt = local && interpolateHelio(local, time)
   const localSpeed = local && interpolateVelocity(local, time)
@@ -47,6 +47,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
   // These load on their own, after the planets.
   const bodyPending = ((parent && parent !== 'earth') || dwarfSystem(planet)) && !series
   // Ceres, Makemake and Eris aren't on NASA's fact sheet.
+  const marsMoon = parent === 'mars'
   const jplFacts = dwarfSystem(planet) !== null && dwarfSystem(planet) !== 'pluto'
   const atPlanet = (deep.deepList?.spacecraft ?? []).filter((item) => item.classification === `planet-orbiter:${planet}`)
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -57,7 +58,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
     <PlanetIntro planet={planet} title={title} summary={facts.summary}/>
     <section aria-label="Facts">
       <dl className="metric-grid">
-        <div className="metric"><dt>Diameter</dt><dd>{formatNumber(facts.diameterKm)} km</dd></div>
+        <div className="metric"><dt>Diameter</dt><dd>{formatNumber(facts.diameterKm, facts.diameterKm < 100 ? 1 : 0)} km</dd></div>
         <div className="metric"><dt>Mass</dt><dd>{formatMass(facts.mass)}</dd></div>
         <div className="metric"><dt>Gravity</dt><dd>{facts.gravity} m/s²</dd></div>
         <div className="metric"><dt>Day</dt><dd>{formatRotation(facts.rotationHours)}</dd></div>
@@ -68,7 +69,9 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
         {!isMoon && <div className="metric"><dt>Known moons</dt><dd>{facts.moons}</dd></div>}
         <div className="metric"><dt>Mean temperature</dt><dd>{formatNumber(facts.meanTempC)} °C</dd></div>
       </dl>
-      <p className="metadata-credit">{jplFacts
+      <p className="metadata-credit">{marsMoon
+        ? <a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noreferrer">JPL satellite physical parameters</a>
+        : jplFacts
         ? <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noreferrer">JPL planetary physical parameters</a>
         : <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noreferrer">NASA Planetary Fact Sheet</a>}</p>
     </section>

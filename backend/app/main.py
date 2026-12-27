@@ -528,10 +528,10 @@ async def deep_space_dwarf_planets(at: datetime | None = None):
 
 
 @app.get("/api/deep-space/moons")
-async def deep_space_moons(at: datetime | None = None):
-    """The large moons of Jupiter and Saturn, and Charon, planet-centred and sampled every 1 to 6 hours around `at`."""
+async def deep_space_moons(at: datetime | None = None, planet: Literal["mars", "jupiter", "saturn", "pluto"] | None = None):
+    """The moons of Mars, Jupiter, Saturn and Pluto (or of one `planet`), planet-centred and sampled every 15 minutes to 6 hours around `at`."""
     try:
-        return await moon_service.moons_trajectory(_utc(at))
+        return await moon_service.moons_trajectory(_utc(at), planet)
     except NoEphemeris as exc:
         raise HTTPException(404, "Horizons has no positions for this time.") from exc
     except HorizonsUnavailable as exc:

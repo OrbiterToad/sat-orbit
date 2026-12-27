@@ -32,13 +32,14 @@ const kmToCartesian = (km: number[], result = new Cartesian3()) => Cartesian3.fr
 const planetColors: Record<string, string> = {
   mercury: '#b9b1a6', venus: '#e8cf9a', earth: '#6fb7ff', moon: '#d3d6db', mars: '#e08a6a', jupiter: '#d9b48c',
   saturn: '#e6d29a', titan: '#d8a85e', uranus: '#9fe0e6', neptune: '#7d9cf0', pluto: '#c4b4a4',
+  phobos: '#b8a898', deimos: '#c9b8a2',
   io: '#e6d27a', europa: '#e8dcc4', ganymede: '#c9bba6', callisto: '#a89a88',
   mimas: '#d6d6d6', enceladus: '#f2f6fa', tethys: '#e2e0da', dione: '#dcdad4', rhea: '#d2cec6', iapetus: '#bfae96',
   ceres: '#a9a6a0', makemake: '#d0a48a', eris: '#dfe3e8', charon: '#b0aaa4',
 }
 // GM (km³/s²) of the planets whose moons are drawn, for the moons' orbit rings. Charon is an eighth of Pluto's mass,
 // so its orbit around Pluto follows from the two together.
-const MOON_SYSTEM_GM: Record<string, number> = { jupiter: 126_686_531.9, saturn: 37_931_206.2, pluto: 975.5 }
+const MOON_SYSTEM_GM: Record<string, number> = { mars: 42_828.4, jupiter: 126_686_531.9, saturn: 37_931_206.2, pluto: 975.5 }
 const MOON_RING_STEP_MS = 3_600_000
 const innerPlanets = new Set(['mercury', 'venus', 'earth', 'mars'])
 const colors = {
@@ -73,7 +74,7 @@ type DeepSceneData = {
   local: LocalOrbit | null
   /** The planet the selected spacecraft orbits or stands on, if any. */
   orbiterPlanet: string | null
-  /** The moons of Jupiter, Saturn and Pluto relative to their planet, for their orbit rings (null until loaded). */
+  /** The moons of the planet being visited, relative to their planet, for their orbit rings (null until loaded). */
   moons?: Record<string, { planet: string; series: HelioSeries }> | null
   showPlanetOrbits: boolean
 }
@@ -132,9 +133,9 @@ export class DeepSpaceScene {
   private readonly moonLines = new MovingLines()
   private readonly moonMatrix = new Matrix4()
   private moonOrbit: { line: Polyline; builtAt: number } | null = null
-  /** Orbit rings of the moons of Jupiter, Saturn and Pluto, one collection per planet, carried along with it. */
+  /** Orbit rings of the moons of Mars, Jupiter, Saturn and Pluto, one collection per planet, carried along with it. */
   private readonly moonRings = new Map<string, { lines: MovingLines; matrix: Matrix4; rings: Map<string, Polyline>; builtAt: number | null }>()
-  private nearMoons = false
+  private nearMoons: string | null = null
   private selectedPath: { path: FarPath; series: HelioSeries } | null = null
   private dots: { id: number; series: HelioSeries; point: PointPrimitive; label: Label }[] = []
   private hovered: number | null = null
@@ -318,12 +319,12 @@ export class DeepSpaceScene {
     this.updateMoonOrbit(time, moonAlpha * (1 - smoothstep(30, 80, radii.moon ?? 0)))
     this.updateMoonRings(time, radii)
     for (const drawn of [this.selectedPath, this.localPath]) if (drawn) drawn.path.show = drawn.path.line.show = !this.riding
-    this.nearMoons = MOON_SYSTEMS.some((key) => (radii[key] ?? 0) > 1.5)
+    this.nearMoons = MOON_SYSTEMS.find((key) => (radii[key] ?? 0) > 1.5) ?? null
     for (const { key, point, label, color } of this.planetMarkers) {
       const radius = radii[key] ?? 0
       // The dot gives way to the globe as it grows past a few pixels; the label once the globe fills the view.
       // The Moon's dot and name would sit on Earth's from afar, so they fade out with distance.
-      // A moon of Jupiter, Saturn or Pluto would sit on its planet's until the camera is near that planet.
+      // Any other moon would sit on its planet's until the camera is near that planet.
       const parent = PLANET_BODIES[key]?.parent
       const far = key === 'moon' ? moonAlpha : parent ? smoothstep(3, 10, radii[parent] ?? 0) : 1
       // The Sun never moves, so nothing else turns its dot and name back on.
@@ -382,7 +383,7 @@ export class DeepSpaceScene {
     return globes
   }
 
-  /** True once Jupiter, Saturn or Pluto is more than a few pixels across, so their moons are worth loading. */
+  /** The planet with moons that is more than a few pixels across, so its moons are worth loading, or null. */
   get nearMoonSystem() {
     return this.nearMoons
   }
@@ -392,7 +393,7 @@ export class DeepSpaceScene {
   }
 
   /**
-   * Each moon's orbit around Jupiter, Saturn or Pluto: the ellipse of its current orbital elements, from its planet-centred
+   * Each moon's orbit around its planet: the ellipse of its current orbital elements, from its planet-centred
    * state, moved with the planet. Shown once the camera is near the planet, faded out close to the moon itself.
    */
   private updateMoonRings(time: number, radii: Record<string, number>) {
