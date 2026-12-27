@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Cartesian2, Cartographic, type Viewer } from 'cesium'
 import type { GroundStation } from '../api'
 import { countUse } from '../usage/usageCounts'
@@ -76,10 +76,10 @@ export function useGroundStations({ initialStationId }: {
     setPickingStationLocation(false)
   }
 
-  const setPicking = (picking: boolean) => {
+  const setPicking = useCallback((picking: boolean) => {
     mapPickingRef.current = picking
     setPickingStationLocation(picking)
-  }
+  }, [])
 
   /** Saves a new observer location in this browser and makes it the active one. */
   const addStation = ({ name, latitude, longitude, minElevation = 10 }: { name: string; latitude: number; longitude: number; minElevation?: number }) => {

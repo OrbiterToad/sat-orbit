@@ -18,7 +18,7 @@ export function mapActivity({ globeStarting, startup, failed, far, orbitLoading,
   /** The first load, until it finishes or its card is closed. */
   startup: { server: ServerState; name: string; steps: LoadingStep[] } | null
   /** The selected object couldn't load, so the map has nothing to show for it. */
-  failed: { name: string; detail: string } | null
+  failed: { name: string; detail: string; /** Said instead of "Couldn't load …". */ title?: string } | null
   /** What a far view (L1/L2, deep space, planets) is waiting for. */
   far: { name: string; detail: string } | null
   orbitLoading: boolean
@@ -34,7 +34,7 @@ export function mapActivity({ globeStarting, startup, failed, far, orbitLoading,
     const current = connected ? startup.steps.find((step) => step.status !== 'done')?.label : 'Connecting to the data server'
     if (current) return { title: `Loading ${startup.name}…`, detail: `${done + 1}/${total} · ${current}`, progress: Math.round(done / total * 100) }
   }
-  if (failed) return { title: `Couldn't load ${failed.name}`, detail: failed.detail, failed: true }
+  if (failed) return { title: failed.title ?? `Couldn't load ${failed.name}`, detail: failed.detail, failed: true }
   if (far) return { title: `Loading ${far.name}…`, detail: far.detail }
   if (orbitLoading) return { title: 'Calculating orbital path…', detail: name }
   if (imageryLoading) return { title: 'Loading map imagery…', detail: 'Fetching map tiles' }
