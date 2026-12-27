@@ -312,6 +312,25 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Reset session** — A button at the end of the settings deletes everything the site saved in the browser, after asking, and opens it like a first visit.
 - [x] **New standard settings** — Satellite basemap, no country labels and no dwarf planets. Visitors who changed any of these keep their choices.
 
+## Animation bug hunt (2026-12-27)
+
+A find-only check of everything that moves, measured frame by frame.
+
+- [x] **High · Follow falls behind in fast playback** — The camera now moves with the satellite every frame, up to 1 hour per second, instead of flying after it.
+- [x] **High · 2D zoom undone by Follow** — Follow only slides the map along; the zoom stays as chosen.
+- [x] **High · Fly-along turn threw the camera a billion km away** — Switching what the craft looks towards is now a smooth turn on the spot.
+- [x] **Medium · Return to Earth missed the satellite** — The flight now ends straight above it, also while time is paused.
+- [x] **Medium · Second loading card after each pick** — The small card no longer flashes once a pick has loaded.
+- [x] **Medium · Follow undid tilting** — Tilt and heading stay as chosen while following.
+- [x] **Medium · Marker shook at the Moon and Mars** — Everything in a frame is now drawn for the same moment.
+- [x] **Medium · Orbiters jumped to the planet's centre** — During playback the next stretch of orbit is fetched ahead of time.
+- [x] **Medium · Reset view and Fit orbit switched Follow off for good** — They now pause it until the next pick, like dragging.
+- [x] **Low · Dots at L1 and L2 stood still** — They now move with time.
+- [x] **Low · Long flights got choppy near the end** — Flights run at full frame rate until they land.
+- [x] **Low · Zooming in below the satellite threw the view back out** — The view stays at the chosen height.
+- [x] **Low · A new pick froze a flight midway, and simulated halo markers hopped** — The flight finishes while the pick loads, and markers glide.
+- [x] **Low · Scrolling on the exact centre pixel could stop the globe** — The view is moved a hair to the side when that happens.
+
 ## Phone bug hunt (2026-12-26)
 
 - [x] **Phones on their side** get their own layout: one-row bars and the catalogue or details in a column beside the map.

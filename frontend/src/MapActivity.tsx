@@ -41,20 +41,22 @@ export function mapActivity({ globeStarting, startup, failed, far, orbitLoading,
   return null
 }
 
-/** The loading bar for everything on the map that has no card of its own. CSS hides it while one of those cards shows. */
-export function MapActivity({ activity }: { activity: Activity | null }) {
+/** The loading bar for everything on the map that has no card of its own. It stays away while one of those cards shows (`covered`). */
+export function MapActivity({ activity, covered }: { activity: Activity | null; covered: boolean }) {
   const [shown, setShown] = useState<Activity | null>(null)
   const { title, detail, progress, failed } = activity ?? {}
   const visible = shown !== null
   useEffect(() => {
+    // Without this it would linger for a moment after the card is gone, for work that is already done.
+    if (covered) return setShown(null)
     const next = title === undefined || detail === undefined ? null : { title, detail, progress, failed }
     // Once the bar is up, a change of message shows at once.
     if (next && visible) return setShown(next)
     const id = window.setTimeout(() => setShown(next), next ? showDelayMs : hideDelayMs)
     return () => window.clearTimeout(id)
-  }, [title, detail, progress, failed, visible])
+  }, [title, detail, progress, failed, visible, covered])
 
-  if (!shown) return null
+  if (!shown || covered) return null
   return <section className={`selection-loading map-activity ${shown.failed ? 'startup-error' : ''}`} aria-label={shown.title}>
     <div className="selection-loading-head">
       {shown.failed ? <TriangleAlert size={15} className="startup-tone-icon" aria-hidden="true"/>
