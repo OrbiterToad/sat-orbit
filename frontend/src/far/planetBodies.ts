@@ -3,7 +3,7 @@ import {
   Material, MaterialAppearance, Math as CesiumMath, Matrix3, Matrix4, PerspectiveFrustum, Primitive, PrimitiveType,
   type Scene,
 } from 'cesium'
-import { ellipsoidRadius, phobosRadius, shapeGeometry } from './moonShapes'
+import { deimosRadius, phobosRadius, shapeGeometry } from './moonShapes'
 
 /**
  * True-size, textured, Sun-lit 3D planets for the Sun-centred view.
@@ -18,8 +18,8 @@ import { ellipsoidRadius, phobosRadius, shapeGeometry } from './moonShapes'
  * Pluto (colour) and Charon: New Horizons maps, NASA/JHUAPL/SwRI and USGS. Ceres: Dawn map, NASA/JPL/DLR via USGS.
  * Their southern areas in polar night during the visit were never photographed and are filled with a plain average
  * tone. Eris and Makemake have never been mapped, so they are plain globes.
- * Phobos: Viking map, NASA/JPL/USGS, by Phil Stooke, with its brightness evened out. Deimos: Viking map from NASA 3D
- * Resources; the parts never photographed are filled with a plain average tone.
+ * Phobos: Viking map, NASA/JPL/USGS, by Phil Stooke, with its brightness evened out. Deimos: Phil Stooke's
+ * map (NASA PDS, V3.0), treated the same way.
  * Rotation: IAU WGCCRE 2015 report (Archinal et al. 2018), constant and linear terms only; Mars uses the IAU 2009
  * model instead, and the Moon the 2015 report's full model with its periodic terms (they move its face by up
  * to ~3.5°). Days count in TDB, as in Horizons.
@@ -129,7 +129,7 @@ export const PLANET_BODIES: Record<string, PlanetBody> = {
   mars: { radii: [3396.19, 3376.2], pole: [317.68143, 52.8865], poleRate: [-0.1061, -0.0609], w0: 176.63, rate: 350.89198226, texture: 'mars' },
   // Phobos and Deimos are lumps rather than balls: the longest and the polar half-axis, and a shape for the globe itself.
   phobos: { radii: [13, 9.1], pole: [317.671, 52.886], w0: 35.188, rate: 1128.84475928, texture: 'phobos', parent: 'mars', orientation: phobosOrientation, shape: phobosRadius },
-  deimos: { radii: [7.8, 5.1], pole: [316.657, 53.51], w0: 79.399, rate: 285.16188899, texture: 'deimos', parent: 'mars', orientation: deimosOrientation, shape: () => ellipsoidRadius([7.8, 6, 5.1]) },
+  deimos: { radii: [7.8, 5.1], pole: [316.657, 53.51], w0: 79.399, rate: 285.16188899, texture: 'deimos', parent: 'mars', orientation: deimosOrientation, shape: deimosRadius },
   jupiter: { radii: [71492, 66854], pole: [268.056595, 64.495303], w0: 284.95, rate: 870.536, texture: 'jupiter' },
   // The Galilean moons. Mean radii; IAU 2015 constant and linear terms (their periodic terms are under 0.1°).
   // Checked against Horizons: each keeps longitude 0 within ~3° of facing its planet (Iapetus ~7°).
