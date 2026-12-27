@@ -55,5 +55,4 @@ jobs:
             echo "Spacecraft build data unchanged."
             exit 0
           fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh spacecraft build data'
-          git push origin HEAD:orbital-data
+          bash ../.github/scripts/publish-orbital-data.sh 'Refresh spacecraft build data'

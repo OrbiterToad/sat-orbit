@@ -43,5 +43,4 @@ jobs:
             echo "The published catalogue is still current."
             exit 0
           fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh CelesTrak catalogue'
-          git push origin HEAD:orbital-data
+          bash ../.github/scripts/publish-orbital-data.sh 'Refresh CelesTrak catalogue'
