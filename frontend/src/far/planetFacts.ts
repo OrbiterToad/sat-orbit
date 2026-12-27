@@ -2,7 +2,7 @@ import { formatNumber } from '../format'
 /**
  * Physical facts for planets in the Selected object tab, from NASA's Planetary Fact Sheet
  * (https://nssdc.gsfc.nasa.gov/planetary/factsheet/). Ceres, Makemake and Eris use JPL's planetary physical parameters
- * (https://ssd.jpl.nasa.gov/planets/phys_par.html); Eris's size is from its 2010 stellar occultation. Moon counts are confirmed moons as of 2025.
+ * (https://ssd.jpl.nasa.gov/planets/phys_par.html); Eris's size is from its 2010 stellar occultation. Moon counts are confirmed moons as of March 2026.
  */
 export type PlanetFacts = {
   summary: string
@@ -25,12 +25,12 @@ export const PLANET_FACTS: Record<string, PlanetFacts> = {
   venus: { summary: 'Wrapped in thick sulphuric-acid clouds over a carbon-dioxide atmosphere, it is the hottest planet. It spins slowly backwards.', mass: 4.87, diameterKm: 12104, gravity: 8.9, rotationHours: -5832.5, yearDays: 224.7, tiltDeg: 177.4, moons: 0, meanTempC: 464 },
   moon: { summary: 'Earth’s only natural satellite. It always shows Earth the same face, and twelve astronauts walked on it between 1969 and 1972.', mass: 0.0735, diameterKm: 3475, gravity: 1.6, rotationHours: 655.7, yearDays: 27.3, tiltDeg: 6.7, moons: 0, meanTempC: -20 },
   mars: { summary: 'A cold desert world with polar ice caps, the largest volcano in the Solar System and a fleet of orbiters and rovers.', mass: 0.642, diameterKm: 6792, gravity: 3.7, rotationHours: 24.6, yearDays: 687.0, tiltDeg: 25.2, moons: 2, meanTempC: -65 },
-  jupiter: { summary: 'The largest planet, a gas giant whose Great Red Spot is a storm wider than Earth. Its strong radiation belts challenge visiting spacecraft.', mass: 1898, diameterKm: 142984, gravity: 23.1, rotationHours: 9.9, yearDays: 4331, tiltDeg: 3.1, moons: 97, meanTempC: -110 },
+  jupiter: { summary: 'The largest planet, a gas giant whose Great Red Spot is a storm wider than Earth. Its strong radiation belts challenge visiting spacecraft.', mass: 1898, diameterKm: 142984, gravity: 23.1, rotationHours: 9.9, yearDays: 4331, tiltDeg: 3.1, moons: 101, meanTempC: -110 },
   io: { summary: 'The most volcanic world known: Jupiter’s tides knead its interior, feeding hundreds of active volcanoes and lava lakes.', mass: 0.0893, diameterKm: 3643, gravity: 1.8, rotationHours: 42.5, yearDays: 1.77, tiltDeg: 0, moons: 0, meanTempC: -143 },
   europa: { summary: 'An icy moon with a salty ocean under its cracked shell, one of the best places to look for life. Europa Clipper arrives in 2030.', mass: 0.048, diameterKm: 3122, gravity: 1.31, rotationHours: 85.2, yearDays: 3.55, tiltDeg: 0.1, moons: 0, meanTempC: -171 },
   ganymede: { summary: 'The largest moon in the Solar System, bigger than Mercury, and the only one with its own magnetic field. ESA’s JUICE will orbit it.', mass: 0.148, diameterKm: 5268, gravity: 1.43, rotationHours: 171.7, yearDays: 7.15, tiltDeg: 0.3, moons: 0, meanTempC: -163 },
   callisto: { summary: 'An ancient, dark and heavily cratered moon, the most cratered surface known, with a possible ocean deep inside.', mass: 0.108, diameterKm: 4821, gravity: 1.24, rotationHours: 400.5, yearDays: 16.7, tiltDeg: 0, moons: 0, meanTempC: -139 },
-  saturn: { summary: 'A gas giant with the brightest rings, made mostly of water ice. It is less dense than water.', mass: 568, diameterKm: 120536, gravity: 9.0, rotationHours: 10.7, yearDays: 10747, tiltDeg: 26.7, moons: 274, meanTempC: -140 },
+  saturn: { summary: 'A gas giant with the brightest rings, made mostly of water ice. It is less dense than water.', mass: 568, diameterKm: 120536, gravity: 9.0, rotationHours: 10.7, yearDays: 10747, tiltDeg: 26.7, moons: 285, meanTempC: -140 },
   mimas: { summary: 'A small icy moon whose giant crater Herschel, a third of its width across, makes it look like a Death Star.', mass: 0.0000375, diameterKm: 396, gravity: 0.064, rotationHours: 22.6, yearDays: 0.94, tiltDeg: 0, moons: 0, meanTempC: -209 },
   enceladus: { summary: 'A bright icy moon that sprays water from an ocean under its south pole, feeding Saturn’s E ring. Cassini flew through the plumes.', mass: 0.000108, diameterKm: 504, gravity: 0.113, rotationHours: 32.9, yearDays: 1.37, tiltDeg: 0, moons: 0, meanTempC: -198 },
   tethys: { summary: 'Made almost entirely of water ice, with the huge Odysseus crater and the long Ithaca Chasma canyon.', mass: 0.000617, diameterKm: 1062, gravity: 0.146, rotationHours: 45.3, yearDays: 1.89, tiltDeg: 0, moons: 0, meanTempC: -187 },

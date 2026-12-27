@@ -64,11 +64,12 @@ export function useLagrangeData(serverEpoch: number, farTarget: FarTarget | null
           setLagrangePoints({ L1: toSeries(points.points.L1.times, points.points.L1.rotating_km), L2: toSeries(points.points.L2.times, points.points.L2.rotating_km) })
           setLagrangeWindowKey(windowKey)
         }
+        // The simulated loops are only decoration, so the spacecraft doesn't wait for them.
         for (const libration of [1, 2] as const) {
           if (halos[`L${libration}`]) continue
-          const halo = await getJson<HaloOrbit>(`${API}/lagrange/halo?libr=${libration}`).catch(() => null)
-          if (signal.aborted) return
-          if (halo) setHalos((current) => ({ ...current, [halo.libration_point]: halo }))
+          void getJson<HaloOrbit>(`${API}/lagrange/halo?libr=${libration}`).then((halo) => {
+            if (!signal.aborted) setHalos((current) => ({ ...current, [halo.libration_point]: halo }))
+          }, () => undefined)
         }
         // Only the selected spacecraft is drawn, so only its trajectory is needed.
         const ids = farTarget.kind === 'spacecraft' ? [farTarget.id] : []

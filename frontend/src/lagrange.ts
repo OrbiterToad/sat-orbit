@@ -152,7 +152,7 @@ function easeFlight(progress: number, start: number, end: number) {
  */
 export class FarCamera {
   private flight: {
-    start: number; duration: number; from: number[]
+    start: number; duration: number; /** Null when the camera already looks at its target. */ from: number[] | null
     logRange: [number, number, number]; heading: [number, number]; pitch: [number, number]; release: boolean
   } | null = null
   private focus: number[] = [0, 0, 0]
@@ -204,11 +204,29 @@ export class FarCamera {
     this.active = true
   }
 
-  /** Fly back towards Earth, then hand the camera back to the ordinary Earth-fixed controls. */
-  flyHome(frame: CameraFrame, duration: number) {
+  /**
+   * Ease back to `range` metres from the craft the camera already rides with, seen from `view`. The view is taken in the
+   * riding frame's own axes, so it doesn't matter how far craft and axes have moved through space since the last frame.
+   */
+  recentre(range: number, duration: number, view: number[]) {
+    const start = headingPitchOf(this.camera.position)
+    const end = headingPitchOf(Cartesian3.fromArray(view))
+    this.flight = {
+      start: performance.now(), duration, from: null,
+      logRange: [Math.log(Math.max(1, start.range)), Math.log(Math.max(start.range, range)), Math.log(range)],
+      heading: [start.heading, end.heading], pitch: [start.pitch, end.pitch], release: false,
+    }
+  }
+
+  /**
+   * Fly back towards Earth, then hand the camera back to the ordinary Earth-fixed controls. Ends straight above `over`
+   * (world metres, `distance` from Earth's centre) when given.
+   */
+  flyHome(frame: CameraFrame, duration: number, over?: { position: Cartesian3; distance: number } | null) {
     if (!this.active) return
     const earth = toLocal(frame, Cartesian3.ZERO)
-    this.flyTo(earth, 25_000_000, frame, duration, true)
+    const view = over ? toLocal(frame, over.position).map((value, axis) => value - earth[axis]) : undefined
+    this.flyTo(earth, over?.distance ?? 25_000_000, frame, duration, true, view)
   }
 
   /** Attach to `frame` around `focus` without moving the camera (used when zooming far out). */
@@ -233,7 +251,8 @@ export class FarCamera {
       const approach = easeFlight(progress, centeredAt, 1)
       const [r0, rMid, r1] = flight.logRange
       const logRange = r0 + (rMid - r0) * pullback + (r1 - rMid) * approach
-      const focus = pan === 1 ? focusAtTime : flight.from.map((value, axis) => CesiumMath.lerp(value, focusAtTime[axis], pan))
+      const { from } = flight
+      const focus = pan === 1 || !from ? focusAtTime : from.map((value, axis) => CesiumMath.lerp(value, focusAtTime[axis], pan))
       const overall = easeFlight(progress, 0, 1)
       const headingDelta = CesiumMath.negativePiToPi(flight.heading[1] - flight.heading[0])
       const heading = flight.heading[0] + headingDelta * overall

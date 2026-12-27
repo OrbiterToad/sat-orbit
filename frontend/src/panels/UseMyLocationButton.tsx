@@ -14,6 +14,16 @@ const geolocationMessages: Record<number, string> = {
   3: 'Finding your location took too long. Try again, or pick a location on the map.',
 }
 
+/** Readings of one spot differ by some metres each time, and by as much as their own accuracy. */
+const SAME_SPOT_M = 200
+
+/** Distance in metres between two nearby points. */
+function distance(first: { latitude: number; longitude: number }, second: { latitude: number; longitude: number }) {
+  const metresPerDegree = 111_320
+  const turn = ((first.longitude - second.longitude + 540) % 360) - 180
+  return Math.hypot(first.latitude - second.latitude, turn * Math.cos(first.latitude * Math.PI / 180)) * metresPerDegree
+}
+
 /** One tap: read the browser's location and make it the active observation point. */
 export function UseMyLocationButton({ stations }: { stations: GroundStations }) {
   const { groundStations, setGroundStationId, addStation, stationsLoading } = stations
@@ -33,7 +43,9 @@ export function UseMyLocationButton({ stations }: { stations: GroundStations }) 
       const latitude = round(position.coords.latitude)
       const longitude = round(position.coords.longitude)
       // Reuse a saved station at the same spot instead of adding a duplicate.
-      const existing = groundStations.find((station) => round(station.latitude) === latitude && round(station.longitude) === longitude)
+      const reach = Math.min(2000, Math.max(SAME_SPOT_M, position.coords.accuracy || 0))
+      const [existing] = groundStations.filter((station) => distance(station, { latitude, longitude }) <= reach)
+        .sort((first, second) => distance(first, { latitude, longitude }) - distance(second, { latitude, longitude }))
       if (existing) setGroundStationId(existing.id)
       else addStation({ name: 'My location', latitude, longitude })
       setLocating(false)

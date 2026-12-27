@@ -29,7 +29,7 @@ export function UsageCard() {
   const top = summary?.features.slice(0, SHOWN) ?? []
   const most = top[0]?.count ?? 1
   return <details className="about-card usage-card">
-    <summary><h3><BarChart3 size={14}/> How the site is used</h3></summary>
+    <summary><h2><BarChart3 size={14}/> How the site is used</h2></summary>
     {failed ? <p>Usage counts are unavailable right now.</p> : !summary ? <p role="status">Loading usage counts…</p> : <>
       <p className="usage-visits">{formatNumber(summary.visits)} {summary.visits === 1 ? 'visit' : 'visits'} in the last {summary.days} days{summary.since && summary.since > new Date(Date.now() - (summary.days - 1) * 86_400_000).toISOString().slice(0, 10) ? ` (counting since ${formatDate(summary.since)})` : ''}.</p>
       {top.length > 0 ? <ol className="usage-list">
