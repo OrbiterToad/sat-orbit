@@ -14,6 +14,7 @@ export const defaultPreferences = {
   recentIds: [] as number[],
   dataSource: 'auto' as DataSource,
   groundStationId: undefined as number | '' | undefined,
+  timeSimulation: false,
   simulationSpeed: 1 as SimulationSpeed,
   follow: true,
   showGroundTrack: false,

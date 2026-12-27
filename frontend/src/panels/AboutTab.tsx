@@ -8,7 +8,6 @@ import type { FarSelection } from '../far/useFarView'
 import type { FarTarget } from '../lagrange'
 import { FarSourceCard } from './FarSource'
 import { FarAboutCards, farAboutIntro } from './FarAbout'
-import { countUse } from '../usage/usageCounts'
 import { UsageCard } from '../usage/UsageCard'
 import { DataHealthCard } from '../dataHealth/DataHealthCard'
 import { InstallCard } from '../install/InstallCard'
@@ -23,13 +22,12 @@ const catalogueStatusLabels: Record<CatalogueFreshness['status'], string> = {
 }
 
 /** The About tab: orbital element freshness and how the app works. The data source choice lives in Settings. */
-export function AboutTab({ selection, farTarget, far, catalogue, onShowWalkthrough }: {
+export function AboutTab({ selection, farTarget, far, catalogue }: {
   selection: SelectedSatellite
   /** A far spacecraft or view; its Horizons source replaces the satellite's orbital elements. */
   farTarget: FarTarget | null
   far: FarSelection
   catalogue: Catalogue
-  onShowWalkthrough: () => void
 }) {
   const { dataSource, selectedSatellite, selectedPosition } = selection
   const { satellites, catalogueFreshness, catalogLoading, catalogError } = catalogue
@@ -70,8 +68,6 @@ export function AboutTab({ selection, farTarget, far, catalogue, onShowWalkthrou
     <section className="about-card"><h3>Data sources</h3><p>CelesTrak supplies live TLEs. Mission summaries come from Wikipedia. Spacecraft facts come from <a href="https://discosweb.esoc.esa.int/" target="_blank" rel="noreferrer">ESA DISCOSweb</a>; sat-orbit acknowledges ESA’s work maintaining this catalogue. NASA’s <a href="https://images.nasa.gov/" target="_blank" rel="noreferrer">Image and Video Library</a> and <a href="https://commons.wikimedia.org/" target="_blank" rel="noreferrer">Wikimedia Commons</a> provide spacecraft and mission photos. NASA GIBS provides Earth-observation products for supported platforms. Image results load only when requested; TLE positions remain SGP4 predictions.</p></section>
     </>}
     <section className="about-card"><h3>Map data</h3><p>The globe is drawn with <a href="https://cesium.com/platform/cesiumjs/" target="_blank" rel="noreferrer">CesiumJS</a>. Basemap © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, © <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>; offline fallback imagery from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>. Planet textures © <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a>, based on NASA mission data, used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> (resized and converted to WebP). Textures for the moons of Jupiter and Saturn come from <a href="https://github.com/nasa/NASA-3D-Resources" target="_blank" rel="noreferrer">NASA 3D Resources</a> (Voyager, Galileo and Cassini maps; areas never photographed are blank). Pluto and Charon use <a href="https://science.nasa.gov/mission/new-horizons/" target="_blank" rel="noreferrer">New Horizons</a> maps (NASA/JHUAPL/SwRI, USGS) and Ceres a <a href="https://science.nasa.gov/mission/dawn/" target="_blank" rel="noreferrer">Dawn</a> map (NASA/JPL/DLR, USGS), with areas never photographed filled in a plain tone. Eris and Makemake have never been mapped. Planet rotation follows the IAU WGCCRE 2015 report. Satellite imagery and country labels: Esri, Maxar, Earthstar Geographics, and the GIS User Community, via <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" target="_blank" rel="noreferrer">Esri World Imagery</a>.</p></section>
-    <section className="about-card"><h3>New here?</h3><p>Take the quick tour of finding a satellite, moving around the globe and controlling time.</p>
-      <button type="button" className="filter walkthrough-replay" onClick={() => { countUse('walkthrough'); onShowWalkthrough() }}>Show the walkthrough</button></section>
     <InstallCard/>
     <UsageCard/>
     <DataHealthCard/>

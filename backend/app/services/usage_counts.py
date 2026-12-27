@@ -46,7 +46,7 @@ EVENTS: dict[str, str] = {
     "map_2d": "Switched to the 2D map",
     "star_names": "Turned on star names",
     "catalogue_dots": "Turned on catalogue dots",
-    "walkthrough": "Replayed the walkthrough",
+    "places": "Opened Places",
 }
 
 KEEP_DAYS = 400
