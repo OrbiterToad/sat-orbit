@@ -21,9 +21,8 @@
 .settings-choice button[aria-checked=true]{background:var(--accent-d8fa68);color:var(--ink-0d151f)}
 .settings-choice button:focus-visible{outline:2px solid var(--accent-d8fa68);outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.settings-switch,.settings-switch::after{transition:none}}
-/* Long option lists (the colour themes) wrap instead of squeezing their labels. */
-.settings-choice:has(> :nth-child(5)){display:flex;flex-wrap:wrap}
-.settings-choice:has(> :nth-child(5)) > button{flex:1 1 auto;padding:0 10px;white-space:nowrap}
+/* Long option lists (the colour themes) form an even grid of three instead of squeezing their labels. */
+.settings-choice:has(> :nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
 #panel-settings > .settings-group:first-child{margin-top:0}
 .reset-session{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:38px;margin:18px 0 8px}
 .settings-modal.reset-dialog{width:min(420px,calc(100% - 32px))}

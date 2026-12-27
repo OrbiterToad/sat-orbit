@@ -252,7 +252,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
             </small>
             {(fact || badges.length > 0) && <small className="satellite-row-fact">
               {fact && <span>{fact}</span>}
-              {badges}
+              {badges.length > 0 && <span className="row-badges">{badges}</span>}
             </small>}
           </button>
           {favoriteButton(satellite.id, name)}
