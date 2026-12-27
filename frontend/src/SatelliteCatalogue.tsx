@@ -16,6 +16,7 @@ import './catalogue/orbit-filter.css'
 import { SURFACE_SITES, siteId } from './far/surfaceSites'
 import { planetName } from './far/planetBodies'
 import { deepRowDetail, earthRowDetail, lagrangeRowDetail, orbitClassName } from './far/farRowDetail'
+import { useRowKeys } from './catalogue/useRowKeys'
 import { OrbitFilter } from './catalogue/OrbitFilter'
 import { buildFarRows, isFar, type FarRow } from './catalogue/farRows'
 import { anyPlace, farPlace, matchesPlace, type Place, type RegionFilter } from './catalogue/orbitFilter'
@@ -90,6 +91,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
       list.removeEventListener('wheel', stop)
     }
   }, [selectedKey, loading, deep, lagrange])
+  useRowKeys(listRef, selectedKey)
   // A new search or filter starts at its first result.
   const resultsKey = [query, view, place.region, place.sub, orbitTag, mission].join('|')
   const shownResults = useRef(resultsKey)
@@ -149,7 +151,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
 
   function favoriteButton(id: number, name: string) {
     const favorite = favorites.has(id)
-    return <button className="favorite-button" aria-label={`Favourite ${name}`} aria-pressed={favorite}
+    return <button className="favorite-button" tabIndex={-1} aria-label={`Favourite ${name}`} aria-pressed={favorite}
       onClick={() => onFavorite(id)}>
       <Star size={16} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true"/>
     </button>
@@ -203,9 +205,10 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
     </div>
     </div>
     {/* "1,285 objects", "9 of 1,285 objects", "140 launched in the last 30 days". */}
-    {!loading && <div className="section-label">{visibleSatellites.length < scopedSatellites.length && `${formatNumber(visibleSatellites.length)} of `}{formatNumber(scopedSatellites.length)} {
-      view === 'Recent' ? 'launched in the last 30 days' : scopedSatellites.length === 1 ? 'object' : 'objects'}</div>}
-    <div className="satellite-list" ref={listRef}>
+    <div className="section-label" role="status">{!loading && <>{visibleSatellites.length < scopedSatellites.length && `${formatNumber(visibleSatellites.length)} of `}{formatNumber(scopedSatellites.length)} {
+      view === 'Recent' ? 'launched in the last 30 days' : scopedSatellites.length === 1 ? 'object' : 'objects'}</>}</div>
+    <div className="satellite-list" ref={listRef} role="group" aria-label="Catalogue results" aria-describedby="catalogue-keys">
+      <p className="sr-only" id="catalogue-keys">Use the up and down arrow keys to move through the list.</p>
       <p className={`status-message empty-list ${error || farError ? 'status-message-error' : ''}`} role="status">{farStatus || message}</p>
       {/* An empty Favourites list has nothing to clear; its message says how to add one. */}
       {!loading && !error && hasFilters && satellites.length > 0 && visibleSatellites.length === 0 &&
@@ -217,7 +220,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
           const selected = farTarget?.kind === 'site' && target.kind === 'site' ? farTarget.site === target.site
             : farTarget?.kind === target.kind && 'id' in farTarget && 'id' in target && farTarget.id === target.id
           return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
-            <button className="sat-card" aria-pressed={selected} onClick={() => onSelectFar(target)}>
+            <button className="sat-card" tabIndex={-1} aria-pressed={selected} onClick={() => onSelectFar(target)}>
               <CatalogueIcon kind={catalogueIconKind(satellite, satellite.far)}/>
               <strong className="satellite-name"><SearchMatch text={satellite.name} query={query}/></strong>
               <small className="satellite-row-details">
@@ -243,7 +246,7 @@ export const SatelliteCatalogue = memo(function SatelliteCatalogue({
         ].filter(Boolean)
         const selected = !farTarget && selectedId === satellite.id
         return <div className={`satellite-row ${selected ? 'selected' : ''}`} key={satellite.id}>
-          <button className="sat-card" aria-pressed={selected} onClick={() => onSelect(satellite.id)}>
+          <button className="sat-card" tabIndex={-1} aria-pressed={selected} onClick={() => onSelect(satellite.id)}>
             <CatalogueIcon kind={catalogueIconKind(satellite)}/>
             <strong className="satellite-name"><SearchMatch text={name} query={query}/></strong>
             <small className="satellite-row-details">

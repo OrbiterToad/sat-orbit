@@ -1,6 +1,6 @@
 .health-card summary{cursor:pointer;list-style:none}
 .health-card summary::-webkit-details-marker{display:none}
-.health-card summary h3{display:inline;margin:0}
+.health-card summary h2{display:inline;margin:0}
 .health-card summary::after{content:'+';float:right;color:var(--ink-8493a2);font:500 0.875rem 'DM Mono'}
 .health-card[open] summary::after{content:'−'}
 .health-card[open] summary{margin-bottom:10px}

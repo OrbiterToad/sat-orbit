@@ -33,7 +33,8 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
   const pressedOutside = useRef(false)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
-  const matches = query.trim() ? rankSatellites([...satellites, ...farRows, ...bodyRows], query).slice(0, 20)
+  const found = query.trim() ? rankSatellites([...satellites, ...farRows, ...bodyRows], query) : []
+  const matches = query.trim() ? found.slice(0, 20)
     : [...new Set([...recentIds, currentId])].flatMap((id) =>
       satellites.filter((satellite) => satellite.id === id),
     ).slice(0, 8)
@@ -129,6 +130,7 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
       <p className="status-message" role="status">
         {loading ? 'Loading the catalogue…' : matches.length ? (query.trim() ? '' : 'Recently viewed') : 'Nothing matches this search.'}
       </p>
+      <p className="sr-only" role="status">{!loading && found.length > 0 ? `${found.length} ${found.length === 1 ? 'match' : 'matches'}` : ''}</p>
       <ul id="switcher-results" className="switcher-results" role="listbox" aria-label="Catalogue matches">
         {matches.map((satellite) => <li key={satellite.id} id={`switcher-option-${satellite.id}`}
           role="option" aria-selected={satellite.id === active?.id} onClick={() => choose(satellite)}>

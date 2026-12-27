@@ -87,7 +87,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
         </dl>}
     </section>
     <section aria-labelledby="planet-spacecraft-heading">
-      <h3 id="planet-spacecraft-heading" className="section-label details-label">Spacecraft at {name} <span>{deep.deepList ? spacecraft.length : ''}</span></h3>
+      <h2 id="planet-spacecraft-heading" className="section-label details-label">Spacecraft at {name} <span>{deep.deepList ? spacecraft.length : ''}</span></h2>
       {deep.deepListError ? <p className="error-message">{deep.deepListError}</p>
         : !deep.deepList ? <p className="data-empty">Loading spacecraft…</p>
         : spacecraft.length === 0 ? <p className="data-empty">No tracked spacecraft are orbiting {name} right now.</p>
