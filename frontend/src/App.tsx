@@ -166,7 +166,7 @@ export default function App() {
   const flyAgain = useCallback(() => setFarFlight((value) => value + 1), [])
   const flyAlong = useFlyAlong({ globe, farTarget, deepList: deep.deepList, lagrangeList: lagrange.lagrangeList, orbitMissing: deep.deepLocalMissing, reducedMotion, onLeave: flyAgain })
   const { autoInertial, goHome } = useFarView({
-    globe, flyAlongRef: flyAlong.ref, farTarget, farTargetRef, farFlight, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp: frameTimestamp, satellitePositionAt: tracking.satellitePositionAt,
+    globe, flyAlongRef: flyAlong.ref, farTarget, farTargetRef, farFlight, orbitReachKm: 6378 + (satellites.find((satellite) => satellite.id === selectedId)?.apogee_km ?? 0), setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp: frameTimestamp, satellitePositionAt: tracking.satellitePositionAt,
     lagrange, deep, ...farDots, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showDwarfPlanets: settings.showDwarfPlanets, showMoon: settings.showMoon,
   })
   const viewLoadFailed = useLoadFailure(globe.farScenesFailed || flyAlong.loadFailed, Boolean(farTarget), clock.timeLinkParam)
