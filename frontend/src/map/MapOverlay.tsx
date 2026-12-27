@@ -1,5 +1,5 @@
 import { formatLatLon } from '../format'
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { CatalogueGlyph, type CatalogueIconKind } from '../catalogue/CatalogueIcon'
 import { ChevronDown, Compass, Crosshair, Info, Layers, LocateFixed, MapPin, ZoomIn, ZoomOut } from 'lucide-react'
 import { orbitColors } from '../orbitPath'
@@ -22,6 +22,7 @@ import { FlyAlongButtons, FlyAlongCaption } from '../far/FlyAlongControls'
 import type { FlyAlongView } from '../far/useFlyAlong'
 import { PlaceStop } from '../places/PlaceStop'
 import type { PlacesView } from '../places/usePlaces'
+import { useSnugWidth } from './useSnugWidth'
 
 /** Short name of the current view for the phone "View" menu button. */
 function viewName(farTarget: FarTarget | null, farView: boolean, use2D: boolean) {
@@ -61,6 +62,8 @@ export type MapOverlayProps = {
   reducedMotion: boolean
   follow: boolean
   onFollow: (value: boolean) => void
+  /** Lets go of the satellite until the next pick, without changing the saved Follow setting. */
+  onPauseFollow: () => void
   orbitReady: boolean
   onFitOrbit: () => void
   hasPosition: boolean
@@ -76,6 +79,7 @@ export type MapOverlayProps = {
   showObserver: boolean
   showGroundTrack: boolean
   onShowGroundTrack: (value: boolean) => void
+  /** Why the marker is out of sight, to follow its name: "is off-screen." */
   visibilityMessage: string
   onRetryMap: () => void
   /** The far view or fly-along that was asked for couldn't be downloaded. */
@@ -97,7 +101,7 @@ function zoom(viewer: Viewer | null | undefined, direction: 'in' | 'out') {
 export function MapOverlay(props: MapOverlayProps) {
   const {
     globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, onCancelPicking, farTarget, onFarTarget, inertialView, farView, autoInertial,
-    use2D, onUse2D, reducedMotion, follow, onFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
+    use2D, onUse2D, reducedMotion, follow, onFollow, onPauseFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap, viewLoadFailed,
     orbitError, position, flyAlong, places, placeReached,
   } = props
@@ -113,12 +117,14 @@ export function MapOverlay(props: MapOverlayProps) {
     // Also ends a fly-along.
     if (farTarget) return onFindSpacecraft()
     if (farView) return onGoHome()
-    onFollow(false)
+    onPauseFollow()
     viewer()?.camera.setView({ destination: homeView() })
   }
   // Phones fold the view buttons and Fly to into one menu; wide screens show them in a row.
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [legendOpen, setLegendOpen] = useState(false)
+  const legend = useRef<HTMLDivElement>(null)
+  useSnugWidth(legend)
   useEffect(() => {
     if (!viewMenuOpen) return
     const close = (event: PointerEvent) => {
@@ -135,9 +141,9 @@ export function MapOverlay(props: MapOverlayProps) {
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
     <FlyAlongCaption view={flyAlong}/>
-    {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> {window.matchMedia('(pointer: coarse)').matches ? 'Tap the map to set the location' : 'Click the map or press Enter to pick its center'}
+    {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> {window.matchMedia('(pointer: coarse)').matches ? 'Tap the map to set the location' : 'Click the map or press Enter to pick its centre'}
       <button type="button" onClick={onCancelPicking}>Cancel</button></div>}
-    <div className="map-toolbar" role="group" aria-label="Map controls">
+    <div className="map-toolbar" data-far={farView} role="group" aria-label="Map controls">
       <button type="button" className="map-controls map-view-toggle" aria-expanded={viewMenuOpen} aria-controls="map-view-menu"
         onClick={() => setViewMenuOpen((open) => !open)}>
         <Layers size={15} aria-hidden="true"/><span className="sr-only">View: </span>{viewName(farTarget, farView, use2D)}<ChevronDown size={15} aria-hidden="true"/>
@@ -145,14 +151,13 @@ export function MapOverlay(props: MapOverlayProps) {
       <div className="map-view-menu" id="map-view-menu" data-open={viewMenuOpen}
         onClick={(event) => { if ((event.target as HTMLElement).closest('button')) setViewMenuOpen(false) }}
         onChange={() => setViewMenuOpen(false)}>
+      <div className="map-view-row">
       <div className="map-controls map-view-controls">
         {/* 2D only exists near Earth, so far views leave the 2D/3D switch out. */}
         {!farView && <>
           <button type="button" aria-pressed={use2D} onClick={() => onUse2D(true)}>2D</button>
           <button type="button" aria-pressed={!use2D} onClick={() => onUse2D(false)}>3D</button>
         </>}
-        {!reducedMotion && !farView && <button type="button" aria-pressed={follow} onClick={() => onFollow(!follow)}>Follow</button>}
-        {!farView && <button type="button" disabled={!orbitReady} onClick={onFitOrbit}>Fit orbit</button>}
         {isLagrangeTarget(farTarget) && (['L1', 'L2', 'both'] as const).map((point) => <button key={point} type="button"
           aria-pressed={farTarget.kind === 'point' && farTarget.point === point}
           onClick={() => onFarTarget({ kind: 'point', point })}>{point === 'both' ? 'Both' : point}</button>)}
@@ -160,6 +165,12 @@ export function MapOverlay(props: MapOverlayProps) {
           aria-pressed={farTarget?.kind === 'preset' && farTarget.preset === preset}
           onClick={() => onFarTarget({ kind: 'preset', preset })}>{preset === 'inner' ? 'Inner planets' : preset === 'outer' ? 'Outer planets' : 'Heliosphere'}</button>)}
         {farView && <button type="button" onClick={onGoHome}>Earth</button>}
+      </div>
+      {/* Set apart from 2D/3D, so a lit Follow doesn't read as part of the view choice. */}
+      {!farView && <div className="map-controls map-view-controls">
+        {!reducedMotion && <button type="button" aria-pressed={follow} onClick={() => onFollow(!follow)}>Follow</button>}
+        <button type="button" disabled={!orbitReady} onClick={onFitOrbit}>Fit orbit</button>
+      </div>}
       </div>
       <FlyAlongButtons view={flyAlong}/>
       <FlyTo farTarget={farTarget} onFarTarget={onFarTarget} onGoHome={onGoHome} farView={farView}/>
@@ -182,7 +193,7 @@ export function MapOverlay(props: MapOverlayProps) {
         aria-label={legendOpen ? 'Hide legend' : 'Show legend'}
         onClick={() => setLegendOpen((open) => !open)}><Info size={16} aria-hidden="true"/></button>
       </div>
-      <div id="map-legend" className="map-legend" role="group" aria-label="Orbit legend">
+      <div id="map-legend" ref={legend} className="map-legend" role="group" aria-label="Orbit legend">
         {/* Planet, preset and point views have no selected craft, so its marker and track entries are left out. */}
         {markerShown && <span><i className="legend-dot" aria-hidden="true"/> Selected</span>}
         {showCatalogueDots && <span><i className="legend-dot" aria-hidden="true" style={{ background: catalogueDotColor, boxShadow: 'none', width: 5, height: 5 }}/> Catalogue</span>}
@@ -197,7 +208,7 @@ export function MapOverlay(props: MapOverlayProps) {
         </button>}
       </div>
       <div className="map-status">
-        <StatusMessage message={visibilityMessage}/>
+        <StatusMessage message={visibilityMessage && `${markerLabel} ${visibilityMessage}`}/>
         {viewLoadFailed && <div className="map-imagery-status">
           <StatusMessage message="This view couldn't load." error/>
           <button type="button" className="filter" onClick={() => window.location.reload()}>Reload page</button>

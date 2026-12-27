@@ -2,7 +2,8 @@ name: Build far-spacecraft registry and trajectories
 
 on:
   schedule:
-    - cron: '41 3 * * 1'
+    # Twice a week: some predicted orbits reach only two weeks ahead, and GitHub sometimes skips a run.
+    - cron: '41 3 * * 1,4'
   workflow_dispatch:
 
 permissions:

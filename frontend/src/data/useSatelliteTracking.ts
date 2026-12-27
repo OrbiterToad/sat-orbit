@@ -26,7 +26,10 @@ const bufferMaxSamples = 360
 /** Coarsest buffered step, as a fraction of the orbit period, that still draws a smooth orbit. */
 const minSamplesPerOrbit = 20
 const fastPositionGapMs = 3000
-const FIRST_POSITION_RETRY_MS = 15_000
+const RETRY_MS = 15_000
+
+/** The server's answer that there is no position at this time, such as before launch: asking again won't help until the time changes. */
+class NoPositionError extends Error {}
 
 /**
  * The orbit request for `at`. At normal speeds it is exactly the drawn path. At fast playback it also
@@ -66,6 +69,8 @@ export function useSatelliteTracking(options: TrackingOptions) {
   const [position, setPosition] = useState<Position | null>(null)
   const [rawPositionError, setPositionError] = useState('')
   const [rawOrbitError, setOrbitError] = useState('')
+  /** The satellite has no position at this time, so there is nothing to wait for. */
+  const [noPosition, setNoPosition] = useState(false)
   const [orbitTrack, setOrbitTrack] = useState<OrbitTrack | null>(null)
   const [attempt, setAttempt] = useState(0)
   // Requests that fail while the server wakes up run again once it answers, so they read as still loading.
@@ -90,6 +95,7 @@ export function useSatelliteTracking(options: TrackingOptions) {
     const { signal } = controller
     setPosition(null)
     setPositionError('')
+    setNoPosition(false)
     setOrbitError('')
     setOrbitTrack(null)
 
@@ -100,6 +106,7 @@ export function useSatelliteTracking(options: TrackingOptions) {
     let orbitPending = false
     let lastPositionWall = -Infinity
     let positionTimer: number | undefined
+    let retryTimer: number | undefined
     // The last session's orbit period lets the path load alongside the first position.
     let orbitDetails: { period: number; category: string } | undefined =
       lastSelection?.id === selectedId && lastSelection.source === dataSource && lastSelection.periodMinutes && lastSelection.category
@@ -159,20 +166,47 @@ export function useSatelliteTracking(options: TrackingOptions) {
       if (!orbitPending && orbitRequestedAt?.getTime() !== time) void updateOrbit(at, orbitDetails)
     }
 
+    /** Asks again after a failure, because a paused clock doesn't. What is already on the map stays there meanwhile. */
+    const retrySoon = () => {
+      window.clearTimeout(retryTimer)
+      retryTimer = window.setTimeout(() => {
+        positionRequestedAt = undefined
+        orbitRequestedAt = undefined
+        refresh(latestAt)
+      }, RETRY_MS)
+    }
+
     const updatePosition = async (at: Date) => {
       positionRequestedAt = at
       positionPending = true
       lastPositionWall = performance.now()
       try {
         const response = await fetch(`${API}/satellites/${selectedId}/position?at=${encodeURIComponent(at.toISOString())}&source=${dataSource}`, { signal })
+        if (response.status === 422) {
+          const { detail } = await response.json() as { detail?: unknown }
+          throw new NoPositionError(typeof detail === 'string' ? detail : 'This satellite has no position at this time.')
+        }
         if (!response.ok) throw new Error(`Position API returned ${response.status}`)
         const data: Position = await response.json()
         if (signal.aborted) return
         orbitDetails = { period: data.orbital_parameters.orbital_period_minutes, category: data.category }
         setPosition(data)
         setPositionError('')
-      } catch {
-        if (!signal.aborted) setPositionError('Satellite position is unavailable.')
+        setNoPosition(false)
+      } catch (error) {
+        if (signal.aborted) return
+        if (error instanceof NoPositionError) {
+          // Take the satellite and its path off the map instead of leaving them where they were at another time.
+          orbitDetails = buffer = orbitWindow = orbitRequestedAt = undefined
+          setPosition(null)
+          setOrbitTrack(null)
+          setOrbitError('')
+          setNoPosition(true)
+          setPositionError(error.message)
+        } else {
+          setPositionError('Satellite position is unavailable.')
+          retrySoon()
+        }
       } finally {
         positionPending = false
         refresh(latestAt)
@@ -188,7 +222,8 @@ export function useSatelliteTracking(options: TrackingOptions) {
         const response = await fetch(`${API}/satellites/${selectedId}/orbit?${query}`, { signal })
         if (!response.ok) throw new Error('Orbit request failed.')
         const data = await response.json() as { positions: OrbitSample[] }
-        if (signal.aborted) return
+        // The satellite may have turned out to have no position while its path loaded.
+        if (signal.aborted || !orbitDetails) return
         const times = data.positions.map((sample) => Date.parse(sample.timestamp))
         if (times.length < 2 || times.some((time, index) => !Number.isFinite(time) || (index > 0 && time <= times[index - 1]))) {
           throw new Error('Orbit response did not contain a valid path.')
@@ -205,7 +240,9 @@ export function useSatelliteTracking(options: TrackingOptions) {
         }
         setOrbitError('')
       } catch {
-        if (!signal.aborted) setOrbitError('Orbital path is unavailable.')
+        if (signal.aborted || !orbitDetails) return
+        setOrbitError('Orbital path is unavailable.')
+        retrySoon()
       } finally {
         orbitPending = false
         refresh(latestAt)
@@ -216,15 +253,16 @@ export function useSatelliteTracking(options: TrackingOptions) {
     return () => {
       controller.abort()
       window.clearTimeout(positionTimer)
+      window.clearTimeout(retryTimer)
     }
   }, [selectedId, dataSource, orbitKey, lastSelection, serverEpoch, attempt])
 
   // Without a first position there is nothing to show, so keep asking, also while the simulation is paused.
-  const nothingYet = Boolean(rawPositionError) && !position
+  const nothingYet = Boolean(rawPositionError) && !position && !noPosition
   useEffect(() => {
     if (!nothingYet) return
     const again = () => setAttempt((value) => value + 1)
-    const timer = window.setTimeout(again, FIRST_POSITION_RETRY_MS)
+    const timer = window.setTimeout(again, RETRY_MS)
     window.addEventListener('online', again)
     return () => {
       window.clearTimeout(timer)
@@ -238,5 +276,5 @@ export function useSatelliteTracking(options: TrackingOptions) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, dataSource, timeBucket, serverEpoch, attempt])
 
-  return { position, positionError, orbitTrack, orbitError, orbitKey, satellitePositionAt }
+  return { position, positionError, noPosition, orbitTrack, orbitError, orbitKey, satellitePositionAt }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Maximize2 } from 'lucide-react'
+import { formatDate } from './format'
 
 export type ImageResult = {
   category: 'spacecraft' | 'direct_platform' | 'mission_related'
@@ -21,9 +22,20 @@ export type ImageResult = {
 export const imageTitle = (image: ImageResult) => image.title.replace(/\.(?:jpe?g|png|webp|gif|svg)$/i, '') || 'Satellite imagery'
 export const imageAlt = (image: ImageResult) => [imageTitle(image), image.platform, image.imagery_date].filter(Boolean).join(', ')
 
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+
+/** "2011-10-03T22:39" and "Taken on 8 November 2021, 05:48" as "3 Oct 2011" and "8 Nov 2021"; anything vaguer ("circa 1997") as it is. */
+function captionDate(value: string | null | undefined) {
+  const iso = value?.match(/^(\d{4}-\d{2}-\d{2})(?:[T ]|$)/)
+  if (iso) return formatDate(iso[1])
+  const written = value?.match(/^(?:Taken on )?(\d{1,2}) ([A-Za-z]+) (\d{4})(?:,|$)/)
+  const month = written ? MONTHS.indexOf(written[2].toLowerCase()) : -1
+  return written && month >= 0 ? formatDate(Date.UTC(Number(written[3]), month, Number(written[1]))) : value
+}
+
 export function ImageCredit({ image }: { image: ImageResult }) {
   // NASA gives a timestamp; Wikimedia dates are free text such as "Taken on 8 November 2021".
-  const date = image.imagery_date || image.date_created?.replace(/^(\d{4}-\d{2}-\d{2})T.*/, '$1')
+  const date = captionDate(image.imagery_date || image.date_created)
   const credit = image.credit === image.source ? undefined : image.credit
   return <>
     <span>{[image.illustration && 'Illustration or model', image.platform, date, credit].filter(Boolean).join(' · ')}</span>

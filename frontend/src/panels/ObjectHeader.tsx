@@ -1,4 +1,4 @@
-import { formatNumber } from '../format'
+import { formatNumber, formatPeriod, formatSpeed } from '../format'
 import { isDeepTarget, isLagrangeTarget, type FarTarget } from '../lagrange'
 import { BodyHeader, DeepSpaceHeader, LagrangeHeader, SurfaceSiteHeader } from './FarHeaders'
 import { Measurements, ObjectTitle } from './HeaderParts'
@@ -37,29 +37,29 @@ export function ObjectHeader({ selection, farTarget, far, deep, simulationTime }
         share={farShare(deepViewTitle)}/>
       : <div className="object-title"><div>
         <h1>{deepViewTitle}</h1>
-        <div className="object-sub">Sun-centred view</div>
+        <div className="object-sub"><span className="row-where">Sun-centred view</span></div>
       </div>{farTarget.kind === 'preset' && farShare(deepViewTitle)}</div>)}
     {isLagrangeTarget(farTarget) && (farSpacecraft
       ? <LagrangeHeader spacecraft={farSpacecraft} live={farLive} share={farShare(farSpacecraft.name)}/>
       : <div className="object-title"><div>
         <h1>{lagrangeViewTitle}</h1>
-        <div className="object-sub">Lagrange {farTarget.kind === 'point' && farTarget.point !== 'both' ? 'point' : 'points'}</div>
+        <div className="object-sub"><span className="row-where">Lagrange {farTarget.kind === 'point' && farTarget.point !== 'both' ? 'point' : 'points'}</span></div>
       </div>{farTarget.kind === 'point' && farShare(lagrangeViewTitle)}</div>)}
     {!farTarget && <>
       <ObjectTitle name={selectedName}
-        where={orbitClassName(orbitalElements?.category ?? 'Satellite')} id={`NORAD ${selectedId}`}
+        where={orbitClassName(orbitalElements?.category ?? 'Satellite', orbitalParameters?.inclination_deg ?? selectedSatellite?.inclination_deg)} id={`NORAD ${selectedId}`}
         badges={[
           orbitalElements?.is_demo && <span key="sample" className="row-badge">Sample</span>,
           orbitalElements?.tle_stale && <span key="stale" className="row-badge row-badge-warn">Stale TLE</span>,
           orbitalElements && !orbitalElements.tle_stale && orbitalElements.tle_age_hours > 24 &&
-            <span key="aging" className="row-badge">Aging TLE</span>,
+            <span key="aging" className="row-badge">Ageing TLE</span>,
         ]}
         share={selectedSatellite && <SatelliteShare key={selectedId} name={satelliteDisplayName(selectedSatellite)}
           satelliteId={selectedId} source={dataSource}/>}/>
       <Measurements items={[
         { label: 'Altitude', value: selectedPosition ? `${formatNumber(selectedPosition.altitude_km, 1)} km` : null },
-        { label: 'Speed', value: selectedPosition ? `${selectedPosition.velocity_km_s.toFixed(2)} km/s` : null },
-        { label: 'Orbit period', value: orbitalParameters ? `${formatNumber(orbitalParameters.orbital_period_minutes, 1)} min` : null },
+        { label: 'Speed', value: selectedPosition ? formatSpeed(selectedPosition.velocity_km_s) : null },
+        { label: 'Orbit period', value: orbitalParameters ? formatPeriod(orbitalParameters.orbital_period_minutes) : null },
       ]}/>
     </>}
   </>

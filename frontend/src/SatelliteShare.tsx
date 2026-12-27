@@ -4,6 +4,7 @@ import type { DataSource } from './preferences'
 import type { FarTarget } from './lagrange'
 import { PLANET_BODIES } from './far/planetBodies'
 import { siteById } from './far/surfaceSites'
+import { useCloseOutside } from './closeOutside'
 import { countUse } from './usage/usageCounts'
 
 const presets = ['inner', 'outer', 'heliosphere'] as const
@@ -82,6 +83,7 @@ type ShareProps = {
 export function SatelliteShare({ name, satelliteId, source, far = null }: ShareProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
+  const closeOutside = useCloseOutside()
   const [feedback, setFeedback] = useState('')
   const url = new URL(window.location.pathname, window.location.origin)
   setSatelliteLinkParams(url, satelliteId, source, far)
@@ -105,7 +107,7 @@ export function SatelliteShare({ name, satelliteId, source, far = null }: ShareP
 
   return <>
     <button className="share-trigger" onClick={open} aria-haspopup="dialog"><Link2 size={15} aria-hidden="true"/> Share</button>
-    <dialog ref={dialog} className="settings-modal share-dialog" aria-labelledby="share-satellite-title">
+    <dialog ref={dialog} className="settings-modal share-dialog" aria-labelledby="share-satellite-title" {...closeOutside}>
       <header>
         <h2 id="share-satellite-title">Share {name}</h2>
         <form method="dialog"><button className="icon-button" aria-label="Close share dialog"><X size={17} aria-hidden="true"/></button></form>

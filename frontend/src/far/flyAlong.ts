@@ -1,4 +1,4 @@
-import { Cartesian3, Matrix3, type Scene } from 'cesium'
+import { Cartesian3, Matrix3, Quaternion, type Scene } from 'cesium'
 import type { CameraFrame, FarCamera, FarTarget } from '../lagrange'
 import { AU_KM } from '../deepSpace'
 import { bodyFixedToEcliptic, bodyInSentence, PLANET_BODIES } from './planetBodies'
@@ -91,6 +91,8 @@ export class FlyAlong {
   /** Where an orbiter last was around its planet. */
   private last: { offset: number[]; near: { planet: string; velocity: number[] } } | null = null
   private readonly axes = new Matrix3()
+  /** A turn towards something else under way: the axes it began from. */
+  private turning: { from: Quaternion; start: number } | null = null
   private readonly turned = new Matrix3()
   private readonly attitude = new Matrix3()
   private readonly position = new Cartesian3()
@@ -192,15 +194,28 @@ export class FlyAlong {
     // Tilt away from the subject, so its edge sits a fixed gap below (or above) the craft.
     const side = square(view.up, view.towards)
     const tilt = (view.size + GAP) * (view.below ? 1 : -1)
-    const forward = mix(view.towards, Math.cos(tilt), side, Math.sin(tilt))
-    const up = mix(side, Math.cos(tilt), view.towards, -Math.sin(tilt))
-    const left = cross(up, forward)
-    Matrix3.multiply(frame.rotation, columns(forward, left, up, this.axes), this.turned)
+    let forward = mix(view.towards, Math.cos(tilt), side, Math.sin(tilt))
+    let up = mix(side, Math.cos(tilt), view.towards, -Math.sin(tilt))
+    let left = cross(up, forward)
+    if (view.subject !== this.subject && this.entered && !this.reducedMotion) {
+      this.turning = { from: Quaternion.fromRotationMatrix(this.axes), start: performance.now() }
+    }
+    columns(forward, left, up, this.axes)
+    if (this.turning) {
+      const progress = Math.min(1, (performance.now() - this.turning.start) / TURN_MS)
+      const share = progress * progress * (3 - 2 * progress)
+      Matrix3.fromQuaternion(Quaternion.slerp(this.turning.from, Quaternion.fromRotationMatrix(this.axes), share, new Quaternion()), this.axes)
+      ;[forward, left, up] = [0, 1, 2].map((index) => Cartesian3.pack(Matrix3.getColumn(this.axes, index, new Cartesian3()), [] as number[]))
+      if (progress === 1) this.turning = null
+    }
+    Matrix3.multiply(frame.rotation, this.axes, this.turned)
     const riding: CameraFrame = { rotation: this.turned, origin: frame.origin }
     const focus = [dot(view.craft, forward), dot(view.craft, left), dot(view.craft, up)]
 
     if (view.subject !== this.subject) {
-      camera.flyTo(focus, RANGE, riding, this.reducedMotion ? 0 : this.entered ? TURN_MS : ENTER_MS, false, [-1, 0, 0])
+      // Already riding, the camera only turns with the axes above and goes back to its place behind the craft.
+      if (this.entered) camera.recentre(RANGE, this.reducedMotion ? 0 : TURN_MS, [-1, 0, 0])
+      else camera.flyTo(focus, RANGE, riding, this.reducedMotion ? 0 : ENTER_MS, false, [-1, 0, 0])
       this.subject = view.subject
       this.entered = true
     }

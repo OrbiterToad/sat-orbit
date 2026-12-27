@@ -15,6 +15,9 @@ import {
 
 const kmToCartesian = (km: number[], result = new Cartesian3()) => Cartesian3.fromElements(km[0] * 1000, km[1] * 1000, km[2] * 1000, result)
 
+// Cesium compares against point.position before uploading changes. Never mutate it in place.
+const scratchMarker = new Cartesian3()
+
 const colors = {
   // Follows the colour theme; read when the markers are built.
   get selected() { return Color.fromCssColorString(sceneSelectedColor()) },
@@ -176,7 +179,7 @@ export class LagrangeScene {
       const position = interpolateSeries(marker.series, time)
       marker.point.show = marker.label.show = Boolean(position)
       if (!position) continue
-      marker.point.position = kmToCartesian(position, marker.point.position)
+      marker.point.position = kmToCartesian(position, scratchMarker)
       marker.label.position = marker.point.position
     }
     for (const dot of this.dots) {
@@ -184,7 +187,7 @@ export class LagrangeScene {
       dot.point.show = Boolean(position)
       dot.label.show = Boolean(position) && dot.id === this.hovered
       if (!position) continue
-      dot.point.position = kmToCartesian(position, dot.point.position)
+      dot.point.position = kmToCartesian(position, scratchMarker)
       dot.label.position = dot.point.position
     }
     for (const marker of this.pointMarkers) {
@@ -196,8 +199,10 @@ export class LagrangeScene {
       // The simulated halo has no real phase; loop the clock over one period.
       const period = halo.period_seconds * 1000
       const phase = ((time % period) + period) % period / period
-      const index = Math.min(halo.rotating_km.length - 1, Math.round(phase * (halo.rotating_km.length - 1)))
-      point.position = kmToCartesian(halo.rotating_km[index])
+      const place = phase * (halo.rotating_km.length - 1)
+      const index = Math.min(halo.rotating_km.length - 2, Math.floor(place))
+      const next = halo.rotating_km[index + 1]
+      point.position = kmToCartesian(halo.rotating_km[index].map((km, axis) => km + (next[axis] - km) * (place - index)), scratchMarker)
     }
     this.selectedPath?.path.update(time)
     if (this.selectedPath) this.selectedPath.path.show = this.selectedPath.path.line.show = !this.riding
