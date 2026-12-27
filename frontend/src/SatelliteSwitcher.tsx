@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Search, X } from 'lucide-react'
 import { rankSatellites, satelliteDisplayName, type Satellite } from './satelliteSearch'
+import { orbitClassName } from './far/farRowDetail'
 import { SearchMatch } from './SearchMatch'
 import { buildBodyRows, isFar, type FarRow } from './catalogue/farRows'
 import { CatalogueIcon, catalogueIconKind } from './catalogue/CatalogueIcon'
@@ -32,7 +33,8 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
   const pressedOutside = useRef(false)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
-  const matches = query.trim() ? rankSatellites([...satellites, ...farRows, ...bodyRows], query).slice(0, 20)
+  const found = query.trim() ? rankSatellites([...satellites, ...farRows, ...bodyRows], query) : []
+  const matches = query.trim() ? found.slice(0, 20)
     : [...new Set([...recentIds, currentId])].flatMap((id) =>
       [...satellites, ...farRows, ...bodyRows].filter((satellite) => satellite.id === id),
     ).slice(0, 8)
@@ -128,12 +130,13 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
       <p className="status-message" role="status">
         {loading ? 'Loading the catalogue…' : matches.length ? (query.trim() ? '' : 'Recently viewed') : 'Nothing matches this search.'}
       </p>
+      <p className="sr-only" role="status">{!loading && found.length > 0 ? `${found.length} ${found.length === 1 ? 'match' : 'matches'}` : ''}</p>
       <ul id="switcher-results" className="switcher-results" role="listbox" aria-label="Catalogue matches">
         {matches.map((satellite) => <li key={satellite.id} id={`switcher-option-${satellite.id}`}
           role="option" aria-selected={satellite.id === active?.id} onClick={() => choose(satellite)}>
           <span className="switcher-icon"><ResultIcon item={satellite}/></span>
           <strong><SearchMatch text={satelliteDisplayName(satellite)} query={query}/></strong>
-          <small>{isFar(satellite) ? satellite.far.label : <><SearchMatch text={`NORAD ${satellite.norad_id}`} query={query}/> · {satellite.category}</>}</small>
+          <small>{isFar(satellite) ? satellite.far.label : <>{orbitClassName(satellite.category)} · <SearchMatch text={String(satellite.norad_id)} query={query}/></>}</small>
         </li>)}
       </ul>
     </dialog>

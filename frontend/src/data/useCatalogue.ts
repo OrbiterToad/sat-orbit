@@ -1,5 +1,6 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { defaultPreferences } from '../preferences'
+import { useRetry } from '../far/useRetry'
 import { API, type CatalogueFreshness } from '../api'
 import type { Satellite as CatalogueSatellite } from '../satelliteSearch'
 
@@ -16,6 +17,8 @@ export function useCatalogue({ dataSource, serverEpoch, serverWaiting, fallbackI
   const [catalogueFreshness, setCatalogueFreshness] = useState<CatalogueFreshness | null>(null)
   const [rawCatalogLoading, setCatalogLoading] = useState(true)
   const [rawCatalogError, setCatalogError] = useState('')
+  const { attempt, retryLater } = useRetry()
+  const loadRef = useRef(() => {})
   // Requests that fail while the server wakes up run again once it answers, so they read as still loading.
   const catalogError = serverWaiting ? '' : rawCatalogError
   const catalogLoading = rawCatalogLoading || (serverWaiting && Boolean(rawCatalogError))
@@ -30,7 +33,7 @@ export function useCatalogue({ dataSource, serverEpoch, serverWaiting, fallbackI
     const loadCatalog = async () => {
       try {
         const response = await fetch(`${API}/satellites?source=${dataSource}&include_freshness=true`, { signal })
-        if (!response.ok) throw new Error(`Satellite catalogue returned ${response.status}`)
+        if (!response.ok) throw new Error(String(response.status))
         const payload: CatalogueSatellite[] | { satellites: CatalogueSatellite[]; freshness: CatalogueFreshness } = await response.json()
         const data = Array.isArray(payload) ? payload : payload.satellites
         if (!signal.aborted) {
@@ -41,16 +44,22 @@ export function useCatalogue({ dataSource, serverEpoch, serverWaiting, fallbackI
           // A link to a satellite that isn't here (BrokenLinkNotice says so) falls back to the last one shown, then the ISS.
           setSelectedId((id) => !data.length || known(id) ? id : [fallbackId, defaultPreferences.selectedId].find(known) ?? data[0].id)
         }
-      } catch {
-        if (!signal.aborted) setCatalogError('Satellite catalogue is unavailable.')
+      } catch (error) {
+        if (signal.aborted) return
+        setCatalogError('Satellite catalogue is unavailable.')
+        retryLater(error)
       } finally {
         if (!signal.aborted) setCatalogLoading(false)
       }
     }
-    loadCatalog()
+    loadRef.current = () => void loadCatalog()
+    void loadCatalog()
     const id = window.setInterval(loadCatalog, 60 * 60 * 1000)
     return () => { controller.abort(); clearInterval(id) }
-  }, [dataSource, serverEpoch, fallbackId, setSelectedId])
+  }, [dataSource, serverEpoch, fallbackId, setSelectedId, retryLater])
+
+  // After a failure, ask again without clearing a list that has loaded before.
+  useEffect(() => { if (attempt > 0) loadRef.current() }, [attempt])
 
   return { satellites, catalogueFreshness, catalogLoading, catalogError }
 }

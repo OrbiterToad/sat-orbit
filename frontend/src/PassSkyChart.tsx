@@ -11,6 +11,9 @@ export function compassDirection(azimuth: number) {
   return COMPASS[Math.round((((azimuth % 360) + 360) % 360) / 22.5) % 16]
 }
 
+/** "NNW (340°)": the compass direction, then the azimuth. */
+export const formatDirection = (azimuth: number) => `${compassDirection(azimuth)} (${Math.round(azimuth) % 360}°)`
+
 // Polar sky view: the horizon is the outer ring, straight up is the centre,
 // north is at the top and east on the right, like a compass held flat.
 function project(azimuth: number, elevation: number) {
@@ -37,10 +40,10 @@ export function describeSkyPath(path: SkyPoint[], peakElevation: number, peakAzi
   const first = path[0]
   const last = path[path.length - 1]
   const parts = [
-    `${alreadyUp ? 'Already up' : 'Rises'} in the ${compassDirection(first.azimuth_deg)} (${Math.round(first.azimuth_deg)}°)`,
+    `${alreadyUp ? 'Already up' : 'Rises'} in the ${formatDirection(first.azimuth_deg)}`,
     `peaks ${Math.round(peakElevation)}° up in the ${compassDirection(peakAzimuth)}`,
   ]
-  if (sets) parts.push(`sets in the ${compassDirection(last.azimuth_deg)} (${Math.round(last.azimuth_deg)}°)`)
+  if (sets) parts.push(`sets in the ${formatDirection(last.azimuth_deg)}`)
   return parts.join(', ')
 }
 
