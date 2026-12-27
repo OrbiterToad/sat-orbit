@@ -391,7 +391,8 @@ export default function App() {
     <TopBar clock={clock} satellites={satellites} farRows={switcherFarRows} recentIds={recentIds} selectedId={selectedId} catalogLoading={catalogLoading}
       onSelect={(id) => { selectSatellite(id); setRightTab('object') }}
       onSelectFar={selectFar}
-      globeReady={globeReady} globeOnly={globeOnly} onToggleGlobeOnly={() => setGlobeOnly((value) => !value)}/>
+      globeReady={globeReady} globeOnly={globeOnly} onToggleGlobeOnly={() => setGlobeOnly((value) => !value)}
+      onSettings={() => { setGlobeOnly(false); setRightTab('settings'); setMobilePanel('details') }}/>
     <section ref={sheet.workspaceRef} className={`workspace sheet-${sheet.size} ${sheet.dragging ? 'sheet-dragging' : ''}`}>
       <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
         className={`sidebar left-panel ${sheet.panel === 'catalogue' ? 'mobile-panel-open' : ''}`}>

@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2 } from 'lucide-react'
+import { Maximize2, Minimize2, Settings2 } from 'lucide-react'
 import { BrandIcon } from './BrandIcon'
 import { NewVersionButton } from './NewVersionButton'
 import { SatelliteSwitcher } from './SatelliteSwitcher'
@@ -8,7 +8,7 @@ import type { FarRow } from './catalogue/farRows'
 import type { FarTarget } from './lagrange'
 
 /** The brand, the local and UTC simulation clocks, the quick switcher and globe view. */
-export function TopBar({ clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly }: {
+export function TopBar({ clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly, onSettings }: {
   clock: SimulationClock
   satellites: CatalogueSatellite[]
   farRows: FarRow[]
@@ -20,6 +20,8 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
   globeReady: boolean
   globeOnly: boolean
   onToggleGlobeOnly: () => void
+  /** Phones keep the panel tabs inside the closed sheet, so the settings get a button here. */
+  onSettings: () => void
 }) {
   const { enabled: timeSimulation, viewingSimulatedTime, simulationIsoTime, localSimulationTime } = clock
   return <header className="topbar">
@@ -40,6 +42,7 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
       <NewVersionButton timeLinkParam={clock.timeLinkParam}/>
       <SatelliteSwitcher satellites={satellites} farRows={farRows} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
         onSelect={onSelect} onSelectFar={onSelectFar}/>
+      <button type="button" className="icon-button topbar-settings" aria-label="Settings" onClick={onSettings}><Settings2 size={17} aria-hidden="true"/></button>
       <button type="button" className="icon-button globe-view-button" aria-label="Globe view" disabled={!globeReady}
         aria-pressed={globeOnly} aria-controls={`satellite-catalogue satellite-details${timeSimulation ? ' simulation-controls' : ''}`}
         onClick={onToggleGlobeOnly}>

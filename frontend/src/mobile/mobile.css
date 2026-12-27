@@ -3,6 +3,7 @@
 .catalogue-search-row,.map-view-menu{display:contents}
 
 @media(max-width:879px),(max-height:500px){
+  .topbar-settings{display:grid}
   /* Bottom sheet: peek (bar only), half and full height. --sheet-h is the sheet's height, --globe-bottom where the visible map ends:
      at the top of the sheet, but never above the half-height sheet. --globe-h (set in useMobileSheet) is the height the globe is drawn at. */
   .workspace{--sheet-bar:58px;--sheet-half:52%;--sheet-h:var(--sheet-bar);--globe-bottom:min(var(--sheet-h),var(--sheet-half))}
