@@ -95,14 +95,15 @@ export class FollowCamera {
       }
       const progress = Math.min(1, (now - this.flight.start) / FLIGHT_MS)
       this.place(satellite, ease(progress), this.flight)
+      // Also on the last frame of the flight, or the view stays turned by however far the satellite got since the one before.
+      this.north = northAt(Cartesian3.normalize(satellite, new Cartesian3()))
       this.framed = progress === 1
       this.flying = !this.framed
       if (this.framed) this.flight = null
     } else if (this.last) {
       if (mode === SceneMode.SCENE2D) this.slide(this.last, satellite)
       else this.turn(this.last, satellite, Math.min(0.1, (now - this.lastFrame) / 1000))
-    }
-    if (!this.last || this.flying) this.north = northAt(Cartesian3.normalize(satellite, new Cartesian3()))
+    } else this.north = northAt(Cartesian3.normalize(satellite, new Cartesian3()))
     this.last = Cartesian3.clone(satellite)
     this.lastFrame = now
   }
