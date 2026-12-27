@@ -107,6 +107,12 @@ def _photo_candidate(item: dict, aliases: tuple[str, ...], source: str) -> dict 
     }
 
 
+def _plain_text(value: str) -> str:
+    """Wikimedia's HTML as the text a reader sees: without the machine-readable copies it hides."""
+    visible = re.sub(r"<(\w+)[^>]*display:\s*none[^>]*>.*?</\1>", "", str(value), flags=re.I | re.S)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", visible)).split())
+
+
 def _commons_photo(page: dict) -> dict | None:
     """A Wikimedia Commons file as an image result, whatever it shows."""
     title = re.sub(r"^File:", "", page.get("title") or "")
@@ -116,16 +122,16 @@ def _commons_photo(page: dict) -> dict | None:
     address = urlsplit(image_url)
     if not title or address.scheme != "https" or address.hostname not in COMMONS_IMAGE_HOSTS:
         return None
-    artist = metadata.get("Artist", {}).get("value", "")
-    license_name = metadata.get("LicenseShortName", {}).get("value", "")
+    artist = _plain_text(metadata.get("Artist", {}).get("value", ""))
+    license_name = _plain_text(metadata.get("LicenseShortName", {}).get("value", ""))
     attribution = " · ".join(part for part in (artist, license_name) if part)
     return {
         "title": title,
         "image_url": image_url,
         "source": "Wikimedia Commons",
         "source_url": imageinfo.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/File:{quote(title.replace(' ', '_'))}",
-        "date_created": metadata.get("DateTimeOriginal", {}).get("value") or None,
-        "credit": html.unescape(re.sub(r"<[^>]+>", "", attribution)).strip() or "Wikimedia Commons",
+        "date_created": _plain_text(metadata.get("DateTimeOriginal", {}).get("value") or "") or None,
+        "credit": attribution or "Wikimedia Commons",
         "category": "spacecraft",
         "illustration": bool(ILLUSTRATION.search(title)),
     }
