@@ -35,7 +35,7 @@ export function ObservationTab({ stations, passes, satelliteName, farName, globe
     scroller.scrollTop += form.current.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8
   }, [pickCount])
   return <>
-    <h2 className="tab-heading">Ground stations</h2>
+    <h1 className="tab-heading">Ground stations</h1>
     <button ref={mapPickButton} disabled={!globeReady} aria-pressed={pickingStationLocation} className={`map-pick-button ${pickingStationLocation?'active':''}`} onClick={()=>{const next=!pickingStationLocation;setPicking(next);if(next)onStartPicking()}}><MapPin size={15}/>{pickingStationLocation?'Cancel picking':'Pick location on map'}</button>
     <UseMyLocationButton stations={stations}/>
     <div className="position-card observer-card"><select className="station-select" aria-label="Ground station" disabled={stationsLoading || groundStations.length === 0} value={groundStationId} onChange={(event)=>setGroundStationId(event.target.value?Number(event.target.value):'')}><option value="">{stationsLoading ? 'Loading observer locations…' : 'Choose an observer location'}</option>{groundStations.map((station)=><option key={station.id} value={station.id}>{station.name} · {formatLatLon(station.latitude, station.longitude)}</option>)}</select>
@@ -60,7 +60,7 @@ export function ObservationTab({ stations, passes, satelliteName, farName, globe
       <div className="pass-icon"><Radio size={16}/></div>
       <div className="pass-content">
         <div className="pass-heading"><small>{farName ? 'Upcoming passes' : `Passes of ${satelliteName ?? 'the selected satellite'}`}</small>
-          <button aria-label="Refresh predictions" hidden={Boolean(farName)} disabled={groundStationId === '' || passLoading} onClick={refreshPasses}><Activity size={13}/></button>
+          <button aria-label="Refresh predictions" hidden={Boolean(farName)} disabled={groundStationId === ''} aria-disabled={passLoading} onClick={() => { if (!passLoading) refreshPasses() }}><Activity size={13}/></button>
         </div>
         {farName ? <FarPassesNotice note={farName}/> : <>
         <StatusMessage className="pass-result" message={passLoading ? 'Calculating upcoming passes…' : passError || (

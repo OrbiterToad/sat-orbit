@@ -1,6 +1,6 @@
 /* Settings tab: grouped rows with switches and option pickers. */
 .settings-group{margin-top:18px}
-.settings-group h3{margin:0 0 4px;font:600 0.75rem var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-7d8c9b)}
+.settings-group h2{margin:0 0 4px;font:600 0.75rem var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-7d8c9b)}
 .settings-row{display:flex;flex-direction:column;gap:10px;padding:12px 0;border-top:1px solid var(--ink-202b37)}
 .settings-row .status-message:empty{display:none}
 .settings-row .status-message{margin:0;font:0.8125rem/1.4 var(--font-body);color:var(--ink-a5b1be)}
@@ -24,7 +24,7 @@
 /* Long option lists (the colour themes) wrap instead of squeezing their labels. */
 .settings-choice:has(> :nth-child(5)){display:flex;flex-wrap:wrap}
 .settings-choice:has(> :nth-child(5)) > button{flex:1 1 auto;padding:0 10px;white-space:nowrap}
-#panel-settings > .settings-group:first-child{margin-top:0}
+#panel-settings > .settings-group:first-of-type{margin-top:0}
 .reset-session{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:38px;margin:18px 0 8px}
 .settings-modal.reset-dialog{width:min(420px,calc(100% - 32px))}
 .settings-modal.reset-dialog p{margin-top:12px}

@@ -72,7 +72,7 @@ export function DataHealthCard() {
   const now = report ? new Date(report.checked_at).getTime() : Date.now()
   const problems = report?.sources.filter((source) => source.status === 'failed' || source.status === 'stale').length ?? 0
   return <details className="about-card health-card" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary><h3><Activity size={14}/> Data health</h3></summary>
+    <summary><h2><Activity size={14}/> Data health</h2></summary>
     {failed ? <p>The backend didn’t answer. It may be waking up; try again in a minute.</p> : !report ? <p role="status">Checking data sources…</p> : <>
       <p className="health-summary">{problems === 0 ? 'All data sources are working.' : `${problems} ${problems === 1 ? 'source needs' : 'sources need'} attention.`}</p>
       <ul className="health-list">{report.sources.map((source) => <SourceRow key={source.id} source={source} report={report} now={now}/>)}</ul>

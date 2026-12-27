@@ -16,7 +16,7 @@ export function SurfaceSites({ body, name, onSelect }: { body: string; name: str
   const sites = sitesOn(body)
   if (!sites.length) return null
   return <section aria-labelledby="surface-sites-heading">
-    <h3 id="surface-sites-heading" className="section-label details-label">Landing sites on {name} <span>{sites.length}</span></h3>
+    <h2 id="surface-sites-heading" className="section-label details-label">Landing sites on {name} <span>{sites.length}</span></h2>
     <ul className="planet-spacecraft lunar-sites">
       {sites.map((site) => <li key={site.name}>
         <button type="button" onClick={() => onSelect({ kind: 'site', site: siteId(site) })}>

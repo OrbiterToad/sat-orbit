@@ -95,7 +95,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
         </dl>}
     </section>
     <section aria-labelledby="planet-spacecraft-heading">
-      <h3 id="planet-spacecraft-heading" className="section-label details-label">Spacecraft at {name} <span>{deep.deepList ? spacecraft.length : ''}</span></h3>
+      <h2 id="planet-spacecraft-heading" className="section-label details-label">Spacecraft at {name} <span>{deep.deepList ? spacecraft.length : ''}</span></h2>
       {deep.deepListError ? <p className="error-message">{deep.deepListError}</p>
         : !deep.deepList ? <p className="data-empty">Loading spacecraft…</p>
         : spacecraft.length === 0 ? <p className="data-empty">No tracked spacecraft are orbiting {name} right now.</p>
@@ -103,7 +103,7 @@ function PlanetDetails({ planet, deep, simulationTime, onSelectSpacecraft, onFar
     </section>
     <SurfaceSites body={planet} name={name} onSelect={onFarTarget}/>
     {surface.length > 0 && <section aria-labelledby="planet-surface-heading">
-      <h3 id="planet-surface-heading" className="section-label details-label">Rovers and landers on {name} <span>{surface.length}</span></h3>
+      <h2 id="planet-surface-heading" className="section-label details-label">Rovers and landers on {name} <span>{surface.length}</span></h2>
       {list(surface)}
       <p className="metadata-credit">Most are no longer active.</p>
     </section>}

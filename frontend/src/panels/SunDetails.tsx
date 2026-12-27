@@ -112,7 +112,7 @@ export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarg
       <p className="metadata-credit"><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html" target="_blank" rel="noreferrer">NASA Sun Fact Sheet<ExternalLink size={12} aria-hidden="true"/></a></p>
     </section>
     <section aria-labelledby="sun-spacecraft-heading">
-      <h3 id="sun-spacecraft-heading" className="section-label details-label">Spacecraft studying the Sun</h3>
+      <h2 id="sun-spacecraft-heading" className="section-label details-label">Spacecraft studying the Sun</h2>
       <ul className="planet-spacecraft">
         {probes.map((item) => <li key={item.id}><button type="button" onClick={() => onSelectSpacecraft(item.id)}>
           <span><strong>{item.name}</strong><small>{DEEP_NOTES[item.id]}</small></span>

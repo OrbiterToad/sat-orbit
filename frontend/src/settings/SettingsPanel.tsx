@@ -4,6 +4,7 @@ import type { DisplaySettings } from './useDisplaySettings'
 import type { DataSource } from '../preferences'
 import { themes, useTheme } from '../theme/theme'
 import { ResetSession } from './ResetSession'
+import { chooseWithArrows } from '../a11y/arrowChoice'
 import './settings.css'
 
 type MapLayerStatus = { imageryError: string; imageryReady: boolean; tilesLoading: boolean; countryLabelsError: string; countryLabelsReady: boolean }
@@ -29,8 +30,9 @@ function ChoiceRow<T extends string>({ label, hint, value, options, onChange, ch
   const id = useId()
   return <div className="settings-row">
     <span className="settings-row-text"><strong id={id}>{label}</strong>{hint && <small>{hint}</small>}</span>
-    <div className="settings-choice" role="radiogroup" aria-labelledby={id}>
+    <div className="settings-choice" role="radiogroup" aria-labelledby={id} onKeyDown={chooseWithArrows}>
       {options.map((option) => <button key={option.value} type="button" role="radio" aria-checked={value === option.value}
+        tabIndex={value === option.value ? 0 : -1}
         onClick={() => onChange(option.value)}>{option.label}</button>)}
     </div>
     {children}
@@ -66,17 +68,18 @@ export function SettingsPanel({ settings, status, dataSource, onDataSource, time
   }
 
   return <>
+    <h1 className="sr-only">Settings</h1>
     <section className="settings-group" aria-labelledby="settings-look">
-      <h3 id="settings-look">Look</h3>
+      <h2 id="settings-look">Look</h2>
       <ChoiceRow label="Colour theme" value={theme} onChange={setTheme}
         options={themes.map(({ value, label }) => ({ value, label }))}/>
     </section>
     <section className="settings-group" aria-labelledby="settings-time">
-      <h3 id="settings-time">Time</h3>
+      <h2 id="settings-time">Time</h2>
       <SwitchRow label="Time simulation" hint="Adds a time bar to pause, speed up or jump to another time." checked={timeSimulation} onChange={onTimeSimulation}/>
     </section>
     <section className="settings-group" aria-labelledby="settings-map">
-      <h3 id="settings-map">Map</h3>
+      <h2 id="settings-map">Map</h2>
       <ChoiceRow label="Basemap" value={basemap} onChange={setBasemap}
         options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'satellite', label: 'Satellite' }]}>
         <StatusMessage message={showSatelliteImagery ? imageryError || (!imageryReady || tilesLoading ? 'Loading satellite imagery…' : '') : undefined} error={showSatelliteImagery && Boolean(imageryError)}/>
@@ -86,22 +89,22 @@ export function SettingsPanel({ settings, status, dataSource, onDataSource, time
       </SwitchRow>
     </section>
     <section className="settings-group" aria-labelledby="settings-sky">
-      <h3 id="settings-sky">Sky</h3>
+      <h2 id="settings-sky">Sky</h2>
       <ChoiceRow label="Stars" hint="Blue names are the brightest stars, amber the nearest. 3D only." value={starMode} onChange={setStarMode}
         options={[{ value: 'off', label: 'Off' }, { value: 'stars', label: 'Stars' }, { value: 'names', label: 'With names' }]}/>
     </section>
     <section className="settings-group" aria-labelledby="settings-catalogue">
-      <h3 id="settings-catalogue">Catalogue</h3>
+      <h2 id="settings-catalogue">Catalogue</h2>
       <SwitchRow label="Catalogue as dots" hint="Follows the catalogue filter. Hidden around Earth above 300×." checked={showCatalogueDots} onChange={setShowCatalogueDots}/>
     </section>
     <section className="settings-group" aria-labelledby="settings-deep">
-      <h3 id="settings-deep">Deep space</h3>
+      <h2 id="settings-deep">Deep space</h2>
       <SwitchRow label="Planet orbits" checked={showPlanetOrbits} onChange={setShowPlanetOrbits}/>
       <SwitchRow label="Dwarf planets" hint="Always available in Fly to." checked={showDwarfPlanets} onChange={setShowDwarfPlanets}/>
       <SwitchRow label="Halo orbits" hint="Idealised loops around L1 and L2." checked={showHalos} onChange={setShowHalos}/>
     </section>
     <section className="settings-group" aria-labelledby="settings-data">
-      <h3 id="settings-data">Data</h3>
+      <h2 id="settings-data">Data</h2>
       <ChoiceRow label="Orbit data for Earth satellites" hint="Auto uses CelesTrak, or a built-in sample when that is down."
         value={dataSource} onChange={onDataSource}
         options={[{ value: 'auto', label: 'Auto' }, { value: 'celestrak', label: 'CelesTrak' }, { value: 'sample', label: 'Sample' }]}/>
