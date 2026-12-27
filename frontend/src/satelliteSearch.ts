@@ -19,6 +19,7 @@ export type Satellite = {
   /** Other names to match in search (far spacecraft: Horizons name and aliases). */
   aliases?: string
   /** From the TLE's mean motion, for the catalogue row's third line (Earth satellites only). */
+  inclination_deg?: number
   period_minutes?: number
   perigee_km?: number
   apogee_km?: number

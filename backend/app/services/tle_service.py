@@ -18,7 +18,7 @@ from sgp4.alpha5 import from_alpha5
 from sgp4.api import Satrec
 from sgp4.exporter import export_tle
 
-from app.services import source_health
+from app.services import github_jobs, source_health
 from app.services.orbit_classification import object_kind, orbit_tags
 
 logger = logging.getLogger(__name__)
@@ -42,6 +42,7 @@ REFRESH_SECONDS = int(os.getenv("TLE_REFRESH_SECONDS", "7200"))
 ERROR_COOLDOWN_SECONDS = int(os.getenv("TLE_ERROR_COOLDOWN_SECONDS", "3600"))
 MIN_REQUEST_INTERVAL_SECONDS = float(os.getenv("TLE_MIN_REQUEST_INTERVAL_SECONDS", "2"))
 STALE_AFTER_HOURS = float(os.getenv("TLE_STALE_AFTER_HOURS", "72"))
+DEPARTED_AFTER_HOURS = float(os.getenv("TLE_DEPARTED_AFTER_HOURS", str(7 * 24)))
 CACHE_PATH = Path(os.getenv("TLE_CACHE_PATH", str(Path(os.getenv("DATA_DIR", "/data")) / "tle_catalog.json")))
 SNAPSHOT_URL = os.getenv("TLE_SNAPSHOT_URL", "")
 SNAPSHOT_CHECK_SECONDS = 300
@@ -57,7 +58,6 @@ SNAPSHOT_GITHUB_REPO = os.getenv("TLE_SNAPSHOT_GITHUB_REPO", "OrbiterToad/sat-or
 SNAPSHOT_GITHUB_BRANCH = os.getenv("TLE_SNAPSHOT_GITHUB_BRANCH", "orbital-data")
 SNAPSHOT_GITHUB_FILE = "tle_catalog.json"
 SNAPSHOT_WORKFLOW = os.getenv("TLE_SNAPSHOT_WORKFLOW", "orbital-data.yml")
-SNAPSHOT_WORKFLOW_REF = os.getenv("TLE_SNAPSHOT_WORKFLOW_REF", "master")
 SNAPSHOT_AFTER_DISPATCH_SECONDS = 180
 FETCH_RETRY_DELAYS_SECONDS = tuple(float(value) for value in os.getenv("TLE_FETCH_RETRY_DELAYS_SECONDS", "10,30").split(",") if value.strip())
 
@@ -179,8 +179,21 @@ def _parse_gp_csv(body: str) -> list[TLE]:
     return parsed
 
 
+def _forget_departed() -> None:
+    """Drop satellites that left every group. Nothing refreshes their elements any more, so they would be answered
+    with ever older positions and pile up in the snapshot. Recently measured ones stay: an object can be between
+    two groups' refreshes, and single satellites looked up on CelesTrak are cached here too."""
+    if not all(group in _group_fetched_at for group in CELESTRAK_GROUPS):
+        return
+    listed = {norad_id for ids in _group_ids.values() for norad_id in ids}
+    for norad_id, item in list(_cache_by_id.items()):
+        if norad_id not in listed and not item.is_demo and item.age_hours > DEPARTED_AFTER_HOURS:
+            del _cache_by_id[norad_id]
+
+
 def _merge_catalog() -> None:
     global _catalog
+    _forget_departed()
     ids = dict.fromkeys(norad_id for group in CELESTRAK_GROUPS for norad_id in _group_ids.get(group, []))
     _catalog = [_cache_by_id[norad_id] for norad_id in ids if norad_id in _cache_by_id]
     if not _catalog:
@@ -341,21 +354,11 @@ async def _dispatch_refresh_workflow() -> bool:
 
     Needs a token with Actions write access; returns False when there is none or GitHub refuses.
     """
-    token = _github_token()
-    if not token:
-        return False
-    url = f"https://api.github.com/repos/{SNAPSHOT_GITHUB_REPO}/actions/workflows/{SNAPSHOT_WORKFLOW}/dispatches"
-    try:
-        async with httpx.AsyncClient(timeout=20) as client:
-            response = await client.post(url, headers=_github_headers(token), json={"ref": SNAPSHOT_WORKFLOW_REF})
-            response.raise_for_status()
-    except httpx.HTTPError as exc:
-        logger.warning("Could not start the CelesTrak refresh workflow: %r", exc)
+    if not await github_jobs.start(SNAPSHOT_WORKFLOW):
         return False
     global _next_snapshot_check
     # Look for the new snapshot once the job has had time to publish it.
     _next_snapshot_check = time.monotonic() + SNAPSHOT_AFTER_DISPATCH_SECONDS
-    logger.info("Started the CelesTrak refresh workflow on GitHub.")
     return True
 
 
@@ -388,22 +391,13 @@ async def _direct_fallback() -> None:
     await _publish_snapshot(payload)
 
 
-def _github_headers(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "sat-orbit-celestrak-fallback"}
-
-
-def _github_token() -> str:
-    return (os.getenv("TLE_GITHUB_TOKEN") or os.getenv("USAGE_GITHUB_TOKEN") or "").strip()
-
-
 async def _publish_snapshot(payload: dict) -> None:
     """Commit the refreshed catalogue to the snapshot branch, as the scheduled job would."""
-    token = _github_token()
+    token = github_jobs.token()
     if not token:
         return
     url = f"https://api.github.com/repos/{SNAPSHOT_GITHUB_REPO}/contents/{SNAPSHOT_GITHUB_FILE}"
-    headers = _github_headers(token)
+    headers = github_jobs.headers(token)
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             current = await client.get(url, params={"ref": SNAPSHOT_GITHUB_BRANCH}, headers=headers)
