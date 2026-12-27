@@ -24,7 +24,7 @@ Each catalogue entry also includes:
 
 `GET /satellites/{norad_id}/metadata` returns cached ESA DISCOSweb mission, class, mass, shape, dimensions, launch and operator data where available. Results are cached on disk for 24 hours; the DISCOSweb key is read only by the backend.
 
-`GET /satellites/{norad_id}/mission-summary?source=auto` returns a short English Wikipedia excerpt as `summary` and its article URL as `source_url`. The backend looks up the NORAD catalogue number and international designator through Wikidata, preferring the NORAD match. Both fields are null when no unambiguous article is available. Results are cached on disk for seven days when an article is found and 12 hours when no article is available. Expired results are served if Wikimedia is unavailable.
+`GET /satellites/{norad_id}/mission-summary?source=auto` returns a short English Wikipedia excerpt as `summary` and its article URL as `source_url`. The backend looks up the NORAD catalogue number and international designator through Wikidata, preferring the NORAD match. Both fields are null when no unambiguous article is available, or when its title only redirects to an article about something else. Results are cached on disk for seven days when an article is found and 12 hours when no article is available. Expired results are served if Wikimedia is unavailable.
 
 `GET /satellites/{norad_id}/imagery?at=...` returns a matching NASA GIBS Earth-observation layer and its latest available date for that layer, or an explicit empty state. Current mappings are Terra/MODIS and Landsat 9/HLS L30. Results are cached on disk for six hours per satellite and requested date, including dates with no imagery. Expired results are served if GIBS is unavailable. GIBS previews are processed Earth-observation products, not photos of the spacecraft or images from its current pass.
 
@@ -60,13 +60,15 @@ All positions here are heliocentric, ecliptic J2000, in km and km/s, from JPL Ho
 
 `GET /deep-space/spacecraft/{id}?at=...&window_at=...` returns the entry plus `metrics`: distance from the Sun and from Earth (km and AU), one-way `light_time_seconds`, heliocentric speed and speed relative to Earth. For planet orbiters, `planet_orbit` holds the semi-major axis, eccentricity, inclination to the planet's equator and period from a planet-centred Horizons state, and `tags` contains `AO` for an areostationary Mars orbit. `discos` and `discos_message` work as for L1/L2.
 
+Near a planet these numbers come from the planet's own path plus the spacecraft's planet-centred position, because daily samples can't follow an orbit of a few hours. When Horizons has no such position for a planet orbiter, the distances are the planet's and both speeds are null. In the list, a planet orbiter within 200,000 km of its planet gets the planet's distance. For rovers and landers, `surface.altitude_km` is the height above the planet's mean radius, not an elevation.
+
 `GET /deep-space/spacecraft/{id}/trajectory?at=...` returns daily `times`, `positions_km` and `velocities_km_s` over ±1 year around `at` (`DEEP_SPACE_WINDOW_DAYS`).
 
 `GET /deep-space/planets?at=...` returns daily samples for Mercury–Neptune and Pluto (outer planets as system barycentres) and Earth over the same window. `GET /deep-space/planets/orbits` returns one full orbit per planet, about 360 samples each, cached for 30 days. `GET /deep-space/dwarf-planets?at=...` returns the same daily samples plus an `orbits` object for Ceres, Makemake and Eris. `GET /deep-space/moons?at=...` returns planet-centred samples for the large moons of Jupiter and Saturn, and for Charon.
 
 Both detail routes take an optional `window_at`: the `at` the client used for the trajectory request, so the metrics reuse that already-loaded window instead of querying Horizons again. Trajectory windows inside the published `far_trajectories.json` (`FAR_TRAJECTORIES_URL`) are served from it without calling Horizons.
 
-`GET /far/spacecraft/{id}/mission-summary` and `GET /far/spacecraft/{id}/images` work for any L1/L2 or deep-space registry entry, like their `/satellites/{id}/...` counterparts. The summary is matched on Wikidata by COSPAR ID. Images come from NASA and Wikimedia Commons by name; `direct_products` is always empty because NASA GIBS only holds Earth imagery.
+`GET /far/spacecraft/{id}/mission-summary` and `GET /far/spacecraft/{id}/images` work for any L1/L2 or deep-space registry entry, like their `/satellites/{id}/...` counterparts. The summary is matched on Wikidata by COSPAR ID, or comes from a hand-kept article title where that finds nothing (`FAR_ARTICLES`). Images come from NASA and Wikimedia Commons by name; `direct_products` is always empty because NASA GIBS only holds Earth imagery.
 
 ## Ground stations
 
