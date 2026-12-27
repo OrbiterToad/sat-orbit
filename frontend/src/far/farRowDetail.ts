@@ -7,11 +7,14 @@ import type { FarSelection } from './useFarView'
 /** A far distance: AU from 0.05 AU out, km closer in (the Moon, L1/L2), as in the details header. */
 export const farDistance = (km: number) => km >= 0.05 * AU_KM ? formatAu(km) : formatDistance(km)
 
+/** "signal 4.9 s", with spaces that never break, so no unit ends up alone on a line. */
+const rowSignal = (km: number) => `signal ${formatSignalDelay(signalSeconds(km))}`.replace(/ /g, '\u00a0')
+
 /** The distance line under a deep-space row: the same formatting as the details panel's "From Earth". */
-export const deepRowDetail = (fromEarthKm: number) => `${farDistance(fromEarthKm)} · signal ${formatSignalDelay(signalSeconds(fromEarthKm))}`
+export const deepRowDetail = (fromEarthKm: number) => `${farDistance(fromEarthKm)} · ${rowSignal(fromEarthKm)}`
 
 /** The distance line under an L1/L2 row: distance from Earth and signal delay, like deep-space rows, in the panel's units. */
-export const lagrangeRowDetail = (fromEarthKm: number) => `${formatDistance(fromEarthKm)} · signal ${formatSignalDelay(signalSeconds(fromEarthKm))}`
+export const lagrangeRowDetail = (fromEarthKm: number) => `${formatDistance(fromEarthKm)} · ${rowSignal(fromEarthKm)}`
 
 const orbitClassNames: Record<string, string> = {
   LEO: 'Low Earth orbit', MEO: 'Medium Earth orbit', GEO: 'Geosynchronous orbit', HEO: 'Highly elliptical orbit',

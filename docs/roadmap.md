@@ -323,6 +323,17 @@ Things where you'd expect them, and clicks that do what you'd expect.
 - [x] **Readable planet names in the widest views.**
 - [x] **Selected row fully visible when the catalogue opens; Back closes the phone panel; the globe restarts by itself after losing its graphics.**
 
+## Look and feel hunt (2026-12-27)
+
+- [x] **Ground station form** — "Lowest pass height" matches the fields around it instead of being a white browser box.
+- [x] **Narrow desktop windows** — Between 880 and 1120 px, catalogue buttons fit their words, orbit names are written out and the map key sits above Places and the coordinates.
+- [x] **Cards over the map buttons** — The loading and "Some data missing" cards keep clear of the map controls at every desktop width.
+- [x] **"Where to first?" pictures** — New Apollo 11 and Curiosity pictures without scraps of map labels.
+- [x] **Live and simulated time** — Simulated time is a filled badge, live time an outlined one; live time in Porcelain is blue instead of red.
+- [x] **Hover and press** — Every button takes a tint of its own text colour, clearly stronger while pressed.
+- [x] **Map key** — As wide as its text, and dark in Porcelain too so its lines show. "2D/3D" and "Follow" are separate groups.
+- [x] **Small layout fixes** — L1 and L2 rows keep "signal 5.4 s" on one line, planet notes match the text around them, a last odd value closes its box, and the themes form an even grid.
+
 ## Bug hunt (2026-12-27): backend and data feeds
 
 - [x] **High · Backend errors under load** — With several visitors at once the calculations starved everything else, including the health check. They now run one at a time beside the server, and answers that are the same for everyone (catalogue, dots, planets) are shared.
