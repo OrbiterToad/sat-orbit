@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArcGisMapServerImageryProvider, buildModuleUrl, Cartesian2, Cartesian3, Color, Credit, ImageryLayer, Ion, Moon, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
+import { ArcGisMapServerImageryProvider, buildModuleUrl, Cartesian2, Cartesian3, Color, Credit, ImageryLayer, Ion, Moon, Rectangle, SceneMode, ScreenSpaceEventHandler, ScreenSpaceEventType, Sun, TileMapServiceImageryProvider, UrlTemplateImageryProvider, Viewer } from 'cesium'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { API } from '../api'
 import { FarCamera, preloadEarthOrientation } from '../lagrange'
@@ -102,7 +102,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
   const retryGlobeButton = useRef<HTMLButtonElement>(null)
   const restoreGlobeFocus = useRef(false)
   const viewerRef = useRef<Viewer | null>(null)
-  const basemapLayersRef = useRef<{ light: ImageryLayer; dark: ImageryLayer; poles: ImageryLayer } | null>(null)
+  const basemapLayersRef = useRef<{ light: ImageryLayer; dark: ImageryLayer; poles: ImageryLayer[] } | null>(null)
   const satelliteLayerRef = useRef<ImageryLayer | null>(null)
   const countryLabelsLayerRef = useRef<ImageryLayer | null>(null)
   const showCountryLabelsRef = useRef(showCountryLabels)
@@ -187,9 +187,15 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     viewer.imageryLayers.add(light)
     viewer.imageryLayers.add(dark)
     // Satellite tiles stop at 85° north and south, and Cesium smears the lowest layer's edge on to the poles as stripes.
-    // Lying underneath, this layer fills the poles instead.
-    const poles = ImageryLayer.fromProviderAsync(loadNaturalEarth(), { show: false })
-    viewer.imageryLayers.add(poles)
+    // Lying underneath, these layers fill the poles instead, tinted to match the satellite sea in the north and ice in the south.
+    const naturalEarth = loadNaturalEarth()
+    const poles = [
+      ImageryLayer.fromProviderAsync(naturalEarth, { show: false, gamma: 0.5, brightness: 1.45, hue: 0.2, saturation: 0.8 }),
+      ImageryLayer.fromProviderAsync(naturalEarth, {
+        show: false, brightness: 1.15, saturation: 0.3, rectangle: Rectangle.fromDegrees(-180, -90, 180, -80),
+      }),
+    ]
+    for (const layer of poles) viewer.imageryLayers.add(layer)
     basemapLayersRef.current = { light, dark, poles }
     viewer.scene.backgroundColor = Color.fromCssColorString('#070b12')
     viewer.scene.globe.baseColor = Color.fromCssColorString('#111b29')
@@ -348,7 +354,7 @@ export function useGlobe({ settings, use2D, reducedMotion, onClick, isPickingLoc
     if (basemap) {
       basemap.light.show = !satelliteImageryVisible && !darkBasemap
       basemap.dark.show = !satelliteImageryVisible && darkBasemap
-      basemap.poles.show = satelliteImageryVisible
+      for (const pole of basemap.poles) pole.show = satelliteImageryVisible
     }
     if (showCountryLabels && countryLabelsLayerRef.current) viewer.imageryLayers.raiseToTop(countryLabelsLayerRef.current)
   }, [darkBasemap, showSatelliteImagery, showCountryLabels, imageryReady, globeAttempt])
