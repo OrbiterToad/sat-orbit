@@ -15,7 +15,7 @@ function themeColour(element: Element, name: string, fallback: string) {
  * textures are often missing from the files). Drag to turn it; it turns slowly on its own until touched.
  * Loaded on demand (see LazyModelViewer), so three.js stays out of the first page load.
  */
-export default function ModelViewer({ url, label, page, ownColours = false, platform }: { url: string; label: string; page: string; ownColours?: boolean; platform?: string }) {
+export default function ModelViewer({ url, label, page, ownColours = false, stray, platform }: { url: string; label: string; page: string; ownColours?: boolean; stray?: RegExp; platform?: string }) {
   const host = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [recoloured, setRecoloured] = useState(true)
@@ -84,6 +84,7 @@ export default function ModelViewer({ url, label, page, ownColours = false, plat
     loader.load(url, (gltf) => {
       if (disposed) return
       const model = gltf.scene
+      if (stray) for (const part of [...model.children, ...model.children.flatMap((child) => child.children)]) if (stray.test(part.name)) part.removeFromParent()
       const body = themeColour(element, '--shape-body', '#e2b867')
       const panel = themeColour(element, '--shape-panel', '#5b84f0')
       const materials: THREE.Material[] = []
@@ -162,7 +163,7 @@ export default function ModelViewer({ url, label, page, ownColours = false, plat
       renderer.forceContextLoss()
       renderer.domElement.remove()
     }
-  }, [url, ownColours])
+  }, [url, ownColours, stray])
 
   return <>
     <div className="shape-model" ref={host} role="application" tabIndex={0} aria-label={`3D model of ${label}. Drag it or use the arrow keys to turn it.`}>

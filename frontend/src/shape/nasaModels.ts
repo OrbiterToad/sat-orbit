@@ -6,6 +6,8 @@
 const REPO = 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/'
 
 export type NasaModel = { url: string; title: string; mb: number; page: string; ownColours: boolean
+  /** Names of leftover parts in the file that aren't part of the craft. */
+  stray?: RegExp
   /** Set when the model stands for the craft's platform, not the craft itself. */
   platform?: string }
 
@@ -84,6 +86,9 @@ const MODELS: [string, number, number[], boolean?, string?][] = [
   ['Clementine', 3.0, [22973]],
 ]
 
+// The station's file has seven loose discs floating well away from it.
+const STRAY: Record<string, RegExp> = { 'International Space Station (ISS) (B)': /^(bendedtr|pCylinder)/ }
+
 // Models that stand for a whole platform ("bus", from GCAT), for satellites without their own.
 const BUS_MODELS: [RegExp, string, number][] = [
   [/^(SSL|LS|FS)-1300/i, 'Space Systems Loral (SSL-1300)', 0.5],
@@ -93,7 +98,7 @@ const BUS_MODELS: [RegExp, string, number][] = [
 export function model(folder: string, mb: number, ownColours = false, file?: string): NasaModel {
   const path = encodeURIComponent(folder)
   return { url: `${REPO}${path}/${encodeURIComponent(file ?? `${folder}.glb`)}`, title: folder, mb,
-    page: `https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/${path}`, ownColours }
+    page: `https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/${path}`, ownColours, stray: STRAY[folder] }
 }
 
 const BY_ID = new Map<number, NasaModel>()

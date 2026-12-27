@@ -6,6 +6,7 @@ import {
 } from 'cesium'
 import { createFarPath, type FarPath } from '../farPath'
 import { MovingLines } from './movingLines'
+import type { CraftPose } from '../closeup/craftPose'
 import { MOON_SYSTEMS, PLANET_BODIES, PlanetBodies, bodyFixedToEcliptic, bodyInSentence, planetViewRange } from './planetBodies'
 import { orbitLine } from './orbitLine'
 import { siteBodyFixed, siteById } from './surfaceSites'
@@ -150,10 +151,10 @@ export class DeepSpaceScene {
   }
 
   /**
-   * While the camera rides along with the selected craft: its own path is hidden (up close, the straight lines
-   * between samples miss it), and far-off names are drawn nearer in the same direction (see update).
+   * While the selected craft's 3D model shows: fast playback can outrun an orbiter's fine samples, and it then keeps
+   * its last place around the planet until the next ones load, rather than being put at the planet (see positionOf).
    */
-  riding = false
+  closeUp = false
 
   set show(value: boolean) {
     this.lines.show = this.localLines.show = this.moonLines.show = this.markers.show = this.labels.show = value
@@ -315,10 +316,11 @@ export class DeepSpaceScene {
     }
     this.selectedPath?.path.update(time)
     this.updateLocalPath(time)
+    // Next to a craft's 3D model, the path's own arrow would only be in the way.
+    for (const drawn of [this.selectedPath, this.localPath]) if (drawn) drawn.path.show = this.lines.show && !this.closeUp
     const moonAlpha = 1 - smoothstep(moonFade[0], moonFade[1], cameraDistance)
     this.updateMoonOrbit(time, moonAlpha * (1 - smoothstep(30, 80, radii.moon ?? 0)))
     this.updateMoonRings(time, radii)
-    for (const drawn of [this.selectedPath, this.localPath]) if (drawn) drawn.path.show = drawn.path.line.show = !this.riding
     this.nearMoons = MOON_SYSTEMS.find((key) => (radii[key] ?? 0) > 1.5) ?? null
     for (const { key, point, label, color } of this.planetMarkers) {
       const radius = radii[key] ?? 0
@@ -347,9 +349,7 @@ export class DeepSpaceScene {
    * drawn nearer along the same line of sight, where it looks the same.
    */
   private placeNames(time: number) {
-    const from = this.riding && this.data.selectedId !== null ? this.positionOf(this.data.selectedId, time) : null
-    const camera = from ? kmToCartesian(from, scratchCraft)
-      : Matrix4.multiplyByPoint(Matrix4.inverseTransformation(this.modelMatrix, scratchInverse), this.scene.camera.positionWC, scratchCraft)
+    const camera = Matrix4.multiplyByPoint(Matrix4.inverseTransformation(this.modelMatrix, scratchInverse), this.scene.camera.positionWC, scratchCraft)
     const globes = this.globesSeenFrom(camera, time)
     const place = (point: PointPrimitive, label: Label, key?: string) => {
       const offset = Cartesian3.subtract(point.position, camera, scratchOffset)
@@ -580,10 +580,10 @@ export class DeepSpaceScene {
     const orbit = this.localOrbit
     if (orbit?.id === id) {
       const planet = this.planetAt(orbit.planet, time)
-      const local = orbit.site ? bodyFixedToEcliptic(orbit.planet, time, orbit.site) : interpolateHelio(orbit.series, time)
+      const local = orbit.site ? bodyFixedToEcliptic(orbit.planet, time, orbit.site) : this.localOffset(orbit, time)
       if (planet && local) return [planet[0] + local[0], planet[1] + local[1], planet[2] + local[2]]
     }
-    if (id === this.data.selectedId && this.data.orbiterPlanet && !this.riding) {
+    if (id === this.data.selectedId && this.data.orbiterPlanet) {
       const planet = this.planetAt(this.data.orbiterPlanet, time)
       if (planet) return planet
     }
@@ -591,18 +591,42 @@ export class DeepSpaceScene {
     return series ? interpolateHelio(series, time) : null
   }
 
-  /** The planet or moon the selected craft circles or is passing, with the craft's velocity around it (km/s). */
-  nearbyBody(id: number, time: number) {
-    const orbit = this.localOrbit
-    if (orbit?.id !== id || orbit.site) return null
-    const velocity = interpolateVelocity(orbit.series, time)
-    return velocity && { planet: orbit.planet, velocity }
+  /** The time to read an orbiter's fine samples at: `time`, or while its model shows, the nearest one they cover. */
+  private localTime({ series: { times }, closestKm }: LocalOrbit, time: number) {
+    return this.closeUp && closestKm == null ? Math.min(times[times.length - 1], Math.max(times[0], time)) : time
   }
 
-  /** Heliocentric velocity (km/s) of a spacecraft, from its daily samples. */
-  velocityOf(id: number, time: number) {
+  private localOffset(orbit: LocalOrbit, time: number) {
+    return interpolateHelio(orbit.series, this.localTime(orbit, time))
+  }
+
+  /** How the selected spacecraft sits in the world at `time`, for its 3D model. Null for rovers and landers, and while its place is unknown. */
+  poseOf(id: number, time: number): CraftPose | null {
+    const frame = this.frameAt(time)
+    const position = frame && this.positionOf(id, time)
+    const orbit = this.localOrbit?.id === id ? this.localOrbit : null
+    const planet = orbit && this.planetAt(orbit.planet, time)
+    const offset = orbit && !orbit.site ? this.localOffset(orbit, time) : null
+    if (!frame || !position || orbit?.site || this.data.list.find((item) => item.id === id)?.surface) return null
+    // Shown at its planet, for want of its orbit.
+    if (this.data.orbiterPlanet && !(planet && offset)) return null
     const series = this.data.trajectories.get(id)
-    return series ? interpolateVelocity(series, time) : null
+    const velocity = orbit && offset ? interpolateVelocity(orbit.series, this.localTime(orbit, time)) : series && interpolateVelocity(series, time)
+    let clearance = Infinity
+    for (const { key } of this.planetMarkers) {
+      const body = this.planetAt(key, time)
+      const radius = key === 'earth' ? EARTH_RADII[0] : PLANET_BODIES[key]?.radii[0] ?? 0
+      if (body) clearance = Math.min(clearance, Math.hypot(...position.map((km, axis) => km - body[axis])) - radius)
+    }
+    const turned = (value: number[]) => Matrix3.multiplyByVector(frame.rotation, Cartesian3.fromArray(value), new Cartesian3())
+    const world = turned(position.map((km) => km * 1000))
+    const nearPlanet = orbit && offset && Math.hypot(...offset) < 20 * (PLANET_BODIES[orbit.planet]?.radii[0] ?? EARTH_RADII[0])
+    return {
+      position: Cartesian3.add(world, frame.origin, world), along: turned(velocity ?? [0, 0, 0]),
+      up: turned(nearPlanet ? offset : [0, 0, 1]), sun: Cartesian3.normalize(turned(position.map((km) => -km)), new Cartesian3()),
+      clearance: Math.max(0, clearance) * 1000,
+      planetRadius: orbit && nearPlanet ? (PLANET_BODIES[orbit.planet]?.radii[0] ?? EARTH_RADII[0]) * 1000 : undefined,
+    }
   }
 
   destroy() {

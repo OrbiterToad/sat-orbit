@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
-import { BoundingSphere, Cartesian2, Cartesian3, Color, IntersectionTests, Matrix4, Ray, SceneMode, SceneTransforms, type Viewer } from 'cesium'
+import { BoundingSphere, Cartesian2, Cartesian3, Color, IntersectionTests, Ray, SceneMode, SceneTransforms, type Viewer } from 'cesium'
 import { createDirectionArrow, createOrbitPath, type OrbitTrack } from '../orbitPath'
 import type { FarTarget } from '../lagrange'
 import { FollowCamera, FRAMING } from './followCamera'
 import { visibleFitScale, visibleTop } from './globeFraming'
 import type { Globe } from './useGlobe'
+import type { CloseUp, ModelView } from '../closeup/useCloseUp'
 
 /** Draws the selected satellite's orbit, ground track and direction-of-travel arrow, updated every frame. */
 export function useOrbitPath(globe: Globe, orbitTrack: OrbitTrack | null, orbitKey: string, showGroundTrack: boolean,
@@ -51,11 +52,14 @@ export function useFollowCamera(globe: Globe, options: {
   satellitePositionAt: (result: Cartesian3) => Cartesian3 | null
   /** Set while the camera is on its way to the satellite. */
   flyingRef: MutableRefObject<boolean>
+  /** Carries the camera instead once the visitor zooms in on a satellite with a 3D model. */
+  closeUp: CloseUp
 }) {
   const { viewerRef, farCameraRef, globeAttempt, globeReady } = globe
   const latest = useRef(options)
   latest.current = options
-  const { follow, selectedId, flyingRef } = options
+  const { follow, selectedId, flyingRef, closeUp } = options
+  const { cameraRef: closeCameraRef, release } = closeUp
   const cameraRef = useRef<FollowCamera | null>(null)
   useEffect(() => {
     const viewer = viewerRef.current
@@ -68,7 +72,7 @@ export function useFollowCamera(globe: Globe, options: {
       const farCamera = farCameraRef.current
       if (farTargetRef.current || farCamera?.flying) camera.reframe()
       // Zooming far out and back in by hand keeps the visitor's own view.
-      else if (farCamera?.engaged) camera.suspend()
+      else if (farCamera?.engaged || closeCameraRef.current?.engaged) camera.suspend()
       else if (satellitePositionAt(satellite)) camera.step(satellite, reducedMotion)
       flyingRef.current = camera.flying
     })
@@ -78,8 +82,11 @@ export function useFollowCamera(globe: Globe, options: {
       flyingRef.current = false
     }
     // Turning Follow back on, picking another satellite or restarting the globe frames the satellite afresh.
-  }, [follow, selectedId, globeAttempt, globeReady, viewerRef, farCameraRef, flyingRef])
-  return useCallback(() => cameraRef.current?.reframe(), [])
+  }, [follow, selectedId, globeAttempt, globeReady, viewerRef, farCameraRef, flyingRef, closeCameraRef])
+  return useCallback(() => {
+    release()
+    cameraRef.current?.reframe()
+  }, [release])
 }
 
 /**
@@ -87,7 +94,7 @@ export function useFollowCamera(globe: Globe, options: {
  * and reports when it is off-screen or behind Earth.
  */
 export function useSpacecraftMarker(globe: Globe, satellitePositionAt: (result: Cartesian3) => Cartesian3 | null,
-  currentAnimationTimestamp: () => number, farTargetRef: MutableRefObject<FarTarget | null>) {
+  currentAnimationTimestamp: () => number, farTargetRef: MutableRefObject<FarTarget | null>, modelViewRef: MutableRefObject<ModelView>) {
   const { viewerRef, farCameraRef, lagrangeSceneRef, deepSceneRef, globeAttempt, globeError } = globe
   const satelliteMarker = useRef<HTMLDivElement>(null)
   const [satelliteVisibilityMessage, setSatelliteVisibilityMessage] = useState('')
@@ -108,8 +115,6 @@ export function useSpacecraftMarker(globe: Globe, satellitePositionAt: (result: 
       const target = farTargetRef.current
       // Far spacecraft get the same satellite icon and label as Earth satellites.
       const satellite = !far ? satellitePositionAt(point)
-        // The clock has moved on since this frame was placed, which shows this close to the craft.
-        : farCameraRef.current?.riding ? Matrix4.getTranslation(camera.transform, point)
         : target?.kind === 'spacecraft' ? lagrangeSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null
           : target?.kind === 'deep' ? deepSceneRef.current?.selectedWorldPosition(currentAnimationTimestamp(), point) ?? null
             : target?.kind === 'site' ? deepSceneRef.current?.siteWorldPosition(target.site, currentAnimationTimestamp(), point) ?? null : null
@@ -141,6 +146,11 @@ export function useSpacecraftMarker(globe: Globe, satellitePositionAt: (result: 
         marker.hidden = !projected || Boolean(message)
         if (projected && !message) {
           marker.style.transform = `translate(${projected.x}px, ${projected.y}px)`
+          // The 3D model stands in for the icon, and the name moves up to clear it, as far as the map has room.
+          const { shown, pixels } = modelViewRef.current
+          marker.toggleAttribute('data-model', shown)
+          const room = Math.min(projected.y - visibleTop(scene), scene.canvas.clientHeight / 2) - 60
+          marker.style.setProperty('--model-radius', `${shown ? Math.round(Math.max(16, Math.min(pixels, room))) : 0}px`)
         }
       }
       const now = performance.now()

@@ -7,8 +7,10 @@ type MapKeyActions = {
   picking: boolean
   onCancelPick: () => void
   onPickCenter: (viewer: Viewer, center: Cartesian2) => void
+  /** Plus is about to zoom in. */
+  onZoomIn: () => void
   /** The camera was moved by keyboard. */
-  onMove: () => void
+  onMove: (zooming: boolean) => void
 }
 
 /** Arrow keys move the map, plus and minus zoom, and Enter or Escape finish location picking. */
@@ -16,6 +18,8 @@ export function handleMapKeys(event: KeyboardEvent<HTMLDivElement>, viewer: View
   if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return
   if (!viewer) return
   const { camera, scene } = viewer
+  const zooming = ['+', '=', '-'].includes(event.key)
+  if (zooming && event.key !== '-') actions.onZoomIn()
   const flat = scene.mode === SceneMode.SCENE2D
   const distance = Math.max(1_000, zoomDistance(camera) * 0.12)
   switch (event.key) {
@@ -38,6 +42,6 @@ export function handleMapKeys(event: KeyboardEvent<HTMLDivElement>, viewer: View
     default: return
   }
   event.preventDefault()
-  actions.onMove()
+  actions.onMove(zooming)
   scene.requestRender()
 }

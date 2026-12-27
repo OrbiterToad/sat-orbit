@@ -18,8 +18,6 @@
 .place-stop button{min-height:40px;padding:0 14px;border:1px solid var(--ink-2b3744);border-radius:7px;background:var(--ink-121c27);color:var(--ink-dce5ee);font:600 .875rem var(--font-body);cursor:pointer}
 .place-stop .place-stop-next{border-color:var(--accent-6d8645);background:var(--accent-26351f);color:var(--accent-e3f6a2)}
 .place-stop .place-stop-close{display:grid;place-items:center;width:32px;min-height:32px;margin:-6px -8px 0 0;padding:0;border-color:transparent;background:none;color:var(--ink-8493a2)}
-/* The card already says what the ride looks at. */
-.globe-wrap:has(.place-stop) .fly-along-caption{visibility:hidden}
 
 /* Picking a location on the map puts its own hint there. */
 .globe-wrap:has(.map-pick-hint) .place-stop{display:none}

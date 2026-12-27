@@ -19,11 +19,11 @@ type Flight = {
 }
 
 const ease = (t: number) => t * t * (3 - 2 * t)
-const rotate = (rotation: Quaternion, vector: Cartesian3, result = new Cartesian3()) =>
+export const rotate = (rotation: Quaternion, vector: Cartesian3, result = new Cartesian3()) =>
   Matrix3.multiplyByVector(Matrix3.fromQuaternion(rotation), vector, result)
 
 /** The turn around Earth's centre that brings unit vector `from` to `to`, or `share` of it. */
-function arc(from: Cartesian3, to: Cartesian3, share = 1) {
+export function arc(from: Cartesian3, to: Cartesian3, share = 1) {
   const axis = Cartesian3.cross(from, to, new Cartesian3())
   const angle = Math.atan2(Cartesian3.magnitude(axis), Cartesian3.dot(from, to))
   if (Cartesian3.magnitude(axis) < 1e-14) {
@@ -35,7 +35,7 @@ function arc(from: Cartesian3, to: Cartesian3, share = 1) {
 }
 
 /** North along the ground below `up`; at a pole, where there is none, any direction along the ground. */
-function northAt(up: Cartesian3) {
+export function northAt(up: Cartesian3) {
   const reference = Math.abs(up.z) > 1 - 1e-9 ? Cartesian3.UNIT_X : Cartesian3.UNIT_Z
   const north = Cartesian3.multiplyByScalar(up, -Cartesian3.dot(reference, up), new Cartesian3())
   return Cartesian3.normalize(Cartesian3.add(reference, north, north), north)

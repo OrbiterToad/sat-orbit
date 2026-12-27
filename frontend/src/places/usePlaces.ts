@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FarTarget } from '../lagrange'
-import type { FlyAlongView } from '../far/useFlyAlong'
 import type { PassPredictions } from '../observation/usePassPredictions'
 import { formatLocal } from '../format'
 import { countUse } from '../usage/usageCounts'
@@ -20,12 +19,11 @@ function passesLine(place: Place, stationName: string | undefined, { passWindow,
 }
 
 /** The "Where to first?" window and the stop the visitor is at, if they came to it from there. */
-export function usePlaces({ openedFromLink, selectedId, farTarget, flyAlong, passes, stationName, simulationTime, onVisit }: {
+export function usePlaces({ openedFromLink, selectedId, farTarget, passes, stationName, simulationTime, onVisit }: {
   /** Someone following a shared link came to see that, so the window stays closed. */
   openedFromLink: boolean
   selectedId: number
   farTarget: FarTarget | null
-  flyAlong: FlyAlongView
   passes: PassPredictions
   stationName: string | undefined
   simulationTime: Date
@@ -48,17 +46,6 @@ export function usePlaces({ openedFromLink, selectedId, farTarget, flyAlong, pas
     setStopIndex(index)
     onVisit(PLACES[index])
   }
-
-  // Riding starts once the craft is the selected one, because a new selection ends any ride.
-  const { lookAt, look } = flyAlong
-  const ride = there && Boolean(place?.ride)
-  useEffect(() => { if (ride) lookAt('earth') }, [ride, lookAt])
-  // Leaving the ride ends the stop too: its card says where the visitor is riding.
-  const riding = useRef(false)
-  useEffect(() => {
-    if (ride && riding.current && !look) setStopIndex(null)
-    riding.current = ride && Boolean(look)
-  }, [ride, look])
 
   return {
     open, close, visit,

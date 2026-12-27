@@ -20,8 +20,8 @@ export type Place = {
   target: FarTarget | null
   /** Opens the passes over the visitor instead of staying on the map. */
   passes?: boolean
-  /** Rides along with the craft. */
-  ride?: boolean
+  /** Goes close enough to see the craft's 3D model. */
+  close?: boolean
 }
 
 /** The places offered to newcomers, in the order "Next" visits them. */
@@ -36,8 +36,8 @@ export const PLACES: Place[] = [
     line: 'Curiosity has been exploring Gale crater since 2012. Drag to turn Mars.' },
   { title: 'Fly to Saturn and its moons', shortName: 'Saturn', image: saturn, target: { kind: 'planet', planet: 'saturn' },
     line: 'Each dot around Saturn is one of its moons. Tap one to fly there.' },
-  { title: 'Ride along with Voyager 1', shortName: 'Voyager 1', image: voyager1, target: { kind: 'deep', id: -31 }, ride: true,
-    line: 'You’re riding with Voyager 1, the farthest spacecraft from Earth. Drag to look around.' },
+  { title: 'See Voyager 1 up close', shortName: 'Voyager 1', image: voyager1, target: { kind: 'deep', id: -31 }, close: true,
+    line: 'This is Voyager 1, the farthest spacecraft from Earth. Drag to look around.' },
 ]
 
 // The key and its values date from the walkthrough this replaced, so people who finished or skipped that aren't asked again.

@@ -47,7 +47,7 @@ import { useLagrangeData } from './far/useLagrangeData'
 import { useDeepSpaceData } from './far/useDeepSpaceData'
 import { describeFarSelection, pickFarTarget, useFarView } from './far/useFarView'
 import { useLoadFailure } from './newRelease'
-import { useFlyAlong } from './far/useFlyAlong'
+import { useCloseUp } from './closeup/useCloseUp'
 import { useFarDots } from './far/useFarDots'
 import { selectedFarDetail } from './far/farRowDetail'
 import { siteById } from './far/surfaceSites'
@@ -96,7 +96,6 @@ export default function App() {
   // Moving the map by hand pauses Follow until another object is picked or Follow is pressed again.
   const [followPaused, setFollowPaused] = useState(false)
   const following = follow && !followPaused
-  const pauseFollow = useCallback(() => setFollowPaused(true), [])
   const [showGroundTrack, setShowGroundTrack] = useState(initialPreferences.showGroundTrack)
   const [use2D, setUse2D] = useState(initialPreferences.use2D)
   const settings = useDisplaySettings(initialPreferences)
@@ -155,21 +154,34 @@ export default function App() {
   })
   const { position, positionError, noPosition, orbitTrack, orbitError, orbitKey } = tracking
   useOrbitPath(globe, orbitTrack, orbitKey, showGroundTrack, frameTimestamp, farTargetRef)
-  const flyToFollowed = useFollowCamera(globe, { follow: following, selectedId, reducedMotion, farTargetRef, satellitePositionAt: tracking.satellitePositionAt, flyingRef: followFlying })
-  useGlobeDrag(globe, pauseFollow)
+  const closeUp = useCloseUp(globe, { selectedId, bus: discos.discosMetadata?.build?.bus, farTarget, farTargetRef, following, followFlyingRef: followFlying,
+    pickingRef: stations.mapPickingRef, satellitePositionAt: tracking.satellitePositionAt, currentAnimationTimestamp: frameTimestamp })
+  const { release: releaseCloseUp, turning: turningCloseUp } = closeUp
+  const pauseFollow = useCallback(() => {
+    releaseCloseUp()
+    setFollowPaused(true)
+  }, [releaseCloseUp])
+  const flyToFollowed = useFollowCamera(globe, { follow: following, selectedId, reducedMotion, farTargetRef, satellitePositionAt: tracking.satellitePositionAt, flyingRef: followFlying, closeUp })
+  // Close to a satellite's 3D model, dragging turns the view around it and Follow stays on.
+  const onDrag = useCallback(() => { if (!turningCloseUp()) pauseFollow() }, [turningCloseUp, pauseFollow])
+  useGlobeDrag(globe, onDrag)
   useEffect(() => { setFollowPaused(false) }, [selectedId, farTarget])
-  const marker = useSpacecraftMarker(globe, tracking.satellitePositionAt, frameTimestamp, farTargetRef)
+  const marker = useSpacecraftMarker(globe, tracking.satellitePositionAt, frameTimestamp, farTargetRef, closeUp.viewRef)
   const lagrange = useLagrangeData(serverEpoch, farTarget, simulationTime)
   const deep = useDeepSpaceData(serverEpoch, farTarget, simulationTime, settings.showDwarfPlanets, clock.isPlaying ? clock.speed : 0)
   useCesiumClock(globe, clock.startFrame)
   const farDots = useFarDots({ show: settings.showCatalogueDots, ids: dotIds, farTarget, lagrange, deep })
-  const flyAgain = useCallback(() => setFarFlight((value) => value + 1), [])
-  const flyAlong = useFlyAlong({ globe, farTarget, deepList: deep.deepList, lagrangeList: lagrange.lagrangeList, orbitMissing: deep.deepLocalMissing, reducedMotion, onLeave: flyAgain })
+  /** The target, if any, that the next flight goes right up to, close enough to see its 3D model. */
+  const [closeTarget, setCloseTarget] = useState<FarTarget | null>(null)
+  const flyAgain = useCallback((closeTo: FarTarget | null = null) => {
+    setCloseTarget(closeTo)
+    setFarFlight((value) => value + 1)
+  }, [])
   const { autoInertial, goHome } = useFarView({
-    globe, flyAlongRef: flyAlong.ref, farTarget, farTargetRef, farFlight, orbitReachKm: 6378 + (satellites.find((satellite) => satellite.id === selectedId)?.apogee_km ?? 0), setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp: frameTimestamp, satellitePositionAt: tracking.satellitePositionAt,
+    globe, modelViewRef: closeUp.viewRef, arriveClose: closeTarget !== null && closeTarget === farTarget, farTarget, farTargetRef, farFlight, orbitReachKm: 6378 + (satellites.find((satellite) => satellite.id === selectedId)?.apogee_km ?? 0), setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp: frameTimestamp, satellitePositionAt: tracking.satellitePositionAt,
     lagrange, deep, ...farDots, showHalos: settings.showHalos, showPlanetOrbits: settings.showPlanetOrbits, showDwarfPlanets: settings.showDwarfPlanets, showMoon: settings.showMoon,
   })
-  const viewLoadFailed = useLoadFailure(globe.farScenesFailed || flyAlong.loadFailed, Boolean(farTarget), clock.timeLinkParam)
+  const viewLoadFailed = useLoadFailure(globe.farScenesFailed, Boolean(farTarget), clock.timeLinkParam)
   const far = describeFarSelection(farTarget, lagrange, deep, simulationTime)
   const brokenLink = useBrokenLink({ linkedId: sharedSatellite?.id, linkedFar: sharedSatellite?.far ?? null, satellites, catalogLoading,
     lagrangeList: lagrange.lagrangeList, deepList: deep.deepList, setFarTarget })
@@ -202,11 +214,10 @@ export default function App() {
   const { setSize: setSheetSize } = sheet
   const openFullSheet = useCallback(() => { if (isPhoneLayout()) setSheetSize('full') }, [setSheetSize])
   /** Picking the view that is already open flies back to it, after zooming or turning away. */
-  const { leave: flyBack } = flyAlong
   const flyTo = useCallback((target: FarTarget | null) => {
-    if (target && JSON.stringify(target) === JSON.stringify(farTargetRef.current)) flyBack()
+    if (target && JSON.stringify(target) === JSON.stringify(farTargetRef.current)) flyAgain()
     setFarTarget(target)
-  }, [flyBack])
+  }, [flyAgain])
   const selectFar = useCallback((target: FarTarget) => { flyTo(target); setRightTab('object'); setMobilePanel(null) }, [flyTo, setMobilePanel])
   const switcherFarRows = useMemo(() => buildFarRows(lagrange.lagrangeList, deep.deepList), [lagrange.lagrangeList, deep.deepList])
 
@@ -234,12 +245,10 @@ export default function App() {
   }, [pickKey, selectedStar, setMobilePanel])
 
   const visitPlace = (place: Place) => {
-    if (place.ride && place.target) {
-      // The ride takes the camera itself, also when the craft is already on screen.
-      setFarTarget(place.target)
-      setRightTab('object')
-      setMobilePanel(null)
-    } else if (place.target) selectFar(place.target)
+    if (place.target) {
+      selectFar(place.target)
+      if (place.close) flyAgain(place.target)
+    }
     else {
       if (autoInertial) goHome()
       selectSatellite(SPACE_STATION_ID)
@@ -253,7 +262,7 @@ export default function App() {
     setRightTab('observation')
     setMobilePanel('details')
   }
-  const places = usePlaces({ openedFromLink: Boolean(sharedSatellite), selectedId, farTarget, flyAlong,
+  const places = usePlaces({ openedFromLink: Boolean(sharedSatellite), selectedId, farTarget,
     passes, stationName: stations.activeStation?.name, simulationTime, onVisit: visitPlace })
 
   // A location picked on the map fills in the station form, so show it.
@@ -375,6 +384,7 @@ export default function App() {
     // Following again flies to the satellite by itself.
     if (follow && followPaused && !reducedMotion) return setFollowPaused(false)
     if (following && !reducedMotion) return flyToFollowed()
+    releaseCloseUp()
     flyToSatellite(viewer, tracking.satellitePositionAt, reducedMotion)
   }
 
@@ -434,7 +444,8 @@ export default function App() {
             stations.mapPickButton.current?.focus()
           },
           onPickCenter: (viewer, center) => stations.pickStation(viewer, center, true),
-          onMove: pauseFollow,
+          onZoomIn: closeUp.approach,
+          onMove: (zooming) => { if (!(zooming ? closeUp.cameraRef.current?.engaged : turningCloseUp())) pauseFollow() },
         })}/>
         <p className="sr-only" id="map-keyboard-help">Right-click, long press or press Shift+F10 for map options. Use the arrow keys to move the map and plus or minus to zoom. When picking a location, press Enter to select the map center.</p><div className="globe-vignette"/>
         {!globeReady && <div className="globe-status" id="globe-status" tabIndex={-1}>
@@ -471,9 +482,9 @@ export default function App() {
           }}
           pickingStationLocation={stations.pickingStationLocation} farTarget={farTarget} onFarTarget={flyTo}
           inertialView={inertialView} farView={farView} autoInertial={autoInertial}
-          use2D={use2D} onUse2D={setUse2D} reducedMotion={reducedMotion} follow={following} onPauseFollow={pauseFollow} onFollow={(value) => { setFollowPaused(false); setFollow(value) }}
+          use2D={use2D} onUse2D={(value) => { releaseCloseUp(); setUse2D(value) }} reducedMotion={reducedMotion} follow={following} onPauseFollow={pauseFollow} onFollow={(value) => { releaseCloseUp(); setFollowPaused(false); setFollow(value) }}
           orbitReady={orbitTrack?.key === orbitKey} onFitOrbit={fitOrbit}
-          hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={flyAlong.leave} flyAlong={flyAlong}
+          hasPosition={Boolean(selectedPosition)} onFindSatellite={findSatellite} onFindSpacecraft={() => flyAgain()} onZoomIn={closeUp.approach}
           onGoHome={goHome} places={places} placeReached={!farDetail && !viewFailed && !pickFailed} showPlanetOrbits={settings.showPlanetOrbits} showHalos={settings.showHalos} showCatalogueDots={settings.showCatalogueDots && (farView || clock.speed <= MAX_DOT_SPEED)}
           showObserver={stations.groundStations.length > 0} showGroundTrack={showGroundTrack} onShowGroundTrack={setShowGroundTrack}
           visibilityMessage={marker.satelliteVisibilityMessage} onRetryMap={retryGlobe} viewLoadFailed={viewLoadFailed}
