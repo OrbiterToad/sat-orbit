@@ -25,7 +25,11 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-GCAT_URL = "https://planet4589.org/space/gcat/tsv/cat/satcat.tsv"
+# GCAT splits its catalogue: numbers up to 69999, and those from 100000 (CelesTrak jumped there in 2026).
+GCAT_URLS = (
+    "https://planet4589.org/space/gcat/tsv/cat/satcat.tsv",
+    "https://planet4589.org/space/gcat/tsv/cat/satcat100k.tsv",
+)
 WIKIDATA_URL = "https://query.wikidata.org/sparql"
 USER_AGENT = "sat-orbit/1.0 (https://github.com/OrbiterToad/sat-orbit)"
 BUNDLED_PATH = Path(__file__).resolve().parent.parent / "static_data" / "spacecraft_build.json"
@@ -90,9 +94,12 @@ async def _wikidata_buses(client: httpx.AsyncClient, norad_ids: list[int]) -> di
 
 async def build(norad_ids: set[int]) -> dict:
     async with httpx.AsyncClient(timeout=120, follow_redirects=True, headers={"User-Agent": USER_AGENT}) as client:
-        response = await client.get(GCAT_URL)
-        response.raise_for_status()
-        records = parse_gcat(response.text, norad_ids)
+        records: dict[str, dict] = {}
+        for url in GCAT_URLS:
+            # A failure stops the job, which leaves last week's complete file in place.
+            response = await client.get(url)
+            response.raise_for_status()
+            records.update(parse_gcat(response.text, norad_ids))
         lacking = sorted(norad for norad in norad_ids if not records.get(str(norad), {}).get("bus"))
         try:
             buses = await _wikidata_buses(client, lacking) if lacking else {}

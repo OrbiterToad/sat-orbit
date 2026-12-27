@@ -11,6 +11,7 @@ from math import acos, degrees, pi, sqrt
 import numpy as np
 
 from app.services import horizons_service, surface_craft
+from app.services.interpolation import hermite
 
 AU_KM = 149_597_870.7
 LIGHT_KM_S = 299_792.458
@@ -202,8 +203,12 @@ def is_areostationary(elements: dict) -> bool:
     )
 
 
+def _stamps(times: list[str]) -> list[float]:
+    return [datetime.fromisoformat(time.replace("Z", "+00:00")).timestamp() for time in times]
+
+
 def _interpolate(times: list[str], values: np.ndarray, at: datetime) -> np.ndarray:
-    stamps = np.array([datetime.fromisoformat(time.replace("Z", "+00:00")).timestamp() for time in times])
+    stamps = np.array(_stamps(times))
     return np.array([np.interp(at.timestamp(), stamps, values[:, axis]) for axis in range(values.shape[1])])
 
 
@@ -247,9 +252,14 @@ async def spacecraft_metrics(spacecraft_id: int, classification: str, at: dateti
     v = _interpolate(trajectory["times"], np.array(trajectory["velocities_km_s"]), at)
     earth_r = _interpolate(earth["times"], np.array(earth["positions_km"]), at)
     earth_v = _interpolate(earth["times"], np.array(earth["velocities_km_s"]), at)
+    distances = distance_metrics(r, v, earth_r, earth_v)
+    first, last = _stamps([trajectory["times"][0], trajectory["times"][-1]])
+    if not first <= at.timestamp() <= last:
+        # Before its first or after its last sample the craft's place is unknown.
+        distances = dict.fromkeys(distances)
     result = {
         "at": _iso(at),
-        **distance_metrics(r, v, earth_r, earth_v),
+        **distances,
         "fetched_at": trajectory["fetched_at"],
         "cache_stale": trajectory["cache_stale"],
         "planet_orbit": None,
@@ -344,6 +354,7 @@ async def surface_position(spacecraft_id: int, planet_key: str, kind: str, at: d
 # Flybys: a cruise spacecraft's daily samples can't show it swinging past a planet, so close passes get
 # planet-centred samples, hourly across the pass and down to a minute around the closest approach.
 FLYBY_MIN_KM = float(os.getenv("FLYBY_MIN_KM", "5000000"))
+FLYBY_MAX_REACH_DAYS = 20  # hourly samples reach at most this far either side of the closest day
 FLYBY_FINE_SAMPLES = 20  # fine samples per "closest distance / speed" at closest approach
 
 
@@ -373,6 +384,14 @@ def flyby_windows(times: list[str], spacecraft_km: np.ndarray, planet_by_time: d
     return windows
 
 
+def limit_window(first: int, last: int, distances_km: np.ndarray) -> tuple[int, int]:
+    """Shorten a long stay near a planet (ESCAPADE circled near Earth for a year) to the days around its closest point."""
+    if last - first <= 2 * FLYBY_MAX_REACH_DAYS:
+        return first, last
+    closest = first + int(np.argmin(distances_km[first:last + 1]))
+    return max(first, closest - FLYBY_MAX_REACH_DAYS), min(last, closest + FLYBY_MAX_REACH_DAYS)
+
+
 def fine_step_minutes(closest_km: float, speed_km_s: float) -> int:
     """Step so the closest approach, which bends over about closest/speed seconds, gets ~20 samples."""
     if speed_km_s <= 0:
@@ -390,14 +409,23 @@ async def flybys(spacecraft_id: int, at: datetime) -> dict:
     trajectory = await spacecraft_trajectory(spacecraft_id, at)
     start, stop = window_for(at)
     times = trajectory["times"]
+    stamps = _stamps(times)
     positions = np.array(trajectory["positions_km"])
     passes = []
     for planet in PLANETS:
         if not planet.get("flybys", True):
             continue
         series = _series(await heliocentric(planet["id"], start, stop, "1 d", PLANET_CACHE_TTL_SECONDS))
-        by_time = dict(zip(series["times"], np.array(series["positions_km"])))
+        # Craft launched within the window are sampled at their launch's time of day, planets at midnight.
+        planet_stamps = _stamps(series["times"])
+        covered = [index for index, stamp in enumerate(stamps) if planet_stamps[0] <= stamp <= planet_stamps[-1]]
+        if not covered:
+            continue
+        planet_km, _ = hermite(planet_stamps, np.array(series["positions_km"]), np.array(series["velocities_km_s"]), [stamps[index] for index in covered])
+        by_time = {times[index]: position for index, position in zip(covered, planet_km)}
+        distance = np.array([np.linalg.norm(positions[index] - by_time[time]) if time in by_time else np.inf for index, time in enumerate(times)])
         for first, last in flyby_windows(times, positions, by_time, flyby_threshold_km(planet)):
+            first, last = limit_window(first, last, distance)
             pass_start = datetime.fromisoformat(times[first].replace("Z", "+00:00"))
             pass_stop = datetime.fromisoformat(times[last].replace("Z", "+00:00"))
             center = f"500@{planet['body']}"
