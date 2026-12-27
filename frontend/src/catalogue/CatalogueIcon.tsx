@@ -58,7 +58,7 @@ export function CatalogueGlyph({ kind, size = 16 }: { kind: CatalogueIconKind; s
 /** The small type icon at the start of each catalogue row. */
 export function CatalogueIcon({ kind }: { kind: CatalogueIconKind }) {
   const title = kind in missionTitles ? missionTitles[kind as MissionCollection] : titles[kind as keyof typeof titles]
-  return <span className="catalogue-icon" data-kind={kind} title={title} role="img" aria-label={title}><CatalogueGlyph kind={kind}/></span>
+  return <span className="catalogue-icon" data-kind={kind} role="img" aria-label={title}><CatalogueGlyph kind={kind}/></span>
 }
 
 /** The selected object's kind, so its map marker shows the same glyph as its catalogue row. */

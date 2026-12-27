@@ -81,7 +81,7 @@ export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarg
     <section className="about-card planet-summary">
       <figure className="planet-photo sun-photo">
         {broken === src ? <p className="data-empty">The latest SDO image could not be loaded. Try again in a few minutes.</p>
-          : <a href={sdoImage(view, 2048, bucket)} target="_blank" rel="noreferrer" title="Open the full-size image">
+          : <a href={sdoImage(view, 2048, bucket)} target="_blank" rel="noreferrer">
             <img src={src} alt={`The Sun right now, from NASA's Solar Dynamics Observatory. ${current.caption}`} onError={() => setBroken(src)}/>
           </a>}
       </figure>
@@ -98,17 +98,16 @@ export function SunDetails({ deep, simulationTime, onSelectSpacecraft, onFarTarg
           <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>)</>}
       </div>
     </section>
-    <section aria-labelledby="sun-facts-heading">
-      <h3 id="sun-facts-heading" className="section-label details-label">Facts</h3>
+    <section aria-label="Facts">
       <dl className="metric-grid">
-        <div className="metric"><dt>Diameter</dt><dd>{formatNumber(SUN_FACTS.diameterKm)} km</dd><dd>About 109 Earths across.</dd></div>
-        <div className="metric"><dt>Mass</dt><dd>{SUN_FACTS.massKg}</dd><dd>About 333,000 Earths.</dd></div>
-        <div className="metric"><dt>Gravity</dt><dd>{SUN_FACTS.gravity} m/s²</dd><dd>At the visible surface, 28 times Earth’s.</dd></div>
-        <div className="metric"><dt>Rotation</dt><dd>{SUN_FACTS.rotationDays} days</dd><dd>At the equator; near the poles it takes about 35 days.</dd></div>
-        <div className="metric"><dt>Surface</dt><dd>{formatNumber(SUN_FACTS.surfaceC)} °C</dd><dd>The visible surface (photosphere).</dd></div>
-        <div className="metric"><dt>Core</dt><dd>{formatNumber(SUN_FACTS.coreC / 1e6, 1)} million °C</dd><dd>Where hydrogen fuses into helium.</dd></div>
-        <div className="metric"><dt>Axial tilt</dt><dd>{SUN_FACTS.tiltDeg}°</dd><dd>To the plane of Earth’s orbit.</dd></div>
-        <div className="metric"><dt>Age</dt><dd>{SUN_FACTS.ageYears}</dd><dd>About halfway through its life.</dd></div>
+        <div className="metric"><dt>Diameter</dt><dd>{formatNumber(SUN_FACTS.diameterKm)} km</dd></div>
+        <div className="metric"><dt>Mass</dt><dd>{SUN_FACTS.massKg}</dd></div>
+        <div className="metric"><dt>Gravity</dt><dd>{SUN_FACTS.gravity} m/s²</dd></div>
+        <div className="metric"><dt>Rotation</dt><dd>{SUN_FACTS.rotationDays} days</dd></div>
+        <div className="metric"><dt>Surface</dt><dd>{formatNumber(SUN_FACTS.surfaceC)} °C</dd></div>
+        <div className="metric"><dt>Core</dt><dd>{formatNumber(SUN_FACTS.coreC / 1e6, 1)} million °C</dd></div>
+        <div className="metric"><dt>Axial tilt</dt><dd>{SUN_FACTS.tiltDeg}°</dd></div>
+        <div className="metric"><dt>Age</dt><dd>{SUN_FACTS.ageYears}</dd></div>
       </dl>
       <p className="metadata-credit"><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html" target="_blank" rel="noreferrer">NASA Sun Fact Sheet<ExternalLink size={12} aria-hidden="true"/></a></p>
     </section>

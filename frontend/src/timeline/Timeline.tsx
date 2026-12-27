@@ -47,12 +47,12 @@ export function Timeline({ clock, solarSystem = false }: { clock: SimulationCloc
 
   return <footer className="timeline" id="simulation-controls" role="group" aria-label="Simulation time" tabIndex={-1}>
     <div className="time-info">
-      <button className="time-step" title={`Back one ${range.stepName}`} onClick={() => step(-1)}><SkipBack size={15}/></button>
-      <button className="playback-toggle" title={isPlaying ? 'Pause' : 'Resume'} aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={() => {
+      <button className="time-step" aria-label={`Back one ${range.stepName}`} onClick={() => step(-1)}><SkipBack size={15}/></button>
+      <button className="playback-toggle" aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'} onClick={() => {
         if (isPlaying) setSimulationTime(currentAnimationTime())
         setIsPlaying(!isPlaying)
       }}>{isPlaying ? <Pause size={16}/> : <Play size={16}/>}</button>
-      <button className="time-step" title={`Forward one ${range.stepName}`} onClick={() => step(1)}><SkipForward size={15}/></button>
+      <button className="time-step" aria-label={`Forward one ${range.stepName}`} onClick={() => step(1)}><SkipForward size={15}/></button>
       <select className="speed-select" aria-label="Simulation speed" value={speed} onChange={(event) => {
         const nextSpeed = simulationSpeeds[event.currentTarget.selectedIndex]
         if (nextSpeed === undefined) return

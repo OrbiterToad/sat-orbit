@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Globe2, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { ImageViewer } from '../ImageViewer'
 import { SatelliteImage, type ImageResult } from '../SatelliteImage'
 import { StatusMessage } from '../SpacecraftInfo'
@@ -8,12 +8,10 @@ import type { SatelliteImageState } from '../data/useSatelliteImages'
 const MODEL_HEADINGS = { model: 'Same model', platform: 'Same platform', rocket: 'The rocket', station: 'The whole station' }
 
 /** The Images tab: spacecraft photos and mission imagery, loaded when the tab opens. */
-export function ImagesTab({ images, helpText, available = true, photosTitle = 'Spacecraft photos', missionImagery = true }: {
+export function ImagesTab({ images, available = true, missionImagery = true }: {
   images: SatelliteImageState
-  helpText: string
-  /** Views with nothing to photograph (a Lagrange or Sun-centred overview) show only the help text. */
+  /** False for views with nothing to photograph (a Lagrange or Sun-centred overview). */
   available?: boolean
-  photosTitle?: string
   /** Planets and moons have no satellite or mission imagery section. */
   missionImagery?: boolean
 }) {
@@ -30,14 +28,12 @@ export function ImagesTab({ images, helpText, available = true, photosTitle = 'S
   const openedIndex = opened ? shown.indexOf(opened) : -1
   const picture = (image: ImageResult) => <SatelliteImage key={image.image_url} image={image} onOpen={setOpened}
     onFailed={(broken) => setFailed((current) => [...current, broken])}/>
-  return <section className="tle-card imagery-card">
-    <div className="tle-heading"><span><Globe2 size={13}/> Images</span><span className="data-source-tag">NASA · Wikimedia</span></div>
-    <p className="images-help">{helpText}</p>
+  return <section className="tle-card imagery-card" aria-label="Images">
+    {!available && <p className="images-help">Pick a spacecraft, planet or moon to see its images.</p>}
     {/* Only after a failure; otherwise the images load by themselves. */}
     {available && imagesError && <button className="load-images-button" onClick={loadImages}><RotateCcw size={14}/>Try again</button>}
     {available && imagesRequested && <div className="image-results">
       <div className="image-result">
-        <strong>{photosTitle}</strong>
         <StatusMessage message={imagesLoading ? 'Searching NASA and Wikimedia Commons…' : imagesError || (photos.length ? '' : model ? 'No photos of this exact one were found. See similar ones below.' : satelliteImages?.spacecraft_photos.message || '')} error={Boolean(imagesError)}/>
         {photos.map(picture)}
       </div>

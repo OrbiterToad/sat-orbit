@@ -81,7 +81,7 @@ export function ScaleBar({ globe }: { globe: Globe }) {
   const [km, ...rest] = scaleLabel(scale.km)
   // Lead with the unit the bar was rounded in, so the first number is a round one.
   const parts = scale.inAu ? [rest[0], km, ...rest.slice(1)] : [km, ...rest]
-  return <div className="scale-bar" role="img" aria-label={`Scale: ${parts.join(', ')}`} title="Measured at the distance of the object in the centre of the view">
+  return <div className="scale-bar" role="img" aria-label={`Scale: ${parts.join(', ')}`}>
     <span className="scale-bar-label">{parts.map((part, index) => <span key={index}>{part}</span>)}</span>
     <i className="scale-bar-line" style={{ width: scale.width }} aria-hidden="true"/>
   </div>

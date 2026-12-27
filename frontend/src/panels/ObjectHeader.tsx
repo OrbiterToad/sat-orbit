@@ -49,10 +49,10 @@ export function ObjectHeader({ selection, farTarget, far, deep, simulationTime }
       <ObjectTitle name={selectedName}
         where={orbitClassName(orbitalElements?.category ?? 'Satellite')} id={`NORAD ${selectedId}`}
         badges={[
-          orbitalElements?.is_demo && <span key="sample" className="row-badge" title="Sample orbit data, not live">Sample</span>,
-          orbitalElements?.tle_stale && <span key="stale" className="row-badge row-badge-warn" title="The orbit data is old, so the position may be off">Stale TLE</span>,
+          orbitalElements?.is_demo && <span key="sample" className="row-badge">Sample</span>,
+          orbitalElements?.tle_stale && <span key="stale" className="row-badge row-badge-warn">Stale TLE</span>,
           orbitalElements && !orbitalElements.tle_stale && orbitalElements.tle_age_hours > 24 &&
-            <span key="aging" className="row-badge" title="The orbit data is over a day old">Aging TLE</span>,
+            <span key="aging" className="row-badge">Aging TLE</span>,
         ]}
         share={selectedSatellite && <SatelliteShare key={selectedId} name={satelliteDisplayName(selectedSatellite)}
           satelliteId={selectedId} source={dataSource}/>}/>

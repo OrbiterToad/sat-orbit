@@ -1,6 +1,6 @@
 import { formatDate } from '../format'
 import type { ReactNode } from 'react'
-import { AU_KM, deepGroupLabel, type DeepSpacecraft } from '../deepSpace'
+import { deepGroupLabel, type DeepSpacecraft } from '../deepSpace'
 import { formatDistance, type LagrangeSpacecraft } from '../lagrange'
 import { formatSignalDelay, signalSeconds } from '../SignalDelay'
 import type { DeepLive, LagrangeLive } from '../far/farLive'
@@ -13,16 +13,13 @@ import { farDistance } from '../far/farRowDetail'
 // Headers for far spacecraft and landing sites, shown above the tabs; their detail panels load on demand.
 // Line 2 matches the catalogue row ("Deep space · Horizons -239"); the strip holds three headline numbers.
 
-/** A far distance: AU from 0.05 AU out, km closer in (the Moon, L1/L2). The other unit is the tooltip. */
-const farDistanceTitle = (km: number) => km >= 0.05 * AU_KM ? formatDistance(km) : undefined
-
 export function DeepSpaceHeader({ spacecraft, live, share }: { spacecraft: DeepSpacecraft; live: DeepLive; share?: ReactNode }) {
   return <>
     <ObjectTitle name={spacecraft.name} where={deepGroupLabel(spacecraft.classification, spacecraft.surface)}
       id={`Horizons ${spacecraft.id}`} share={share}/>
     <Measurements items={[
-      { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null, title: live ? farDistanceTitle(live.fromEarth) : undefined },
-      { label: 'From Sun', value: live ? farDistance(live.fromSun) : null, title: live ? farDistanceTitle(live.fromSun) : undefined },
+      { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null },
+      { label: 'From Sun', value: live ? farDistance(live.fromSun) : null },
       { label: 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
     ]}/>
   </>
@@ -45,7 +42,7 @@ export function SurfaceSiteHeader({ site, live, share }: { site: SurfaceSite; li
   return <>
     <ObjectTitle name={site.name} where={`${site.crewed ? 'Crewed landing' : surfaceLabel(site.kind)} on ${bodyInSentence(site.body)}`} share={share}/>
     <Measurements items={[
-      { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null, title: live ? farDistanceTitle(live.fromEarth) : undefined },
+      { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null },
       { label: 'Landed', value: formatDate(site.landed) },
       { label: 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
     ]}/>
@@ -63,10 +60,10 @@ export function BodyHeader({ planet, title, kind, live, parentDistance, share }:
   return <>
     <ObjectTitle name={title} where={kind} share={share}/>
     <Measurements items={[
-      { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null, title: live ? farDistanceTitle(live.fromEarth) : undefined },
+      { label: 'From Earth', value: live ? farDistance(live.fromEarth) : null },
       parentDistance ? { label: `From ${parentDistance.name}`, value: formatDistance(parentDistance.km) }
         : sun ? { label: 'Diameter', value: '1.39 million km' }
-        : { label: 'From Sun', value: live ? farDistance(live.fromSun) : null, title: live ? farDistanceTitle(live.fromSun) : undefined },
+        : { label: 'From Sun', value: live ? farDistance(live.fromSun) : null },
       { label: sun ? 'Light time' : 'Signal delay', value: live ? formatSignalDelay(live.lightSeconds) : null },
     ]}/>
   </>

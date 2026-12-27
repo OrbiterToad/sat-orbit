@@ -57,14 +57,13 @@ export function LagrangeDetails({ spacecraft, live, time, windowAt, fetchedAt, t
     <DiscosCard entry={detail?.discos} error={Boolean(detailError)}
       message={detailError || detail?.discos_message ||
         (detail?.discos && !detail.discos.available ? 'No ESA metadata record matches this COSPAR ID.' : detail ? '' : 'Loading ESA metadata…')}
-      note={<p className="lagrange-note">{missionStatusText(spacecraft.id, metadata?.active)} Horizons keeps predicting paths for silent spacecraft, so having a position does not mean it is still operating.</p>}/>
+      note={<p className="lagrange-note">{missionStatusText(spacecraft.id, metadata?.active)}</p>}/>
     <MissionSummary url={`${API}/far/spacecraft/${spacecraft.id}/mission-summary`}/>
-    <section aria-labelledby="lagrange-details-heading">
-      <h2 id="lagrange-details-heading" className="section-label details-label">Calculated from Horizons</h2>
+    <section aria-label="Speed and orbit">
       <dl className="metric-grid">
-        <div className="metric"><dt>Speed</dt><dd>{live?.speed != null ? `${live.speed.toFixed(3)} km/s` : '—'}</dd><dd>Speed relative to Earth, not rotating with it.</dd></div>
-        <div className="metric"><dt>Orbit size</dt><dd>{extent ? `${formatDistance(extent.y)} × ${formatDistance(extent.z)}` : '—'}</dd><dd>Width (y) × height (z) of the path around {spacecraft.classification} over ±60 days.</dd></div>
-        <div className="metric"><dt>Depth</dt><dd>{extent ? formatDistance(extent.x) : '—'}</dd><dd>Extent along the Sun–Earth line over the same window.</dd></div>
+        <div className="metric"><dt>Speed from Earth</dt><dd>{live?.speed != null ? `${live.speed.toFixed(3)} km/s` : '—'}</dd></div>
+        <div className="metric"><dt>Orbit width × height</dt><dd>{extent ? `${formatDistance(extent.y)} × ${formatDistance(extent.z)}` : '—'}</dd></div>
+        <div className="metric"><dt>Orbit depth</dt><dd>{extent ? formatDistance(extent.x) : '—'}</dd></div>
       </dl>
       <p className="metadata-credit"><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons ephemeris</a>
         {fetchedAt && <> · fetched <LocalTime value={fetchedAt}/> · {ageHours(fetchedAt, now) < 1 ? 'under an hour old' : `${ageHours(fetchedAt, now).toFixed(0)} h old`}</>}</p>

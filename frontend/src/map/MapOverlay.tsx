@@ -163,9 +163,9 @@ export function MapOverlay(props: MapOverlayProps) {
       <FlyTo farTarget={farTarget} onFarTarget={onFarTarget} onGoHome={onGoHome} farView={farView}/>
       </div>
       <div className="map-controls map-zoom-controls">
-        <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => zoom(viewer(), 'in')}><ZoomIn size={17}/></button>
-        <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => zoom(viewer(), 'out')}><ZoomOut size={17}/></button>
-        <button type="button" title="Reset view" aria-label="Reset view" onClick={resetView}><LocateFixed size={16}/></button>
+        <button type="button" aria-label="Zoom in" onClick={() => zoom(viewer(), 'in')}><ZoomIn size={17}/></button>
+        <button type="button" aria-label="Zoom out" onClick={() => zoom(viewer(), 'out')}><ZoomOut size={17}/></button>
+        <button type="button" aria-label="Reset view" onClick={resetView}><LocateFixed size={16}/></button>
         <button type="button" className="find-satellite" disabled={farTarget ? false : autoInertial || !hasPosition} onClick={() => {
           if (!farTarget) return onFindSatellite()
           onFindSpacecraft()
@@ -177,7 +177,7 @@ export function MapOverlay(props: MapOverlayProps) {
       <div className="map-footer-buttons">
       <button type="button" className="map-controls places-button" aria-haspopup="dialog" onClick={places.show}><Compass size={16} aria-hidden="true"/>Places</button>
       <button type="button" className="map-controls legend-toggle" aria-expanded={legendOpen} aria-controls="map-legend"
-        aria-label={legendOpen ? 'Hide legend' : 'Show legend'} title={legendOpen ? 'Hide legend' : 'Show legend'}
+        aria-label={legendOpen ? 'Hide legend' : 'Show legend'}
         onClick={() => setLegendOpen((open) => !open)}><Info size={16} aria-hidden="true"/></button>
       </div>
       <div id="map-legend" className="map-legend" role="group" aria-label="Orbit legend">

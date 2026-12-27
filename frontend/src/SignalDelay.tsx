@@ -1,4 +1,3 @@
-import { RadioTower } from 'lucide-react'
 import { formatLocalWithUtc } from './format'
 
 /** Speed of light in vacuum, km/s. */
@@ -26,8 +25,7 @@ const formatArrival = (sentAt: Date, seconds: number, withSeconds: boolean) => {
 /** Round-trip radio delay and arrival times between Earth and a spacecraft, following the simulation clock. */
 export function SignalDelaySection({ name, seconds, time }: { name: string; seconds: number | null; time: Date }) {
   if (seconds == null) return null
-  return <section aria-labelledby="signal-delay-heading">
-    <h2 id="signal-delay-heading" className="section-label details-label"><span className="signal-heading"><RadioTower size={14}/> Signal delay to Earth</span></h2>
+  return <section className="signal-section" aria-label="Signal delay to Earth">
     {/* The one-way delay is in the header strip; this adds the round trip and what it means at the current time. */}
     <p className="signal-note">
       The shortest wait for a reply to a command is <b>{formatSignalDelay(2 * seconds)}</b>, there and back at light speed.

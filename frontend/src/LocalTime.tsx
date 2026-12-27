@@ -10,6 +10,6 @@ export function LocalTime({ value, style = 'date-time' }: { value: Date | string
   if (!Number.isFinite(date.getTime())) return <>—</>
   const iso = date.toISOString()
   if (localIsUtc(date)) return <time dateTime={iso}>{formatUtc(date, style)}</time>
-  return <><time dateTime={iso} title={formatUtc(date, 'date-time')}>{formatLocal(date, style)}</time>
+  return <><time dateTime={iso}>{formatLocal(date, style)}</time>
     <small className="utc-time"><span className="utc-separator"> · </span>{formatUtc(date, utcStyle[style])}</small></>
 }

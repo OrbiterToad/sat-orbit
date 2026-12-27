@@ -26,7 +26,7 @@ export function ImageCredit({ image }: { image: ImageResult }) {
   const date = image.imagery_date || image.date_created?.replace(/^(\d{4}-\d{2}-\d{2})T.*/, '$1')
   const credit = image.credit === image.source ? undefined : image.credit
   return <>
-    <span>{[image.illustration && 'Illustration or model', image.platform, date || 'Date not supplied', credit].filter(Boolean).join(' · ')}</span>
+    <span>{[image.illustration && 'Illustration or model', image.platform, date, credit].filter(Boolean).join(' · ')}</span>
     <span><a href={image.source_url} target="_blank" rel="noreferrer">{image.source}</a>{image.layer_id && ` · ${image.layer_id}`}</span>
     {image.category !== 'mission_related' && image.note && <p>{image.note}</p>}
   </>

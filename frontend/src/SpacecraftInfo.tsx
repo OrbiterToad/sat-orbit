@@ -1,7 +1,6 @@
 import { formatNumber, formatDate } from './format'
 import { LocalTime } from './LocalTime'
 import { useEffect, useState } from 'react'
-import { Database } from 'lucide-react'
 import { SpacecraftModel } from './shape/SpacecraftModel'
 
 /** Side-panel pieces shared by Earth satellites and spacecraft beyond Earth orbit. */
@@ -70,14 +69,13 @@ export function DiscosCard({ entry, message, error = false, note, catalogueName 
 }) {
   const metadata = entry?.available ? entry.metadata : null
   const unavailable = 'Not supplied by ESA'
-  return <section className="tle-card data-card">
-    <div className="tle-heading"><span><Database size={13}/> Mission and spacecraft</span><span className="data-source-tag">ESA DISCOS</span></div>
+  return <section className="tle-card data-card" aria-label="Mission and spacecraft">
     {metadata && entry ? <>
       <div className="metadata-grid">
         <div><small>Mission</small><b>{metadata.mission || unavailable}</b></div>
         <div><small>Object type</small><b>{metadata.object_class || unavailable}</b></div>
         <div><small>Mass</small><b>{metadata.mass_kg != null ? `${formatNumber(metadata.mass_kg)} kg` : unavailable}</b></div>
-        <div><small>Shape</small><b title={metadata.shape ?? undefined}>{metadata.shape ? formatShape(metadata.shape) : unavailable}</b></div>
+        <div><small>Shape</small><b>{metadata.shape ? formatShape(metadata.shape) : unavailable}</b></div>
         <SpacecraftModel key={metadata.norad_id ?? metadata.name ?? ''} noradId={metadata.norad_id} bus={entry.build?.bus}
           name={metadata.name ?? catalogueName ?? 'this spacecraft'}/>
         {entry.build?.bus && <div className="metadata-wide"><small>Platform</small><b>{formatPlatform(entry.build)}</b></div>}
@@ -109,8 +107,7 @@ export function MissionSummary({ url }: { url: string }) {
     return () => controller.abort()
   }, [url])
 
-  return <section className="about-card mission-card">
-    <h3>Mission summary</h3>
+  return <section className="about-card mission-card" aria-label="Mission summary">
     {result?.summary && result.source_url ? <>
       <p>{result.summary}</p>
       <div className="metadata-credit">
