@@ -4,6 +4,7 @@
 .shape-tabs button[aria-selected=true]{color:var(--accent-daf47e);border-color:var(--accent-56653c);background:var(--accent-20291d)}
 .shape-tabs button:focus-visible{outline:2px solid var(--accent-d8fa68);outline-offset:2px}
 .shape-model{position:relative;height:170px;border-radius:5px;background:var(--ink-101821);display:grid;place-items:center;overflow:hidden}
+.shape-model:focus-visible{outline-offset:-2px}
 .shape-model canvas{position:absolute;inset:0;width:100%!important;height:100%!important;cursor:grab;touch-action:none}
 .shape-model canvas:active{cursor:grabbing}
 .shape-model-status{position:relative;color:var(--ink-8e9baa);font:.8125rem var(--font-body)}

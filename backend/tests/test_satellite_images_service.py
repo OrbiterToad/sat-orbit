@@ -92,6 +92,18 @@ class SatelliteImagesServiceTests(unittest.IsolatedAsyncioTestCase):
         photo = images._commons_candidate(page, ("SAOCOM 1A",))
         self.assertTrue(photo["image_url"].endswith("/960px-SAOCOM_1A_satellite.jpg"))
 
+    def test_commons_captions_leave_out_hidden_markup(self):
+        """Regression: captions showed raw HTML in the date and the author twice, from Wikimedia's hidden copies."""
+        page = {"title": "File:SAOCOM 1A satellite.jpg", "imageinfo": [{
+            "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/SAOCOM_1A_satellite.jpg/960px-SAOCOM_1A_satellite.jpg",
+            "extmetadata": {
+                "ImageDescription": {"value": "The SAOCOM 1A satellite during integration"},
+                "Artist": {"value": 'Unknown author<span style="display: none;">Unknown author</span>'},
+                "DateTimeOriginal": {"value": 'circa 1997<div style="display: none;">date QS:P,+1997-00-00T00:00:00Z/9</div>'}}}]}
+        photo = images._commons_candidate(page, ("SAOCOM 1A",))
+        self.assertEqual("circa 1997", photo["date_created"])
+        self.assertEqual("Unknown author", photo["credit"])
+
     def test_style_sheets_are_not_photos_of_the_chinese_space_station(self):
         page = {"title": "File:CSS logo and example.png", "imageinfo": [{
             "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/CSS.png/960px-CSS.png",

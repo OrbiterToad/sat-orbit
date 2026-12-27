@@ -18,7 +18,7 @@ from pathlib import Path
 
 import httpx
 
-from app.services import source_health
+from app.services import github_jobs, source_health
 from app.services.cache_store import read_cache, write_cache
 
 logger = logging.getLogger(__name__)
@@ -35,6 +35,12 @@ CACHE_DIR = Path(os.getenv("DATA_DIR", "/data")) / "horizons"
 PRECOMPUTED_PATH = Path(os.getenv("FAR_TRAJECTORIES_PATH", str(Path(os.getenv("DATA_DIR", "/data")) / "far_trajectories.json")))
 PRECOMPUTED_URL = os.getenv("FAR_TRAJECTORIES_URL", "")
 PRECOMPUTED_MAX_AGE_SECONDS = int(os.getenv("FAR_TRAJECTORIES_MAX_AGE_SECONDS", str(8 * 86400)))
+# lagrange-registry.yml rebuilds the bundle on Mondays and Thursdays. Predicted orbits of some craft (IMAP, DSCOVR, Mars
+# Reconnaissance Orbiter) reach only about two weeks ahead, so a skipped run would soon hide them.
+PRECOMPUTED_REFRESH_AFTER_SECONDS = 3 * 86400
+PRECOMPUTED_OVERDUE_SECONDS = int(4.5 * 86400)
+PRECOMPUTED_CHECK_SECONDS = 3600
+BUNDLE_WORKFLOW = os.getenv("FAR_TRAJECTORIES_WORKFLOW", "lagrange-registry.yml")
 
 GEOCENTRIC = "500@399"
 HELIOCENTRIC = "500@10"
@@ -198,6 +204,8 @@ def _vector_params(command: str, center: str, start: datetime, stop: datetime, s
 _precomputed: dict | None = None
 _precomputed_checked = 0.0
 _precomputed_lock = asyncio.Lock()
+_bundle_etag: str | None = None
+_bundle_task: asyncio.Task | None = None  # keeps the background check from being garbage-collected
 
 
 def series_key(command: str | int, center: str, ref_plane: str, step: str) -> str:
@@ -213,38 +221,69 @@ def _bundle_age_seconds(bundle: dict) -> float:
 
 
 async def _precomputed_bundle() -> dict | None:
-    """Load the precomputed trajectory bundle from disk, or from FAR_TRAJECTORIES_URL when missing or old."""
-    global _precomputed, _precomputed_checked
+    """The precomputed trajectory bundle: from disk or FAR_TRAJECTORIES_URL at first, then kept in memory.
+
+    Once it is a few days old a newer one is looked for in the background, so nobody waits for the download.
+    """
+    global _precomputed, _precomputed_checked, _bundle_task
+    if _precomputed and _bundle_age_seconds(_precomputed) < PRECOMPUTED_REFRESH_AFTER_SECONDS:
+        return _precomputed
     async with _precomputed_lock:
-        if _precomputed and _bundle_age_seconds(_precomputed) < PRECOMPUTED_MAX_AGE_SECONDS:
-            return _precomputed
-        if time.monotonic() - _precomputed_checked < 600 and _precomputed_checked:
+        pause = PRECOMPUTED_CHECK_SECONDS if _precomputed else 600
+        if _precomputed_checked and time.monotonic() - _precomputed_checked < pause:
             return _precomputed
         _precomputed_checked = time.monotonic()
-        try:
-            # Parse off the event loop: the file is ~10 MB and would otherwise stall every request.
-            bundle = await asyncio.to_thread(lambda: json.loads(PRECOMPUTED_PATH.read_text(encoding="utf-8")))
-            if _bundle_age_seconds(bundle) < PRECOMPUTED_MAX_AGE_SECONDS:
-                _precomputed = bundle
-                return bundle
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
-        if PRECOMPUTED_URL:
+        if _precomputed is None:
             try:
-                async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
-                    response = await client.get(PRECOMPUTED_URL)
-                    response.raise_for_status()
-                    bundle = await asyncio.to_thread(response.json)
-                _bundle_age_seconds(bundle)
-                _precomputed = bundle
-                try:
-                    PRECOMPUTED_PATH.parent.mkdir(parents=True, exist_ok=True)
-                    await asyncio.to_thread(PRECOMPUTED_PATH.write_bytes, response.content)
-                except OSError:
-                    pass
-            except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-                logger.warning("Precomputed trajectories are unavailable: %r", exc)
+                # Parse off the event loop: the file is ~10 MB and would otherwise stall every request.
+                bundle = await asyncio.to_thread(lambda: json.loads(PRECOMPUTED_PATH.read_text(encoding="utf-8")))
+                if _bundle_age_seconds(bundle) < PRECOMPUTED_MAX_AGE_SECONDS:
+                    _precomputed = bundle
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        if not PRECOMPUTED_URL:
+            return _precomputed
+        if _precomputed is None:
+            await _download_bundle()
+        if _precomputed is not None and _bundle_age_seconds(_precomputed) >= PRECOMPUTED_REFRESH_AFTER_SECONDS:
+            _bundle_task = asyncio.create_task(_renew_bundle())
         return _precomputed
+
+
+async def _download_bundle() -> None:
+    """Fetch the published bundle, unless it is still the one downloaded last time."""
+    global _precomputed, _bundle_etag
+    try:
+        async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
+            response = await client.get(PRECOMPUTED_URL, headers={"If-None-Match": _bundle_etag} if _bundle_etag else {})
+        if response.status_code == 304:
+            return
+        response.raise_for_status()
+        bundle = await asyncio.to_thread(response.json)
+        age = _bundle_age_seconds(bundle)
+        _bundle_etag = response.headers.get("etag")
+        if _precomputed is not None and age >= _bundle_age_seconds(_precomputed):
+            return
+        _precomputed = bundle
+        try:
+            PRECOMPUTED_PATH.parent.mkdir(parents=True, exist_ok=True)
+            await asyncio.to_thread(PRECOMPUTED_PATH.write_bytes, response.content)
+        except OSError:
+            pass
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("Precomputed trajectories are unavailable: %r", exc)
+
+
+async def _renew_bundle() -> None:
+    """Look for a newer bundle; if the published one is overdue too, start the job that builds it."""
+    global _precomputed_checked
+    try:
+        await _download_bundle()
+        if _bundle_age_seconds(_precomputed) >= PRECOMPUTED_OVERDUE_SECONDS and await github_jobs.start(BUNDLE_WORKFLOW, unless_run_within=timedelta(hours=12)):
+            # The job takes about 7 minutes: look again in 15 instead of waiting the full pause.
+            _precomputed_checked = time.monotonic() - PRECOMPUTED_CHECK_SECONDS + 900
+    except Exception as exc:  # noqa: BLE001 - a background check must never surface as an unhandled task error
+        logger.warning("Renewing the precomputed trajectories failed: %r", exc)
 
 
 def _from_bundle(bundle: dict, key: str, start: datetime, stop: datetime) -> dict | None:

@@ -2,6 +2,7 @@ import asyncio
 import html
 import os
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -19,6 +20,13 @@ COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 COMMONS_IMAGE_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 # One of the preview widths Wikimedia keeps ready; other widths are rounded up.
 COMMONS_PREVIEW_WIDTH = 960
+# Pauses before asking a busy Commons again.
+COMMONS_RETRY_SECONDS = (1.0, 3.0)
+# Wikimedia usually asks for about 6 seconds; a visitor shouldn't wait much longer than that.
+COMMONS_LONGEST_PAUSE_SECONDS = 10
+# Render's address is shared with other sites, so a very long pause may not even be about us.
+COMMONS_LONGEST_QUIET_SECONDS = 60
+COMMONS_BUSY_CODE = re.compile(r"too-busy|ratelimited|maxlag|readonly|internal_api_error", re.I)
 CACHE_DIR = Path(os.getenv("DATA_DIR", "/data")) / "satellite_images"
 CACHE_TTL = timedelta(hours=24)
 PHOTO_LIMIT = 8
@@ -52,6 +60,8 @@ MISSION_TERMS = re.compile(r"\b(?:earth|ocean|land|cloud|view from|photographed|
 
 _cache: dict[tuple[int, str, str, str], tuple[datetime, dict]] = {}
 _locks: dict[tuple[int, str, str, str], asyncio.Lock] = {}
+_commons_turn = asyncio.Lock()
+_commons_quiet_until = 0.0
 
 
 def _normalize(value: str) -> str:
@@ -107,6 +117,12 @@ def _photo_candidate(item: dict, aliases: tuple[str, ...], source: str) -> dict 
     }
 
 
+def _plain_text(value: str) -> str:
+    """Wikimedia's HTML as the text a reader sees: without the machine-readable copies it hides."""
+    visible = re.sub(r"<(\w+)[^>]*display:\s*none[^>]*>.*?</\1>", "", str(value), flags=re.I | re.S)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", visible)).split())
+
+
 def _commons_photo(page: dict) -> dict | None:
     """A Wikimedia Commons file as an image result, whatever it shows."""
     title = re.sub(r"^File:", "", page.get("title") or "")
@@ -116,16 +132,16 @@ def _commons_photo(page: dict) -> dict | None:
     address = urlsplit(image_url)
     if not title or address.scheme != "https" or address.hostname not in COMMONS_IMAGE_HOSTS:
         return None
-    artist = metadata.get("Artist", {}).get("value", "")
-    license_name = metadata.get("LicenseShortName", {}).get("value", "")
+    artist = _plain_text(metadata.get("Artist", {}).get("value", ""))
+    license_name = _plain_text(metadata.get("LicenseShortName", {}).get("value", ""))
     attribution = " · ".join(part for part in (artist, license_name) if part)
     return {
         "title": title,
         "image_url": image_url,
         "source": "Wikimedia Commons",
         "source_url": imageinfo.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/File:{quote(title.replace(' ', '_'))}",
-        "date_created": metadata.get("DateTimeOriginal", {}).get("value") or None,
-        "credit": html.unescape(re.sub(r"<[^>]+>", "", attribution)).strip() or "Wikimedia Commons",
+        "date_created": _plain_text(metadata.get("DateTimeOriginal", {}).get("value") or "") or None,
+        "credit": attribution or "Wikimedia Commons",
         "category": "spacecraft",
         "illustration": bool(ILLUSTRATION.search(title)),
     }
@@ -221,17 +237,48 @@ async def _fetch_nasa_photos(aliases: tuple[str, ...]) -> dict:
     }
 
 
+class CommonsBusy(ValueError):
+    """Commons answered that it is overloaded or that we ask too often; the same request works a little later."""
+
+    visitor_reason = "Too busy to answer"
+
+
+async def _ask_commons(params: dict) -> dict:
+    """One Commons API request. Only one runs at a time, and a "too busy" answer is tried again after a pause.
+
+    An Images tab needs up to four lookups. Sent all at once, Wikimedia turned some of them away, and the
+    photo list stayed incomplete.
+    """
+    global _commons_quiet_until
+    for pause in (*COMMONS_RETRY_SECONDS, None):
+        async with _commons_turn:
+            # A pause Wikimedia asked for holds for every lookup, not only the one that was turned away.
+            wait = _commons_quiet_until - time.monotonic()
+            if wait > COMMONS_LONGEST_PAUSE_SECONDS:
+                break
+            if wait > 0:
+                await asyncio.sleep(wait)
+            async with httpx.AsyncClient(timeout=10, follow_redirects=True) as client:
+                response = await client.get(COMMONS_API, params=params, headers={"User-Agent": USER_AGENT})
+            if response.status_code != 429 and response.status_code < 500:
+                response.raise_for_status()
+                payload = response.json()
+                if "error" not in payload:
+                    return payload
+                code = str(payload["error"].get("code"))
+                if not COMMONS_BUSY_CODE.search(code):
+                    raise ValueError(f"Wikimedia Commons answered: {code}")
+            asked = response.headers.get("retry-after", "")
+            _commons_quiet_until = time.monotonic() + max(pause or 0, min(COMMONS_LONGEST_QUIET_SECONDS, int(asked)) if asked.isdigit() else 0)
+    raise CommonsBusy("Wikimedia Commons is too busy.")
+
+
 async def _commons_pages(query: dict) -> list[dict]:
     """Files from the Commons API with their preview, caption and licence, in the API's order."""
-    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
-        response = await client.get(COMMONS_API, params={
-            "action": "query", "prop": "imageinfo", "iiprop": "url|extmetadata",
-            "iiurlwidth": COMMONS_PREVIEW_WIDTH, "format": "json", **query,
-        }, headers={"User-Agent": USER_AGENT})
-        response.raise_for_status()
-        payload = response.json()
-    if "error" in payload:
-        raise ValueError(f"Wikimedia Commons answered: {payload['error'].get('code')}")
+    payload = await _ask_commons({
+        "action": "query", "prop": "imageinfo", "iiprop": "url|extmetadata",
+        "iiurlwidth": COMMONS_PREVIEW_WIDTH, "format": "json", **query,
+    })
     pages = list(((payload.get("query") or {}).get("pages") or {}).values())
     return sorted(pages, key=lambda page: page.get("index", 0))
 

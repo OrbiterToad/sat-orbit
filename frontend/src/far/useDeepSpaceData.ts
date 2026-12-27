@@ -13,6 +13,8 @@ import {
 
 /** Real time one window of an orbiter's fine samples must last at the current playback speed to be worth loading. */
 const MIN_WINDOW_PLAY_MS = 3000
+/** The next window is asked for this much real time before playback reaches the end of the current one. */
+const PREFETCH_PLAY_MS = 20_000
 
 const toPlanetSeries = (data: PlanetsResponse): Record<string, { name: string; series: HelioSeries }> =>
   Object.fromEntries(Object.entries(data.planets).map(([key, planet]) => [key, { name: planet.name, series: toHelioSeries({ ...planet, times: planet.times ?? data.times ?? [] }) }]))
@@ -136,13 +138,16 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
   }, [dwarfsWanted, targetDwarf, deepBlock, serverEpoch, attempt])
 
   // Planet orbiters also get fine planet-centred samples, refetched as the time nears either end of the window.
-  const [deepLocal, setDeepLocal] = useState<LocalOrbit | null>(null)
+  // The current window, and during playback the one after it.
+  const [localWindows, setLocalWindows] = useState<LocalOrbit[]>([])
   const [deepLocalFailed, setDeepLocalFailed] = useState<{ id: number; block: number; attempt: number; missing: boolean } | null>(null)
   const orbiterPlanet = deepList?.spacecraft.find((item) => item.id === deepSelectedId)?.classification.match(/^planet-orbiter:(\w+)$/)?.[1] ?? null
   const now = simulationTime.getTime()
-  const localLoaded = deepLocal?.id === deepSelectedId ? deepLocal : null
-  const margin = localLoaded ? (localLoaded.end - localLoaded.start) * 0.1 : 0
-  const localFresh = Boolean(localLoaded && now >= localLoaded.start + margin && now <= localLoaded.end - margin)
+  const coversNow = ({ start, end }: LocalOrbit) => now >= start + (end - start) * 0.1 && now <= end - (end - start) * 0.1
+  const ownWindows = localWindows.filter((item) => item.id === deepSelectedId)
+  const localLoaded = ownWindows.find(coversNow) ?? ownWindows.find((item) => now >= item.start && now <= item.end) ?? ownWindows[ownWindows.length - 1] ?? null
+  const localFresh = Boolean(localLoaded && coversNow(localLoaded))
+  const addLocalWindow = (next: LocalOrbit) => setLocalWindows((loaded) => [...loaded.filter((item) => item.id === next.id && item.start !== next.start).slice(-1), next])
   // At high speeds a window is over before the next one could arrive, so loading waits until playback slows down.
   const localTooFast = Math.abs(playbackSpeed) * MIN_WINDOW_PLAY_MS > (localLoaded ? localLoaded.end - localLoaded.start : 86_400_000)
   // A failure holds for ten simulated days, after which the time may be covered again.
@@ -158,7 +163,7 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
         const response = await fetch(`${API}/deep-space/spacecraft/${id}/local-trajectory?at=${new Date(now).toISOString()}`, { signal: controller.signal })
         if (!response.ok) throw new Error(String(response.status))
         const data = await response.json() as LocalTrajectoryResponse
-        if (!controller.signal.aborted) setDeepLocal(toLocalOrbit(data))
+        if (!controller.signal.aborted) addLocalWindow(toLocalOrbit(data))
       } catch (error) {
         // Without fine samples the view stays on the planet.
         if (controller.signal.aborted) return
@@ -168,9 +173,27 @@ export function useDeepSpaceData(serverEpoch: number, farTarget: FarTarget | nul
     })()
     return () => controller.abort()
     // The current time is read when a fetch is needed; localFresh says when that is. A window that was already over
-    // when it arrived leaves localFresh false, so its arrival (deepLocal) triggers the next one.
+    // when it arrived leaves localFresh false, so its arrival (localWindows) triggers the next one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deepSelectedId, orbiterPlanet, localFresh, localTooFast, localFailed, deepLocal, serverEpoch])
+  }, [deepSelectedId, orbiterPlanet, localFresh, localTooFast, localFailed, localWindows, serverEpoch])
+  // During playback, fetch the next window ahead of time, so a slow answer doesn't leave the craft without its orbit.
+  const nextAt = localLoaded && localFresh && !localTooFast && playbackSpeed !== 0 && !ownWindows.some((item) => item.end > localLoaded.end) &&
+    now + Math.abs(playbackSpeed) * PREFETCH_PLAY_MS > localLoaded.end ? localLoaded.end : null
+  useEffect(() => {
+    if (nextAt === null || deepSelectedId === null) return
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const response = await fetch(`${API}/deep-space/spacecraft/${deepSelectedId}/local-trajectory?at=${new Date(nextAt).toISOString()}`, { signal: controller.signal })
+        if (!response.ok) return
+        const data = await response.json() as LocalTrajectoryResponse
+        if (!controller.signal.aborted) addLocalWindow(toLocalOrbit(data))
+      } catch {
+        // The request above asks again once the current window runs out.
+      }
+    })()
+    return () => controller.abort()
+  }, [deepSelectedId, nextAt])
   /** True while a planet orbiter's fine samples are still loading for the first time. */
   const deepLocalPending = Boolean(orbiterPlanet) && !localLoaded && !localTooFast && !localFailed
   /** Horizons doesn't know the planet orbiter's orbit at this time, only which planet it is at. */

@@ -72,6 +72,38 @@ def _normalize(record: dict, included: list[dict], norad_id: int) -> dict:
     }
 
 
+async def _query(filter_text: str, api_key: str, norad_id: int | None = None) -> dict | None:
+    """The first matching DISCOSweb object, or None. An unreadable reply (a maintenance page, say) raises RuntimeError,
+    which the routes report as missing ESA facts instead of failing the whole answer."""
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Accept": "application/vnd.api+json",
+        "DiscosWeb-Api-Version": "2",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+            response = await client.get(
+                f"{BASE_URL}/objects",
+                params={"filter": filter_text, "page[size]": 1, "include": "launch,operators"},
+                headers=headers,
+            )
+            response.raise_for_status()
+            payload = response.json()
+        records = payload["data"]
+        result = None
+        if records:
+            number = norad_id if norad_id is not None else records[0].get("attributes", {}).get("satno")
+            result = _normalize(records[0], payload.get("included", []), number)
+    except httpx.HTTPError as exc:
+        source_health.failed("discos", source_health.describe(exc))
+        raise
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+        source_health.failed("discos", "Unreadable reply")
+        raise RuntimeError("ESA DISCOSweb metadata is temporarily unavailable.") from exc
+    source_health.ok("discos")
+    return result
+
+
 async def get_discos_metadata(norad_id: int) -> dict:
     async with _cache_lock:
         _load_cache()
@@ -94,29 +126,13 @@ async def get_discos_metadata(norad_id: int) -> dict:
         if not api_key:
             raise RuntimeError("DISCOSweb API key is not configured on the backend.")
 
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Accept": "application/vnd.api+json",
-            "DiscosWeb-Api-Version": "2",
-        }
         try:
-            async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
-                response = await client.get(
-                    f"{BASE_URL}/objects",
-                    params={"filter": f"eq(satno,{norad_id})", "page[size]": 1, "include": "launch,operators"},
-                    headers=headers,
-                )
-                response.raise_for_status()
-                payload = response.json()
-            source_health.ok("discos")
-        except httpx.HTTPError as exc:
-            source_health.failed("discos", source_health.describe(exc))
+            normalized = await _query(f"eq(satno,{norad_id})", api_key, norad_id)
+        except (httpx.HTTPError, RuntimeError):
             if entry:
                 return {**entry, "cache_stale": True}
             raise
 
-        records = payload.get("data", [])
-        normalized = _normalize(records[0], payload.get("included", []), norad_id) if records else None
         entry = {
             "available": normalized is not None,
             "norad_id": norad_id,
@@ -160,31 +176,12 @@ async def get_discos_metadata_by_cospar(cospar_id: str) -> dict:
             if entry:
                 return {**entry, "cache_stale": True}
             raise RuntimeError("DISCOSweb API key is not configured on the backend.")
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Accept": "application/vnd.api+json",
-            "DiscosWeb-Api-Version": "2",
-        }
         try:
-            async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
-                response = await client.get(
-                    f"{BASE_URL}/objects",
-                    params={"filter": f"eq(cosparId,'{cospar_id}')", "page[size]": 1, "include": "launch,operators"},
-                    headers=headers,
-                )
-                response.raise_for_status()
-                payload = response.json()
-            source_health.ok("discos")
-        except httpx.HTTPError as exc:
-            source_health.failed("discos", source_health.describe(exc))
+            normalized = await _query(f"eq(cosparId,'{cospar_id}')", api_key)
+        except (httpx.HTTPError, RuntimeError):
             if entry:
                 return {**entry, "cache_stale": True}
             raise
-        records = payload.get("data", [])
-        normalized = None
-        if records:
-            satno = records[0].get("attributes", {}).get("satno")
-            normalized = _normalize(records[0], payload.get("included", []), satno)
         entry = {
             "available": normalized is not None,
             "cospar_id": cospar_id,

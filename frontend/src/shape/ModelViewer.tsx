@@ -43,10 +43,28 @@ export default function ModelViewer({ url, label, page, ownColours = false, plat
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
     controls.enablePan = false
-    controls.autoRotate = true
+    controls.autoRotate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     controls.autoRotateSpeed = 1.2
     const stopSpin = () => { controls.autoRotate = false }
     renderer.domElement.addEventListener('pointerdown', stopSpin)
+    // The arrow keys turn the model and plus and minus zoom, as dragging and scrolling do.
+    const turn = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      const offset = new THREE.Spherical().setFromVector3(camera.position)
+      switch (event.key) {
+        case 'ArrowLeft': offset.theta -= 0.2; break
+        case 'ArrowRight': offset.theta += 0.2; break
+        case 'ArrowUp': offset.phi -= 0.2; break
+        case 'ArrowDown': offset.phi += 0.2; break
+        case '+': case '=': offset.radius = Math.max(controls.minDistance, offset.radius / 1.15); break
+        case '-': offset.radius = Math.min(controls.maxDistance, offset.radius * 1.15); break
+        default: return
+      }
+      event.preventDefault()
+      stopSpin()
+      camera.position.setFromSpherical(offset.makeSafe())
+    }
+    element.addEventListener('keydown', turn)
 
     const resize = () => {
       const { width, height } = element.getBoundingClientRect()
@@ -130,6 +148,7 @@ export default function ModelViewer({ url, label, page, ownColours = false, plat
       observerDirty.disconnect()
       controls.removeEventListener('change', markDirty)
       renderer.domElement.removeEventListener('pointerdown', stopSpin)
+      element.removeEventListener('keydown', turn)
       controls.dispose()
       draco.dispose()
       scene.traverse((object) => {
@@ -139,12 +158,14 @@ export default function ModelViewer({ url, label, page, ownColours = false, plat
         for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose()
       })
       renderer.dispose()
+      // Browsers allow only so many live WebGL contexts (about 16, or 8 on Android) and then drop the oldest: the globe's.
+      renderer.forceContextLoss()
       renderer.domElement.remove()
     }
   }, [url, ownColours])
 
   return <>
-    <div className="shape-model" ref={host} role="img" aria-label={`3D model of ${label}. Drag to turn it.`}>
+    <div className="shape-model" ref={host} role="application" tabIndex={0} aria-label={`3D model of ${label}. Drag it or use the arrow keys to turn it.`}>
       {status !== 'ready' && <span className="shape-model-status" role="status">{status === 'error' ? 'The 3D model could not be loaded.' : 'Loading 3D model…'}</span>}
     </div>
     <p className="shape-note">{platform ? `Model of its ${platform} platform, not this exact satellite: ` : 'Model: '}<a href={page} target="_blank" rel="noreferrer">NASA 3D Resources</a>{recoloured ? ', in site colours' : ''} · drag to turn</p>
