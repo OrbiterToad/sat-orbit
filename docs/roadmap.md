@@ -345,6 +345,7 @@ A find-only check of everything that moves, measured frame by frame.
 - [x] **Low · Zooming in below the satellite threw the view back out** — The view stays at the chosen height.
 - [x] **Low · A new pick froze a flight midway, and simulated halo markers hopped** — The flight finishes while the pick loads, and markers glide.
 - [x] **Low · Scrolling on the exact centre pixel could stop the globe** — The view is moved a hair to the side when that happens.
+- [x] **Star circles stay on their stars** in far views such as Voyager's, where they trailed a frame behind and flickered, and they pass behind the spacecraft's 3D model.
 
 ## Phone bug hunt (2026-12-26)
 
@@ -389,10 +390,19 @@ A find-only check of everything that moves, measured frame by frame.
 - [x] **Geosynchronous, not geostationary**, for satellites in tilted 24-hour orbits such as SDO.
 - [x] **Corrected values**: Alnilam's position, the Pathfinder site, landing elevations on Mars, Juno's status, SOLAR-1's name, and the moon counts of Jupiter and Saturn.
 
+## Feedback (2026-12-28)
+
+- [x] **Feedback button** — Visitors send a bug, a feature request or feedback from the top bar without an account; each message becomes a GitHub issue. The desktop top bar no longer has a settings button, since Settings is a tab in the right panel.
+
 ## Colour themes (2026-12-18)
 
 - [x] **Theme picker** — The lime green is gone. Settings → Look → Colour theme offers Gold & blue (default, matches the site icon), Ice blue, Sunset, Nebula and Graphite. Colours live in `frontend/src/theme/themes.css`.
 - [x] **Porcelain theme** — A light theme after the NASA graphics standards: porcelain white panels, worm red highlights, NASA blue labels and the Inter typeface. The space view stays dark.
+
+## Search engines and AI assistants (2026-12-28)
+
+- [x] **Clear title and description**, one main address for all shared links, app details in a form search engines read, and a sitemap.
+- [x] **Guide pages** that can be read without running the app: about, Space Station, deep space, planets, and landings on the Moon, Mars, Venus and Titan. Built from the app's own lists (`frontend/src/guide/`) and linked from the About tab.
 
 ## Deferred
 

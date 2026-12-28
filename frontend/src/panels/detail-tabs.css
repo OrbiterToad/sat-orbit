@@ -1,5 +1,5 @@
 /* The panel tabs: an icon with one word under it, sharing the panel's width. */
 .details-header .detail-tabs{gap:4px}
 .details-header .detail-tabs button{flex:1 1 0;width:auto;min-width:0;height:auto;min-height:46px;padding:5px 0 4px;justify-items:center;align-content:center;gap:3px;font:500 .75rem var(--font-body)}
-/* Phones show this button in the top bar (mobile.css). */
-.topbar-settings{display:none}
+/* Only phones show this button in the top bar (mobile.css). Two classes, so .icon-button's own display doesn't win. */
+.icon-button.topbar-settings{display:none}

@@ -74,6 +74,10 @@ Both detail routes take an optional `window_at`: the `at` the client used for th
 
 Saved observer locations are kept only in the visitor's browser (localStorage key `sat-orbit.ground-stations`). The backend stores no locations; the pass endpoint receives the observer's coordinates with each request.
 
+## Feedback
+
+`POST /feedback` with `kind` (`bug`, `feature` or `other`), `message` (3 to 4,000 characters) and optionally `view` (the page's query string) and `screen` (such as `1440x900`) creates a public GitHub issue and returns its `url`. It answers 429 above 5 messages a minute or 50 a day, and 503 when no token is set or GitHub refuses.
+
 ## Units and errors
 
 Satellite distance fields use kilometres, speed uses kilometres per second, angular fields use degrees, and response timestamps use UTC. Unknown NORAD IDs return 404, invalid ranges return 422, and unavailable CelesTrak data returns 503.
