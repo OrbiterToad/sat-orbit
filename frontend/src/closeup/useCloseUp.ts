@@ -77,7 +77,7 @@ function clearTrack({ camera, drawingBufferWidth: width, drawingBufferHeight: he
  * around Earth and in the far views, and lets the camera get there: near Earth, zooming in goes to the satellite.
  */
 export function useCloseUp(globe: Globe, options: CloseUpOptions) {
-  const { viewerRef, globeEl, farCameraRef, lagrangeSceneRef, deepSceneRef, globeAttempt, globeReady } = globe
+  const { viewerRef, globeEl, farCameraRef, lagrangeSceneRef, deepSceneRef, starLabelsRef, globeAttempt, globeReady } = globe
   const latest = useRef(options)
   latest.current = options
   const { selectedId, bus, farTarget } = options
@@ -110,6 +110,7 @@ export function useCloseUp(globe: Globe, options: CloseUpOptions) {
       const view = viewRef.current
       trackGap.z = 0
       const pose = scene.mode === SceneMode.SCENE3D ? poseNow() : null
+      if (starLabelsRef.current) starLabelsRef.current.beyond = 0
       if (!pose) {
         model?.hide()
         view.shown = false
@@ -149,6 +150,7 @@ export function useCloseUp(globe: Globe, options: CloseUpOptions) {
       view.shown = Boolean(model?.ready) && view.pixels > (view.shown ? HIDE_PX : SHOW_PX)
       if (view.shown) {
         model?.place(pose.position, modelAttitude(pose, attitude), radius, pose.sun)
+        if (starLabelsRef.current) starLabelsRef.current.beyond = distance + radius
         const offset = held ? Cartesian3.negate(camera.position, new Cartesian3()) : Cartesian3.subtract(pose.position, camera.positionWC, new Cartesian3())
         clearTrack(scene, offset, Boolean(held), view.pixels * scene.drawingBufferHeight / scene.canvas.clientHeight)
       } else model?.hide()
@@ -158,8 +160,9 @@ export function useCloseUp(globe: Globe, options: CloseUpOptions) {
       model?.destroy()
       trackGap.z = 0
       viewRef.current.shown = false
+      if (starLabelsRef.current) starLabelsRef.current.beyond = 0
     }
-  }, [source, selectedId, farId, viewerRef, globeAttempt, globeReady, farCameraRef, lagrangeSceneRef, deepSceneRef])
+  }, [source, selectedId, farId, viewerRef, globeAttempt, globeReady, farCameraRef, lagrangeSceneRef, deepSceneRef, starLabelsRef])
 
   // Near Earth, a camera of its own takes the visitor to the satellite.
   const hasModel = Boolean(source) && !farTarget

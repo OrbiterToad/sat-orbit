@@ -11,7 +11,8 @@ export const starRingColors = { bright: '#9cc8ff', nearby: '#f5c26b' }
 
 // Each ring is placed this far from the camera along its star's direction, so it never drifts as the
 // camera moves. Far beyond the Moon, so Earth and nearby objects hide it as they should; much farther
-// and the label glyphs lose precision and break up.
+// and the label glyphs lose precision and break up. Far spacecraft models are drawn larger than this, so
+// while one shows the rings move out just past it (see `beyond`).
 const STAR_DISTANCE_M = 1e10
 // A click or tap this close to a ring (in CSS pixels) picks its star; rings are small and touch is coarse.
 const PICK_RADIUS_PX = 18
@@ -48,8 +49,19 @@ export class StarLabels {
   private readonly rotation = new Matrix3()
   private readonly scratch = new Cartesian3()
   private readonly sightline = new Ray()
-  private readonly stopUpdating: () => void
+  /**
+   * Places the rings, as a primitive of its own just ahead of them. The far and follow cameras move in the scene's
+   * preRender event, and every turn of the Earth-fixed frame sweeps them along: by over a million km a second out at Voyager.
+   * Primitives update after all of that, so the rings never lag a frame behind the star background.
+   */
+  private readonly placer = {
+    update: ({ time }: { time: JulianDate }) => this.update(time),
+    isDestroyed: () => false,
+    destroy: () => undefined,
+  }
   private visible = false
+  /** Distance (m) from the camera to the far side of the spacecraft model on show, which hides the stars behind it; 0 without one. */
+  beyond = 0
   private selected: number | null = null
   private readonly windowScratch = new Cartesian2()
   private readonly hoverHandler: ScreenSpaceEventHandler
@@ -72,9 +84,9 @@ export class StarLabels {
         pixelOffset: new Cartesian2((star.labelLeft ? -1 : 1) * (size / 2 + 3), 0), position: new Cartesian3(),
       })
     })
+    scene.primitives.add(this.placer)
     scene.primitives.add(this.billboards)
     scene.primitives.add(this.labels)
-    this.stopUpdating = scene.preRender.addEventListener((_scene: Scene, time: JulianDate) => this.update(time))
     // Show a pointer over a ring, so the stars read as clickable.
     this.hoverHandler = new ScreenSpaceEventHandler(scene.canvas)
     this.hoverHandler.setInputAction((event: ScreenSpaceEventHandler.MotionEvent) => {
@@ -151,13 +163,14 @@ export class StarLabels {
     // Cesium draws the sky box with the TEME-to-pseudo-fixed rotation, so use the same one here.
     Transforms.computeTemeToPseudoFixedMatrix(time, this.rotation)
     const camera = this.scene.camera.positionWC
+    const distance = Math.max(STAR_DISTANCE_M, this.beyond * 1.1)
     Cartesian3.clone(camera, this.sightline.origin)
     this.directions.forEach((direction, index) => {
       const position = Matrix3.multiplyByVector(this.rotation, direction, this.scratch)
       // Billboards and labels aren't depth-tested against the globe, so hide stars behind Earth by hand.
       Cartesian3.clone(position, this.sightline.direction)
       const hidden = Boolean(IntersectionTests.rayEllipsoid(this.sightline, Ellipsoid.WGS84))
-      Cartesian3.multiplyByScalar(position, STAR_DISTANCE_M, position)
+      Cartesian3.multiplyByScalar(position, distance, position)
       Cartesian3.add(camera, position, position)
       const billboard = this.billboards.get(index)
       const label = this.labels.get(index)
@@ -169,10 +182,10 @@ export class StarLabels {
   }
 
   destroy() {
-    this.stopUpdating()
     this.hoverHandler.destroy()
     if (this.scene.isDestroyed()) return
     this.scene.primitives.remove(this.labels)
     this.scene.primitives.remove(this.billboards)
+    this.scene.primitives.remove(this.placer)
   }
 }
