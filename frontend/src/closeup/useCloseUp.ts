@@ -66,7 +66,7 @@ function pixelsPerMetre({ camera, canvas }: Scene, distance: number) {
  * around Earth and in the far views, and lets the camera get there: near Earth, zooming in goes to the satellite.
  */
 export function useCloseUp(globe: Globe, options: CloseUpOptions) {
-  const { viewerRef, globeEl, farCameraRef, lagrangeSceneRef, deepSceneRef, globeAttempt, globeReady } = globe
+  const { viewerRef, globeEl, farCameraRef, lagrangeSceneRef, deepSceneRef, starLabelsRef, globeAttempt, globeReady } = globe
   const latest = useRef(options)
   latest.current = options
   const { selectedId, bus, farTarget } = options
@@ -98,6 +98,7 @@ export function useCloseUp(globe: Globe, options: CloseUpOptions) {
     const stop = scene.preRender.addEventListener(() => {
       const view = viewRef.current
       const pose = scene.mode === SceneMode.SCENE3D ? poseNow() : null
+      if (starLabelsRef.current) starLabelsRef.current.beyond = 0
       if (!pose) {
         model?.hide()
         view.shown = false
@@ -135,15 +136,18 @@ export function useCloseUp(globe: Globe, options: CloseUpOptions) {
         failedAt = performance.now()
       }
       view.shown = Boolean(model?.ready) && view.pixels > (view.shown ? HIDE_PX : SHOW_PX)
-      if (view.shown) model?.place(pose.position, modelAttitude(pose, attitude), radius, pose.sun)
-      else model?.hide()
+      if (view.shown) {
+        model?.place(pose.position, modelAttitude(pose, attitude), radius, pose.sun)
+        if (starLabelsRef.current) starLabelsRef.current.beyond = distance + radius
+      } else model?.hide()
     })
     return () => {
       stop()
       model?.destroy()
       viewRef.current.shown = false
+      if (starLabelsRef.current) starLabelsRef.current.beyond = 0
     }
-  }, [source, selectedId, farId, viewerRef, globeAttempt, globeReady, farCameraRef, lagrangeSceneRef, deepSceneRef])
+  }, [source, selectedId, farId, viewerRef, globeAttempt, globeReady, farCameraRef, lagrangeSceneRef, deepSceneRef, starLabelsRef])
 
   // Near Earth, a camera of its own takes the visitor to the satellite.
   const hasModel = Boolean(source) && !farTarget

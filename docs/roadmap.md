@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-27
+Updated: 2026-12-28
 
 ## Completed foundation
 
@@ -344,6 +344,7 @@ A find-only check of everything that moves, measured frame by frame.
 - [x] **Low · Zooming in below the satellite threw the view back out** — The view stays at the chosen height.
 - [x] **Low · A new pick froze a flight midway, and simulated halo markers hopped** — The flight finishes while the pick loads, and markers glide.
 - [x] **Low · Scrolling on the exact centre pixel could stop the globe** — The view is moved a hair to the side when that happens.
+- [x] **Star circles stay on their stars** in far views such as Voyager's, where they trailed a frame behind and flickered, and they pass behind the spacecraft's 3D model.
 
 ## Phone bug hunt (2026-12-26)
 
