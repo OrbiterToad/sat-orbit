@@ -378,6 +378,7 @@ A find-only check of everything that moves, measured frame by frame.
 - [x] **Low · Positions after a craft's data ends** are empty instead of repeating the last one.
 - [x] **Low · Far-spacecraft data is rebuilt twice a week**, the backend starts the job itself when it is overdue, and it no longer rebuilds the list on its own when the job is late.
 - [x] **Low · Satellites that left the catalogue** are dropped a week after their last orbit data.
+- [x] **Medium · Data jobs lost their result** when another job published while they ran. They now add their files on top of the newer ones.
 
 ## Data accuracy hunt (2026-12-27)
 

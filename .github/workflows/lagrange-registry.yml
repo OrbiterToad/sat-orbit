@@ -51,5 +51,4 @@ jobs:
             echo "The published registry is unchanged."
             exit 0
           fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh far-spacecraft registry and trajectories'
-          git push origin HEAD:orbital-data
+          bash ../.github/scripts/publish-orbital-data.sh 'Refresh far-spacecraft registry and trajectories'
