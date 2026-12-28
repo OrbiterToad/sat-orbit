@@ -128,7 +128,10 @@ export default function App() {
       // and planets are just as clickable.
       if ((farTargetRef.current || globe.farCameraRef.current?.engaged) && !stations.mapPickingRef.current) {
         const target = pickFarTarget(viewer, position)
-        if (target) setFarTarget(target)
+        // The second click of a double-click lands while the flight home is under way, so it is left alone.
+        if (target === 'earth') {
+          if (farTargetRef.current || !globe.farCameraRef.current?.flying) goHome()
+        } else if (target) setFarTarget(target)
         return
       }
       const dotId = stations.mapPickingRef.current ? null : dots.pick(position)

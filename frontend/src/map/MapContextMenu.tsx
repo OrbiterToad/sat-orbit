@@ -42,6 +42,7 @@ function pick(props: MapOverlayProps, point: Cartesian2, marker: boolean): Targe
   if (index != null) return { kind: 'star', index }
   if (farView) {
     const target = pickFarTarget(globe.viewerRef.current!, point, true)
+    if (target === 'earth') return { kind: 'map', earth: true }
     if (target?.kind === 'planet') return { kind: 'far', target, name: planetName(target.planet) }
     if (target?.kind === 'spacecraft' || target?.kind === 'deep') return { kind: 'far', target, name: context.farRows.find(row => row.id === target.id)?.name ?? 'Spacecraft' }
   } else {
@@ -126,10 +127,10 @@ function menuItems(props: MapOverlayProps, hit: Target, close: () => void, setFe
       }
     } })
   } else {
+    if (hit.earth) title = 'Earth'
     if (farTarget) actions.push(action('Find selected', Crosshair, props.onFindSpacecraft))
     if (farView) actions.push(action('Go to Earth', Earth, props.onGoHome))
     else {
-      if (hit.earth) title = 'Earth'
       if (props.hasPosition) actions.push(action('Find selected', Crosshair, props.onFindSatellite))
       actions.push(action('Reset view', Home, () => {
         props.onFollow(false)
