@@ -203,7 +203,8 @@ button:not(:disabled):active{background-image:linear-gradient(color-mix(in srgb,
   .map-legend{gap:4px 7px;font-size:.6875rem}
 
 }
-@media(max-width:370px){
+/* Room for the site's name beside the header's buttons. */
+@media(max-width:460px){
   .switcher-trigger span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
   .switcher-trigger{width:34px;height:34px;justify-content:center}
 }

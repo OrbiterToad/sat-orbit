@@ -8,3 +8,6 @@
   .topbar:has(.new-version button) .switcher-trigger span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
   .topbar:has(.new-version button) .switcher-trigger kbd{display:none}
 }
+/* Phones: the site's icon stands in for its name while this button shows, and the narrowest keep only the button's icon. */
+@media(max-width:460px){.topbar:has(.new-version button) .brand > div:last-child{display:none}}
+@media(max-width:380px){.new-version button{gap:0;font-size:0}}
