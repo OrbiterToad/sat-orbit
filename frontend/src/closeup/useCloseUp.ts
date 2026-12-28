@@ -5,8 +5,9 @@ import type { Globe } from '../map/useGlobe'
 import { nasaModelFor } from '../shape/nasaModels'
 import { arc, rotate } from '../map/followCamera'
 import { CraftModel } from './craftModel'
-import { earthPose, modelAttitude, modelRadius, type CraftPose } from './craftPose'
+import { earthPose, modelRadius, type CraftPose } from './craftPose'
 import { farModelFor } from './farModels'
+import { flyingAttitude } from './flyingPositions'
 import { SatelliteCamera } from './satelliteCamera'
 
 /** The model takes over from the icon once its radius is this many pixels, so that thin ones can be made out too. */
@@ -135,7 +136,7 @@ export function useCloseUp(globe: Globe, options: CloseUpOptions) {
         failedAt = performance.now()
       }
       view.shown = Boolean(model?.ready) && view.pixels > (view.shown ? HIDE_PX : SHOW_PX)
-      if (view.shown) model?.place(pose.position, modelAttitude(pose, attitude), radius, pose.sun)
+      if (view.shown) model?.place(pose.position, flyingAttitude(pose, source, attitude), radius, pose.sun)
       else model?.hide()
     })
     return () => {

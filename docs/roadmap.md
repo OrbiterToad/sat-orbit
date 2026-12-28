@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-27
+Updated: 2026-12-28
 
 ## Completed foundation
 
@@ -142,6 +142,7 @@ Updated: 2026-12-27
 - [x] **Show the whole catalogue as dots** — Draw every satellite in the current filter as light dots, not just the selected one, with a toggle to turn them off. Click or tap a dot to select that satellite.
 - [x] **Recently launched** — A collection of objects CelesTrak added in the last 30 days.
 - [x] **3D models on the map** — Zoom in on a satellite or far spacecraft that has a NASA 3D model, and the model takes the place of its icon, drawn larger than life so it shows after about ten zoom steps. Around Earth, zooming in goes to the satellite while Follow is on or the pointer is on it, and dragging then turns the view around it. This replaced the **Fly along** camera in December 2026.
+- [x] **3D models turned as they fly** — On the map, 25 well-known models take the position their craft normally fly in: the Space Station with its modules along its path, Terra and Aqua with their instruments down, Webb with its sunshield to the Sun, Voyager with its dish to Earth. The other models keep a plain side view. It is the usual position, not live data, and the solar panels don't turn.
 - [x] **Moons of Jupiter and Saturn** — Io, Europa, Ganymede and Callisto, and Mimas, Enceladus, Tethys, Dione, Rhea, Titan and Iapetus as true-size, turning 3D globes with NASA maps, placed from hourly JPL Horizons samples (`/api/deep-space/moons`), with faint orbit rings and a "Moons of …" row in the Planets tab (`?far=planet:europa`). Later, maybe: Saturn's small moons and the moons of Uranus and Neptune.
 - [x] **Moons of Mars** — Phobos and Deimos as true-size, turning globes in their real lumpy shapes (Deimos from the Ernst et al. 2023 model), with Phil Stooke's maps, placed from JPL Horizons samples every 15 and 45 minutes, with orbit rings, details, Fly to and search (`?far=planet:phobos`). Each planet's moons now load on their own, so Mars doesn't wait for those of Jupiter and Saturn.
 - [x] **Sun entry** — The Sun is first in the Planets tab (and **Go to planet**, `?far=planet:sun`): a glowing, true-size 3D Sun turning every 25.4 days, a live NASA SDO image with Visible, Corona, Chromosphere and Hot corona views (refreshed about every 15 minutes), NASA fact-sheet facts, its live distance and light time from Earth, and the spacecraft studying it.
