@@ -110,3 +110,5 @@
 @media(max-width:879px) and (prefers-reduced-motion:reduce),(max-height:500px) and (prefers-reduced-motion:reduce){
   .workspace :is(.sheet-bar,.sidebar,.globe-wrap){transition:none!important}
 }
+/* The narrowest phones have no room for the name beside four touch-size buttons; the icon stays. */
+@media(max-width:334px) and (pointer:coarse){.brand > div:last-child{display:none}}
