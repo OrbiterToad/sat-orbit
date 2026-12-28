@@ -2,6 +2,13 @@
 
 Updated: 2026-12-28
 
+## Explore and Observe
+
+- [x] **Navigation preview** — Keep Explore as the default and add desktop and phone navigation with browser history behind `VITE_OBSERVE_PREVIEW=true`.
+- [ ] Share station controls, filtering and pass details between Passes and Observe.
+- [ ] Give Observe its own planner, then verify both layouts before enabling it by default.
+- [ ] Let observers compare passes for a small selection of satellites.
+
 ## Completed foundation
 
 - [x] **1. Project foundation (0.1)** — React/TypeScript/Vite, FastAPI, Docker Compose, API contract and project documentation.

@@ -1,3 +1,4 @@
+import { ViewNavigation, type Navigation } from './navigation/ViewNavigation'
 import { Maximize2, Minimize2, Settings2 } from 'lucide-react'
 import { BrandIcon } from './BrandIcon'
 import { FeedbackButton } from './feedback/FeedbackButton'
@@ -9,7 +10,8 @@ import type { FarRow } from './catalogue/farRows'
 import type { FarTarget } from './lagrange'
 
 /** The brand, the local and UTC simulation clocks, the quick switcher, feedback and globe view. */
-export function TopBar({ clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly, onSettings }: {
+export function TopBar({ navigation, clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly, onSettings }: {
+  navigation?: Navigation
   clock: SimulationClock
   satellites: CatalogueSatellite[]
   farRows: FarRow[]
@@ -26,7 +28,9 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
 }) {
   const { enabled: timeSimulation, viewingSimulatedTime, simulationIsoTime, localSimulationTime } = clock
   return <header className="topbar">
-    <div className="brand"><div className="brand-mark"><BrandIcon/></div><div><strong>sat<span>·</span>orbit</strong></div></div>
+    <div className="brand"><div className="brand-mark"><BrandIcon/></div><div><strong>sat<span>·</span>orbit</strong></div>
+      {navigation && <ViewNavigation {...navigation}/>}
+    </div>
     <div className="top-center">
       <div className={`live-chip ${viewingSimulatedTime ? 'paused' : ''}`}>
         <i/> {viewingSimulatedTime ? 'Viewing simulated time' : 'Current time'}
@@ -45,7 +49,7 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
         onSelect={onSelect} onSelectFar={onSelectFar}/>
       <button type="button" className="icon-button topbar-settings" aria-label="Settings" onClick={onSettings}><Settings2 size={17} aria-hidden="true"/></button>
       <FeedbackButton/>
-      <button type="button" className="icon-button globe-view-button" aria-label="Globe view" disabled={!globeReady}
+      <button type="button" className="icon-button globe-view-button" aria-label="Globe view" disabled={!globeReady || navigation?.view === 'observe'}
         aria-pressed={globeOnly} aria-controls={`satellite-catalogue satellite-details${timeSimulation ? ' simulation-controls' : ''}`}
         onClick={onToggleGlobeOnly}>
         {globeOnly ? <Minimize2 size={17} aria-hidden="true"/> : <Maximize2 size={17} aria-hidden="true"/>}

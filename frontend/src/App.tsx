@@ -1,3 +1,5 @@
+import { previewViews, readView, type View } from './navigation/view'
+import { ViewNavigation } from './navigation/ViewNavigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadPreferences, savePreferences } from './preferences'
 import { SatelliteCatalogue } from './SatelliteCatalogue'
@@ -74,6 +76,8 @@ const farRowOf = (target: FarTarget, rows: FarRow[]) =>
 
 export default function App() {
   const [initialPreferences] = useState(loadPreferences)
+  const [view, setView] = useState(readView)
+  const observing = view === 'observe'
   const [sharedSatellite] = useState(readSatelliteLink)
   const [lastSelection] = useState(loadLastSelection)
   const server = useServerWakeUp()
@@ -114,7 +118,7 @@ export default function App() {
   const catalogue = useCatalogue({ dataSource, serverEpoch, serverWaiting, fallbackId: initialPreferences.selectedId, setSelectedId })
   const { satellites, catalogLoading, catalogError } = catalogue
   const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId })
-  const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime, active: rightTab === 'observation' })
+  const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime, active: !farTarget && (observing || rightTab === 'observation') })
   const discos = useDiscosMetadata(selectedId, serverEpoch, serverWaiting)
   // Landing sites, planets and moons search photos by name; spacecraft by their own id.
   const imageSiteName = farTarget?.kind === 'site' ? siteById(farTarget.site)?.name ?? null
@@ -262,7 +266,7 @@ export default function App() {
     setRightTab('observation')
     setMobilePanel('details')
   }
-  const places = usePlaces({ openedFromLink: Boolean(sharedSatellite), selectedId, farTarget,
+  const places = usePlaces({ openedFromLink: observing || Boolean(sharedSatellite), selectedId, farTarget,
     passes, stationName: stations.activeStation?.name, simulationTime, onVisit: visitPlace })
 
   // A location picked on the map fills in the station form, so show it.
@@ -280,7 +284,7 @@ export default function App() {
   const { timeLinkParam } = clock
   useUsageCounts({ selectedId, farTarget, tab: rightTab, timeLinkParam, speed: clock.speed, use2D,
     showStarNames: settings.showStarNames, showCatalogueDots: settings.showCatalogueDots })
-  useSelectionHistory({ selectedId, farTarget, dataSource, sheetSteps: sheet.historySteps, onSheetEntryUsed: sheet.onHistoryEntryUsed,
+  useSelectionHistory({ view, onView: setView, selectedId, farTarget, dataSource, sheetSteps: sheet.historySteps, onSheetEntryUsed: sheet.onHistoryEntryUsed,
     exists: (pick) => {
       if (!pick.farTarget) return satellites.length === 0 || satellites.some((satellite) => satellite.id === pick.selectedId)
       if (lagrange.lagrangeList?.status !== 'ready' || deep.deepList?.status !== 'ready') return true
@@ -400,7 +404,31 @@ export default function App() {
     fitOrbitView(viewer, orbitTrack)
   }
 
-  return <main className={`app-shell sheet-${sheet.size} ${globeOnly ? 'globe-only' : ''} ${clock.enabled ? '' : 'no-timeline'}`}>
+  const navigate = (destination: View) => {
+    if (view === destination) return
+    setPicking(false)
+    setMobilePanel(null)
+    setGlobeOnly(false)
+    setView(destination)
+  }
+  const navigation = previewViews ? { view, onNavigate: navigate } : undefined
+  const observation = <ObservationTab satelliteId={selectedId} stations={stations} passes={passes} satelliteName={selectedName}
+    farName={farTarget ? farPassesNote(farTarget, far) : null} globeReady={globeReady}
+    onStartPicking={() => {
+      if (observing) {
+        setView('explore')
+        setRightTab('observation')
+      }
+      // Locations are on Earth, so fly there first, and keep this tab open meanwhile.
+      closeStar()
+      lastPick.current = selectionKey(selectedId, null, null)
+      if (farView) goHome()
+      // On phones the sheet would cover the map.
+      setMobilePanel(null)
+      globeEl.current?.focus()
+    }} simulationTime={simulationTime}/>
+
+  return <main className={`app-shell ${observing ? 'observing' : ''} sheet-${sheet.size} ${globeOnly ? 'globe-only' : ''} ${clock.enabled ? '' : 'no-timeline'}`}>
     <div className="skip-links">
       <a href={globeReady ? '#orbit-map' : '#globe-status'}>Skip to orbit map</a>
       <a href="#information-tabs" onClick={(event) => {
@@ -422,11 +450,11 @@ export default function App() {
         requestAnimationFrame(() => document.getElementById('simulation-controls')?.focus())
       }}>Skip to simulation controls</a>}
     </div>
-    <TopBar clock={clock} satellites={satellites} farRows={switcherFarRows} recentIds={recentIds} selectedId={selectedId} catalogLoading={catalogLoading}
+    <TopBar navigation={navigation} clock={clock} satellites={satellites} farRows={switcherFarRows} recentIds={recentIds} selectedId={selectedId} catalogLoading={catalogLoading}
       onSelect={(id) => { selectSatellite(id); setRightTab('object') }}
       onSelectFar={selectFar}
       globeReady={globeReady} globeOnly={globeOnly} onToggleGlobeOnly={() => setGlobeOnly((value) => !value)}
-      onSettings={() => { setGlobeOnly(false); setRightTab('settings'); setMobilePanel('details') }}/>
+      onSettings={() => { setView('explore'); setGlobeOnly(false); setRightTab('settings'); setMobilePanel('details') }}/>
     <section ref={sheet.workspaceRef} className={`workspace sheet-${sheet.size} ${sheet.dragging ? 'sheet-dragging' : ''}`}>
       <aside id="satellite-catalogue" aria-label="Satellite catalogue" tabIndex={-1}
         className={`sidebar left-panel ${sheet.panel === 'catalogue' ? 'mobile-panel-open' : ''}`}>
@@ -499,17 +527,7 @@ export default function App() {
         </> : <ObjectTab selection={selection} farTarget={farTarget} onFarTarget={flyTo} far={far} lagrange={lagrange} deep={deep}
           simulationTime={simulationTime} positionError={positionError} discos={discos} serverEpoch={serverEpoch}/>}
         images={<ImagesTab images={images} available={imagesAvailable} missionImagery={farTarget?.kind !== 'planet'}/>}
-        observation={<ObservationTab satelliteId={selectedId} stations={stations} passes={passes} satelliteName={selectedName}
-          farName={farTarget ? farPassesNote(farTarget, far) : null} globeReady={globeReady}
-          onStartPicking={() => {
-            // Locations are on Earth, so fly there first, and keep this tab open meanwhile.
-            closeStar()
-            lastPick.current = selectionKey(selectedId, null, null)
-            if (farView) goHome()
-            // On phones the sheet would cover the map.
-            setMobilePanel(null)
-            globeEl.current?.focus()
-          }} simulationTime={simulationTime}/>}
+        observation={observing ? null : observation}
         settings={<SettingsPanel settings={settings} status={globe} timeSimulation={clock.enabled} onTimeSimulation={clock.setEnabled}
           dataSource={dataSource} onDataSource={(source) => {
           preferredSource.current = source
@@ -519,6 +537,10 @@ export default function App() {
       <MobileSheetBar sheet={sheet} summary={shown}/>
     </section>
     {clock.enabled && <Timeline clock={clock} solarSystem={farTarget?.kind === 'preset' || (autoInertial && !farTarget)}/>}
+    {observing && <section className="observe-screen" aria-label="Observe">
+      <div className="observe-content">{observation}</div>
+    </section>}
+    {navigation && <ViewNavigation {...navigation}/>}
     <PickAnnouncer pick={pickKey} name={shown.title} ready={pickReady}/>
     <PassAlertToasts/>
     <BrokenLinkNotice problems={brokenLink.problems} onDismiss={brokenLink.dismiss}

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { readView, type View } from './navigation/view'
 import type { FarTarget } from './lagrange'
 import type { DataSource } from './preferences'
 import { readSatelliteLink, setSatelliteLinkParams } from './SatelliteShare'
@@ -12,7 +13,9 @@ const keyOf = ({ selectedId, farTarget }: Pick) => farTarget ? JSON.stringify(fa
  * Keeps the address on the current pick, with a browser history entry for each one, so Back and Forward
  * step through what was looked at.
  */
-export function useSelectionHistory({ selectedId, farTarget, dataSource, exists, onRestore, sheetSteps, onSheetEntryUsed }: Pick & {
+export function useSelectionHistory({ selectedId, farTarget, view, onView, dataSource, exists, onRestore, sheetSteps, onSheetEntryUsed }: Pick & {
+  view: View
+  onView: (view: View) => void
   dataSource: DataSource
   /** False for something that turned out not to be there, such as the satellite in a broken link: nothing to go back to. */
   exists: (pick: Pick) => boolean
@@ -22,17 +25,20 @@ export function useSelectionHistory({ selectedId, farTarget, dataSource, exists,
   /** The open sheet's own history entry became the new pick's, so an open sheet needs another. */
   onSheetEntryUsed: () => void
 }) {
-  const shown = useRef<Pick>({ selectedId, farTarget })
+  const shown = useRef({ selectedId, farTarget, view })
   const restoring = useRef(false)
 
   useEffect(() => {
     const url = new URL(window.location.href)
     setSatelliteLinkParams(url, selectedId, dataSource, farTarget)
+    if (view === 'observe') url.searchParams.set('view', view)
+    else url.searchParams.delete('view')
     const left = shown.current
-    shown.current = { selectedId, farTarget }
-    const picked = keyOf(left) !== keyOf(shown.current) && !restoring.current && exists(left)
+    shown.current = { selectedId, farTarget, view }
+    const changed = left.view !== view || (keyOf(left) !== keyOf(shown.current) && exists(left))
+    const push = changed && !restoring.current
     restoring.current = false
-    if (!picked) {
+    if (!push) {
       if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
       return
     }
@@ -43,14 +49,19 @@ export function useSelectionHistory({ selectedId, farTarget, dataSource, exists,
     } else window.history.pushState(state, '', url)
     // `exists` only matters at the moment of a pick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, farTarget, dataSource, sheetSteps])
+  }, [selectedId, farTarget, view, dataSource, sheetSteps])
 
-  const latest = useRef({ exists, onRestore })
-  latest.current = { exists, onRestore }
+  const latest = useRef({ exists, onRestore, onView })
+  latest.current = { exists, onRestore, onView }
   // A layout effect, so this listens before the phone sheet does (window listeners run in the order they were added):
   // the sheet's update would write the current pick over the older address before it is read here.
   useLayoutEffect(() => {
     const popped = () => {
+      const destination = readView()
+      if (destination !== shown.current.view) {
+        restoring.current = true
+        latest.current.onView(destination)
+      }
       const link = readSatelliteLink()
       if (!link) return
       const pick = { selectedId: link.id ?? shown.current.selectedId, farTarget: link.far }
