@@ -9,7 +9,8 @@ import type { GroundStations } from '../observation/useGroundStations'
 import type { PassPredictions } from '../observation/usePassPredictions'
 
 /** The Observation point tab: choose, add, pick on the map or delete ground stations, and see upcoming passes. */
-export function ObservationTab({ filters, stations, passes, satelliteId, satelliteName, farName, globeReady, onStartPicking, simulationTime }: {
+export function ObservationTab({ onObserve, filters, stations, passes, satelliteId, satelliteName, farName, globeReady, onStartPicking, simulationTime }: {
+  onObserve?: () => void
   filters: PassFilters
   stations: GroundStations
   passes: PassPredictions
@@ -26,6 +27,7 @@ export function ObservationTab({ filters, stations, passes, satelliteId, satelli
   const { passWindow, passLoading, passError, refreshPasses } = passes
   return <>
     <StationControls stations={stations} globeReady={globeReady} onStartPicking={onStartPicking}/>
+    {onObserve && <button type="button" className="filter open-observe" onClick={onObserve}>Open in Observe</button>}
     <div className="next-pass pass-panel">
       <div className="pass-icon"><Radio size={16}/></div>
       <div className="pass-content">

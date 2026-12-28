@@ -18,7 +18,7 @@ export function StationControls({ stations, globeReady, onStartPicking }: {
   const form = useRef<HTMLFormElement>(null)
   const shownPick = useRef(pickCount)
   useEffect(() => {
-    const scroller = form.current?.closest('[role=tabpanel], .observe-screen')
+    const scroller = form.current?.closest('[role=tabpanel], .observe-list')
     if (!form.current || !scroller || shownPick.current === pickCount) return
     shownPick.current = pickCount
     scroller.scrollTop += form.current.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8

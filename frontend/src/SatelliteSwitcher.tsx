@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Search, X } from 'lucide-react'
 import { rankSatellites, satelliteDisplayName, type Satellite } from './satelliteSearch'
@@ -18,6 +19,8 @@ function ResultIcon({ item }: { item: Satellite }) {
 }
 
 type SwitcherProps = {
+  switcherTrigger: RefObject<HTMLButtonElement>
+  earthOnly?: boolean
   satellites: Satellite[]
   /** L1/L2 and deep-space craft and landing sites, as in the catalogue. The Sun, planets and moons are added here. */
   farRows: FarRow[]
@@ -28,16 +31,17 @@ type SwitcherProps = {
   onSelectFar: (target: FarTarget) => void
 }
 
-export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, loading, onSelect, onSelectFar }: SwitcherProps) {
+export function SatelliteSwitcher({ switcherTrigger, earthOnly, satellites, farRows, recentIds, currentId, loading, onSelect, onSelectFar }: SwitcherProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const pressedOutside = useRef(false)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
-  const found = query.trim() ? rankSatellites([...satellites, ...farRows, ...bodyRows], query) : []
+  const catalogue = earthOnly ? satellites : [...satellites, ...farRows, ...bodyRows]
+  const found = query.trim() ? rankSatellites(catalogue, query) : []
   const matches = query.trim() ? found.slice(0, 20)
     : [...new Set([...recentIds, currentId])].flatMap((id) =>
-      [...satellites, ...farRows, ...bodyRows].filter((satellite) => satellite.id === id),
+      catalogue.filter((satellite) => satellite.id === id),
     ).slice(0, 8)
   const active = matches[Math.min(activeIndex, matches.length - 1)]
 
@@ -99,7 +103,7 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
   }
 
   return <>
-    <button className="switcher-trigger" type="button" onClick={open}
+    <button ref={switcherTrigger} className="switcher-trigger" type="button" onClick={open}
       aria-haspopup="dialog" aria-keyshortcuts="/">
       <Search size={16} aria-hidden="true"/> <span>Quick switch</span><kbd aria-hidden="true">/</kbd>
     </button>
@@ -120,7 +124,7 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
           onChange={(event) => { setQuery(event.target.value); setActiveIndex(0) }} onKeyDown={handleSearchKeys}/>
       </div>
       <p className="status-message" role="status">
-        {loading ? 'Loading the catalogue…' : matches.length ? (query.trim() ? '' : 'Recently viewed') : 'Nothing matches this search.'}
+        {loading ? 'Loading the catalogue…' : matches.length ? (query.trim() ? '' : earthOnly ? 'Favourites and recently viewed' : 'Recently viewed') : 'Nothing matches this search.'}
       </p>
       <p className="sr-only" role="status">{!loading && found.length > 0 ? `${found.length} ${found.length === 1 ? 'match' : 'matches'}` : ''}</p>
       <ul id="switcher-results" className="switcher-results" role="listbox" aria-label="Catalogue matches">

@@ -1,0 +1,46 @@
+.observe-screen{position:relative;display:flex;isolation:isolate;--list-width:clamp(345px,33%,450px)}
+.observe-list{width:var(--list-width);padding:20px 17px;overflow-y:auto;border-right:1px solid var(--ink-26313d)}
+.observe-screen h1,.observe-screen h2{font:600 1.15rem/1.3 var(--font-display);margin:0;overflow-wrap:anywhere}
+.observe-screen .tab-heading{margin-bottom:14px}
+.observe-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.observe-list>.observe-heading{border-top:1px solid var(--ink-26313d);margin-top:18px;padding-top:14px}
+.observe-heading .filter{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.observe-target{margin:12px 0 0;font-weight:600}
+.observe-note,.observe-empty p{color:var(--ink-aab8c6);font-size:.875rem;line-height:1.5;margin:5px 0 12px}
+.observe-list .pass-countdown{margin:12px 0}
+.observe-list .pass-toolbar select{min-height:35px}
+.observe-list .upcoming-pass-list{display:block;margin-top:16px}
+.observe-list .upcoming-pass-list li{border:none;padding:0;margin-bottom:6px}
+.observe-row.filter{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;padding:11px 12px;gap:6px;font-size:.9rem}
+.observe-row.filter.active{box-shadow:inset 3px 0 currentColor}
+.observe-row small{display:block;font-weight:400;color:var(--ink-aab8c6);margin-top:4px}
+.observe-detail{position:absolute;inset:0 0 0 var(--list-width);overflow-y:auto;padding:24px clamp(20px,4vw,80px);display:flex;flex-direction:column;gap:12px;background:var(--ink-070b12)}
+.observe-detail>*{width:100%;max-width:740px;margin-inline:auto;flex:none}
+.observe-detail .observe-heading{order:-2}
+.observe-detail .pass-sky{order:-1;display:flex;flex-direction:column;gap:16px;margin:0 auto}
+.observe-detail .pass-sky svg{height:auto;width:min(95%,41dvh,460px);margin:auto}
+.observe-detail .pass-sky figcaption{font-size:.95rem;text-align:center}
+.observe-list .observe-detail dl{font-size:.9rem;gap:8px 20px;padding-block:14px;border-block:1px solid var(--ink-26313d)}
+.observe-detail .pass-sight{font-size:.95rem;margin:0 auto}
+.observe-detail .pass-alert-actions{margin:0 auto}
+.observe-detail .pass-alert-actions button{min-height:38px;font-size:.875rem}
+.observe-empty{flex:1;display:grid;align-content:center;justify-items:center;gap:10px;text-align:center;padding:30px}
+.observe-empty svg{color:var(--accent-daf47e)}
+@media(max-width:879px),(max-height:500px){
+  .observe-screen{display:block;overflow:hidden}
+  .observe-list{width:100%;height:100%;max-width:610px;margin:auto;padding:14px 12px 24px;border:0}
+  .observe-empty{display:none}
+  .observe-detail{position:static;padding:14px 10px;border-radius:6px;margin-top:6px;overflow:visible}
+  .observe-detail .observe-heading h2{font-size:.98rem}
+  .observe-detail .pass-sky svg{width:min(90%,265px)}
+  .observe-screen .pass-toolbar select,.observe-screen button.filter,.observe-detail .pass-alert-actions button{min-height:44px}
+  .observe-screen .station-form input{font-size:1rem}
+  .app-shell.observing:has(.observe-screen input:focus)>.view-navigation{display:none}
+}
+.open-observe.filter{width:100%;margin:8px 0}
+.observe-target.filter{width:100%;display:flex;gap:8px;align-items:center;text-align:left;min-height:38px;font-size:.94rem;color:var(--ink-e7edf7);overflow-wrap:anywhere}
+.observe-target svg{flex:none;color:var(--accent-daf47e)}
+.observe-list:focus{outline:none}
+@media(min-width:880px) and (min-height:501px){
+  .observe-status{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+}

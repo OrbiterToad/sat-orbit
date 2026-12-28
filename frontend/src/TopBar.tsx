@@ -1,3 +1,5 @@
+import type { RefObject } from 'react'
+import { formatLocalTime } from './SimulationTimePicker'
 import { ViewNavigation, type Navigation } from './navigation/ViewNavigation'
 import { Maximize2, Minimize2, Settings2 } from 'lucide-react'
 import { BrandIcon } from './BrandIcon'
@@ -10,8 +12,11 @@ import type { FarRow } from './catalogue/farRows'
 import type { FarTarget } from './lagrange'
 
 /** The brand, the local and UTC simulation clocks, the quick switcher, feedback and globe view. */
-export function TopBar({ navigation, clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly, onSettings }: {
+export function TopBar({ switcherTrigger, navigation, observeTime, simulated, clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly, onSettings }: {
+  switcherTrigger: RefObject<HTMLButtonElement>
   navigation?: Navigation
+  observeTime?: Date
+  simulated?: boolean
   clock: SimulationClock
   satellites: CatalogueSatellite[]
   farRows: FarRow[]
@@ -26,7 +31,10 @@ export function TopBar({ navigation, clock, satellites, farRows, recentIds, sele
   /** Phones keep the panel tabs inside the closed sheet, so the settings get a button here. */
   onSettings: () => void
 }) {
-  const { enabled: timeSimulation, viewingSimulatedTime, simulationIsoTime, localSimulationTime } = clock
+  const timeSimulation = clock.enabled
+  const viewingSimulatedTime = observeTime ? simulated : clock.viewingSimulatedTime
+  const simulationIsoTime = observeTime?.toISOString() ?? clock.simulationIsoTime
+  const localSimulationTime = observeTime ? formatLocalTime(observeTime) : clock.localSimulationTime
   return <header className="topbar">
     <div className="brand"><div className="brand-mark"><BrandIcon/></div><div><strong>sat<span>·</span>orbit</strong></div>
       {navigation && <ViewNavigation {...navigation}/>}
@@ -45,7 +53,7 @@ export function TopBar({ navigation, clock, satellites, farRows, recentIds, sele
     </div>
     <div className="top-actions">
       <NewVersionButton timeLinkParam={clock.timeLinkParam}/>
-      <SatelliteSwitcher satellites={satellites} farRows={farRows} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
+      <SatelliteSwitcher switcherTrigger={switcherTrigger} earthOnly={!!observeTime} satellites={satellites} farRows={farRows} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
         onSelect={onSelect} onSelectFar={onSelectFar}/>
       <button type="button" className="icon-button topbar-settings" aria-label="Settings" onClick={onSettings}><Settings2 size={17} aria-hidden="true"/></button>
       <FeedbackButton/>

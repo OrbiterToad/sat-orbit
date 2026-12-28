@@ -6,7 +6,8 @@ Updated: 2026-12-28
 
 - [x] **Navigation preview** — Keep Explore as the default and add desktop and phone navigation with browser history behind `VITE_OBSERVE_PREVIEW=true`.
 - [x] Share station controls, filtering and pass details between Passes and Observe.
-- [ ] Give Observe its own planner, then verify both layouts before enabling it by default.
+- [x] **Observe preview** — Plan a satellite’s passes with a desktop sky chart, expandable phone rows, station management, reminders and a link back to its orbit.
+- [ ] Verify both layouts and simulation continuity before enabling Observe by default.
 - [ ] Let observers compare passes for a small selection of satellites.
 
 ## Completed foundation

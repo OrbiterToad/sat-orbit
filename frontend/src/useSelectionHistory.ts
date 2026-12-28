@@ -13,7 +13,9 @@ const keyOf = ({ selectedId, farTarget }: Pick) => farTarget ? JSON.stringify(fa
  * Keeps the address on the current pick, with a browser history entry for each one, so Back and Forward
  * step through what was looked at.
  */
-export function useSelectionHistory({ selectedId, farTarget, view, onView, dataSource, exists, onRestore, sheetSteps, onSheetEntryUsed }: Pick & {
+export function useSelectionHistory({ selectedId, farTarget, view, onView, observeId, onObserveId, dataSource, exists, onRestore, sheetSteps, onSheetEntryUsed }: Pick & {
+  observeId: number | null | undefined
+  onObserveId: (id: number | null) => void
   view: View
   onView: (view: View) => void
   dataSource: DataSource
@@ -30,12 +32,15 @@ export function useSelectionHistory({ selectedId, farTarget, view, onView, dataS
 
   useEffect(() => {
     const url = new URL(window.location.href)
-    setSatelliteLinkParams(url, selectedId, dataSource, farTarget)
+    if (view === 'observe' && observeId !== undefined) {
+      setSatelliteLinkParams(url, observeId ?? selectedId, dataSource)
+      if (observeId === null) url.searchParams.delete('sat')
+    } else setSatelliteLinkParams(url, selectedId, dataSource, farTarget)
     if (view === 'observe') url.searchParams.set('view', view)
     else url.searchParams.delete('view')
     const left = shown.current
     shown.current = { selectedId, farTarget, view }
-    const changed = left.view !== view || (keyOf(left) !== keyOf(shown.current) && exists(left))
+    const changed = left.view !== view || (view === 'explore' && keyOf(left) !== keyOf(shown.current) && exists(left))
     const push = changed && !restoring.current
     restoring.current = false
     if (!push) {
@@ -49,10 +54,10 @@ export function useSelectionHistory({ selectedId, farTarget, view, onView, dataS
     } else window.history.pushState(state, '', url)
     // `exists` only matters at the moment of a pick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, farTarget, view, dataSource, sheetSteps])
+  }, [selectedId, farTarget, view, observeId, dataSource, sheetSteps])
 
-  const latest = useRef({ exists, onRestore, onView })
-  latest.current = { exists, onRestore, onView }
+  const latest = useRef({ exists, onRestore, onView, onObserveId })
+  latest.current = { exists, onRestore, onView, onObserveId }
   // A layout effect, so this listens before the phone sheet does (window listeners run in the order they were added):
   // the sheet's update would write the current pick over the older address before it is read here.
   useLayoutEffect(() => {
@@ -63,6 +68,10 @@ export function useSelectionHistory({ selectedId, farTarget, view, onView, dataS
         latest.current.onView(destination)
       }
       const link = readSatelliteLink()
+      if (destination === 'observe') {
+        latest.current.onObserveId(link?.id ?? null)
+        return
+      }
       if (!link) return
       const pick = { selectedId: link.id ?? shown.current.selectedId, farTarget: link.far }
       if (keyOf(pick) === keyOf(shown.current) || !latest.current.exists(pick)) return
