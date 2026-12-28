@@ -1,3 +1,4 @@
+import { usePassFilters } from './observation/PassFilters'
 import { previewViews, readView, type View } from './navigation/view'
 import { ViewNavigation } from './navigation/ViewNavigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -118,6 +119,7 @@ export default function App() {
   const catalogue = useCatalogue({ dataSource, serverEpoch, serverWaiting, fallbackId: initialPreferences.selectedId, setSelectedId })
   const { satellites, catalogLoading, catalogError } = catalogue
   const stations = useGroundStations({ initialStationId: initialPreferences.groundStationId })
+  const passFilters = usePassFilters()
   const passes = usePassPredictions({ selectedId, groundStation: stations.activeStation, dataSource, simulationTime, active: !farTarget && (observing || rightTab === 'observation') })
   const discos = useDiscosMetadata(selectedId, serverEpoch, serverWaiting)
   // Landing sites, planets and moons search photos by name; spacecraft by their own id.
@@ -412,7 +414,7 @@ export default function App() {
     setView(destination)
   }
   const navigation = previewViews ? { view, onNavigate: navigate } : undefined
-  const observation = <ObservationTab satelliteId={selectedId} stations={stations} passes={passes} satelliteName={selectedName}
+  const observation = <ObservationTab filters={passFilters} satelliteId={selectedId} stations={stations} passes={passes} satelliteName={selectedName}
     farName={farTarget ? farPassesNote(farTarget, far) : null} globeReady={globeReady}
     onStartPicking={() => {
       if (observing) {
