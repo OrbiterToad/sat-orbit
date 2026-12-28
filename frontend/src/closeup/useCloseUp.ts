@@ -6,8 +6,9 @@ import { nasaModelFor } from '../shape/nasaModels'
 import { arc, rotate } from '../map/followCamera'
 import { trackGap } from '../orbitPath'
 import { CraftModel } from './craftModel'
-import { earthPose, modelAttitude, modelRadius, type CraftPose } from './craftPose'
+import { earthPose, modelRadius, type CraftPose } from './craftPose'
 import { farModelFor } from './farModels'
+import { flyingAttitude } from './flyingPositions'
 import { SatelliteCamera } from './satelliteCamera'
 
 /** The model takes over from the icon once its radius is this many pixels, so that thin ones can be made out too. */
@@ -149,7 +150,7 @@ export function useCloseUp(globe: Globe, options: CloseUpOptions) {
       }
       view.shown = Boolean(model?.ready) && view.pixels > (view.shown ? HIDE_PX : SHOW_PX)
       if (view.shown) {
-        model?.place(pose.position, modelAttitude(pose, attitude), radius, pose.sun)
+        model?.place(pose.position, flyingAttitude(pose, source, attitude), radius, pose.sun)
         if (starLabelsRef.current) starLabelsRef.current.beyond = distance + radius
         const offset = held ? Cartesian3.negate(camera.position, new Cartesian3()) : Cartesian3.subtract(pose.position, camera.positionWC, new Cartesian3())
         clearTrack(scene, offset, Boolean(held), view.pixels * scene.drawingBufferHeight / scene.canvas.clientHeight)
