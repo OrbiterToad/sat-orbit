@@ -6,6 +6,7 @@ import {
 } from 'cesium'
 import { createFarPath, type FarPath } from '../farPath'
 import { MovingLines } from './movingLines'
+import type { CraftPose } from '../closeup/craftPose'
 import {
   interpolateSeries, rotatingToFixed,
   type FarTarget, type HaloOrbit, type LagrangeClass, type LagrangeSpacecraft, type RotatingSeries,
@@ -27,6 +28,7 @@ const colors = {
   halo: Color.fromCssColorString('#b5bfcb'),
   outline: Color.fromCssColorString('#071018'),
 }
+const HALF_DAY_MS = 43_200_000
 const labelFont = '500 13px DM Sans, sans-serif'
 
 type SceneData = {
@@ -65,9 +67,6 @@ export class LagrangeScene {
       scene.primitives.add(collection)
     }
   }
-
-  /** While the camera rides along with the selected craft, its own path is hidden: up close it misses the craft. */
-  riding = false
 
   set show(value: boolean) {
     this.lines.show = this.markers.show = this.labels.show = value
@@ -205,7 +204,6 @@ export class LagrangeScene {
       point.position = kmToCartesian(halo.rotating_km[index].map((km, axis) => km + (next[axis] - km) * (place - index)), scratchMarker)
     }
     this.selectedPath?.path.update(time)
-    if (this.selectedPath) this.selectedPath.path.show = this.selectedPath.path.line.show = !this.riding
   }
 
   /** World (Earth-fixed, m) position of the selected spacecraft at `time`, after `update`. */
@@ -213,6 +211,21 @@ export class LagrangeScene {
     const series = this.selectedPath?.series
     const position = series && interpolateSeries(series, time)
     return position ? Matrix4.multiplyByPoint(this.modelMatrix, kmToCartesian(position, result), result) : null
+  }
+
+  /** How a spacecraft sits in the world at `time`, for its 3D model. */
+  poseOf(target: FarTarget, time: number): CraftPose | null {
+    const position = this.positionOf(target, time)
+    if (!position) return null
+    // Over a day, because the hourly samples are joined by straight lines.
+    const before = this.positionOf(target, time - HALF_DAY_MS) ?? position
+    const after = this.positionOf(target, time + HALF_DAY_MS) ?? position
+    const rotation = rotatingToFixed(time, new Matrix3())
+    const world = (value: number[]) => Matrix3.multiplyByVector(rotation, Cartesian3.fromArray(value), new Cartesian3())
+    return {
+      position: world(position.map((km) => km * 1000)), along: world(after.map((km, axis) => km - before[axis])),
+      up: world([0, 0, 1]), sun: world([-1, 0, 0]), clearance: (Math.hypot(...position) - 6378) * 1000,
+    }
   }
 
   /** Local (rotating-frame, km) position of a spacecraft or point at `time`. */

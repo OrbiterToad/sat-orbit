@@ -10,7 +10,9 @@ import { FRAMING } from '../map/followCamera'
 import type { Globe } from '../map/useGlobe'
 import type { LagrangeData } from './useLagrangeData'
 import type { DeepSpaceData } from './useDeepSpaceData'
-import type { FlyAlong } from './flyAlong'
+import { modelRadius, type CraftPose } from '../closeup/craftPose'
+import { farModelFor } from '../closeup/farModels'
+import type { ModelView } from '../closeup/useCloseUp'
 
 type FarViewOptions = {
   globe: Globe
@@ -37,9 +39,19 @@ type FarViewOptions = {
   satellitePositionAt: (result: Cartesian3) => Cartesian3 | null
   /** The Moon display setting: Cesium's own Moon is hidden in the Sun-centred view, which draws its own. */
   showMoon: boolean
-  /** Set while the camera rides along with the selected craft; it then steers the far camera instead. */
-  flyAlongRef: MutableRefObject<FlyAlong | null>
+  /** The selected craft's 3D model on the map. */
+  modelViewRef: MutableRefObject<ModelView>
+  /** Flights to a craft with a 3D model end close enough to see it. */
+  arriveClose: boolean
 }
+
+/** Where such a flight ends, in model radii from the craft. */
+const ARRIVE_RADII = 7
+/**
+ * Zooming in on an L1/L2 craft, the view moves over from where the craft was on arrival to where it is now. Fully there
+ * at the first range (m), well before its model shows.
+ */
+const CRAFT_RANGE = [1e8, 1e9]
 
 /**
  * Zooming out from Earth, the Sun-centred view takes over at this distance, just before Earth would vanish behind the
@@ -58,8 +70,9 @@ const INERTIAL_UNTIL = 0.67
 export function useFarView(options: FarViewOptions) {
   const {
     globe, farTarget, farTargetRef, farFlight, orbitReachKm, setFarTarget, setUse2D, reducedMotion, currentAnimationTimestamp,
-    lagrange, deep, showHalos, showPlanetOrbits, showDwarfPlanets, showMoon, lagrangeOthers, deepOthers, flyAlongRef, satellitePositionAt,
+    lagrange, deep, showHalos, showPlanetOrbits, showDwarfPlanets, showMoon, lagrangeOthers, deepOthers, modelViewRef, arriveClose, satellitePositionAt,
   } = options
+  const heldFocus = useRef<number[] | null>(null)
   const satellitePositionRef = useRef(satellitePositionAt)
   satellitePositionRef.current = satellitePositionAt
   const aboveSatellite = () => {
@@ -72,7 +85,11 @@ export function useFarView(options: FarViewOptions) {
   showMoonRef.current = showMoon
   const { viewerRef, lagrangeSceneRef, deepSceneRef, farCameraRef, globeAttempt, globeReady, farScenesReady, farScenesFailed, loadFarScenes } = globe
   const { lagrangeList, lagrangeTrajectories, lagrangePoints, halos } = lagrange
-  const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, deepLocalPending, orbiterPlanet, setMoonsWanted, moonsLocal } = deep
+  const { setDeepWanted, deepList, deepTrajectories, deepPlanets, planetOrbits, deepSelectedId, deepLocal, deepLocalPending, deepLocalMissing, orbiterPlanet, setMoonsWanted, moonsLocal } = deep
+  const orbitMissingRef = useRef(deepLocalMissing)
+  orbitMissingRef.current = deepLocalMissing
+  const orbiterPlanetRef = useRef(orbiterPlanet)
+  orbiterPlanetRef.current = orbiterPlanet
   const frameKindRef = useRef<'rotating' | 'inertial'>('rotating')
   const autoInertialRef = useRef(false)
   const [autoInertial, setAutoInertial] = useState(false)
@@ -163,23 +180,32 @@ export function useFarView(options: FarViewOptions) {
       if (lagrangeMode) {
         lagrangeScene.update(time)
         rotatingToFixed(time, rotation)
-        lagrangeScene.riding = Boolean(flyAlongRef.current)
         // Follow an L1/L2 spacecraft only while flying to it. Afterwards the view holds still in the rotating frame,
         // where the orbit barely moves, so simulated time shows the spacecraft travelling along its orbit.
-        // "Find selected" flies to it again.
-        const riding = updateCamera && isLagrangeTarget(target) && flyAlongRef.current?.rideRotating(farCamera, { rotation, origin: Cartesian3.ZERO }, lagrangeScene, target, time)
-        if (updateCamera && !riding) farCamera.update({ rotation, origin: Cartesian3.ZERO }, () => !isLagrangeTarget(target) ? [0, 0, 0]
-          : target.kind === 'spacecraft' && !farCamera.flying ? null : lagrangeScene.positionOf(target, time))
+        // "Find selected" flies to it again. Zooming in on a craft with a 3D model goes to the craft itself.
+        const focus = () => {
+          if (!isLagrangeTarget(target)) return [0, 0, 0]
+          const position = lagrangeScene.positionOf(target, time)
+          if (farCamera.flying || !heldFocus.current) return heldFocus.current = position
+          if (target.kind !== 'spacecraft') return position
+          if (!position || !farModelFor(target.id)) return null
+          const [close, wide] = CRAFT_RANGE.map(Math.log)
+          const share = Math.min(1, Math.max(0, (wide - Math.log(Cartesian3.magnitude(viewer.camera.position))) / (wide - close)))
+          if (share === 1) heldFocus.current = position
+          return heldFocus.current.map((km, axis) => km + (position[axis] - km) * share)
+        }
+        if (updateCamera) farCamera.update({ rotation, origin: Cartesian3.ZERO }, focus)
       } else if (deepMode) {
         // Move the camera first: the scene sizes each globe from the camera's distance, and the Earth-fixed world
         // turns ~1,600 km per frame out at Saturn, which would make a small moon look ten times too far away.
         const frame = deepScene.frameAt(time)
-        deepScene.riding = Boolean(flyAlongRef.current)
-        const riding = frame && updateCamera && target?.kind === 'deep' && flyAlongRef.current?.rideInertial(farCamera, frame, deepScene, target.id, time)
-        if (frame && updateCamera && !riding) farCamera.update(frame, () => target?.kind === 'deep' ? deepScene.positionOf(target.id, time)
+        deepScene.closeUp = modelViewRef.current.shown && !orbitMissingRef.current
+        if (frame && updateCamera) farCamera.update(frame, () => target?.kind === 'deep' ? deepScene.positionOf(target.id, time)
           : target?.kind === 'site' ? deepScene.sitePosition(target.site, time)
           : target?.kind === 'planet' ? deepScene.planetAt(target.planet, time)
           : target?.kind === 'preset' ? [0, 0, 0] : deepScene.earthAt(time))
+        // Put at its planet for want of its orbit, the craft would leave a camera close by inside the planet.
+        if (orbitMissingRef.current && target?.kind === 'deep' && orbiterPlanetRef.current && !farCamera.flying) farCamera.limitRange(planetViewRange(orbiterPlanetRef.current))
         deepScene.update(time, distance)
         if (deepScene.nearMoonSystem) setMoonsWanted(deepScene.nearMoonSystem)
       }
@@ -196,6 +222,7 @@ export function useFarView(options: FarViewOptions) {
     // Wait for the globe: a far target from a shared link is set before the viewer finishes starting up.
     if (!viewer || !lagrangeScene || !deepScene || !farCamera || !globeReady) return
     const duration = reducedMotion ? 0 : 3600
+    const closeRange = (pose: CraftPose | null, id: number) => arriveClose && pose && farModelFor(id) ? ARRIVE_RADII * modelRadius(pose.clearance) : null
     const key = farTarget ? `${globeAttempt}:${JSON.stringify(farTarget)}:${farFlight}` : ''
     if (farTarget) setUse2D(false)
 
@@ -210,7 +237,7 @@ export function useFarView(options: FarViewOptions) {
         const position = lagrangeScene.positionOf(farTarget, now)
         if (!position) return
         const rotation = rotatingToFixed(now, new Matrix3())
-        const range = farTarget.kind === 'spacecraft' ? 3e9 : farTarget.point === 'both' ? 5.2e9 : 3e9
+        const range = farTarget.kind === 'spacecraft' ? closeRange(lagrangeScene.poseOf(farTarget, now), farTarget.id) ?? 3e9 : farTarget.point === 'both' ? 5.2e9 : 3e9
         frameKindRef.current = 'rotating'
         farCamera.flyTo(position, range, { rotation, origin: Cartesian3.ZERO }, duration)
       } else if (isDeepTarget(farTarget)) {
@@ -221,13 +248,14 @@ export function useFarView(options: FarViewOptions) {
           : farTarget.kind === 'planet' ? deepScene.planetAt(farTarget.planet, now)
           : farTarget.kind === 'site' ? deepScene.sitePosition(farTarget.site, now) : [0, 0, 0]
         if (!frame || !position) return
-        const range = farTarget.kind === 'preset' ? presetRanges[farTarget.preset]
+        const close = farTarget.kind === 'deep' ? closeRange(deepScene.poseOf(farTarget.id, now), farTarget.id) : null
+        const range = close ?? (farTarget.kind === 'preset' ? presetRanges[farTarget.preset]
           : farTarget.kind === 'planet' ? planetViewRange(farTarget.planet)
           : farTarget.kind === 'site' ? planetViewRange(siteById(farTarget.site)?.body ?? '') * 0.9
           : farTarget.kind === 'deep' && deepScene.localViewRange(farTarget.id, now) ? deepScene.localViewRange(farTarget.id, now)!
           // An orbiter whose orbit isn't loaded is shown as its planet (see positionOf).
           : farTarget.kind === 'deep' && orbiterPlanet ? planetViewRange(orbiterPlanet) * 1.2
-          : Math.min(2e14, Math.max(2e10, 0.6 * Math.hypot(...position) * 1000))
+          : Math.min(2e14, Math.max(2e10, 0.6 * Math.hypot(...position) * 1000)))
         frameKindRef.current = 'inertial'
         // Rovers and landers are seen from straight above their site, so the planet never hides them.
         let view = farTarget.kind === 'deep' ? deepScene.surfaceView(farTarget.id, now) ?? undefined

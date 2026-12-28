@@ -88,10 +88,10 @@ export function useSatelliteTracking(options: TrackingOptions) {
   positionRef.current = position
   const orbitKey = `${selectedId}:${dataSource}`
 
-  const satellitePositionAt = useCallback((result: Cartesian3) => {
+  const satellitePositionAt = useCallback((result: Cartesian3, offsetMs = 0) => {
     const track = orbitTrackRef.current
-    const interpolated = track?.key === orbitKey ? interpolateOrbitPosition(track, currentAnimationTimestamp(), result) : null
-    if (interpolated) return interpolated
+    const interpolated = track?.key === orbitKey ? interpolateOrbitPosition(track, currentAnimationTimestamp() + offsetMs, result) : null
+    if (interpolated || offsetMs) return interpolated
     const position = positionRef.current
     if (position?.satellite_id !== selectedId) return null
     const [x, y, z] = position.ecef_km

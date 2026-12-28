@@ -18,8 +18,6 @@ import { MapContextMenu, type ContextActions } from './MapContextMenu'
 import { useMarkerPassThrough } from './useMarkerPassThrough'
 import { ScaleBar } from './ScaleBar'
 import { zoomDistance } from './zoomDistance'
-import { FlyAlongButtons, FlyAlongCaption } from '../far/FlyAlongControls'
-import type { FlyAlongView } from '../far/useFlyAlong'
 import { PlaceStop } from '../places/PlaceStop'
 import type { PlacesView } from '../places/usePlaces'
 import { useSnugWidth } from './useSnugWidth'
@@ -53,7 +51,6 @@ export type MapOverlayProps = {
   /** Any far-space view is showing. */
   farView: boolean
   autoInertial: boolean
-  flyAlong: FlyAlongView
   places: PlacesView
   /** The map shows the picked place, rather than still loading it. */
   placeReached: boolean
@@ -64,6 +61,8 @@ export type MapOverlayProps = {
   onFollow: (value: boolean) => void
   /** Lets go of the satellite until the next pick, without changing the saved Follow setting. */
   onPauseFollow: () => void
+  /** Zoom in is about to move the camera. */
+  onZoomIn: () => void
   orbitReady: boolean
   onFitOrbit: () => void
   hasPosition: boolean
@@ -82,7 +81,7 @@ export type MapOverlayProps = {
   /** Why the marker is out of sight, to follow its name: "is off-screen." */
   visibilityMessage: string
   onRetryMap: () => void
-  /** The far view or fly-along that was asked for couldn't be downloaded. */
+  /** The far view that was asked for couldn't be downloaded. */
   viewLoadFailed: boolean
   orbitError: string
   position: Position | null
@@ -101,20 +100,17 @@ function zoom(viewer: Viewer | null | undefined, direction: 'in' | 'out') {
 export function MapOverlay(props: MapOverlayProps) {
   const {
     globe, markerRef, markerKind, markerLabel, onMarkerClick, pickingStationLocation, onCancelPicking, farTarget, onFarTarget, inertialView, farView, autoInertial,
-    use2D, onUse2D, reducedMotion, follow, onFollow, onPauseFollow, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
+    use2D, onUse2D, reducedMotion, follow, onFollow, onPauseFollow, onZoomIn, orbitReady, onFitOrbit, hasPosition, onFindSatellite, onFindSpacecraft, onGoHome,
     showPlanetOrbits, showHalos, showCatalogueDots, showObserver, showGroundTrack, onShowGroundTrack, visibilityMessage, onRetryMap, viewLoadFailed,
-    orbitError, position, flyAlong, places, placeReached,
+    orbitError, position, places, placeReached,
   } = props
   const { mapError } = globe
   useMarkerPassThrough(globe, onMarkerClick)
   const craftShown = !farView || farTarget?.kind === 'spacecraft' || farTarget?.kind === 'deep'
-  // The fly-along view hides the craft's own path.
-  const trackShown = craftShown && !flyAlong.look
   const markerShown = craftShown || farTarget?.kind === 'site'
   const viewer = () => globe.viewerRef.current
   /** Back to the starting view of whatever is showing: Earth, or the far target. */
   const resetView = () => {
-    // Also ends a fly-along.
     if (farTarget) return onFindSpacecraft()
     if (farView) return onGoHome()
     onPauseFollow()
@@ -151,7 +147,6 @@ export function MapOverlay(props: MapOverlayProps) {
       <span className="spacecraft-marker-label">{markerLabel}</span>
     </div>
     {pickingStationLocation&&<div className="map-center-target" aria-hidden="true"><Crosshair size={22}/></div>}
-    <FlyAlongCaption view={flyAlong}/>
     {pickingStationLocation&&<div className="map-pick-hint"><MapPin size={15}/> {window.matchMedia('(pointer: coarse)').matches ? 'Tap the map to set the location' : 'Click the map or press Enter to pick its centre'}
       <button type="button" onClick={onCancelPicking}>Cancel</button></div>}
     <div className="map-toolbar" data-far={farView} role="group" aria-label="Map controls">
@@ -183,11 +178,10 @@ export function MapOverlay(props: MapOverlayProps) {
         <button type="button" disabled={!orbitReady} onClick={onFitOrbit}>Fit orbit</button>
       </div>}
       </div>
-      <FlyAlongButtons view={flyAlong}/>
       <FlyTo farTarget={farTarget} onFarTarget={onFarTarget} onGoHome={onGoHome} farView={farView}/>
       </div>
       <div className="map-controls map-zoom-controls">
-        <button type="button" aria-label="Zoom in" onClick={() => zoom(viewer(), 'in')}><ZoomIn size={17}/></button>
+        <button type="button" aria-label="Zoom in" onClick={() => { onZoomIn(); zoom(viewer(), 'in') }}><ZoomIn size={17}/></button>
         <button type="button" aria-label="Zoom out" onClick={() => zoom(viewer(), 'out')}><ZoomOut size={17}/></button>
         <button type="button" aria-label="Reset view" onClick={resetView}><Home size={16}/></button>
         <button type="button" className="find-satellite" disabled={farTarget ? false : autoInertial || !hasPosition} onClick={() => {
@@ -208,9 +202,9 @@ export function MapOverlay(props: MapOverlayProps) {
         {/* Planet, preset and point views have no selected craft, so its marker and track entries are left out. */}
         {markerShown && <span><i className="legend-dot" aria-hidden="true"/> Selected</span>}
         {showCatalogueDots && <span><i className="legend-dot" aria-hidden="true" style={{ background: catalogueDotColor, boxShadow: 'none', width: 5, height: 5 }}/> Catalogue</span>}
-        {trackShown && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>}
-        {trackShown && <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>}
-        {trackShown && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
+        {craftShown && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: orbitColors.past }}/> Past</span>}
+        {craftShown && <span><i className="legend-line" aria-hidden="true" style={{ color: orbitColors.upcoming }}/> Upcoming</span>}
+        {craftShown && <span><i className="legend-arrow" aria-hidden="true"/> Direction of travel</span>}
         {inertialView && showPlanetOrbits && <span><i className="legend-line" aria-hidden="true" style={{ color: '#9aa7b5' }}/> Planet orbit</span>}
         {isLagrangeTarget(farTarget) && showHalos && <span><i className="legend-line legend-past" aria-hidden="true" style={{ color: '#b5bfcb' }}/> Simulated halo</span>}
         {showObserver&&!farView&&<span><img className="legend-station" src={stationPinImage(stationColors.active)} alt="" aria-hidden="true"/> Ground station</span>}
@@ -232,6 +226,7 @@ export function MapOverlay(props: MapOverlayProps) {
         <StatusMessage message={orbitError} error={Boolean(orbitError)}/>
       </div>
       {/* Latitude and longitude only mean something on Earth; far views show a distance scale there instead. */}
+      <div className="scale-bar model-scale">Spacecraft not to scale</div>
       {farView ? <ScaleBar globe={globe}/> : <div className="coordinates">{position ? formatLatLon(position.latitude, position.longitude) : ''}</div>}
     </div>
   </>

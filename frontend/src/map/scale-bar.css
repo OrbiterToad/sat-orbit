@@ -6,3 +6,6 @@
 @media(max-width:879px),(max-height:500px){.scale-bar{font-size:.6875rem;padding:4px 6px;max-width:calc(100vw - 80px);letter-spacing:0}
 /* Beside the Places button the label wraps instead of pushing the button off. */
 .map-footer .scale-bar{min-width:0}}
+/* Up close, a craft's 3D model stands in for its icon, drawn larger than life, so distances around it would mislead. */
+.globe-wrap:has(.spacecraft-marker[data-model]:not([hidden])) .map-footer :is(.scale-bar:not(.model-scale),.coordinates){display:none}
+.globe-wrap:not(:has(.spacecraft-marker[data-model]:not([hidden]))) .model-scale{display:none}

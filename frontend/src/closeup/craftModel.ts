@@ -1,11 +1,15 @@
 import {
-  Cartesian3, Color, CustomShader, LightingModel, Matrix3, Matrix4, Model, UniformType, type Scene,
+  AxisAlignedBoundingBox, Cartesian3, Color, CustomShader, LightingModel, Matrix3, Matrix4, Model, Quaternion, UniformType, type Scene,
 } from 'cesium'
 import type { NasaModel } from '../shape/nasaModels'
 import { isSolarCell, shouldRecolour } from '../shape/modelColours'
 
 type GltfMaterial = { name?: string; doubleSided?: boolean; [key: string]: unknown }
-type Gltf = { materials?: GltfMaterial[]; meshes?: { primitives: { material?: number }[] }[] }
+type GltfNode = { name?: string; mesh?: number; children?: number[]; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }
+type Gltf = {
+  materials?: GltfMaterial[]; meshes?: { primitives: { material?: number; attributes: { POSITION: number } }[] }[]
+  nodes?: GltfNode[]; scene?: number; scenes?: { nodes?: number[] }[]; accessors?: { min?: number[]; max?: number[] }[]
+}
 
 const JSON_CHUNK = 0x4e4f534a
 
@@ -16,15 +20,48 @@ function themeColour(name: string, fallback: string) {
   return [color.red ** 2.2, color.green ** 2.2, color.blue ** 2.2, 1]
 }
 
+const nodeMatrix = ({ matrix, translation = [0, 0, 0], rotation = [0, 0, 0, 1], scale = [1, 1, 1] }: GltfNode) =>
+  matrix ? Matrix4.fromArray(matrix) : Matrix4.fromTranslationQuaternionRotationScale(
+    Cartesian3.fromArray(translation), new Quaternion(...rotation as [number, number, number, number]), Cartesian3.fromArray(scale))
+
+/**
+ * The middle and size of a model, from the extents its file gives for each part.
+ * Cesium's own bounding sphere is off for several of NASA's files, by more than half for Terra.
+ */
+function measure({ nodes = [], scene = 0, scenes = [], meshes = [], accessors = [] }: Gltf) {
+  const corners: Cartesian3[] = []
+  const visit = (index: number, parent: Matrix4) => {
+    const node = nodes[index]
+    const matrix = Matrix4.multiplyTransformation(parent, nodeMatrix(node), new Matrix4())
+    for (const { attributes } of node.mesh === undefined ? [] : meshes[node.mesh].primitives) {
+      const { min, max } = accessors[attributes.POSITION]
+      if (!min || !max) continue
+      for (let corner = 0; corner < 8; corner++) {
+        const point = Cartesian3.fromElements(...[0, 1, 2].map((axis) => (corner >> axis & 1 ? max : min)[axis]) as [number, number, number])
+        corners.push(Matrix4.multiplyByPoint(matrix, point, point))
+      }
+    }
+    for (const child of node.children ?? []) visit(child, matrix)
+  }
+  for (const root of scenes[scene]?.nodes ?? []) visit(root, Matrix4.IDENTITY)
+  if (!corners.length) return null
+  const center = AxisAlignedBoundingBox.fromPoints(corners).center
+  const radius = Math.max(...corners.map((corner) => Cartesian3.distance(corner, center)))
+  // glTF has Y up and Z forward; Cesium turns that into Z up and X forward.
+  return { center: new Cartesian3(center.z, center.x, center.y), radius }
+}
+
 /**
  * Repaints a binary glTF in the site's body and panel colours, like the details panel's viewer: many NASA files
  * come without their textures. Files with their own colours only get their back faces drawn.
  */
-function repaint(file: ArrayBuffer, ownColours: boolean) {
+function repaint(file: ArrayBuffer, { ownColours, stray }: NasaModel) {
   const view = new DataView(file)
   const length = view.getUint32(12, true)
-  if (view.getUint32(16, true) !== JSON_CHUNK) return new Uint8Array(file)
+  if (view.getUint32(16, true) !== JSON_CHUNK) throw new Error('Not a binary glTF file')
   const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 20, length))) as Gltf
+  if (stray) for (const node of gltf.nodes ?? []) if (stray.test(node.name ?? '')) delete node.mesh
+  const extent = measure(gltf)
   const materials = gltf.materials ??= []
   if (shouldRecolour(materials.map((material) => material.name ?? ''), ownColours)) {
     const flat = (name: string, color: number[]): GltfMaterial =>
@@ -49,7 +86,7 @@ function repaint(file: ArrayBuffer, ownColours: boolean) {
   header.setUint32(8, result.length, true)
   header.setUint32(12, padded, true)
   header.setUint32(16, JSON_CHUNK, true)
-  return result
+  return { result, extent }
 }
 
 const scratchScale = new Matrix4()
@@ -61,6 +98,8 @@ export class CraftModel {
   private center = new Cartesian3()
   private radius = 1
   private destroyed = false
+  /** The file couldn't be loaded. The craft keeps its icon. */
+  failed = false
   private readonly shader = new CustomShader({
     lightingModel: LightingModel.UNLIT,
     uniforms: { u_sunWC: { type: UniformType.VEC3, value: new Cartesian3(1, 0, 0) } },
@@ -82,22 +121,22 @@ export class CraftModel {
   private async load(source: NasaModel) {
     try {
       const response = await fetch(source.url)
-      if (!response.ok) return
-      const file = repaint(await response.arrayBuffer(), source.ownColours)
+      if (!response.ok) throw new Error(String(response.status))
+      const { result, extent } = repaint(await response.arrayBuffer(), source)
       if (this.destroyed) return
       const model = await Model.fromGltfAsync({
-        url: file as unknown as string, customShader: this.shader, allowPicking: false, show: false,
+        url: result as unknown as string, customShader: this.shader, allowPicking: false, show: false,
       })
       if (this.destroyed || this.scene.isDestroyed()) return void model.destroy()
       this.scene.primitives.add(model)
       model.readyEvent.addEventListener(() => {
-        this.center = Cartesian3.clone(model.boundingSphere.center)
-        this.radius = model.boundingSphere.radius || 1
+        this.center = extent?.center ?? Cartesian3.clone(model.boundingSphere.center)
+        this.radius = extent?.radius || model.boundingSphere.radius || 1
         this.model = model
         this.scene.requestRender()
       })
     } catch {
-      // The craft keeps its icon when the model can't be loaded.
+      this.failed = true
     }
   }
 

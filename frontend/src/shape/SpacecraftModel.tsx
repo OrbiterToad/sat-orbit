@@ -7,6 +7,6 @@ export function SpacecraftModel({ noradId, bus, name }: { noradId: number | null
   const model = nasaModelFor(noradId, bus)
   if (!model) return null
   return <div className="metadata-wide shape-figure">
-    <LazyModelViewer url={model.url} label={name} page={model.page} ownColours={model.ownColours} platform={model.platform}/>
+    <LazyModelViewer url={model.url} label={name} page={model.page} ownColours={model.ownColours} stray={model.stray} platform={model.platform}/>
   </div>
 }
