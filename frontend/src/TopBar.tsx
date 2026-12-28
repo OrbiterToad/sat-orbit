@@ -1,5 +1,6 @@
 import { Maximize2, Minimize2, Settings2 } from 'lucide-react'
 import { BrandIcon } from './BrandIcon'
+import { FeedbackButton } from './feedback/FeedbackButton'
 import { NewVersionButton } from './NewVersionButton'
 import { SatelliteSwitcher } from './SatelliteSwitcher'
 import type { Satellite as CatalogueSatellite } from './satelliteSearch'
@@ -7,7 +8,7 @@ import type { SimulationClock } from './timeline/useSimulationClock'
 import type { FarRow } from './catalogue/farRows'
 import type { FarTarget } from './lagrange'
 
-/** The brand, the local and UTC simulation clocks, the quick switcher and globe view. */
+/** The brand, the local and UTC simulation clocks, the quick switcher, feedback and globe view. */
 export function TopBar({ clock, satellites, farRows, recentIds, selectedId, catalogLoading, onSelect, onSelectFar, globeReady, globeOnly, onToggleGlobeOnly, onSettings }: {
   clock: SimulationClock
   satellites: CatalogueSatellite[]
@@ -43,6 +44,7 @@ export function TopBar({ clock, satellites, farRows, recentIds, selectedId, cata
       <SatelliteSwitcher satellites={satellites} farRows={farRows} recentIds={recentIds} currentId={selectedId} loading={catalogLoading}
         onSelect={onSelect} onSelectFar={onSelectFar}/>
       <button type="button" className="icon-button topbar-settings" aria-label="Settings" onClick={onSettings}><Settings2 size={17} aria-hidden="true"/></button>
+      <FeedbackButton/>
       <button type="button" className="icon-button globe-view-button" aria-label="Globe view" disabled={!globeReady}
         aria-pressed={globeOnly} aria-controls={`satellite-catalogue satellite-details${timeSimulation ? ' simulation-controls' : ''}`}
         onClick={onToggleGlobeOnly}>

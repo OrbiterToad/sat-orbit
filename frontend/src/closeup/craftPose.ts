@@ -52,7 +52,7 @@ export function earthPose(positionAt: (result: Cartesian3, offsetMs?: number) =>
   }
 }
 
-/** Real attitudes aren't in the data: the model keeps its top up and its side turned a little to its path. */
+/** For craft without a known flying position: the model keeps its top up and its side turned a little to its path. */
 export function modelAttitude({ along, up }: CraftPose, result: Matrix3) {
   const top = Cartesian3.normalize(up, new Cartesian3())
   const left = Cartesian3.cross(top, along, new Cartesian3())

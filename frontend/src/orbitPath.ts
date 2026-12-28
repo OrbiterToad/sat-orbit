@@ -193,11 +193,17 @@ export function trajectoryRequest(at: Date, periodMinutes: number, orbitClass: s
 }
 
 /**
+ * Where the tracks leave a gap for the selected craft's 3D model: its centre (x, y, from the bottom left) and radius (z)
+ * in drawing-buffer pixels, or a radius of 0 for no gap. Every track material reads this same object as it draws.
+ */
+export const trackGap = new Cartesian3()
+
+/**
  * Past/upcoming track material shared by every path. `st.s` must run 0 → 1 uniformly in time along the line.
  * `current` is the present moment on that 0 → 1 scale; both ends fade out, the past is dashed.
  */
 export function createTrackMaterial(dashCount: number, transition: number) {
-  return new Material({
+  const material = new Material({
     fabric: {
       type: 'OrbitTrack',
       uniforms: {
@@ -207,6 +213,7 @@ export function createTrackMaterial(dashCount: number, transition: number) {
         pastColor: Color.fromCssColorString(orbitColors.past),
         upcomingColor: Color.fromCssColorString(orbitColors.upcoming),
         edgeFade: 0.12,
+        gap: new Cartesian3(),
       },
       source: `
         in float v_polylineAngle;
@@ -226,13 +233,16 @@ export function createTrackMaterial(dashCount: number, transition: number) {
           outline *= smoothstep(0.002, 0.01, fwidth(across));
           vec3 color = mix(pastColor.rgb, upcomingColor.rgb, upcoming);
           material.emission = czm_gammaCorrect(mix(color, vec3(0.012, 0.02, 0.04), outline));
-          material.alpha = fade * mix(dash, 1.0, upcoming);
+          float clear = gap.z > 0.0 ? smoothstep(gap.z * 0.92, gap.z, distance(gl_FragCoord.xy, gap.xy)) : 1.0;
+          material.alpha = clear * fade * mix(dash, 1.0, upcoming);
           return material;
         }
       `,
     },
     translucent: true,
   })
+  material.uniforms.gap = trackGap
+  return material
 }
 
 function polyline(positions: Cartesian3[], width: number, material: Material) {

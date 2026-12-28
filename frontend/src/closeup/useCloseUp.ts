@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, type MutableRefObject } from 'react'
-import { Cartesian2, Cartesian3, Matrix3, Matrix4, PerspectiveFrustum, SceneMode, SceneTransforms, type Scene } from 'cesium'
+import { Cartesian2, Cartesian3, Cartesian4, Matrix3, Matrix4, PerspectiveFrustum, SceneMode, SceneTransforms, type Scene } from 'cesium'
 import type { FarTarget } from '../lagrange'
 import type { Globe } from '../map/useGlobe'
 import { nasaModelFor } from '../shape/nasaModels'
 import { arc, rotate } from '../map/followCamera'
+import { trackGap } from '../orbitPath'
 import { CraftModel } from './craftModel'
-import { earthPose, modelAttitude, modelRadius, type CraftPose } from './craftPose'
+import { earthPose, modelRadius, type CraftPose } from './craftPose'
 import { farModelFor } from './farModels'
+import { flyingAttitude } from './flyingPositions'
 import { SatelliteCamera } from './satelliteCamera'
 
 /** The model takes over from the icon once its radius is this many pixels, so that thin ones can be made out too. */
@@ -61,12 +63,22 @@ function pixelsPerMetre({ camera, canvas }: Scene, distance: number) {
   return 1 / camera.frustum.getPixelDimensions(canvas.clientWidth, canvas.clientHeight, distance, 1, scratchPixels).y
 }
 
+const scratchClip = new Cartesian4()
+
+/** Clears the orbit line around the model, which `offset` (from the camera, in the axes it is held in) and `radius` place. */
+function clearTrack({ camera, drawingBufferWidth: width, drawingBufferHeight: height }: Scene, offset: Cartesian3, held: boolean, radius: number) {
+  const [right, up, direction] = held ? [camera.right, camera.up, camera.direction] : [camera.rightWC, camera.upWC, camera.directionWC]
+  const clip = Cartesian4.fromElements(Cartesian3.dot(offset, right), Cartesian3.dot(offset, up), -Cartesian3.dot(offset, direction), 1, scratchClip)
+  Matrix4.multiplyByVector(camera.frustum.projectionMatrix, clip, clip)
+  if (clip.w > 0) Cartesian3.fromElements((clip.x / clip.w + 1) / 2 * width, (clip.y / clip.w + 1) / 2 * height, radius, trackGap)
+}
+
 /**
  * Shows the selected craft's NASA 3D model in place of its icon once the camera is close enough to make it out,
  * around Earth and in the far views, and lets the camera get there: near Earth, zooming in goes to the satellite.
  */
 export function useCloseUp(globe: Globe, options: CloseUpOptions) {
-  const { viewerRef, globeEl, farCameraRef, lagrangeSceneRef, deepSceneRef, globeAttempt, globeReady } = globe
+  const { viewerRef, globeEl, farCameraRef, lagrangeSceneRef, deepSceneRef, starLabelsRef, globeAttempt, globeReady } = globe
   const latest = useRef(options)
   latest.current = options
   const { selectedId, bus, farTarget } = options
@@ -97,7 +109,9 @@ export function useCloseUp(globe: Globe, options: CloseUpOptions) {
 
     const stop = scene.preRender.addEventListener(() => {
       const view = viewRef.current
+      trackGap.z = 0
       const pose = scene.mode === SceneMode.SCENE3D ? poseNow() : null
+      if (starLabelsRef.current) starLabelsRef.current.beyond = 0
       if (!pose) {
         model?.hide()
         view.shown = false
@@ -135,15 +149,21 @@ export function useCloseUp(globe: Globe, options: CloseUpOptions) {
         failedAt = performance.now()
       }
       view.shown = Boolean(model?.ready) && view.pixels > (view.shown ? HIDE_PX : SHOW_PX)
-      if (view.shown) model?.place(pose.position, modelAttitude(pose, attitude), radius, pose.sun)
-      else model?.hide()
+      if (view.shown) {
+        model?.place(pose.position, flyingAttitude(pose, source, attitude), radius, pose.sun)
+        if (starLabelsRef.current) starLabelsRef.current.beyond = distance + radius
+        const offset = held ? Cartesian3.negate(camera.position, new Cartesian3()) : Cartesian3.subtract(pose.position, camera.positionWC, new Cartesian3())
+        clearTrack(scene, offset, Boolean(held), view.pixels * scene.drawingBufferHeight / scene.canvas.clientHeight)
+      } else model?.hide()
     })
     return () => {
       stop()
       model?.destroy()
+      trackGap.z = 0
       viewRef.current.shown = false
+      if (starLabelsRef.current) starLabelsRef.current.beyond = 0
     }
-  }, [source, selectedId, farId, viewerRef, globeAttempt, globeReady, farCameraRef, lagrangeSceneRef, deepSceneRef])
+  }, [source, selectedId, farId, viewerRef, globeAttempt, globeReady, farCameraRef, lagrangeSceneRef, deepSceneRef, starLabelsRef])
 
   // Near Earth, a camera of its own takes the visitor to the satellite.
   const hasModel = Boolean(source) && !farTarget
