@@ -93,8 +93,8 @@ export class LagrangeScene {
       style: LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cartesian2(10, -10), disableDepthTestDistance: Number.POSITIVE_INFINITY,
     })
 
-    this.markers.add({ position: Cartesian3.ZERO, pixelSize: 9, color: colors.earth, outlineColor: colors.outline, outlineWidth: 2, disableDepthTestDistance: Number.POSITIVE_INFINITY })
-    label('Earth', Cartesian3.ZERO, colors.earth)
+    this.markers.add({ id: { planet: 'earth' }, position: Cartesian3.ZERO, pixelSize: 9, color: colors.earth, outlineColor: colors.outline, outlineWidth: 2, disableDepthTestDistance: Number.POSITIVE_INFINITY })
+    label('Earth', Cartesian3.ZERO, colors.earth, { planet: 'earth' })
 
     for (const name of ['L1', 'L2'] as const) {
       const series = data.points[name]

@@ -299,13 +299,14 @@ export function useFarView(options: FarViewOptions) {
   return { autoInertial, goHome }
 }
 
-/** The L1/L2 or deep-space spacecraft under a click in a far view, if any. */
-export function pickFarTarget(viewer: Viewer, position: Cartesian2, includeSurface = false): FarTarget | null {
+/** The spacecraft or body under a click in a far view, if any. Earth has no far target of its own: going there leaves the far view. */
+export function pickFarTarget(viewer: Viewer, position: Cartesian2, includeSurface = false): FarTarget | 'earth' | null {
   // A little slack, so small dots are easy to tap.
   const picked: unknown = pickAround(viewer.scene, position, 14)
   const pickedId = (picked as { id?: { lagrangeId?: number; deepId?: number; planet?: string; surfacePlanet?: string } } | undefined)?.id
   if (includeSurface && pickedId?.surfacePlanet) return { kind: 'planet', planet: pickedId.surfacePlanet }
   if (typeof pickedId?.deepId === 'number') return { kind: 'deep', id: pickedId.deepId }
+  if (pickedId?.planet === 'earth') return 'earth'
   if (typeof pickedId?.planet === 'string' && pickedId.planet in PLANET_BODIES) return { kind: 'planet', planet: pickedId.planet }
   if (typeof pickedId?.lagrangeId === 'number') return { kind: 'spacecraft', id: pickedId.lagrangeId }
   return null
