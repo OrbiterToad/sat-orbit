@@ -6,6 +6,7 @@ import { SearchMatch } from './SearchMatch'
 import { buildBodyRows, isFar, type FarRow } from './catalogue/farRows'
 import { CatalogueIcon, catalogueIconKind } from './catalogue/CatalogueIcon'
 import { BodySwatch } from './map/BodySwatch'
+import { useVisibleHeight } from './mobile/useVisibleHeight'
 import type { FarTarget } from './lagrange'
 
 const bodyRows = buildBodyRows()
@@ -70,16 +71,7 @@ export function SatelliteSwitcher({ satellites, farRows, recentIds, currentId, l
     }
   }, [active])
 
-  // The on-screen keyboard covers the page without resizing it, so the window is told how much height is really visible.
-  useEffect(() => {
-    const viewport = window.visualViewport
-    if (!viewport) return
-    const update = () =>
-      dialog.current?.style.setProperty('--visible-height', `${Math.round(viewport.height * viewport.scale)}px`)
-    update()
-    viewport.addEventListener('resize', update)
-    return () => viewport.removeEventListener('resize', update)
-  }, [])
+  useVisibleHeight(dialog)
 
   function choose(item: Satellite) {
     if (isFar(item)) onSelectFar(item.far.target)

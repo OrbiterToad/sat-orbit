@@ -1,0 +1,30 @@
+/* The Feedback button: icon only until the top bar has room for the word beside the clock. */
+.icon-button.feedback-button span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+@media(min-width:1280px) and (min-height:501px){
+  .topbar :is(.brand,.top-actions){width:330px}
+  .icon-button.feedback-button{display:flex;align-items:center;gap:7px;width:auto;padding:0 10px;color:var(--ink-dce4ef);font:600 .875rem var(--font-body)}
+  .icon-button.feedback-button span{position:static;width:auto;height:auto;clip-path:none}
+}
+
+/* Pinned to the top on small screens, so a phone keyboard doesn't cover it. */
+.settings-modal.feedback-dialog{width:min(460px,calc(100% - 32px))}
+@media(max-width:879px),(max-height:500px){
+  .settings-modal.feedback-dialog{--feedback-top:max(12px,env(safe-area-inset-top));margin:var(--feedback-top) auto auto;max-height:calc(var(--visible-height,100dvh) - var(--feedback-top) - 12px);padding:16px}
+}
+.feedback-kinds{display:grid;grid-template-columns:repeat(3,auto);gap:3px;margin:16px 0 10px;padding:3px;border:1px solid var(--ink-2b3744);border-radius:8px;background:var(--ink-0a1119)}
+.feedback-kinds label{position:relative;display:grid;place-items:center;min-height:38px;padding:0 8px;border-radius:6px;color:var(--ink-a5b1be);font:500 .875rem var(--font-body);text-align:center;cursor:pointer}
+.feedback-kinds input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.feedback-kinds label:has(:checked){background:var(--accent-d8fa68);color:var(--ink-0d151f)}
+.feedback-kinds label:has(:focus-visible){outline:2px solid var(--accent-d8fa68);outline-offset:2px}
+.feedback-dialog textarea{display:block;width:100%;min-height:88px;padding:10px 12px;border:1px solid var(--ink-2b3744);border-radius:8px;background:var(--ink-111923);color:var(--ink-dce4ef);font:400 .9375rem/1.5 var(--font-body);resize:vertical}
+.feedback-dialog textarea::placeholder{color:var(--ink-8493a2)}
+.feedback-dialog textarea:focus-visible{outline:2px solid var(--accent-d8fa68);outline-offset:1px}
+@media(max-width:760px),(pointer:coarse){.feedback-dialog textarea{font-size:16px}}
+.feedback-dialog p.feedback-note{margin:10px 0 0;font-size:.8125rem;line-height:1.45}
+.feedback-dialog p.feedback-error{margin:10px 0 0;color:var(--tint-f2a091);font-size:.875rem;line-height:1.45}
+.feedback-dialog p.feedback-error:empty{display:none}
+.feedback-dialog p a{color:var(--accent-d9ef9d)}
+.feedback-send{display:block;width:100%;min-height:42px;margin-top:14px;border:0;border-radius:8px;background:var(--accent-d8fa68);color:var(--ink-0d151f);font:600 .9375rem var(--font-body);cursor:pointer}
+.feedback-sent p{margin:16px 0 18px}
+.feedback-sent .filter{display:block;min-height:38px;margin-left:auto;padding:6px 16px}
+@media(forced-colors:active){.feedback-kinds label:has(:checked){forced-color-adjust:none;background:Highlight;color:HighlightText}}

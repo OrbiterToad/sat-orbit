@@ -34,6 +34,8 @@ The frontend container proxies `/api` to the backend. CelesTrak is refreshed no 
 
 The About tab shows privacy-friendly usage counts: the browser reports a feature name from a fixed list at most once per visit (nothing when Do Not Track or Global Privacy Control is on), and the backend keeps only a total per feature per UTC day, with no cookies, IP addresses or identifiers. Totals are saved to `$DATA_DIR/usage_counts.json`. Set `USAGE_GITHUB_TOKEN` on the backend to a fine-grained token with Contents read and write on this repository to also save them to `usage_counts.json` on the `usage-data` branch (created on first save), so they survive redeploys on hosts without a persistent disk.
 
+The Feedback button in the top bar posts a visitor's message as a public issue in this repository, labelled `feedback` plus `bug` or `enhancement`. The backend creates it with `FEEDBACK_GITHUB_TOKEN` (Issues read and write), or `USAGE_GITHUB_TOKEN` when that isn't set, at most 5 a minute and 50 a day across all visitors. Only the message, the current view, the browser and the window size are passed on.
+
 Set `VITE_CARTO_API_KEY` in the root `.env` to enable CARTO Positron and Dark Matter tiles. The app uses bundled Natural Earth imagery when no CARTO key is configured. Use a CARTO Basemaps key intended for browser use, since the browser sends it to CARTO with each tile request.
 
 ## Run locally
