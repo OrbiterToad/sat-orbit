@@ -8,6 +8,10 @@ Docker Compose runs the API on port 8000 and the production-built frontend behin
 
 `index.html` paints a small loading screen and pings `/api/health` before the Cesium bundle (about 6 MB) finishes downloading; Cesium loads with `defer`, so it no longer blocks the first paint. The app reuses that ping and keeps checking until the API answers. While it waits, failed requests read as still loading, and a card over the globe shows the server, catalogue, position and orbit steps with a **Try again** action. When the server answers after a failure, the catalogue, position, orbit and metadata requests run again. The last selected satellite's name, orbit period and class are kept in local storage, so a returning visitor sees the name at once and the orbit request starts alongside the first position request.
 
+## Guide pages
+
+The app is empty until its scripts run, and most AI assistants never run them. `guidePlugin.ts` therefore writes plain HTML pages (`/about/`, `/moon-landings/` and others) and `sitemap.xml` at build time, from `src/guide/pages.ts` and the lists the app itself uses. The same plugin adds a `<noscript>` summary to `index.html`. There is no `robots.txt`: crawlers only read it at the root of `orbitertoad.github.io`, outside this repository, and without one everything may be crawled.
+
 ## Data flow
 
 ```text

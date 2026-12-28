@@ -9,13 +9,16 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
 <link rel="manifest" href="/manifest.webmanifest"/>
 <meta name="apple-mobile-web-app-title" content="sat-orbit"/>
-<title>sat-orbit</title>
-<meta name="description" content="Track satellites live on a 3D globe, follow their orbits and see when they pass overhead."/>
+<title>sat-orbit: live satellite tracker and 3D solar system map</title>
+<meta name="description" content="Track the Space Station and 1,000+ satellites live on a 3D globe, see when they pass over you, and fly to planets, Voyager and the Moon landing sites. Free."/>
+<!-- Shared links such as ?sat=25544 all serve this page, so search engines count them as one. -->
+<link rel="canonical" href="https://orbitertoad.github.io/sat-orbit/"/>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "sat-orbit", "url": "https://orbitertoad.github.io/sat-orbit/", "description": "Track the Space Station and 1,000+ satellites live on a 3D globe, see when they pass over you, and fly to planets, Voyager and the Moon landing sites. Free.", "image": "https://orbitertoad.github.io/sat-orbit/og-preview.jpg", "applicationCategory": "EducationalApplication", "operatingSystem": "Any", "browserRequirements": "Requires JavaScript and WebGL", "inLanguage": "en", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "featureList": ["Live 3D satellite map", "Satellite pass predictions for your location", "Deep-space spacecraft positions", "3D planets and moons", "Landing sites on the Moon, Mars, Venus and Titan"], "sameAs": "https://github.com/OrbiterToad/sat-orbit"}</script>
 <!-- Link previews in chat apps and social sites. Crawlers need absolute URLs, so these point at the live site. -->
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="sat-orbit"/>
-<meta property="og:title" content="sat-orbit: live satellite tracker"/>
-<meta property="og:description" content="Track satellites live on a 3D globe, follow their orbits and see when they pass overhead."/>
+<meta property="og:title" content="sat-orbit: live satellite tracker and 3D solar system map"/>
+<meta property="og:description" content="Track the Space Station and 1,000+ satellites live on a 3D globe, see when they pass over you, and fly to planets, Voyager and the Moon landing sites. Free."/>
 <meta property="og:url" content="https://orbitertoad.github.io/sat-orbit/"/>
 <meta property="og:image" content="https://orbitertoad.github.io/sat-orbit/og-preview.jpg"/>
 <meta property="og:image:type" content="image/jpeg"/>
@@ -23,8 +26,8 @@
 <meta property="og:image:height" content="630"/>
 <meta property="og:image:alt" content="sat-orbit logo beside a globe with a satellite orbit drawn around it"/>
 <meta name="twitter:card" content="summary_large_image"/>
-<meta name="twitter:title" content="sat-orbit: live satellite tracker"/>
-<meta name="twitter:description" content="Track satellites live on a 3D globe, follow their orbits and see when they pass overhead."/>
+<meta name="twitter:title" content="sat-orbit: live satellite tracker and 3D solar system map"/>
+<meta name="twitter:description" content="Track the Space Station and 1,000+ satellites live on a 3D globe, see when they pass over you, and fly to planets, Voyager and the Moon landing sites. Free."/>
 <meta name="twitter:image" content="https://orbitertoad.github.io/sat-orbit/og-preview.jpg"/>
 <meta name="twitter:image:alt" content="sat-orbit logo beside a globe with a satellite orbit drawn around it"/>
 <script>
@@ -70,6 +73,7 @@
 </style>
 </head>
 <body>
+<!-- guide:noscript -->
 <div id="root"><div class="boot-screen" role="status"><strong>sat<span>·</span>orbit</strong><div class="boot-bar" aria-hidden="true"><i></i></div><p>Loading the globe…</p></div></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>
