@@ -18,6 +18,7 @@ from app.services.satellite_images_service import get_satellite_images, site_ali
 from app.services.mission_summary_service import FAR_ARTICLES, get_mission_summary
 from app.services.nasa_image_service import get_spacecraft_image
 from app.services import compute, data_sources, deep_space_service, far_distances, horizons_service, lagrange_service, moon_service, spacecraft_build, surface_craft, usage_counts
+from app.services import feedback_service
 from app.services.cr3bp_service import get_halo
 from app.services.discos_service import get_discos_metadata_by_cospar
 from app.services.horizons_service import HorizonsUnavailable, NoEphemeris
@@ -77,6 +78,17 @@ def count_usage(event: str):
 def usage_summary(days: int = Query(30, ge=1, le=365)):
     """How often each feature was used over the last `days` days (UTC), most used first."""
     return usage_counts.counts.summary(days)
+
+
+@app.post("/api/feedback", status_code=201)
+async def send_feedback(feedback: feedback_service.Feedback, request: Request):
+    """Post a visitor's bug report, feature request or feedback as a public GitHub issue."""
+    try:
+        return {"url": await feedback_service.send(feedback, request.headers.get("user-agent", ""))}
+    except feedback_service.TooMany as exc:
+        raise HTTPException(429, "Too many messages right now.") from exc
+    except feedback_service.Unavailable as exc:
+        raise HTTPException(503, "Feedback can't be sent right now.") from exc
 
 @app.get("/api/health")
 def health():
