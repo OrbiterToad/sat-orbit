@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-27
+Updated: 2026-12-28
 
 ## Completed foundation
 
@@ -387,6 +387,10 @@ A find-only check of everything that moves, measured frame by frame.
 - [x] **Right IDs for IMAP, Hayabusa2 and BioSentinel**, so ESA facts match or stay empty.
 - [x] **Geosynchronous, not geostationary**, for satellites in tilted 24-hour orbits such as SDO.
 - [x] **Corrected values**: Alnilam's position, the Pathfinder site, landing elevations on Mars, Juno's status, SOLAR-1's name, and the moon counts of Jupiter and Saturn.
+
+## Feedback (2026-12-28)
+
+- [x] **Feedback button** — Visitors send a bug, a feature request or feedback from the top bar without an account; each message becomes a GitHub issue. The desktop top bar no longer has a settings button, since Settings is a tab in the right panel.
 
 ## Colour themes (2026-12-18)
 
