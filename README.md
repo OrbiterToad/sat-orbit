@@ -8,9 +8,9 @@ Web-based satellite tracking and orbital visualisation. The application predicts
 
 ![The International Space Station and its predicted orbit on the 3D globe against a star field](docs/iss-globe.jpg)
 
-**Where to look during a pass.** The sky chart shows where the ISS rises, peaks, and sets as seen from the Royal Observatory in Greenwich.
+**Where to look during a pass.** The sky chart shows where the ISS rises, peaks, and sets as seen from the Royal Observatory in Greenwich, and when it is bright enough to see.
 
-![An ISS pass prediction with rise, peak, and set times and a compass chart showing the path across the sky](docs/iss-pass-sky-chart.jpg)
+<img src="docs/iss-pass-sky-chart.jpg" width="440" alt="A visible ISS pass with rise, peak, and set times, reminder buttons, and a compass chart showing the path across the sky">
 
 **James Webb at Sun–Earth L2.** The rotating view follows Webb’s path around the L2 point.
 
