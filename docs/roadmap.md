@@ -1,6 +1,6 @@
 # sat-orbit roadmap
 
-Updated: 2026-12-27
+Updated: 2026-12-28
 
 ## Completed foundation
 
@@ -392,6 +392,11 @@ A find-only check of everything that moves, measured frame by frame.
 
 - [x] **Theme picker** — The lime green is gone. Settings → Look → Colour theme offers Gold & blue (default, matches the site icon), Ice blue, Sunset, Nebula and Graphite. Colours live in `frontend/src/theme/themes.css`.
 - [x] **Porcelain theme** — A light theme after the NASA graphics standards: porcelain white panels, worm red highlights, NASA blue labels and the Inter typeface. The space view stays dark.
+
+## Search engines and AI assistants (2026-12-28)
+
+- [x] **Clear title and description**, one main address for all shared links, app details in a form search engines read, and a sitemap.
+- [x] **Guide pages** that can be read without running the app: about, Space Station, deep space, planets, and landings on the Moon, Mars, Venus and Titan. Built from the app's own lists (`frontend/src/guide/`) and linked from the About tab.
 
 ## Deferred
 
