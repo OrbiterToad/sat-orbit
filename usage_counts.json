@@ -1,6 +1,6 @@
 {
  "since": "2026-12-17",
- "saved_at": "2026-12-28T00:38:16.128921+00:00",
+ "saved_at": "2026-12-28T01:08:12.492425+00:00",
  "days": {
   "2026-12-17": {
    "images_tab": 23,
@@ -149,9 +149,9 @@
   },
   "2026-12-28": {
    "visit": 42,
-   "satellite": 2,
+   "satellite": 3,
    "places": 1,
-   "observation_tab": 3,
+   "observation_tab": 4,
    "landing_site": 1,
    "deep_space": 3,
    "images_tab": 2,
